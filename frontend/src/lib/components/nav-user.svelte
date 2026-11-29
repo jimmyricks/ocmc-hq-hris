@@ -41,10 +41,10 @@
   }
 </script>
 
-<DropdownMenu.Root class="block w-full shrink-0 pt-3">
+<DropdownMenu.Root class="block w-full shrink-0">
   <DropdownMenu.Trigger
     class="min-h-12 w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left hover:bg-base-200"
-    aria-label="Account menu"
+    aria-label="Account Menu"
   >
     {#if user.avatar}
       <img
@@ -79,7 +79,7 @@
     <DropdownMenu.Separator />
     <DropdownMenu.Item variant="destructive" onclick={logout}>
       <LogOutIcon class="size-4" aria-hidden="true" />
-      Log out
+      Log Out
     </DropdownMenu.Item>
   </DropdownMenu.Content>
 </DropdownMenu.Root>

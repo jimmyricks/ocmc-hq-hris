@@ -7,11 +7,11 @@
   import * as Field from "$lib/components/ui/field/index.js";
   import { Input } from "$lib/components/ui/input";
   import { Textarea } from "$lib/components/ui/textarea";
-  import { Button } from "$lib/components/ui/button";
   import * as Select from "$lib/components/ui/select/index.js";
   import { apiFetch, apiJSON, toPaginatedResult } from "$lib/api/index.js";
   import { useAppState } from "$lib/app-state.svelte.js";
   import Pagination from "$lib/components/pagination.svelte";
+  import DataTableEmptyState from "$lib/components/data-table-empty-state.svelte";
 
   let sourceType = $state("url");
   let sourceValue = $state("");
@@ -268,9 +268,14 @@
           </Field.Field>
         </Field.FieldGroup>
 
-        <Button class="mt-4" onclick={generate} disabled={generating}>
+        <button
+          type="button"
+          class="btn btn-primary btn-sm mt-4"
+          onclick={generate}
+          disabled={generating}
+        >
           {generating ? "Generating..." : "Generate"}
-        </Button>
+        </button>
       </Card.Content>
     </Card.Root>
 
@@ -282,12 +287,13 @@
         {#if dataUrl}
           <img src={dataUrl} alt="QR Code" class="border rounded-md" />
           {#if recordId}
-            <Button
-              variant="outline"
+            <button
+              type="button"
               onclick={() => download(recordId!, format)}
+              class="btn btn-outline border-base-300 btn-sm"
             >
               Download {format.toUpperCase()}
-            </Button>
+            </button>
           {/if}
         {:else}
           <p class="text-base-content/60">Generated QR will appear here</p>
@@ -303,8 +309,6 @@
     <Card.Content>
       {#if loading}
         <p class="text-base-content/60">Loading...</p>
-      {:else if history.length === 0}
-        <p class="text-base-content/60">No QR codes yet.</p>
       {:else}
         <table class="table table-zebra">
           <thead>
@@ -320,42 +324,52 @@
             {#each history as item (item.id)}
               <tr>
                 <td>{item.source_type}</td>
-                <td class="max-w-[200px] truncate"
-                  >{item.source_value}</td
-                >
+                <td class="max-w-[200px] truncate">{item.source_value}</td>
                 <td>{item.format}</td>
                 <td>{item.size}</td>
                 <td>
                   <div class="flex gap-1">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onclick={() => reRender(item)}>View</Button
+                    <button
+                      type="button"
+                      onclick={() => reRender(item)}
+                      class="btn btn-outline border-base-300 btn-sm"
+                      >View</button
                     >
-                    <Button
-                      variant="outline"
-                      size="sm"
+                    <button
+                      type="button"
                       onclick={() => download(item.id, item.format)}
-                      >Download</Button
+                      class="btn btn-outline border-base-300 btn-sm"
+                      >Download</button
                     >
                   </div>
+                </td>
+              </tr>
+            {:else}
+              <tr>
+                <td colspan={5} class="text-center">
+                  <DataTableEmptyState
+                    title="No QR codes yet"
+                    description="Generated QR codes will appear here."
+                  />
                 </td>
               </tr>
             {/each}
           </tbody>
         </table>
-        <Pagination
-          page={historyPage}
-          pageSize={historyPageSize}
-          total={historyTotal}
-          {loading}
-          pageSizeOptions={[10, 20, 50, 100]}
-          onchange={setHistoryPage}
-          onpagesizechange={(size) => {
-            historyPageSize = size;
-            setHistoryPage(1);
-          }}
-        />
+        {#if historyTotal > 0}
+          <Pagination
+            page={historyPage}
+            pageSize={historyPageSize}
+            total={historyTotal}
+            {loading}
+            pageSizeOptions={[10, 20, 50, 100]}
+            onchange={setHistoryPage}
+            onpagesizechange={(size) => {
+              historyPageSize = size;
+              setHistoryPage(1);
+            }}
+          />
+        {/if}
       {/if}
     </Card.Content>
   </Card.Root>

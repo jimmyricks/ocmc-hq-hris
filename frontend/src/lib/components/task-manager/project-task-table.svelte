@@ -1,12 +1,13 @@
 <script lang="ts">
-  import * as Empty from "$lib/components/ui/empty/index.js";
-  import { Badge } from "$lib/components/ui/badge/index.js";
-  import { Button } from "$lib/components/ui/button/index.js";
+  import DataTableEmptyState from "$lib/components/data-table-empty-state.svelte";
+  import DataTableFrame from "$lib/components/data-table-frame.svelte";
+  import { Avatar, AvatarFallback } from "$lib/components/ui/avatar/index.js";
   import { Skeleton } from "$lib/components/ui/skeleton/index.js";
   import Pagination from "$lib/components/pagination.svelte";
   import type { Task, TaskSummary, TaskType } from "$lib/task-manager/types.js";
   import {
     formatDueDate,
+    initials,
     PRIORITY_META,
     stateBadge,
   } from "$lib/task-manager/utils.js";
@@ -15,15 +16,12 @@
   import ArrowUpRightIcon from "@lucide/svelte/icons/arrow-up-right";
   import ExternalLinkIcon from "@lucide/svelte/icons/external-link";
   import FileTextIcon from "@lucide/svelte/icons/file-text";
-  import PlusIcon from "@lucide/svelte/icons/plus";
 
   type Props = {
     tasks: Task[];
     loading: boolean;
     taskTypes: TaskType[];
     summaries?: Record<string, TaskSummary>;
-    canCreate: boolean;
-    onAddTask?: () => void;
     onOpen: (task: Task) => void;
     page?: number;
     pageSize?: number;
@@ -37,8 +35,6 @@
     loading,
     taskTypes,
     summaries = {},
-    canCreate,
-    onAddTask,
     onOpen,
     page = 1,
     pageSize = 25,
@@ -48,6 +44,7 @@
   }: Props = $props();
 
   function handleRowKeydown(event: KeyboardEvent, task: Task) {
+    if (event.target !== event.currentTarget) return;
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       onOpen(task);
@@ -55,46 +52,50 @@
   }
 </script>
 
-<section class="task-table-panel">
-  <div class="task-table-toolbar">
-    <p class="text-xs text-base-content/60">
-      Select a task to view its details or submit assigned work.
-    </p>
-    <Button onclick={onAddTask} disabled={loading || !canCreate}>
-      <PlusIcon data-icon="inline-start" />
-      New Task
-    </Button>
-  </div>
-
-  <div class="task-table-scroll">
-    <table class="table table-zebra task-table">
-      <colgroup>
-        <col />
-        <col class="task-col-type" />
-        <col class="task-col-assignee" />
-        <col class="task-col-priority" />
-        <col class="task-col-state" />
-        <col class="task-col-due" />
-        <col class="task-col-icon" />
-        <col class="task-col-icon" />
-      </colgroup>
+<div class="flex flex-col gap-3">
+  <DataTableFrame caption="Project Tasks" class="task-table-scroll">
+    <table class="table table-zebra min-w-max task-table">
+      <caption class="sr-only">Project Tasks for the Current Filter</caption>
       <thead>
         <tr>
-          <th>Task</th>
-          <th>Type</th>
-          <th>Assignee</th>
-          <th>Priority</th>
-          <th>State</th>
-          <th>Due</th>
-          <th>Link</th>
-          <th class="details-column"><span class="sr-only">Details</span></th>
+          <th scope="col"><div class="flex items-center">Task</div></th>
+          <th scope="col"><div class="flex items-center">Type</div></th>
+          <th scope="col"><div class="flex items-center">Assignee</div></th>
+          <th scope="col"><div class="flex items-center">Priority</div></th>
+          <th scope="col"><div class="flex items-center">State</div></th>
+          <th scope="col"><div class="flex items-center">Due</div></th>
+          <th scope="col">Link</th>
+          <th scope="col" class="details-column">
+            <span class="sr-only">Details</span>
+          </th>
         </tr>
       </thead>
       <tbody>
         {#if loading}
           {#each Array.from({ length: 5 }) as _, rowIndex (rowIndex)}
             <tr>
-              {#each Array.from({ length: 8 }) as _, columnIndex (columnIndex)}
+              <td class="task-title-cell">
+                <div class="task-desktop-title">
+                  <Skeleton class="h-4 w-full max-w-32" />
+                </div>
+                <div class="task-mobile-summary hidden items-center gap-3">
+                  <div class="flex min-w-0 flex-1 flex-col gap-2 text-sm">
+                    <div class="flex min-w-0 flex-nowrap items-baseline gap-1">
+                      <Skeleton class="h-4 w-12" />
+                      <Skeleton class="h-4 w-2/3" />
+                      <Skeleton class="h-5 w-12" />
+                    </div>
+                    <div
+                      class="task-mobile-secondary flex items-center gap-3 border"
+                    >
+                      <Skeleton class="h-4 w-24" />
+                      <Skeleton class="h-5 w-16" />
+                    </div>
+                  </div>
+                  <Skeleton class="size-10 shrink-0 rounded-full" />
+                </div>
+              </td>
+              {#each Array.from({ length: 7 }) as _, columnIndex (columnIndex)}
                 <td><Skeleton class="h-4 w-full max-w-32" /></td>
               {/each}
             </tr>
@@ -102,17 +103,10 @@
         {:else if tasks.length === 0}
           <tr>
             <td colspan={8} class="empty-cell">
-              <Empty.Root>
-                <Empty.Media variant="icon">
-                  <PlusIcon />
-                </Empty.Media>
-                <Empty.Header>
-                  <Empty.Title>No tasks yet</Empty.Title>
-                  <Empty.Description>
-                    Add a task to get started.
-                  </Empty.Description>
-                </Empty.Header>
-              </Empty.Root>
+              <DataTableEmptyState
+                title="No tasks yet"
+                description="Add a task to get started."
+              />
             </td>
           </tr>
         {:else}
@@ -124,53 +118,108 @@
             {@const priority = PRIORITY_META[task.priority]}
             {@const due = formatDueDate(task.due_date)}
             {@const summary = summaries[task.id]}
+            {@const taskTypeName =
+              taskTypes.find((type) => type.id === task.task_type_id)?.name ??
+              "—"}
+            {@const deliverableUrl = summary?.deliverable_url}
+            {@const linkCount = deliverableUrl ? 1 : 0}
             <tr
               class="task-data-row"
               role="button"
               tabindex="0"
-              aria-label="Open task details: {task.title}"
+              aria-label={`Open Task Details: ${task.title}; assigned to ${summary?.assignee_name ?? "Unassigned"}`}
               onclick={() => onOpen(task)}
               onkeydown={(event) => handleRowKeydown(event, task)}
             >
               <td class="task-title-cell">
-                <span class="block truncate font-medium">{task.title}</span>
-                {#if task.task_key}
-                  <span class="font-mono text-xs text-base-content/60">
-                    {task.task_key}
-                  </span>
-                {/if}
+                <div class="task-desktop-title">
+                  <span class="block truncate font-medium">{task.title}</span>
+                  {#if task.task_key}
+                    <span class="font-mono text-xs text-base-content/60">
+                      {task.task_key}
+                    </span>
+                  {/if}
+                </div>
+                <div class="task-mobile-summary hidden items-center gap-3">
+                  <div class="flex min-w-0 flex-1 flex-col gap-2 text-sm">
+                    <div class="flex min-w-0 flex-nowrap items-baseline gap-1">
+                      <span
+                        class="task-mobile-type shrink-0 font-light text-sm uppercase"
+                        >[{taskTypeName}]</span
+                      >
+                      <span
+                        class="task-mobile-title min-w-0 break-words font-medium leading-none"
+                      >
+                        {task.title}
+                      </span>
+                      <div
+                        class={`badge badge-sm badge-soft ${priority.badgeClass} shrink-0`}
+                      >
+                        <span class="sr-only">Priority: </span>
+                        {priority.label}
+                      </div>
+                    </div>
+                    <div class="task-mobile-secondary flex items-center gap-3">
+                      {#if due?.isOverdue}
+                        <span class="inline-flex items-center gap-1 text-error">
+                          <span class="sr-only">Deadline: </span>
+                          <AlertTriangleIcon
+                            class="size-3.5"
+                            aria-hidden="true"
+                          />
+                          {due.relative}
+                        </span>
+                      {:else}
+                        <span class="text-base-content/70 italic font-light">
+                          <span class="sr-only">Deadline: </span>
+                          {due.relative}
+                        </span>
+                      {/if}
+                      <div
+                        class={`badge badge-sm badge-soft ${badge.badgeClass} task-mobile-status shrink-0 gap-1`}
+                      >
+                        <span class="sr-only">Status: </span>
+                        {badge.label}
+                      </div>
+                    </div>
+                  </div>
+                  <Avatar class="size-10" aria-hidden="true">
+                    <AvatarFallback>
+                      {summary?.assignee_name
+                        ? initials(summary.assignee_name)
+                        : "—"}
+                    </AvatarFallback>
+                  </Avatar>
+                </div>
               </td>
               <td>
-                <span class="block truncate">
-                  {taskTypes.find((type) => type.id === task.task_type_id)
-                    ?.name ?? "—"}
-                </span>
+                <span class="block truncate">{taskTypeName}</span>
               </td>
               <td>
                 {#if summary?.assignee_name}
-                  <span class="block truncate">
-                    {summary.assignee_name}
-                  </span>
+                  <div class="flex min-w-0 items-center gap-2">
+                    <Avatar aria-hidden="true">
+                      <AvatarFallback>
+                        {initials(summary.assignee_name)}
+                      </AvatarFallback>
+                    </Avatar>
+                    <span class="min-w-0 truncate">
+                      {summary.assignee_name}
+                    </span>
+                  </div>
                 {:else}
                   <span class="text-base-content/60">Unassigned</span>
                 {/if}
               </td>
               <td>
-                <Badge
-                  variant="outline"
-                  style="border-color: {priority.color}; color: {priority.color}"
-                >
+                <div class={`badge badge-soft ${priority.badgeClass}`}>
                   {priority.label}
-                </Badge>
+                </div>
               </td>
               <td>
-                <Badge variant={badge.variant} class="gap-1">
-                  <span
-                    class="size-1.5 rounded-full"
-                    style:background-color={badge.color}
-                  ></span>
+                <div class={`badge badge-soft ${badge.badgeClass}`}>
                   {badge.label}
-                </Badge>
+                </div>
               </td>
               <td>
                 {#if due?.isOverdue}
@@ -185,22 +234,27 @@
                 {/if}
               </td>
               <td>
-                {#if summary?.deliverable_url}
-                  <a
-                    href={summary.deliverable_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="inline-flex items-center text-primary"
-                    aria-label="Open submitted link for {task.title}"
-                    title={summary.deliverable_url}
-                    onclick={(event) => event.stopPropagation()}
+                {#if deliverableUrl}
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-soft gap-2"
+                    aria-label={`Open ${linkCount} link for ${task.title} in a new tab`}
+                    onclick={(event) => {
+                      event.stopPropagation();
+                      window.open(
+                        deliverableUrl,
+                        "_blank",
+                        "noopener,noreferrer",
+                      );
+                    }}
                   >
-                    <ExternalLinkIcon class="size-4" />
-                  </a>
+                    <div class="badge badge-sm rounded-full">{linkCount}</div>
+                    <ExternalLinkIcon class="size-4" aria-hidden="true" />
+                  </button>
                 {:else if summary?.has_deliverable}
                   <span
                     class="inline-flex items-center text-base-content/70"
-                    title="Text deliverable submitted"
+                    title="Text Deliverable Submitted"
                   >
                     <FileTextIcon class="size-4" />
                   </span>
@@ -219,9 +273,11 @@
         {/if}
       </tbody>
     </table>
-  </div>
+  </DataTableFrame>
   {#if onPageChange}
     <Pagination
+      size="sm"
+      hideSummaryOnMobile
       {page}
       {pageSize}
       {total}
@@ -231,85 +287,15 @@
       onpagesizechange={onPageSizeChange}
     />
   {/if}
-</section>
+</div>
 
 <style>
-  .task-table-panel {
-    overflow: hidden;
-    border: 1px solid var(--color-base-300);
-    border-radius: var(--radius-box);
-    background: var(--color-base-100);
-  }
-
-  .task-table-toolbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    border-bottom: 1px solid var(--color-base-300);
-    padding: 0.75rem 1rem;
-  }
-
-  .task-table-scroll {
-    overflow-x: auto;
-  }
-
-  .task-table {
-    width: 100%;
-    table-layout: fixed;
-    border-collapse: collapse;
-    text-align: left;
-    font-size: 0.875rem;
-  }
-
-  .task-table th {
-    height: 2.5rem;
-    padding: 0 0.75rem;
-    background: var(--color-base-200);
-    color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
-    font-size: 0.75rem;
-    font-weight: 600;
-    white-space: nowrap;
-  }
-
-  .task-table td {
-    height: 3.75rem;
-    border-top: 1px solid var(--color-base-300);
-    padding: 0.5rem 0.75rem;
-    vertical-align: middle;
-    overflow: hidden;
-  }
-
-  .task-col-type {
-    width: 9rem;
-  }
-  .task-col-assignee {
-    width: 10rem;
-  }
-  .task-col-priority {
-    width: 6rem;
-  }
-  .task-col-state {
-    width: 8.5rem;
-  }
-  .task-col-due {
-    width: 7rem;
-  }
-  .task-col-icon {
-    width: 3.25rem;
-  }
-
   .task-data-row:hover {
     background: color-mix(in oklab, var(--color-base-200) 55%, transparent);
   }
 
   .task-data-row {
     cursor: pointer;
-  }
-
-  .task-data-row:focus-visible {
-    outline: 2px solid var(--color-primary);
-    outline-offset: -2px;
   }
 
   .details-column {
@@ -320,10 +306,33 @@
     padding: 2rem 1rem !important;
   }
 
-  @media (max-width: 640px) {
-    .task-table-toolbar {
-      align-items: flex-start;
-      flex-direction: column;
+  @container data-table (inline-size < 40rem) {
+    .task-table {
+      inline-size: 100%;
+      min-inline-size: 100%;
+      table-layout: fixed;
+    }
+
+    .task-table th:first-child {
+      inline-size: 100%;
+    }
+
+    .task-desktop-title {
+      display: none;
+    }
+
+    .task-table th:not(:first-child),
+    .task-table td:not(:first-child) {
+      display: none;
+    }
+
+    .task-table td.task-title-cell {
+      padding: 1rem;
+      white-space: normal;
+    }
+
+    .task-mobile-summary {
+      display: flex;
     }
   }
 </style>

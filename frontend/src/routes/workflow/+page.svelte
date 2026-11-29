@@ -1,10 +1,12 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onDestroy, onMount } from "svelte";
   import { apiJSON, toPaginatedResult } from "$lib/api/index.js";
   import { toast } from "$lib/notifications";
   import { useAppState } from "$lib/app-state.svelte.js";
+  import DataTable from "$lib/components/data-table.svelte";
   import Pagination from "$lib/components/pagination.svelte";
-  import GitBranchIcon from "@lucide/svelte/icons/git-branch";
+  import DataTableFilter from "$lib/components/data-table-filter.svelte";
+  import DataTableToolbar from "$lib/components/data-table-toolbar.svelte";
 
   import type { WorkflowSummary as Workflow } from "$lib/workflow/types";
 
@@ -14,14 +16,69 @@
   let workflowsPageSize = $state(25);
   let workflowsTotal = $state(0);
   let loading = $state(true);
+  let search = $state("");
+  let statusFilters = $state<string[]>([]);
+  let searchTimer: ReturnType<typeof setTimeout> | undefined;
   let workflowToDelete = $state<string | null>(null);
   let deleteDialog = $state<HTMLDialogElement>();
+  const statusOptions = [
+    { value: "active", label: "Active" },
+    { value: "inactive", label: "Inactive" },
+  ];
+  const workflowColumns = [
+    {
+      id: "name",
+      label: "Name",
+      value: (workflow: Workflow) => workflow.name,
+      sortable: false,
+    },
+    {
+      id: "target-entity",
+      label: "Target Entity",
+      value: (workflow: Workflow) => workflow.target_entity,
+      sortable: false,
+    },
+    {
+      id: "scope",
+      label: "Scope",
+      value: (workflow: Workflow) => workflow.workspace_name || "Global",
+      sortable: false,
+    },
+    {
+      id: "default",
+      label: "Default",
+      value: (workflow: Workflow) =>
+        workflow.is_default ? "Default" : "Not default",
+      badgeClass: (workflow: Workflow) =>
+        workflow.is_default ? "badge-soft badge-success" : "",
+      sortable: false,
+    },
+    {
+      id: "status",
+      label: "Status",
+      value: (workflow: Workflow) =>
+        workflow.is_active ? "Active" : "Inactive",
+      badgeClass: (workflow: Workflow) =>
+        workflow.is_active
+          ? "badge-soft badge-success"
+          : "badge-soft badge-neutral",
+      sortable: false,
+    },
+  ];
 
   async function loadWorkflows(page = workflowsPage) {
     loading = true;
     try {
+      const params = new URLSearchParams({
+        page: String(page),
+        page_size: String(workflowsPageSize),
+      });
+      if (search.trim()) params.set("search", search.trim());
+      for (const status of statusFilters) {
+        params.append("is_active", String(status === "active"));
+      }
       const data = await apiJSON(
-        `/api/workflow?page=${page}&page_size=${workflowsPageSize}`,
+        `/api/workflow?${params}`,
       );
       const result = toPaginatedResult<Workflow>(data, page, workflowsPageSize);
       if (!result.items.length && result.total > 0 && page > 1) {
@@ -57,6 +114,12 @@
     void loadWorkflows(page);
   }
 
+  function queueWorkflowSearch(value: string) {
+    search = value;
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => setWorkflowsPage(1), 250);
+  }
+
   function openDeleteDialog(workflowId: string) {
     workflowToDelete = workflowId;
     deleteDialog?.showModal();
@@ -80,20 +143,46 @@
   onMount(() => {
     void loadWorkflows(workflowsPage);
   });
+
+  onDestroy(() => clearTimeout(searchTimer));
 </script>
 
-<div class="flex flex-col gap-6">
+  <div class="flex flex-col gap-6">
   <div class="flex flex-wrap items-end justify-between gap-4">
     <div>
       <h1 class="text-2xl font-bold tracking-tight">Workflows</h1>
       <p class="mt-1 text-sm text-base-content/60">
-        Manage entity-specific workflows
+        Set workflow rules by entity.
       </p>
     </div>
-    <a class="btn btn-primary" href="/workflow/new">New Workflow</a>
+    <a class="btn btn-sm btn-primary" href="/workflow/new">New Workflow</a>
   </div>
 
-  <section class="card bg-base-100 shadow-sm overflow-hidden">
+  <DataTableToolbar
+    label="Filter Workflows"
+    searchLabel="Search Workflows"
+    placeholder="Search workflow name or entity..."
+    value={search}
+    onsearch={queueWorkflowSearch}
+  >
+    <DataTableFilter
+      label="Status"
+      options={statusOptions}
+      selected={statusFilters}
+      onclear={() => {
+        statusFilters = [];
+        setWorkflowsPage(1);
+      }}
+      onchange={(value, checked) => {
+        statusFilters = checked
+          ? [...statusFilters, value]
+          : statusFilters.filter((status) => status !== value);
+        setWorkflowsPage(1);
+      }}
+    />
+  </DataTableToolbar>
+
+  <section class="flex flex-col gap-3">
     {#if loading}
       <div class="flex items-center justify-center py-12">
         <span
@@ -102,86 +191,62 @@
           aria-label="Loading"
         ></span>
       </div>
-    {:else if workflows.length > 0}
-      <div class="overflow-x-auto">
-        <table class="table">
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th>Target Entity</th>
-              <th>Scope</th>
-              <th>Default</th>
-              <th>Status</th>
-              <th class="text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {#each workflows as workflow (workflow.id)}
-              <tr>
-                <td class="font-medium">{workflow.name}</td>
-                <td class="text-base-content/60">{workflow.target_entity}</td>
-                <td class="text-base-content/60"
-                  >{workflow.workspace_name || "Global"}</td
-                >
-                <td>
-                  {#if workflow.is_default}
-                    <span class="badge badge-soft badge-success">Default</span>
-                  {:else}
-                    <button
-                      type="button"
-                      class="btn btn-ghost btn-sm"
-                      onclick={() => makeDefault(workflow.id)}
-                    >
-                      Set default
-                    </button>
-                  {/if}
-                </td>
-                <td>
-                  <span
-                    class={workflow.is_active
-                      ? "badge badge-soft badge-success"
-                      : "badge badge-soft badge-neutral"}
-                  >
-                    {workflow.is_active ? "Active" : "Inactive"}
-                  </span>
-                </td>
-                <td class="text-right">
-                  <a
-                    class="btn btn-ghost btn-sm"
-                    href={`/workflow/${workflow.id}`}>Edit</a
-                  >
-                  <button
-                    type="button"
-                    class="btn btn-ghost btn-sm"
-                    onclick={() => openDeleteDialog(workflow.id)}>Delete</button
-                  >
-                </td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
-      <Pagination
-        page={workflowsPage}
-        pageSize={workflowsPageSize}
-        total={workflowsTotal}
-        {loading}
-        pageSizeOptions={[10, 25, 50, 100]}
-        onchange={setWorkflowsPage}
-        onpagesizechange={(size) => {
-          workflowsPageSize = size;
-          setWorkflowsPage(1);
-        }}
-      />
     {:else}
-      <div class="grid justify-items-center gap-2 py-16 text-center">
-        <GitBranchIcon class="size-8 text-base-content/40" />
-        <h2 class="text-base font-semibold">No workflows found</h2>
-        <p class="text-sm text-base-content/60">
-          Create a workflow to get started.
-        </p>
-      </div>
+      <DataTable
+        data={workflows}
+        columns={workflowColumns}
+        mobileColumns={["target-entity", "scope", "default", "status"]}
+        caption="Workflows"
+        emptyText={search || statusFilters.length
+          ? "No matching workflows"
+          : "No workflows found"}
+        emptyDescription={search || statusFilters.length
+          ? "Try a different search or status filter."
+          : "Create a workflow to get started."}
+      >
+        {#snippet rowActions(workflow: Workflow)}
+          {#if !workflow.is_default}
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm"
+              aria-label={`Set Default for ${workflow.name}`}
+              onclick={() => makeDefault(workflow.id)}
+            >
+              Set Default
+            </button>
+          {/if}
+          <a
+            class="btn btn-ghost btn-sm"
+            href={`/workflow/${workflow.id}`}
+            aria-label={`Edit ${workflow.name}`}
+          >
+            Edit
+          </a>
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm"
+            aria-label={`Delete ${workflow.name}`}
+            onclick={() => openDeleteDialog(workflow.id)}
+          >
+            Delete
+          </button>
+        {/snippet}
+      </DataTable>
     {/if}
+    <Pagination
+      size="sm"
+      hideSummaryOnMobile
+      page={workflowsPage}
+      pageSize={workflowsPageSize}
+      total={workflowsTotal}
+      {loading}
+      pageSizeOptions={[10, 25, 50, 100]}
+      onchange={setWorkflowsPage}
+      onpagesizechange={(size) => {
+        workflowsPageSize = size;
+        setWorkflowsPage(1);
+      }}
+    />
   </section>
 
   <dialog bind:this={deleteDialog} class="modal">
@@ -192,16 +257,16 @@
         undone.
       </p>
       <form method="dialog" class="modal-action">
-        <button class="btn">Cancel</button>
+        <button class="btn btn-sm">Cancel</button>
         <button
           type="button"
-          class="btn btn-soft btn-error"
+          class="btn btn-sm btn-soft btn-error"
           onclick={confirmDelete}>Delete</button
         >
       </form>
     </div>
     <form method="dialog" class="modal-backdrop">
-      <button aria-label="Close dialog">close</button>
+      <button aria-label="Close Dialog">close</button>
     </form>
   </dialog>
 </div>

@@ -5,9 +5,11 @@ export const userApi = {
   async lookup(options: {
     search?: string;
     projectId?: string;
+    page?: number;
     pageSize?: number;
   } = {}): Promise<User[]> {
     const params = new URLSearchParams({
+      page: String(options.page ?? 1),
       page_size: String(options.pageSize ?? 20),
     });
     if (options.search?.trim()) params.set("search", options.search.trim());

@@ -2,36 +2,36 @@ import type { Priority, TaskStatus, WorkflowState } from './types.js';
 
 export const STATUS_META: Record<
 	string,
-	{ label: string; variant: 'default' | 'primary' | 'secondary' | 'destructive' | 'outline' | 'ghost' | 'info' | 'success' | 'warning'; color: string }
+	{ label: string; badgeClass: string; color: string }
 > = {
-	draft: { label: 'Draft', variant: 'outline', color: 'var(--color-base-content)' },
-	pending: { label: 'Pending', variant: 'outline', color: 'var(--color-base-content)' },
-	in_progress: { label: 'In Progress', variant: 'primary', color: 'var(--color-primary)' },
-	for_review: { label: 'For Review', variant: 'warning', color: 'var(--color-warning)' },
-	for_approval: { label: 'For Approval', variant: 'warning', color: 'var(--color-warning)' },
-	submitted: { label: 'Submitted', variant: 'warning', color: 'var(--color-warning)' },
-	needs_revision: { label: 'Needs Revision', variant: 'destructive', color: 'var(--color-error)' },
-	approved: { label: 'Approved', variant: 'success', color: 'var(--color-success)' },
-	done: { label: 'Done', variant: 'success', color: 'var(--color-success)' },
-	closed: { label: 'Closed', variant: 'success', color: 'var(--color-success)' },
-	cancelled: { label: 'Cancelled', variant: 'outline', color: 'var(--color-base-content)' },
+	draft: { label: 'Draft', badgeClass: 'badge-secondary', color: 'var(--color-base-content)' },
+	pending: { label: 'Pending', badgeClass: 'badge-secondary', color: 'var(--color-base-content)' },
+	in_progress: { label: 'In Progress', badgeClass: 'badge-primary', color: 'var(--color-primary)' },
+	for_review: { label: 'For Review', badgeClass: 'badge-warning', color: 'var(--color-warning)' },
+	for_approval: { label: 'For Approval', badgeClass: 'badge-warning', color: 'var(--color-warning)' },
+	submitted: { label: 'Submitted', badgeClass: 'badge-warning', color: 'var(--color-warning)' },
+	needs_revision: { label: 'Needs Revision', badgeClass: 'badge-error', color: 'var(--color-error)' },
+	approved: { label: 'Approved', badgeClass: 'badge-success', color: 'var(--color-success)' },
+	done: { label: 'Done', badgeClass: 'badge-success', color: 'var(--color-success)' },
+	closed: { label: 'Closed', badgeClass: 'badge-success', color: 'var(--color-success)' },
+	cancelled: { label: 'Cancelled', badgeClass: 'badge-secondary', color: 'var(--color-base-content)' },
 };
 
 // workflow_state IS the task status. See user-journey.md Journey 7.
 export const WORKFLOW_STATE_META: Record<
 	string,
-	{ label: string; variant: 'default' | 'primary' | 'secondary' | 'destructive' | 'outline' | 'info' | 'success' | 'warning'; color: string }
+	{ label: string; badgeClass: string; color: string }
 > = {
-	draft: { label: 'Draft', variant: 'outline', color: 'var(--color-base-content)' },
-	draft_assigned: { label: 'Draft', variant: 'outline', color: 'var(--color-base-content)' },
-	pending: { label: 'Pending', variant: 'outline', color: 'var(--color-base-content)' },
-	in_progress: { label: 'In Progress', variant: 'primary', color: 'var(--color-primary)' },
-	for_review: { label: 'For Review', variant: 'warning', color: 'var(--color-warning)' },
-	for_approval: { label: 'For Approval', variant: 'warning', color: 'var(--color-warning)' },
-	needs_revision: { label: 'Needs Revision', variant: 'destructive', color: 'var(--color-error)' },
-	approved: { label: 'Approved', variant: 'success', color: 'var(--color-success)' },
-	done: { label: 'Done', variant: 'success', color: 'var(--color-success)' },
-	closed: { label: 'Closed', variant: 'success', color: 'var(--color-success)' },
+	draft: { label: 'Draft', badgeClass: 'badge-secondary', color: 'var(--color-base-content)' },
+	draft_assigned: { label: 'Draft', badgeClass: 'badge-secondary', color: 'var(--color-base-content)' },
+	pending: { label: 'Pending', badgeClass: 'badge-secondary', color: 'var(--color-base-content)' },
+	in_progress: { label: 'In Progress', badgeClass: 'badge-primary', color: 'var(--color-primary)' },
+	for_review: { label: 'For Review', badgeClass: 'badge-warning', color: 'var(--color-warning)' },
+	for_approval: { label: 'For Approval', badgeClass: 'badge-warning', color: 'var(--color-warning)' },
+	needs_revision: { label: 'Needs Revision', badgeClass: 'badge-error', color: 'var(--color-error)' },
+	approved: { label: 'Approved', badgeClass: 'badge-success', color: 'var(--color-success)' },
+	done: { label: 'Done', badgeClass: 'badge-success', color: 'var(--color-success)' },
+	closed: { label: 'Closed', badgeClass: 'badge-success', color: 'var(--color-success)' },
 };
 
 // Map a task record to its effective workflow state, falling back to legacy `status`.
@@ -50,7 +50,7 @@ export function stateLabel(task: { workflow_state?: WorkflowState; status: TaskS
 
 export function stateBadge(task: { workflow_state?: WorkflowState; status: TaskStatus }): {
 	label: string;
-	variant: 'default' | 'primary' | 'secondary' | 'destructive' | 'outline' | 'ghost' | 'info' | 'success' | 'warning';
+	badgeClass: string;
 	color: string;
 } {
 	const state = taskState(task);
@@ -58,14 +58,14 @@ export function stateBadge(task: { workflow_state?: WorkflowState; status: TaskS
 		return WORKFLOW_STATE_META[state as WorkflowState];
 	}
 	const meta = STATUS_META[state as TaskStatus];
-	return meta ?? { label: String(state), variant: 'outline' as const, color: 'var(--color-base-content)' };
+	return meta ?? { label: String(state), badgeClass: 'badge-secondary', color: 'var(--color-base-content)' };
 }
 
-export const PRIORITY_META: Record<Priority, { label: string; color: string }> = {
-	urgent: { label: 'Urgent', color: 'var(--color-error)' },
-	high: { label: 'High', color: 'var(--color-warning)' },
-	medium: { label: 'Medium', color: 'var(--color-info)' },
-	low: { label: 'Low', color: 'var(--color-primary)' },
+export const PRIORITY_META: Record<Priority, { label: string; badgeClass: string; color: string }> = {
+	urgent: { label: 'Urgent', badgeClass: 'badge-error', color: 'var(--color-error)' },
+	high: { label: 'High', badgeClass: 'badge-warning', color: 'var(--color-warning)' },
+	medium: { label: 'Medium', badgeClass: 'badge-info', color: 'var(--color-info)' },
+	low: { label: 'Low', badgeClass: 'badge-primary', color: 'var(--color-primary)' },
 };
 
 export function prioritySort(a: Priority, b: Priority): number {

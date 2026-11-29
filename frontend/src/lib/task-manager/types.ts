@@ -1,3 +1,6 @@
+import type { ProjectType } from './project-types.js';
+
+export type { ProjectType } from './project-types.js';
 export type ProjectStatus = 'active' | 'archived' | 'closed';
 export type TaskStatus =
 	| 'draft'
@@ -76,6 +79,7 @@ export interface UserWorkspaceMembership {
 export interface Project {
 	id: string;
 	name: string;
+	project_type: ProjectType;
 	workspace_id?: string;
 	team_id?: string | null;
 	description?: string;

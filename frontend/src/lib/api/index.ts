@@ -184,7 +184,7 @@ export async function apiJSON(path: string, options: RequestInit = {}) {
 	// Backend may return 200 with status: 'error' (ActionResponse) or a non-2xx with message/detail.
 	if (!res.ok || json.status === 'error') {
 		const message = extractMessage(json, res.status);
-		throw new ApiError(message, res.status, json.details || json.errors);
+		throw new ApiError(message, res.status, json.details || json.errors || json);
 	}
 	return json;
 }

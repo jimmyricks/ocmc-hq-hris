@@ -1,5 +1,7 @@
 <script lang="ts">
   import * as Table from "$lib/components/ui/table/index.js";
+  import DataTableEmptyState from "$lib/components/data-table-empty-state.svelte";
+  import DataTableFrame from "$lib/components/data-table-frame.svelte";
 
   type LineItemRow = {
     id: string;
@@ -15,9 +17,9 @@
     $props();
 </script>
 
-<div class="w-full">
-  <div class="overflow-x-auto rounded-box border border-base-300 bg-base-100">
+<DataTableFrame caption="Payroll Line Items">
     <Table.Root class="table-zebra">
+      <Table.Caption class="sr-only">Payroll Line Items</Table.Caption>
       <Table.Header>
         <Table.Row>
           <Table.Head>Task</Table.Head>
@@ -55,8 +57,11 @@
           </Table.Row>
         {:else}
           <Table.Row>
-            <Table.Cell colspan={5} class="h-24 text-center">
-              No line items.
+            <Table.Cell colspan={5} class="text-center">
+              <DataTableEmptyState
+                title="No line items"
+                description="This entry has no payable tasks."
+              />
             </Table.Cell>
           </Table.Row>
         {/each}
@@ -70,5 +75,4 @@
         </Table.Row>
       </Table.Footer>
     </Table.Root>
-  </div>
-</div>
+</DataTableFrame>

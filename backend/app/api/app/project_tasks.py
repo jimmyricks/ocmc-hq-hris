@@ -331,16 +331,32 @@ async def list_project_member_candidates(
     )
 
 
+_MY_TASKS_STATE_STATUSES: dict[str, set[str]] = {
+    "draft_assigned": {"pending", "draft", "draft_assigned"},
+    "in_progress": {"in_progress"},
+    "for_review": {"submitted", "for_review"},
+    "needs_revision": {"needs_revision"},
+    "approved": {"approved"},
+    "closed": {"closed", "approved", "cancelled"},
+}
+
+
 @router.get("/my-tasks")
 async def list_my_tasks(
-    status: str = Query("active", pattern="^(active|completed)$"),
+    status: str = Query("active", pattern="^(active|completed|all)$"),
+    project_id: str | None = Query(None),
+    assignee_id: str | None = Query(None),
+    assignee_ids: list[str] | None = Query(None),
+    state: str | None = Query(None),
+    states: list[str] | None = Query(None),
     search: str | None = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=100),
     current_user: CurrentUser = Depends(require_authenticated_user),
     db: AsyncSession = Depends(get_db),
+    row_scope_service: RowScopeService = Depends(get_row_scope_service),
 ):
-    """Return the signed-in user's assigned task page."""
+    """Return tasks for the signed-in user or one or more scoped assignees."""
     active_states = {
         "pending",
         "draft",
@@ -351,16 +367,55 @@ async def list_my_tasks(
         "needs_revision",
     }
     completed_states = {"approved", "closed", "cancelled"}
+    requested_assignee_ids = assignee_ids or (
+        [assignee_id] if assignee_id else []
+    )
+    target_assignee_ids = list(
+        dict.fromkeys(
+            requested_id
+            for requested_id in requested_assignee_ids
+            if requested_id
+        )
+    ) or [current_user.id]
     query = (
         select(Task)
         .join(TaskAssignment, TaskAssignment.task_id == Task.id)
         .where(
-            TaskAssignment.user_id == current_user.id,
+            TaskAssignment.user_id.in_(target_assignee_ids),
             TaskAssignment.is_active.is_(True),
-            Task.status.in_(active_states if status == "active" else completed_states),
         )
         .distinct()
     )
+    if any(assignee_id != current_user.id for assignee_id in target_assignee_ids):
+        query = await row_scope_service.apply_scope_to_query(
+            query,
+            Task,
+            "task",
+            current_user.id,
+            current_user.role_ids,
+            current_user.roles,
+            current_user.is_superuser,
+        )
+    if status != "all":
+        query = query.where(
+            Task.status.in_(
+                active_states if status == "active" else completed_states
+            )
+        )
+    if project_id and project_id != "all":
+        query = query.where(Task.project_id == project_id)
+    requested_state_filters = set(states or [])
+    if state:
+        requested_state_filters.add(state)
+    requested_state_filters.discard("all")
+    state_statuses = set().union(
+        *(
+            _MY_TASKS_STATE_STATUSES.get(state_filter, set())
+            for state_filter in requested_state_filters
+        )
+    )
+    if state_statuses:
+        query = query.where(Task.status.in_(state_statuses))
     if search:
         query = query.where(Task.title.ilike(f"%{search.strip()}%"))
 

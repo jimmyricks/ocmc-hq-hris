@@ -11,7 +11,7 @@
 
 <th
   class={cn(
-    "h-9 px-3 text-left text-xs font-semibold uppercase tracking-wider text-base-content/60",
+    "h-9 px-3 text-left text-xs font-semibold uppercase tracking-normal text-base-content/60",
     className,
   )}
   {...rest}

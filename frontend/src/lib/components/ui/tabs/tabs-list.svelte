@@ -4,7 +4,7 @@
   import { cn } from "$lib/utils.js";
   let {
     children,
-    size = "md",
+    size = "sm",
     class: className,
     ...rest
   }: HTMLAttributes<HTMLElement> & {

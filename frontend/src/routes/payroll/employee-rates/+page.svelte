@@ -1,19 +1,38 @@
 <script lang="ts">
+  import { defaults, superForm } from "sveltekit-superforms/client";
+  import { zod4Client } from "sveltekit-superforms/adapters";
   import { onMount } from "svelte";
   import { payrollApi } from "$lib/payroll/api.js";
+  import { employeeRateSchema } from "$lib/schemas/payroll.js";
   import type {
     EmployeeRateOptions,
     UserTaskRate,
   } from "$lib/payroll/types.js";
-  import { Button } from "$lib/components/ui/button/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
   import { useAppState } from "$lib/app-state.svelte.js";
   import Pagination from "$lib/components/pagination.svelte";
+  import DataTableEmptyState from "$lib/components/data-table-empty-state.svelte";
+  import DataTableFrame from "$lib/components/data-table-frame.svelte";
+  import DataTableFilter from "$lib/components/data-table-filter.svelte";
+  import DataTableToolbar from "$lib/components/data-table-toolbar.svelte";
   import PlusIcon from "@lucide/svelte/icons/plus";
   import Trash2Icon from "@lucide/svelte/icons/trash-2";
   import PencilIcon from "@lucide/svelte/icons/pencil";
 
   const appState = useAppState();
+  const rateAdapter = zod4Client(employeeRateSchema);
+  const rateSuperform = superForm(
+    defaults(
+      { workspace_id: "", user_id: "", task_type_id: "", rate: 0 },
+      rateAdapter,
+    ),
+    {
+      SPA: true,
+      id: "employee-rate-form",
+      validators: rateAdapter,
+      validationMethod: "onsubmit",
+    },
+  );
   let rates = $state<UserTaskRate[]>([]);
   let ratesPage = $state(appState.tablePage("employee-rates"));
   let ratesPageSize = $state(25);
@@ -34,6 +53,7 @@
   let saving = $state(false);
   let error = $state("");
   let filter = $state("");
+  let workspaceFilters = $state<string[]>([]);
   let appliedFilter = $state("");
   let filterTimer: ReturnType<typeof setTimeout> | undefined;
   let editorOpen = $state(false);
@@ -49,6 +69,19 @@
   const availableTaskTypes = $derived(
     options.task_types.filter(
       (taskType) => taskType.workspace_id === workspaceId,
+    ),
+  );
+  const workspaceFilterOptions = $derived(
+    options.workspaces.map((workspace) => ({
+      value: workspace.id,
+      label: workspace.name,
+    })),
+  );
+  const visibleRates = $derived(
+    rates.filter(
+      (record) =>
+        !workspaceFilters.length ||
+        workspaceFilters.includes(record.workspace_id),
     ),
   );
 
@@ -80,6 +113,7 @@
         page,
         ratesPageSize,
         appliedFilter,
+        workspaceFilters,
       );
       if (!result.items.length && result.total > 0 && page > 1) {
         return loadRates(Math.ceil(result.total / ratesPageSize));
@@ -145,18 +179,15 @@
 
   async function save() {
     const amount = Number(rateValue);
-    if (
-      !workspaceId ||
-      !userId ||
-      !taskTypeId ||
-      !Number.isFinite(amount) ||
-      amount <= 0
-    ) {
-      error = "Choose an employee, workspace, task type, and positive rate.";
-      return;
-    }
-    if (Math.round(amount * 100) !== amount * 100) {
-      error = "Rates can have at most two decimal places.";
+    rateSuperform.form.set({
+      workspace_id: workspaceId,
+      user_id: userId,
+      task_type_id: taskTypeId,
+      rate: amount,
+    });
+    const validation = await rateSuperform.validateForm({ update: true });
+    if (!validation.valid) {
+      error = "Check the workspace, employee, task type, and rate.";
       return;
     }
     saving = true;
@@ -207,30 +238,22 @@
   />
 </svelte:head>
 
-<main class="mx-auto flex w-full max-w-7xl flex-col gap-6 p-4 md:p-8">
+<div class="flex w-full min-w-0 flex-col gap-6">
   <header class="flex flex-wrap items-end justify-between gap-4">
     <div>
-      <p
-        class="text-xs font-semibold uppercase tracking-[0.14em] text-base-content/60"
-      >
-        Payroll setup
-      </p>
-      <h1 class="mt-2 text-2xl font-bold tracking-tight">
-        Employee rate overrides
-      </h1>
+      <h1 class="text-2xl font-bold tracking-tight">Employee Rate Overrides</h1>
       <p class="mt-1 max-w-2xl text-sm text-base-content/60">
-        Overrides apply to one employee, task type, and workspace. Approved
-        submissions keep the exact rate and amount captured at approval.
+        Set an employee-specific rate. Approved work keeps its saved rate.
       </p>
     </div>
     <div class="flex gap-2">
       <a class="btn btn-outline btn-sm" href="/payroll/tasks-rates"
-        >Task type defaults</a
+        >Task Type Defaults</a
       >
-      <Button variant="primary" onclick={openCreate}>
+      <button type="button" onclick={openCreate} class="btn btn-primary btn-sm">
         <PlusIcon size={16} />
-        Add override
-      </Button>
+        Add Override
+      </button>
     </div>
   </header>
 
@@ -238,7 +261,7 @@
     <div class="alert alert-error" role="alert">
       <span>{error}</span>
       <button
-        class="btn btn-ghost btn-xs"
+        class="btn btn-ghost btn-sm"
         type="button"
         onclick={() => (error = "")}>Dismiss</button
       >
@@ -248,24 +271,24 @@
   {#if summary}
     <section
       class="stats stats-vertical w-full border border-base-300 bg-base-100 shadow-sm sm:stats-horizontal"
-      aria-label="Global payroll summary"
+      aria-label="Global Payroll Summary"
     >
       <div class="stat">
-        <div class="stat-title">Payroll periods</div>
+        <div class="stat-title">Payroll Periods</div>
         <div class="stat-value text-2xl">{summary.period_count}</div>
       </div>
       <div class="stat">
-        <div class="stat-title">Payroll entries</div>
+        <div class="stat-title">Payroll Entries</div>
         <div class="stat-value text-2xl">{summary.entry_count}</div>
       </div>
       <div class="stat">
-        <div class="stat-title">Approved submissions</div>
+        <div class="stat-title">Approved Submissions</div>
         <div class="stat-value text-2xl">
           {summary.approved_submission_count}
         </div>
       </div>
       <div class="stat">
-        <div class="stat-title">Payroll / invoices</div>
+        <div class="stat-title">Payroll / Invoices</div>
         <div class="stat-value text-xl">
           ₱{Number(summary.payroll_total).toLocaleString(undefined, {
             minimumFractionDigits: 2,
@@ -284,22 +307,34 @@
   <section
     class="overflow-hidden rounded-box border border-base-300 bg-base-100"
   >
-    <div
-      class="flex flex-wrap items-center justify-between gap-3 border-b border-base-300 p-4"
-    >
-      <div>
-        <h2 class="font-semibold">Rate breakdown</h2>
-        <p class="text-sm text-base-content/60">
-          Unique by employee x task type x workspace.
-        </p>
-      </div>
-      <Input
-        bind:value={filter}
-        class="w-full sm:max-w-xs"
-        placeholder="Search employees, tasks, workspaces"
-        aria-label="Search employee rates"
-        oninput={queueSearch}
-      />
+    <div class="border-b border-base-300 p-4">
+      <h2 class="mb-3 font-semibold">Rate Breakdown</h2>
+      <DataTableToolbar
+        label="Filter Employee Rate Overrides"
+        searchLabel="Search Employee Rates"
+        placeholder="Search employees, tasks, workspaces..."
+        value={filter}
+        onsearch={(value) => {
+          filter = value;
+          queueSearch();
+        }}
+      >
+        <DataTableFilter
+          label="Workspace"
+          options={workspaceFilterOptions}
+          selected={workspaceFilters}
+          onclear={() => {
+            workspaceFilters = [];
+            setRatesPage(1);
+          }}
+          onchange={(value, checked) => {
+            workspaceFilters = checked
+              ? [...workspaceFilters, value]
+              : workspaceFilters.filter((workspace) => workspace !== value);
+            setRatesPage(1);
+          }}
+        />
+      </DataTableToolbar>
     </div>
 
     {#if loading}
@@ -309,30 +344,40 @@
       >
         Loading payroll rates…
       </div>
-    {:else if rates.length === 0}
-      <div class="p-8 text-center">
-        <p class="font-medium">No employee overrides found</p>
-        <p class="mt-1 text-sm text-base-content/60">
-          Employees use their workspace task-type default until an override is
-          added.
-        </p>
-      </div>
     {:else}
-      <div class="overflow-x-auto">
-        <table class="table table-zebra">
+      <DataTableFrame
+        caption="Employee Rate Overrides"
+        class="rounded-none border-0"
+      >
+        <table class="table table-zebra data-table-responsive">
+          <caption class="sr-only">Employee Rate Overrides</caption>
           <thead>
             <tr>
               <th>Employee</th>
               <th>Workspace</th>
-              <th>Task type</th>
+              <th>Task Type</th>
               <th class="text-right">Override</th>
               <th><span class="sr-only">Actions</span></th>
             </tr>
           </thead>
           <tbody>
-            {#each rates as record (record.id)}
+            {#each visibleRates as record (record.id)}
               <tr>
-                <td class="font-medium">{userName(record.user_id)}</td>
+                <td>
+                  <div class="data-table-desktop-value font-medium">{userName(record.user_id)}</div>
+                  <div class="data-table-mobile-summary">
+                    <span class="font-medium">{userName(record.user_id)}</span>
+                    <div class="flex flex-wrap gap-x-3 gap-y-1 text-sm text-base-content/65">
+                      <span>{workspaceName(record.workspace_id)}</span>
+                      <span>{taskTypeName(record.task_type_id)}</span>
+                      <span>₱{Number(record.rate).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                    </div>
+                    <div class="join">
+                      <button class="btn btn-ghost btn-sm join-item" type="button" aria-label="Edit Rate" onclick={() => openEdit(record)}><PencilIcon size={15} /></button>
+                      <button class="btn btn-ghost btn-sm text-error join-item" type="button" aria-label="Delete Rate" onclick={() => remove(record)}><Trash2Icon size={15} /></button>
+                    </div>
+                  </div>
+                </td>
                 <td>{workspaceName(record.workspace_id)}</td>
                 <td>{taskTypeName(record.task_type_id)}</td>
                 <td class="text-right font-semibold tabular-nums">
@@ -345,7 +390,7 @@
                     <button
                       class="btn btn-ghost btn-sm join-item"
                       type="button"
-                      aria-label="Edit rate"
+                      aria-label="Edit Rate"
                       onclick={() => openEdit(record)}
                     >
                       <PencilIcon size={15} />
@@ -353,7 +398,7 @@
                     <button
                       class="btn btn-ghost btn-sm text-error join-item"
                       type="button"
-                      aria-label="Delete rate"
+                      aria-label="Delete Rate"
                       onclick={() => remove(record)}
                     >
                       <Trash2Icon size={15} />
@@ -361,10 +406,23 @@
                   </div>
                 </td>
               </tr>
+            {:else}
+              <tr>
+                <td colspan={5} class="text-center">
+                  <DataTableEmptyState
+                    title={workspaceFilters.length
+                      ? "No matching employee overrides"
+                      : "No employee overrides found"}
+                    description={workspaceFilters.length
+                      ? "Try another workspace filter."
+                      : "Workspace defaults apply until you add an override."}
+                  />
+                </td>
+              </tr>
             {/each}
           </tbody>
         </table>
-      </div>
+      </DataTableFrame>
       <Pagination
         page={ratesPage}
         pageSize={ratesPageSize}
@@ -379,13 +437,13 @@
       />
     {/if}
   </section>
-</main>
+</div>
 
 {#if editorOpen}
   <div class="modal modal-open" role="presentation">
     <button
       class="modal-backdrop"
-      aria-label="Close rate editor"
+      aria-label="Close Rate Editor"
       onclick={() => (editorOpen = false)}
     ></button>
     <dialog
@@ -409,7 +467,7 @@
         <label class="form-control gap-1">
           <span class="label-text font-medium">Workspace</span>
           <select
-            class="select select-bordered"
+            class="select select-sm select-bordered"
             bind:value={workspaceId}
             onchange={() => {
               userId = "";
@@ -417,7 +475,7 @@
             }}
             required
           >
-            <option value="" disabled>Select workspace</option>
+            <option value="" disabled>Select Workspace</option>
             {#each options.workspaces as workspace (workspace.id)}
               <option value={workspace.id}>{workspace.name}</option>
             {/each}
@@ -425,8 +483,8 @@
         </label>
         <label class="form-control gap-1">
           <span class="label-text font-medium">Employee</span>
-          <select class="select select-bordered" bind:value={userId} required>
-            <option value="" disabled>Select employee</option>
+          <select class="select select-sm select-bordered" bind:value={userId} required>
+            <option value="" disabled>Select Employee</option>
             {#each availableUsers as employee (employee.id)}
               <option value={employee.id}
                 >{employee.full_name} - {employee.email}</option
@@ -435,20 +493,20 @@
           </select>
         </label>
         <label class="form-control gap-1">
-          <span class="label-text font-medium">Task type</span>
+          <span class="label-text font-medium">Task Type</span>
           <select
-            class="select select-bordered"
+            class="select select-sm select-bordered"
             bind:value={taskTypeId}
             required
           >
-            <option value="" disabled>Select task type</option>
+            <option value="" disabled>Select Task Type</option>
             {#each availableTaskTypes as taskType (taskType.id)}
               <option value={taskType.id}>{taskType.name}</option>
             {/each}
           </select>
         </label>
         <label class="form-control gap-1">
-          <span class="label-text font-medium">Override rate (PHP)</span>
+          <span class="label-text font-medium">Override Rate (PHP)</span>
           <Input
             type="number"
             min="0.01"
@@ -460,13 +518,17 @@
         </label>
         <div class="modal-action">
           <button
-            class="btn btn-ghost"
+            class="btn btn-sm btn-ghost"
             type="button"
             onclick={() => (editorOpen = false)}>Cancel</button
           >
-          <Button variant="primary" disabled={saving}>
+          <button
+            type="button"
+            disabled={saving}
+            class="btn btn-primary btn-sm"
+          >
             {saving ? "Saving…" : editingId ? "Save changes" : "Add override"}
-          </Button>
+          </button>
         </div>
       </form>
     </dialog>

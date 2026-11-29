@@ -46,7 +46,7 @@
 
 	--color-base-100: oklch(25.33% 0.016 252.42);
 	--color-base-200: oklch(23.26% 0.014 253.1);
-	--color-base-300: oklch(21.15% 0.012 254.09);
+	--color-base-300: oklch(30% 0.012 254.09);
 	--color-base-content: oklch(97.807% 0.029 256.847);
 	--color-primary: oklch(75% 0.13 239.443);
 	--color-primary-content: oklch(17% 0.03 239.443);
@@ -54,8 +54,8 @@
 	--color-secondary-content: oklch(16% 0.04 359);
 	--color-accent: oklch(90% 0.16 105.306);
 	--color-accent-content: oklch(25% 0.04 105);
-	--color-neutral: oklch(14% 0.005 285.823);
-	--color-neutral-content: oklch(92% 0.004 286.32);
+	--color-neutral: oklch(34% 0.015 252.42);
+	--color-neutral-content: var(--color-base-content);
 	--color-info: oklch(74% 0.16 232.661);
 	--color-info-content: oklch(29% 0.066 243.157);
 	--color-success: oklch(76% 0.177 163.223);
@@ -119,11 +119,6 @@
 		-webkit-tap-highlight-color: transparent;
 	}
 
-	:focus-visible {
-		outline: 2px solid color-mix(in srgb, var(--color-primary) 55%, transparent);
-		outline-offset: 2px;
-	}
-
 	h1,
 	h2,
 	h3,
@@ -135,5 +130,42 @@
 	::selection {
 		background: color-mix(in srgb, var(--color-primary) 18%, transparent);
 		color: var(--color-base-content);
+	}
+}
+
+:root {
+	--focus-ring-color: color-mix(
+		in srgb,
+		var(--color-primary) 70%,
+		var(--color-base-content)
+	);
+	--focus-ring-width: 1px;
+	--focus-ring-offset: 2px;
+}
+
+:where(:focus-visible, [role="combobox"]:focus:not(:focus-visible)) {
+	outline: var(--focus-ring-width) solid var(--focus-ring-color);
+	outline-offset: var(--focus-ring-offset);
+	box-shadow: none;
+}
+
+:where(.input, .textarea, .select):is(:focus, :focus-within) {
+	--input-color: var(--color-base-300);
+	outline: var(--focus-ring-width) solid var(--focus-ring-color);
+	outline-offset: var(--focus-ring-offset);
+	box-shadow: none;
+}
+
+:where(.input, .textarea, .select):focus-within :is(
+		:focus-visible,
+		[role="combobox"]:focus
+	) {
+	outline: none;
+}
+
+@media (forced-colors: active) {
+	:where(:focus-visible, [role="combobox"]:focus:not(:focus-visible)),
+	:where(.input, .textarea, .select):is(:focus, :focus-within) {
+		outline-color: Highlight;
 	}
 }

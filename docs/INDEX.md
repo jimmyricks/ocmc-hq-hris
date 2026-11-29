@@ -1,6 +1,6 @@
 ---
 date_created: 2026-07-14
-date_modified: 2026-10-20
+date_modified: 2026-11-26
 title: Documentation Index
 description: Table of contents for the OC HQ project and HRIS documentation
 ---
@@ -18,10 +18,15 @@ Use this index to find the right document for your question.
 | Payroll, task rates, verification workflows, and HR processes | [`hris/HRIS.md`](hris/HRIS.md)                                 |
 | Design language, UI tokens, and component rules               | [`design/DESIGN.md`](design/DESIGN.md)                         |
 | Quick employee-to-payroll user journey                        | [`../epics/user-journey.md`](../epics/user-journey.md)         |
+| Client-facing guide to current product features              | [`features/PLATFORM_GUIDE.md`](features/PLATFORM_GUIDE.md)   |
+| Client-facing journey from sign-in through pay                | [`features/USER_JOURNEY.md`](features/USER_JOURNEY.md)         |
+| Product roles and current feature access                     | [`features/ROLES.md`](features/ROLES.md)                     |
+| Per-feature client guides (projects/tasks/planner, HRIS, inventory…) | [`features/`](features/)                                     |
 | Utils feature design (link shortener, QR generator)           | [`features/UTILS.md`](features/UTILS.md)                       |
 | Workspace assistant setup and tool boundaries                 | [`features/ASSISTANT.md`](features/ASSISTANT.md)               |
 | How to write epics, stories, and sprints                      | [`../epics/DEVIN.md`](../epics/DEVIN.md)                       |
 | Current epics and feature backlog                             | [`../epics/README.md`](../epics/README.md)                     |
+| User-testing readiness sprint and task tracker                 | [`../epics/11-27-26-user-testing-readiness/tracker.MD`](../epics/11-27-26-user-testing-readiness/tracker.MD) |
 
 ## Directory Map
 
@@ -36,7 +41,25 @@ docs/
 ├── erd/
 │   └── ERD.md            <- data model and entity relationships
 ├── features/
-│   └── UTILS.md          <- link shortener and QR generator design
+│   ├── PLATFORM_GUIDE.md       <- client-facing product overview & index (mirrors sidebar)
+│   ├── USER_JOURNEY.md          <- end-to-end journey, expectations, and status
+│   ├── ROLES.md                <- product roles and current feature access
+│   ├── UTILS.md                <- link shortener and QR generator design
+│   ├── overview/               <- dashboard guide
+│   ├── planner/                <- shared calendar guide
+│   ├── attendance/             <- personal DTR / time-clock section in Profile
+│   ├── my-invoices/            <- employee invoice section in Profile
+│   ├── workflows/              <- visual workflow builder guide
+│   ├── projects/               <- projects, tasks, review workflow + project/task type references
+│   ├── inventory-management/   <- items, stock & purchase requests guide
+│   ├── payroll-management/     <- pay periods, entries & task rates guide
+│   ├── attendance-review/      <- HR attendance review queue guide
+│   ├── user-directory/         <- HR employee directory guide
+│   ├── creator-tools/          <- link shortener & QR guide
+│   ├── administration/         <- workspaces, audit & ledger, admin, permissions guide
+│   ├── profile/                <- account details, attendance & invoices
+│   ├── assistant/              <- assistant chat notes
+│   └── ASSISTANT.md            <- assistant backend setup design
 └── hris/
     └── HRIS.md           <- HRIS and payroll design
 
@@ -49,5 +72,6 @@ epics/
 ├── 07-14-26-hr-verification-approval/ <- submission review and approval
 ├── 07-14-26-payroll-automation/       <- payroll generation and payment
 ├── 07-14-26-audit-ledger/             <- audit and ledger reporting
-└── 07-23-26-utils-link-shortener-qr/  <- link shortener and QR generator
+├── 07-23-26-utils-link-shortener-qr/  <- link shortener and QR generator
+└── 11-27-26-user-testing-readiness/    <- sprint README and tracker
 ```

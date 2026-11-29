@@ -2,6 +2,7 @@ from datetime import date
 from sqlalchemy import Boolean, CheckConstraint, Date, ForeignKey, String, Text, UniqueConstraint, false
 from sqlalchemy.orm import Mapped, mapped_column
 from app.core.base_model import BaseModel
+from app.modules.project_tasks.project_types import PROJECT_TYPE_DEFAULT, PROJECT_TYPES
 
 
 class Project(BaseModel):
@@ -13,9 +14,21 @@ class Project(BaseModel):
             "integration_kind IS NULL OR integration_kind IN ('album', 'photoshoot', 'other')",
             name="ck_project_integration_kind",
         ),
+        CheckConstraint(
+            "project_type IS NOT NULL AND project_type IN ("
+            + ", ".join(repr(value) for value in PROJECT_TYPES)
+            + ")",
+            name="ck_project_project_type",
+        ),
     )
     
     name: Mapped[str] = mapped_column(String(255), nullable=True, default=None)
+    project_type: Mapped[str] = mapped_column(
+        String(30),
+        nullable=True,
+        default=PROJECT_TYPE_DEFAULT,
+        server_default=PROJECT_TYPE_DEFAULT,
+    )
     workspace_id: Mapped[str] = mapped_column(
         String(50), ForeignKey("workspace.id"), nullable=True, default=None, index=True
     )

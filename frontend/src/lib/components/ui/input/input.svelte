@@ -12,7 +12,7 @@
   let {
     value = $bindable(""),
     ref = $bindable(null),
-    size = "md",
+    size = "sm",
     class: className,
     ...rest
   }: Props = $props();

@@ -3,9 +3,7 @@
   import * as Card from "$lib/components/ui/card/index.js";
   import * as Field from "$lib/components/ui/field/index.js";
   import * as Select from "$lib/components/ui/select/index.js";
-  import { Button } from "$lib/components/ui/button/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
-  import { Badge } from "$lib/components/ui/badge/index.js";
   import { toast } from "$lib/notifications";
   import { taskApi } from "$lib/task-manager/api.js";
   import { workspaceApi } from "$lib/workspaces/api.js";
@@ -232,33 +230,27 @@
 
 <div class="flex flex-col gap-6">
   <header>
-    <p
-      class="text-xs font-semibold uppercase tracking-[0.14em] text-base-content/60"
-    >
-      HQ administration
-    </p>
-    <h1 class="mt-2 text-2xl font-bold tracking-tight">Workspaces</h1>
+    <h1 class="text-2xl font-bold tracking-tight">Workspaces</h1>
     <p class="mt-1 text-sm text-base-content/60">
-      Configure company access, calendar colors, and legacy project/rate
-      ownership.
+      Manage access, resources, and legacy records.
     </p>
   </header>
 
   {#if loading}
     <p class="text-sm text-base-content/60">
-      Loading workspace administration…
+      Loading workspaces...
     </p>
   {:else}
     <Card.Root>
       <Card.Header>
-        <Card.Title>Company workspaces</Card.Title>
+        <Card.Title>Company Workspaces</Card.Title>
         <Card.Description>
-          Company color is inherited by every activity in its calendar.
+          Workspace color marks calendar activities.
         </Card.Description>
       </Card.Header>
       <Card.Content class="flex flex-col gap-5">
         <Field.Field>
-          <Field.Label for="workspace-select">Selected company</Field.Label>
+          <Field.Label for="workspace-select">Selected Company</Field.Label>
           <Select.Root
             type="single"
             value={workspaceId}
@@ -284,7 +276,7 @@
         {#if selectedWorkspace}
           <div class="flex flex-wrap items-end gap-3">
             <Field.Field class="w-40">
-              <Field.Label for="workspace-color">Calendar color</Field.Label>
+              <Field.Label for="workspace-color">Calendar Color</Field.Label>
               <Input
                 id="workspace-color"
                 type="color"
@@ -292,27 +284,26 @@
                 class="p-1"
               />
             </Field.Field>
-            <Button onclick={saveColor}>Save color</Button>
+            <button type="button" onclick={saveColor} class="btn btn-primary btn-sm">Save Color</button>
           </div>
         {/if}
 
         <section class="flex flex-col gap-4 rounded-xl border p-4">
           <div>
-            <h2 class="font-semibold">Rooms and schedulable resources</h2>
+            <h2 class="font-semibold">Rooms and Resources</h2>
             <p class="mt-1 text-xs text-base-content/60">
-              These resources can be reserved by calendar events and recurring
-              sessions.
+              Available to book for events and recurring sessions.
             </p>
           </div>
           <div
             class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_180px_auto] sm:items-end"
           >
             <Field.Field>
-              <Field.Label for="resource-name">Resource name</Field.Label>
+              <Field.Label for="resource-name">Resource Name</Field.Label>
               <Input id="resource-name" bind:value={resourceName} />
             </Field.Field>
             <Field.Field>
-              <Field.Label for="resource-type">Resource type</Field.Label>
+              <Field.Label for="resource-type">Resource Type</Field.Label>
               <Select.Root
                 type="single"
                 value={resourceType}
@@ -336,12 +327,12 @@
                 </Select.Content>
               </Select.Root>
             </Field.Field>
-            <Button
+            <button type="button"
               disabled={!workspaceId || !resourceName.trim() || savingResource}
               onclick={addResource}
-            >
+            class="btn btn-primary btn-sm">
               {savingResource ? "Saving…" : "Add resource"}
-            </Button>
+            </button>
           </div>
           <div class="flex flex-wrap gap-2">
             {#each resources as resource (resource.id)}
@@ -349,14 +340,14 @@
                 class="flex items-center gap-2 rounded-lg bg-base-200/50 px-3 py-2"
               >
                 <span class="text-sm font-medium">{resource.name}</span>
-                <Badge variant="secondary">{resource.resource_type}</Badge>
-                <Button
-                  variant="ghost"
-                  size="sm"
+                <div class="badge badge-soft badge-secondary">
+                  {resource.resource_type}
+                </div>
+                <button type="button"
                   onclick={() => deactivateResource(resource)}
-                >
+                class="btn btn-ghost btn-sm">
                   Deactivate
-                </Button>
+                </button>
               </div>
             {:else}
               <p class="text-xs text-base-content/60">
@@ -369,10 +360,9 @@
         <div class="grid gap-6 xl:grid-cols-2">
           <section class="flex flex-col gap-4 rounded-xl border p-4">
             <div>
-              <h2 class="font-semibold">Assign supervisor access</h2>
+              <h2 class="font-semibold">Assign Supervisor Access</h2>
               <p class="mt-1 text-xs text-base-content/60">
-                Employees are added to projects. Supervisors can be assigned to
-                multiple companies.
+                Supervisors can access multiple workspaces.
               </p>
             </div>
             <Field.Field>
@@ -384,7 +374,9 @@
               >
                 <Select.Trigger id="workspace-user" class="w-full">
                   <span class="truncate">
-                    {userId ? userName(userId) : "Select user"}
+                    {userId
+                      ? userName(userId)
+                      : "Select user"}
                   </span>
                 </Select.Trigger>
                 <Select.Content>
@@ -401,13 +393,13 @@
                 </Select.Content>
               </Select.Root>
             </Field.Field>
-            <Button
-              class="self-start"
+            <button type="button"
+              class="btn btn-primary btn-sm self-start"
               disabled={!workspaceId || !userId || savingMembership}
               onclick={addMembership}
             >
               {savingMembership ? "Saving…" : "Assign access"}
-            </Button>
+            </button>
 
             <div class="flex flex-col gap-2 border-t pt-4">
               {#each members as member (member.id)}
@@ -419,20 +411,19 @@
                       {userName(member.user_id)}
                     </p>
                     <div class="mt-1 flex gap-2">
-                      <Badge variant="secondary">{member.membership_role}</Badge
-                      >
+                      <div class="badge badge-soft badge-secondary">
+                        {member.membership_role}
+                      </div>
                       {#if member.is_home}
-                        <Badge>Home</Badge>
+                        <div class="badge badge-soft badge-primary">Home</div>
                       {/if}
                     </div>
                   </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
+                  <button type="button"
                     onclick={() => removeMembership(member)}
-                  >
+                  class="btn btn-ghost btn-sm">
                     Remove
-                  </Button>
+                  </button>
                 </div>
               {:else}
                 <p class="text-xs text-base-content/60">
@@ -444,14 +435,13 @@
 
           <section class="flex flex-col gap-4 rounded-xl border p-4">
             <div>
-              <h2 class="font-semibold">Map existing records</h2>
+              <h2 class="font-semibold">Map Existing Records</h2>
               <p class="mt-1 text-xs text-base-content/60">
-                Unmapped legacy records remain hidden from regular workspace
-                users until assigned.
+                Assign records to a workspace before members can see them.
               </p>
             </div>
             <Field.Field>
-              <Field.Label for="mapping-entity">Record type</Field.Label>
+              <Field.Label for="mapping-entity">Record Type</Field.Label>
               <Select.Root
                 type="single"
                 value={mappingEntity}
@@ -470,15 +460,15 @@
                     <Select.Item value="project" label="Project"
                       >Project</Select.Item
                     >
-                    <Select.Item value="task_type" label="Task type">
-                      Task type
+                    <Select.Item value="task_type" label="Task Type">
+                      Task Type
                     </Select.Item>
                   </Select.Group>
                 </Select.Content>
               </Select.Root>
             </Field.Field>
             <Field.Field>
-              <Field.Label for="legacy-record">Unmapped record</Field.Label>
+              <Field.Label for="legacy-record">Unmapped Record</Field.Label>
               <Select.Root
                 type="single"
                 value={mappingRecordId}
@@ -505,13 +495,13 @@
                 </Select.Content>
               </Select.Root>
             </Field.Field>
-            <Button
-              class="self-start"
+            <button type="button"
+              class="btn btn-primary btn-sm self-start"
               disabled={!workspaceId || !mappingRecordId || savingMapping}
               onclick={mapRecord}
             >
               {savingMapping ? "Mapping…" : "Map to selected company"}
-            </Button>
+            </button>
           </section>
         </div>
       </Card.Content>

@@ -60,6 +60,7 @@ async def run_all_seeds(db: AsyncSession) -> SeedSummary:
     from app.core.seeds.workflows import seed_workflows
     from app.core.seeds.task_types import seed_task_types
     from app.core.seeds.workspaces import seed_workspaces
+    from app.modules.inventory.workflows import seed_inventory_workflows
 
     summary = SeedSummary()
 
@@ -76,6 +77,7 @@ async def run_all_seeds(db: AsyncSession) -> SeedSummary:
     summary.add(await seed_workflow_states(db))
     summary.add(await seed_workflow_actions(db))
     summary.add(await seed_workflows(db))
+    await seed_inventory_workflows(db)
 
     summary.print_report()
     return summary

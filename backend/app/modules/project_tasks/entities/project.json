@@ -16,6 +16,15 @@
       "in_list_view": true
     },
     {
+      "name": "project_type",
+      "label": "Project Type",
+      "field_type": "select",
+      "required": false,
+      "default": "general",
+      "options": ["album_ep", "event", "general"],
+      "in_list_view": true
+    },
+    {
       "name": "workspace_id",
       "label": "Workspace",
       "field_type": "link",

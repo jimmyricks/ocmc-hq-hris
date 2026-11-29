@@ -1,50 +1,166 @@
-# Docker Compose for local development
-#
-# Backend runs on port 8005 (FastAPI / Uvicorn).
-# Frontend runs on port 3000 (SvelteKit Node server).
-#
-# Usage:
-#   docker compose up --build
-#   docker compose up -d
-#   docker compose down
-#
-
 services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Run ./scripts/setup-local-env.sh first}
+      POSTGRES_USER: ${POSTGRES_USER:?Run ./scripts/setup-local-env.sh first}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run ./scripts/setup-local-env.sh first}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    networks: [oc_hq]
+
   backend:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: oc_hq_backend
+    command: ["sh", "-c", "python -m scripts.prepare_database && python -m uvicorn app.main:app --host 0.0.0.0 --port 8005"]
     ports:
-      - "8005:8005"
+      - "127.0.0.1:8005:8005"
     environment:
-      - PORT=8005
-      - HOST=0.0.0.0
-      - DATABASE_URL=sqlite+aiosqlite:///./dev.db
-      - PUBLIC_APP_URL=http://localhost:3000/
-      - CORS_ORIGINS=["http://localhost:3000"]
-      - RUN_SEEDS=true
+      PORT: 8005
+      HOST: 0.0.0.0
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      DATABASE_URL_SYNC: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      PUBLIC_APP_URL: http://localhost:8080/
+      CORS_ORIGINS: '["http://localhost:8080","http://127.0.0.1:8080"]'
+      RUN_SEEDS: "true"
+      REFRESH_TOKEN_COOKIE_SECURE: "false"
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-local}
     volumes:
       - backend-uploads:/app/uploads
-    networks:
-      - oc_hq
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [oc_hq]
 
   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
-    container_name: oc_hq_frontend
-    ports:
-      - "3000:3000"
     environment:
-      - API_URL=http://backend:8005
-      - PORT=3000
+      API_URL: http://backend:8005
+      PORT: 3000
+      PUBLIC_SENTRY_DSN: ${PUBLIC_SENTRY_DSN:-}
+      SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-local}
     depends_on:
       - backend
-    networks:
-      - oc_hq
+    networks: [oc_hq]
+
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - "127.0.0.1:8080:80"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on:
+      - backend
+      - frontend
+    networks: [oc_hq]
+
+  backup:
+    image: postgres:16-alpine
+    entrypoint: ["/bin/sh", "/usr/local/bin/backup-loop.sh"]
+    environment:
+      PGHOST: postgres
+      PGPORT: 5432
+      PGDATABASE: ${POSTGRES_DB:?Run ./scripts/setup-local-env.sh first}
+      PGUSER: ${POSTGRES_USER:?Run ./scripts/setup-local-env.sh first}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Run ./scripts/setup-local-env.sh first}
+      BACKUP_DIR: /backups
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-30}
+    volumes:
+      - ./scripts/backup-loop.sh:/usr/local/bin/backup-loop.sh:ro
+      - ./scripts/backup-postgres.sh:/usr/local/bin/backup-once.sh:ro
+      - ./scripts/restore-disposable-postgres.sh:/usr/local/bin/restore-disposable-postgres.sh:ro
+      - ./scripts/backup-restore-smoke.sh:/usr/local/bin/backup-restore-smoke.sh:ro
+      - ./backups/postgres:/backups
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    networks: [oc_hq]
+
+  test-postgres:
+    image: postgres:16-alpine
+    profiles: ["e2e"]
+    environment:
+      POSTGRES_DB: ${E2E_POSTGRES_DB:-oc_hq_test}
+      POSTGRES_USER: ${POSTGRES_USER:?Run ./scripts/setup-local-env.sh first}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run ./scripts/setup-local-env.sh first}
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    networks: [oc_hq]
+
+  backend-test:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    profiles: ["e2e"]
+    command:
+      - sh
+      - -c
+      - >-
+        python -m scripts.prepare_database &&
+        python -c "import asyncio; from app.core.seed import seed_data; asyncio.run(seed_data())" &&
+        python -m scripts.seed_e2e_users &&
+        python -m uvicorn app.main:app --host 0.0.0.0 --port 8005
+    ports:
+      - "127.0.0.1:8006:8005"
+    environment:
+      PORT: 8005
+      HOST: 0.0.0.0
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@test-postgres:5432/${E2E_POSTGRES_DB:-oc_hq_test}
+      DATABASE_URL_SYNC: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@test-postgres:5432/${E2E_POSTGRES_DB:-oc_hq_test}
+      RUN_SEEDS: "true"
+      E2E_TEST_PASSWORD: ${E2E_TEST_PASSWORD:-test-only-change-me}
+      E2E_TASK_ASSIGNMENT_ID: e2e-assignment
+      REFRESH_TOKEN_COOKIE_SECURE: "false"
+      SENTRY_DSN: ""
+    depends_on:
+      test-postgres:
+        condition: service_healthy
+    networks: [oc_hq]
+
+  backup-test:
+    image: postgres:16-alpine
+    profiles: ["e2e"]
+    command: ["sh", "-c", "sleep infinity"]
+    environment:
+      PGHOST: test-postgres
+      PGPORT: 5432
+      PGDATABASE: ${E2E_POSTGRES_DB:-oc_hq_test}
+      PGUSER: ${POSTGRES_USER:?Run ./scripts/setup-local-env.sh first}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Run ./scripts/setup-local-env.sh first}
+      BACKUP_DIR: /backups
+      BACKUP_RETENTION_DAYS: 1
+    tmpfs:
+      - /backups
+    volumes:
+      - ./scripts/backup-postgres.sh:/usr/local/bin/backup-once.sh:ro
+      - ./scripts/restore-disposable-postgres.sh:/usr/local/bin/restore-disposable-postgres.sh:ro
+      - ./scripts/backup-restore-smoke.sh:/usr/local/bin/backup-restore-smoke.sh:ro
+    depends_on:
+      test-postgres:
+        condition: service_healthy
+    networks: [oc_hq]
 
 volumes:
+  postgres-data:
   backend-uploads:
 
 networks:

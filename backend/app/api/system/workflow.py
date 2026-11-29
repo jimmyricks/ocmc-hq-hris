@@ -147,22 +147,12 @@ async def require_workflow_manager(
     current_user: CurrentUser,
     requested_workspace_id: Optional[str] = None,
 ):
-    """Allow system admins and supervisors to manage the selected workspace."""
-    context = await _workflow_scope_context(
-        db, current_user, requested_workspace_id
-    )
-    if _is_admin(current_user):
-        return context
-    if not context.active_workspace_id:
-        raise HTTPException(status_code=403, detail="Workspace access required")
-    await WorkspaceService.require_workspace_role(
-        db,
-        current_user,
-        context.active_workspace_id,
-        "supervisor",
-        requested_workspace_id,
-    )
-    return context
+    """Only system administrators can configure site workflows."""
+    if not _is_admin(current_user):
+        raise HTTPException(
+            status_code=403, detail="System administrator access required"
+        )
+    return await _workflow_scope_context(db, current_user, requested_workspace_id)
 
 
 async def require_workflow_access(
@@ -171,21 +161,12 @@ async def require_workflow_access(
     workflow: Workflow,
     requested_workspace_id: Optional[str] = None,
 ):
-    context = await _workflow_scope_context(
-        db, current_user, requested_workspace_id
-    )
-    if _is_admin(current_user):
-        return context
-    if not workflow.workspace_id:
-        raise HTTPException(status_code=403, detail="Workspace access required")
-    await WorkspaceService.require_workspace_role(
-        db,
-        current_user,
-        workflow.workspace_id,
-        "supervisor",
-        requested_workspace_id or context.active_workspace_id,
-    )
-    return context
+    """Only system administrators can read or modify workflow configuration."""
+    if not _is_admin(current_user):
+        raise HTTPException(
+            status_code=403, detail="System administrator access required"
+        )
+    return await _workflow_scope_context(db, current_user, requested_workspace_id)
 
 
 async def _set_default_scope(
@@ -533,6 +514,8 @@ async def delete_action(
 async def list_workflows(
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=200),
+    search: str | None = Query(None),
+    is_active: list[bool] | None = Query(None),
     db: AsyncSession = Depends(get_db),
     current_user: CurrentUser = Depends(get_current_user_from_token),
     workspace_id: Optional[str] = Header(None, alias="X-Workspace-ID"),
@@ -545,6 +528,13 @@ async def list_workflows(
         .options(selectinload(Workflow.state_links))
         .order_by(Workflow.target_entity.asc(), Workflow.name.asc())
     )
+    if search and search.strip():
+        pattern = f"%{search.strip()}%"
+        query = query.where(
+            Workflow.name.ilike(pattern) | Workflow.target_entity.ilike(pattern)
+        )
+    if is_active and len(set(is_active)) == 1:
+        query = query.where(Workflow.is_active == is_active[0])
     if not _is_admin(current_user):
         query = query.where(Workflow.workspace_id == context.active_workspace_id)
     elif context.active_workspace_id:

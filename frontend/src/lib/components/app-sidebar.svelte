@@ -1,64 +1,80 @@
 <script lang="ts">
+  import { goto } from "$app/navigation";
   import { page } from "$app/state";
+  import { onMount } from "svelte";
   import logo from "$lib/assets/OCMClogo.png";
   import { useAppState } from "$lib/app-state.svelte.js";
-  import NavProjects from "./nav-projects.svelte";
+  import { refCache } from "$lib/task-manager/ref-cache.js";
+  import type { Project } from "$lib/task-manager/types.js";
   import NavUser from "./nav-user.svelte";
+  import { Skeleton } from "$lib/components/ui/skeleton/index.js";
 
   import LayoutDashboardIcon from "@lucide/svelte/icons/layout-dashboard";
   import CalendarDaysIcon from "@lucide/svelte/icons/calendar-days";
-  import CheckSquareIcon from "@lucide/svelte/icons/check-square";
   import BanknoteIcon from "@lucide/svelte/icons/banknote";
   import ListChecksIcon from "@lucide/svelte/icons/list-checks";
-  import Link2Icon from "@lucide/svelte/icons/link-2";
-  import QrCodeIcon from "@lucide/svelte/icons/qr-code";
   import ClipboardListIcon from "@lucide/svelte/icons/clipboard-list";
-  import ReceiptTextIcon from "@lucide/svelte/icons/receipt-text";
+  import ClipboardCheckIcon from "@lucide/svelte/icons/clipboard-check";
+  import BoxesIcon from "@lucide/svelte/icons/boxes";
+  import PackageIcon from "@lucide/svelte/icons/package";
   import Settings2Icon from "@lucide/svelte/icons/settings-2";
+  import WrenchIcon from "@lucide/svelte/icons/wrench";
   import XIcon from "@lucide/svelte/icons/x";
+  import PlusIcon from "@lucide/svelte/icons/plus";
+  import LayersIcon from "@lucide/svelte/icons/layers";
+  import SparklesIcon from "@lucide/svelte/icons/sparkles";
 
   let {
     onClose,
+    onCreateProject,
   }: {
     onClose?: () => void;
+    onCreateProject?: (onSaved: (project: Project) => void) => void;
   } = $props();
+
+  let projects = $state<Project[]>([]);
+  let projectsLoading = $state(true);
 
   const workspaceItems = [
     { title: "Overview", url: "/dashboard", icon: LayoutDashboardIcon },
     { title: "Planner", url: "/planner", icon: CalendarDaysIcon },
-    { title: "My tasks", url: "/tasks/my", icon: CheckSquareIcon },
-    { title: "My invoices", url: "/payroll/invoices", icon: ReceiptTextIcon },
   ];
-  const workflowItem = {
-    title: "Workflows",
-    url: "/workflow",
-    icon: Settings2Icon,
-  };
-
-  const operationsItems = [
+  const inventoryItems = [
+    { title: "Items", url: "/inventory?view=items", icon: PackageIcon },
+    { title: "Inventory", url: "/inventory?view=inventory", icon: BoxesIcon },
+    {
+      title: "Purchase Requests",
+      url: "/inventory?view=requests",
+      icon: ClipboardCheckIcon,
+    },
+  ];
+  const payrollItems = [
     { title: "Payroll", url: "/payroll", icon: BanknoteIcon },
-    { title: "Task rates", url: "/payroll/tasks-rates", icon: ListChecksIcon },
+    { title: "Task Rates", url: "/payroll/tasks-rates", icon: ListChecksIcon },
   ];
-
   const peopleItems = [
-    { title: "User directory", url: "/hr/directory", icon: ClipboardListIcon },
+    { title: "User Directory", url: "/hr/directory", icon: ClipboardListIcon },
   ];
-
-  const toolsItems = [
-    { title: "Link shortener", url: "/utils/links", icon: Link2Icon },
-    { title: "QR generator", url: "/utils/qr", icon: QrCodeIcon },
-  ];
+  const attendanceReviewItem = {
+    title: "Attendance Review",
+    url: "/hr/attendance",
+    icon: ClipboardCheckIcon,
+  };
+  const toolsItem = { title: "Tools", url: "/utils", icon: WrenchIcon };
+  const assistantItem = { title: "AI Chatbot", url: "/assistant", icon: SparklesIcon };
 
   const adminItems = [
     { title: "Workspaces", url: "/admin/workspaces", icon: Settings2Icon },
-    { title: "Audit & ledger", url: "/audit", icon: ClipboardListIcon },
+    { title: "Audit & Ledger", url: "/audit", icon: ClipboardListIcon },
     { title: "Admin", url: "/admin", icon: Settings2Icon },
     { title: "Permissions", url: "/admin/permissions", icon: Settings2Icon },
+    { title: "Workflows", url: "/workflow", icon: Settings2Icon },
   ];
 
   const appState = useAppState();
   const workspaceContext = $derived(appState.workspaceContext);
   const user = $derived(appState.user);
+  const canManageProjects = $derived(workspaceContext?.can_manage ?? false);
   const isSystemAdmin = $derived(
     workspaceContext?.capabilities?.is_system_admin ??
       Boolean(
@@ -74,22 +90,17 @@
   const canViewHRDirectory = $derived(
     Boolean(workspaceContext?.capabilities?.can_view_hr_directory),
   );
-  const visibleOperationsItems = $derived(
-    canManagePayroll || isSystemAdmin ? operationsItems : [],
+  const canViewPayroll = $derived(canManagePayroll || isSystemAdmin);
+  const canViewAttendanceReview = $derived(canViewHRDirectory || isSystemAdmin);
+  const canViewInventory = $derived(
+    isSystemAdmin ||
+      Boolean(
+        workspaceContext?.workspaces.some((workspace) => workspace.can_manage),
+      ),
   );
   const visiblePeopleItems = $derived(canViewHRDirectory ? peopleItems : []);
   const visibleAdminItems = $derived(isSystemAdmin ? adminItems : []);
-  const canManageWorkspace = $derived(
-    Boolean(
-      workspaceContext?.capabilities?.can_manage_active_workspace ||
-        workspaceContext?.can_manage,
-    ),
-  );
-  const visibleWorkspaceItems = $derived(
-    canManageWorkspace || isSystemAdmin
-      ? [...workspaceItems, workflowItem]
-      : workspaceItems,
-  );
+  const visibleWorkspaceItems = workspaceItems;
   const activeWorkspaceLabel = $derived(
     workspaceContext?.workspaces.find(
       (workspace) => workspace.id === workspaceContext?.active_workspace_id,
@@ -102,6 +113,16 @@
   );
 
   function isActive(url: string) {
+    if (url.startsWith("/inventory?")) {
+      const view = new URLSearchParams(url.split("?")[1] ?? "").get("view");
+      return (
+        page.url.pathname === "/inventory" &&
+        (page.url.searchParams.get("view") ?? "items") === view
+      );
+    }
+    if (url === "/inventory") return page.url.pathname === url;
+    if (url === "/attendance" || url === "/hr/attendance")
+      return page.url.pathname === url;
     if (url === "/payroll/invoices")
       return page.url.pathname === "/payroll/invoices";
     if (url === "/payroll/tasks-rates") return page.url.pathname === url;
@@ -117,28 +138,63 @@
         page.url.pathname === url || page.url.pathname.startsWith("/workflow/")
       );
     }
+    if (url === "/utils") {
+      return (
+        page.url.pathname === url || page.url.pathname.startsWith("/utils/")
+      );
+    }
     return page.url.pathname === url;
   }
 
   function closeAfterNavigate() {
     onClose?.();
   }
+
+  onMount(() => {
+    void loadProjects();
+  });
+
+  async function loadProjects() {
+    projectsLoading = true;
+    try {
+      projects = await refCache.getProjects();
+    } catch (error) {
+      console.error("Failed to load projects:", error);
+      projects = [];
+    } finally {
+      projectsLoading = false;
+    }
+  }
+
+  function handleCreateProject() {
+    if (!canManageProjects) return;
+    onCreateProject?.(onProjectSaved);
+  }
+
+  function onProjectSaved(saved: Project) {
+    refCache.invalidate("projects");
+    const exists = projects.some((project) => project.id === saved.id);
+    projects = exists
+      ? projects.map((project) => (project.id === saved.id ? saved : project))
+      : [...projects, saved];
+    if (!exists) goto(`/project/${saved.id}`);
+  }
 </script>
 
 <aside
-  class="flex h-dvh w-60 flex-col border-r border-base-300 bg-base-100 p-4"
-  aria-label="Main navigation"
+  id="app-sidebar"
+  class="flex h-dvh w-64 flex-col border-r border-base-300 bg-base-100"
+  aria-label="Main Navigation"
 >
-  <div class="flex min-h-13 shrink-0 items-center gap-3 px-2 pb-4">
+  <!-- Header -->
+  <div class="flex min-h-12 shrink-0 items-center gap-3 px-4 py-2">
     <a
       href="/dashboard"
       class="flex min-w-0 flex-1 items-center gap-2.5 text-base-content no-underline"
       onclick={closeAfterNavigate}
     >
-      <span
-        class="grid size-9 shrink-0 place-items-center rounded-lg border border-base-300 bg-base-100"
-      >
-        <img class="size-7 object-contain" src={logo} alt="" />
+      <span class="grid size-11 shrink-0 place-items-center bg-base-100">
+        <img class="size-11 object-contain" src={logo} alt="" />
       </span>
       <span class="grid min-w-0 gap-0.5">
         <strong class="text-sm font-semibold tracking-tight">OCMC HQ</strong>
@@ -150,136 +206,236 @@
     <label
       for="app-nav-drawer"
       class="ml-auto grid size-8 place-items-center rounded-lg border border-base-300 bg-base-100 text-base-content hover:bg-base-200 lg:hidden"
-      aria-label="Close navigation"
+      aria-label="Close Navigation"
     >
       <XIcon size={16} aria-hidden="true" />
     </label>
   </div>
 
-  <nav class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto py-4">
-    {#if visibleWorkspaceItems.length}
-      <ul class="m-0 flex list-none flex-col gap-1 p-0">
-        <li
-          class="px-3 pb-1 pt-0 text-xs font-semibold uppercase tracking-wider text-base-content/60"
-        >
-          Workspace
-        </li>
-        {#each visibleWorkspaceItems as item (item.url)}
-          <li class="m-0 p-0">
-            <a
-              class="flex min-h-9 items-center gap-2.5 rounded-md px-3 text-sm font-medium text-base-content/80 hover:bg-base-200 aria-[current=page]:bg-primary/10 aria-[current=page]:font-semibold aria-[current=page]:text-primary"
-              href={item.url}
-              aria-current={isActive(item.url) ? "page" : undefined}
-              onclick={closeAfterNavigate}
-            >
-              <item.icon size={16} aria-hidden="true" />
-              {item.title}
-            </a>
-          </li>
-        {/each}
-      </ul>
-    {/if}
+  <!-- Navigation -->
+  <nav
+    class="min-h-0 flex-1 overflow-y-auto py-4"
+    aria-label="Primary Navigation"
+  >
+    <div class="flex flex-col space-y-4 mx-2">
+      <!-- Workspace -->
+      {#if visibleWorkspaceItems.length}
+        <ul class="menu menu-md w-full gap-0.5 p-0">
+          {#each visibleWorkspaceItems as item (item.url)}
+            <li>
+              <a
+                class={{ "menu-active": isActive(item.url) }}
+                href={item.url}
+                aria-current={isActive(item.url) ? "page" : undefined}
+                onclick={closeAfterNavigate}
+              >
+                <item.icon size={16} aria-hidden="true" />
+                {item.title}
+              </a>
+            </li>
+          {/each}
+          <ul class="menu menu-md w-full gap-0.5 p-0">
+            <li>
+              <a
+                class={{ "menu-active": isActive(toolsItem.url) }}
+                href={toolsItem.url}
+                aria-current={isActive(toolsItem.url) ? "page" : undefined}
+                onclick={closeAfterNavigate}
+              >
+                <toolsItem.icon size={16} aria-hidden="true" />
+                {toolsItem.title}
+              </a>
+            </li>
+            <li>
+              <a
+                class={{ "menu-active": isActive(assistantItem.url) }}
+                href={assistantItem.url}
+                aria-current={isActive(assistantItem.url) ? "page" : undefined}
+                onclick={closeAfterNavigate}
+              >
+                <assistantItem.icon size={16} aria-hidden="true" />
+                {assistantItem.title}
+              </a>
+            </li>
+          </ul>
+        </ul>
+      {/if}
 
-    <NavProjects {onClose} />
-
-    {#if visibleOperationsItems.length}
-      <ul class="m-0 flex list-none flex-col gap-1 p-0">
-        <li
-          class="px-3 pb-1 pt-0 text-xs font-semibold uppercase tracking-wider text-base-content/60"
-        >
-          Operations
+      <!-- Projects -->
+      <ul class="menu menu-md w-full gap-0.5 p-0">
+        <li class="menu-title flex flex-row items-center justify-between py-0">
+          <span class="uppercase text-sm">Projects</span>
+          {#if canManageProjects}
+            <button type="button"
+              aria-label="Add Project"
+              onclick={handleCreateProject}
+            class="btn btn-ghost btn-sm btn-square">
+              <PlusIcon size={14} aria-hidden="true" />
+            </button>
+          {/if}
         </li>
-        {#each visibleOperationsItems as item (item.url)}
-          <li class="m-0 p-0">
-            <a
-              class="flex min-h-9 items-center gap-2.5 rounded-md px-3 text-sm font-medium text-base-content/80 hover:bg-base-200 aria-[current=page]:bg-primary/10 aria-[current=page]:font-semibold aria-[current=page]:text-primary"
-              href={item.url}
-              aria-current={isActive(item.url) ? "page" : undefined}
-              onclick={closeAfterNavigate}
-            >
-              <item.icon size={16} aria-hidden="true" />
-              {item.title}
-            </a>
-          </li>
-        {/each}
-      </ul>
-    {/if}
-
-    {#if visiblePeopleItems.length}
-      <ul class="m-0 flex list-none flex-col gap-1 p-0">
-        <li
-          class="px-3 pb-1 pt-0 text-xs font-semibold uppercase tracking-wider text-base-content/60"
-        >
-          People
+        <li>
+          <a
+            class={{ "menu-active": page.url.pathname === "/project/all" }}
+            href="/project/all"
+            aria-current={page.url.pathname === "/project/all"
+              ? "page"
+              : undefined}
+            onclick={closeAfterNavigate}
+          >
+            <LayersIcon size={16} aria-hidden="true" />
+            All Tasks
+          </a>
         </li>
-        {#each visiblePeopleItems as item (item.url)}
-          <li class="m-0 p-0">
-            <a
-              class="flex min-h-9 items-center gap-2.5 rounded-md px-3 text-sm font-medium text-base-content/80 hover:bg-base-200 aria-[current=page]:bg-primary/10 aria-[current=page]:font-semibold aria-[current=page]:text-primary"
-              href={item.url}
-              aria-current={isActive(item.url) ? "page" : undefined}
-              onclick={closeAfterNavigate}
-            >
-              <item.icon size={16} aria-hidden="true" />
-              {item.title}
-            </a>
+        {#if projectsLoading}
+          <li class="menu-disabled">
+            <span class="sr-only">Loading Projects</span>
+            <span class="grid gap-2" aria-hidden="true">
+              <Skeleton class="h-2.5 w-4/5" />
+              <Skeleton class="h-2.5 w-3/5" />
+            </span>
           </li>
-        {/each}
+        {:else if projects.length === 0}
+          <li class="menu-disabled"><span>No projects yet</span></li>
+        {:else}
+          {#each projects as project (project.id)}
+            <li>
+              <a
+                class={{
+                  "menu-active": page.url.pathname === `/project/${project.id}`,
+                }}
+                href="/project/{project.id}"
+                aria-current={page.url.pathname === `/project/${project.id}`
+                  ? "page"
+                  : undefined}
+                onclick={closeAfterNavigate}
+              >
+                <span
+                  class="size-2 shrink-0 rounded-sm"
+                  style:background-color={project.color ||
+                    "var(--color-base-content)"}
+                  aria-hidden="true"
+                ></span>
+                <span class="truncate">{project.name}</span>
+              </a>
+            </li>
+          {/each}
+        {/if}
       </ul>
-    {/if}
 
-    {#if toolsItems.length}
-      <ul class="m-0 flex list-none flex-col gap-1 p-0">
-        <li
-          class="px-3 pb-1 pt-0 text-xs font-semibold uppercase tracking-wider text-base-content/60"
-        >
-          Creator tools
-        </li>
-        {#each toolsItems as item (item.url)}
-          <li class="m-0 p-0">
-            <a
-              class="flex min-h-9 items-center gap-2.5 rounded-md px-3 text-sm font-medium text-base-content/80 hover:bg-base-200 aria-[current=page]:bg-primary/10 aria-[current=page]:font-semibold aria-[current=page]:text-primary"
-              href={item.url}
-              aria-current={isActive(item.url) ? "page" : undefined}
-              onclick={closeAfterNavigate}
-            >
-              <item.icon size={16} aria-hidden="true" />
-              {item.title}
-            </a>
+      <!-- Inventory -->
+      {#if canViewInventory}
+        <ul class="menu menu-md w-full gap-0.5 p-0">
+          <li
+            class="menu-title flex flex-row items-center justify-between py-0"
+          >
+            <span class="uppercase text-sm">Inventory</span>
           </li>
-        {/each}
-      </ul>
-    {/if}
+          {#each inventoryItems as item (item.url)}
+            <li class="pr-3">
+              <a
+                class={{ "menu-active": isActive(item.url) }}
+                href={item.url}
+                aria-current={isActive(item.url) ? "page" : undefined}
+                onclick={closeAfterNavigate}
+              >
+                <item.icon size={16} aria-hidden="true" />
+                {item.title}
+              </a>
+            </li>
+          {/each}
+        </ul>
+      {/if}
 
-    {#if visibleAdminItems.length}
-      <ul class="m-0 flex list-none flex-col gap-1 p-0">
-        <li
-          class="px-3 pb-1 pt-0 text-xs font-semibold uppercase tracking-wider text-base-content/60"
-        >
-          Administration
-        </li>
-        {#each visibleAdminItems as item (item.url)}
-          <li class="m-0 p-0">
-            <a
-              class="flex min-h-9 items-center gap-2.5 rounded-md px-3 text-sm font-medium text-base-content/80 hover:bg-base-200 aria-[current=page]:bg-primary/10 aria-[current=page]:font-semibold aria-[current=page]:text-primary"
-              href={item.url}
-              aria-current={isActive(item.url) ? "page" : undefined}
-              onclick={closeAfterNavigate}
-            >
-              <item.icon size={16} aria-hidden="true" />
-              {item.title}
-            </a>
+      <!-- HRIS -->
+      {#if canViewPayroll || canViewAttendanceReview || visiblePeopleItems.length}
+        <ul class="menu menu-md w-full gap-0.5 p-0">
+          <li
+            class="menu-title flex flex-row items-center justify-between py-0"
+          >
+            <span class="uppercase text-sm">HRIS</span>
           </li>
-        {/each}
-      </ul>
-    {/if}
+          {#if canViewPayroll}
+            {#each payrollItems as item (item.url)}
+              <li>
+                <a
+                  class={{ "menu-active": isActive(item.url) }}
+                  href={item.url}
+                  aria-current={isActive(item.url) ? "page" : undefined}
+                  onclick={closeAfterNavigate}
+                >
+                  <item.icon size={16} aria-hidden="true" />
+                  {item.title}
+                </a>
+              </li>
+            {/each}
+          {/if}
+          {#if canViewAttendanceReview}
+            <li>
+              <a
+                class={{
+                  "menu-active": isActive(attendanceReviewItem.url),
+                }}
+                href={attendanceReviewItem.url}
+                aria-current={isActive(attendanceReviewItem.url)
+                  ? "page"
+                  : undefined}
+                onclick={closeAfterNavigate}
+              >
+                <attendanceReviewItem.icon size={16} aria-hidden="true" />
+                {attendanceReviewItem.title}
+              </a>
+            </li>
+          {/if}
+          {#each visiblePeopleItems as item (item.url)}
+            <li>
+              <a
+                class={{ "menu-active": isActive(item.url) }}
+                href={item.url}
+                aria-current={isActive(item.url) ? "page" : undefined}
+                onclick={closeAfterNavigate}
+              >
+                <item.icon size={16} aria-hidden="true" />
+                {item.title}
+              </a>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+
+      <!-- Admin config -->
+      {#if visibleAdminItems.length}
+        <ul class="menu menu-md w-full gap-0.5 p-0">
+          <li
+            class="menu-title flex flex-row items-center justify-between py-0"
+          >
+            <span class="uppercase text-sm">Admin Config</span>
+          </li>
+          {#each visibleAdminItems as item (item.url)}
+            <li>
+              <a
+                class={{ "menu-active": isActive(item.url) }}
+                href={item.url}
+                aria-current={isActive(item.url) ? "page" : undefined}
+                onclick={closeAfterNavigate}
+              >
+                <item.icon size={16} aria-hidden="true" />
+                {item.title}
+              </a>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </div>
   </nav>
 
-  <NavUser
-    user={{
-      name: user?.full_name || user?.username || "User",
-      email: user?.email ?? "",
-    }}
-    {onClose}
-  />
+  <div class="border-t p-2">
+    <NavUser
+      user={{
+        name: user?.full_name || user?.username || "User",
+        email: user?.email ?? "",
+      }}
+      {onClose}
+    />
+  </div>
 </aside>

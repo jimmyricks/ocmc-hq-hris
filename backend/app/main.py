@@ -20,6 +20,30 @@ from app.entities import load_all_entities
 from app.application.services.notifications.socketio import sio
 from app.api.router import MODULE_LABELS
 
+if settings.SENTRY_DSN:
+    import sentry_sdk
+
+    def scrub_sentry_event(event, hint):
+        event.pop("user", None)
+        event.pop("extra", None)
+        event.pop("request", None)
+        event.pop("breadcrumbs", None)
+        event.pop("contexts", None)
+        event.pop("tags", None)
+        event.pop("transaction", None)
+        event.pop("logentry", None)
+        event["message"] = "Application error"
+        for exception in (event.get("exception") or {}).get("values", []):
+            exception["value"] = "Application error"
+        return event
+
+    sentry_sdk.init(
+        dsn=settings.SENTRY_DSN,
+        environment=settings.SENTRY_ENVIRONMENT,
+        send_default_pii=False,
+        before_send=scrub_sentry_event,
+    )
+
 # Configure slow_queries logger
 logging.getLogger("slow_queries").setLevel(logging.WARNING)
 
@@ -61,6 +85,7 @@ async def lifespan(app: FastAPI):
         from app.core.seeds.workflow_actions import seed_workflow_actions
         from app.core.seeds.workflow_states import seed_workflow_states
         from app.core.seeds.workflows import seed_workflows
+        from app.modules.inventory.workflows import seed_inventory_workflows
 
         async with async_session_maker() as db:
             await seed_workspaces(db)
@@ -68,6 +93,7 @@ async def lifespan(app: FastAPI):
             await seed_workflow_states(db)
             await seed_workflow_actions(db)
             await seed_workflows(db)
+            await seed_inventory_workflows(db)
 
     # Initialize scheduler through application service
     from app.application.services.scheduling.app_initialization_service import AppInitializationService
@@ -223,6 +249,11 @@ def _custom_openapi():
                     continue
                 # Replace generic "Entities" tag with the module tag
                 method_item["tags"] = [tag]
+                # Expanded entity routes are separate OpenAPI operations.
+                if method_item.get("operationId"):
+                    method_item["operationId"] = (
+                        f"{method_item['operationId']}_{entity_meta.name}"
+                    )
                 # Build a human-readable summary
                 suffix = template_path.replace("/entity/{entity}", "").lstrip("/")
                 if not suffix:

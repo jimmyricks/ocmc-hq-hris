@@ -6,7 +6,7 @@
   let {
     children,
     value = $bindable(""),
-    size = "md",
+    size = "sm",
     class: className,
     ...rest
   }: Omit<HTMLSelectAttributes, "class" | "value" | "size"> & {

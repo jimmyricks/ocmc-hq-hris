@@ -4,6 +4,7 @@ import { apiJSON } from '$lib/api/index.js';
 import { clearAuth, getToken, getUser, setAuth, setUser, type User } from '$lib/auth';
 import { refCache } from '$lib/task-manager/ref-cache.js';
 import { setActiveWorkspaceId } from '$lib/workspaces/context';
+import { clearQueryCache } from '$lib/api/query-keys';
 import { workspaceApi } from '$lib/workspaces/api';
 import type { WorkspaceContext } from '$lib/workspaces/types';
 
@@ -144,6 +145,7 @@ export class AppState {
 
 	async selectWorkspace(workspaceId: string | null): Promise<void> {
 		await workspaceApi.select(workspaceId);
+		clearQueryCache();
 		setActiveWorkspaceId(workspaceId);
 		this.clearTablePages();
 		await this.refreshBoot();

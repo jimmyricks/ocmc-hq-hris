@@ -22,3 +22,5 @@ apscheduler==3.11.2
 aiosmtplib==5.1.0
 qrcode==7.4.2
 pillow==10.4.0
+sentry-sdk[fastapi]>=2.0,<3
+groq>=0.31,<1

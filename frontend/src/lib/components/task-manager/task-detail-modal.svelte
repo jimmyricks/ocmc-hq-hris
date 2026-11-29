@@ -34,13 +34,12 @@
   import * as Field from "$lib/components/ui/field/index.js";
   import * as Select from "$lib/components/ui/select/index.js";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
-  import { Button } from "$lib/components/ui/button/index.js";
+  import DatePicker from "$lib/components/ui/date-picker.svelte";
   import { Input } from "$lib/components/ui/input/index.js";
   import UserCombobox from "$lib/components/user-combobox.svelte";
   import SubmitWorkDialog from "$lib/components/task-manager/submit-work-dialog.svelte";
   import TaskCommentsTab from "$lib/components/task-manager/task-comments-tab.svelte";
   import { Textarea } from "$lib/components/ui/textarea/index.js";
-  import { Badge } from "$lib/components/ui/badge/index.js";
   import { Skeleton } from "$lib/components/ui/skeleton/index.js";
   import { cn } from "$lib/utils.js";
 
@@ -71,6 +70,7 @@
     onTaskUpdated?: () => void;
     onTaskCreated?: (task: Task) => void;
     onTaskDeleted?: (id: string) => void;
+    formId?: string;
   }
 
   let {
@@ -86,6 +86,7 @@
     onTaskUpdated,
     onTaskCreated,
     onTaskDeleted,
+    formId = "submit-work-form",
   }: Props = $props();
 
   const appState = useAppState();
@@ -118,10 +119,19 @@
     project_id: "",
     task_type_id: "",
     title: "",
+    description: "",
     status: "draft",
     priority: "medium",
   };
-  let draft = $state<Task>({ ...emptyTask });
+  function normalizeTaskDraft(task: Partial<Task> = {}): Task {
+    return {
+      ...emptyTask,
+      ...task,
+      description: task.description ?? "",
+    };
+  }
+
+  let draft = $state<Task>(normalizeTaskDraft());
   let saving = $state(false);
   let dueDateInput = $state("");
 
@@ -229,7 +239,7 @@
     if (newTask) {
       // Create mode — use props for types/categories/users, no API load
       task = null;
-      draft = { ...newTask };
+      draft = normalizeTaskDraft(newTask);
       selectedAssigneeId = "";
       taskTypes = taskTypesProp;
       taskCategories = taskCategoriesProp;
@@ -265,7 +275,7 @@
         return;
       }
       task = t;
-      draft = { ...t };
+      draft = normalizeTaskDraft(t);
       // Only fetch task-specific data (assignments, submissions, comments).
       // Reference data (users, task_types, task_categories) comes from props
       // or the shared ref-cache — no redundant API calls.
@@ -575,10 +585,10 @@
                 {/if}
               </Dialog.Title>
               {#if fieldsLocked || taskTypeLocked}
-                <Badge variant="secondary" class="gap-1" size="xl">
+                <div class="badge badge-soft badge-secondary badge-xl gap-1">
                   <LockIcon class="size-3" />
                   {isForReview ? "Locked for review" : ""}
-                </Badge>
+                </div>
               {/if}
 
               {#if task!.task_key}
@@ -675,7 +685,7 @@
                 id="task-title"
                 bind:value={draft.title}
                 placeholder="Enter task title"
-                size="md"
+                size="sm"
                 class="w-full"
                 disabled={fieldsLocked}
               />
@@ -705,7 +715,7 @@
                     draft.task_type_id = v;
                   }}
                 >
-                  <Select.Trigger id="task-type" size="md" class="w-full">
+                  <Select.Trigger id="task-type" size="sm" class="w-full">
                     <span class="truncate">
                       {taskTypes.find((tt) => tt.id === draft.task_type_id)
                         ?.name ?? "Select..."}
@@ -741,7 +751,7 @@
                     draft.priority = v as any;
                   }}
                 >
-                  <Select.Trigger id="task-priority" size="md" class="w-full">
+                  <Select.Trigger id="task-priority" size="sm" class="w-full">
                     {@const pmeta = PRIORITY_META[draft.priority]}
                     <span class="flex items-center gap-2">
                       <span
@@ -774,11 +784,11 @@
               <!-- Due Date -->
               <Field.Field class="gap-1">
                 <Field.Label for="task-due">Due Date</Field.Label>
-                <Input
+                <DatePicker
                   id="task-due"
-                  type="date"
-                  bind:value={dueDateInput}
-                  oninput={(event) => onDateChange(event.currentTarget.value)}
+                  label="Due Date"
+                  value={dueDateInput}
+                  onValueChange={onDateChange}
                 />
               </Field.Field>
 
@@ -847,7 +857,7 @@
 
             {#if submittedLinks.length > 1}
               <h4 class="pt-2 text-xs font-semibold text-base-content/60">
-                Submission history
+                Submission History
               </h4>
               <ul class="space-y-2">
                 {#each submittedLinks as submission (submission.id)}
@@ -894,10 +904,10 @@
     <Dialog.Footer class={cn("gap-2", footerClass)}>
       {#if !isNew}
         <div class="flex-1">
-          <Button
-            variant="outline"
-            size="md"
+          <button
+            type="button"
             class={cn(
+              "btn btn-outline border-base-300 btn-sm",
               "text-error hover:text-error hover:bg-error/10",
               deleteConfirm && "bg-error/10",
             )}
@@ -905,18 +915,20 @@
           >
             <Trash2Icon class="size-4" />
             {deleteConfirm ? "Click again to confirm" : ""}
-          </Button>
+          </button>
         </div>
       {/if}
       <div class="flex gap-2 {isNew ? 'w-full justify-end' : ''}">
-        <Button variant="outline" onclick={() => (open = false)} size="md"
-          >Cancel</Button
+        <button
+          type="button"
+          onclick={() => (open = false)}
+          class="btn btn-outline border-base-300 btn-sm">Cancel</button
         >
-        <Button
+        <button
+          type="button"
           onclick={handleSave}
           disabled={saving || (!isNew && isClosed)}
-          size="md"
-          class="gap-1.5"
+          class="btn btn-primary btn-sm gap-1.5"
         >
           <SaveIcon class="size-4" />
           {saving
@@ -926,7 +938,7 @@
             : isNew
               ? "Create Task"
               : "Save Changes"}
-        </Button>
+        </button>
       </div></Dialog.Footer
     >
   {/if}
@@ -943,7 +955,7 @@
     <div class="drawer-side z-50">
       <label
         for={drawerToggleId}
-        aria-label="Close task details"
+        aria-label="Close Task Details"
         class="drawer-overlay"
       ></label>
       <div
@@ -975,6 +987,7 @@
   bind:content
   bind:notes
   {submitting}
+  {formId}
   onSubmit={handleSubmit}
 />
 
@@ -992,15 +1005,15 @@
         <Field.Label>Decision</Field.Label>
         <form class="filter">
           <input
-            class="btn btn-square"
+            class="btn btn-sm btn-square"
             type="reset"
             value="×"
-            aria-label="Reset decision"
+            aria-label="Reset Decision"
             onclick={() => (reviewDecision = "")}
           />
           {#each Object.entries(decisionLabel) as [ApprovalDecision, string][] as [value, label] (value)}
             <input
-              class="btn"
+              class="btn btn-sm"
               type="radio"
               name="review-decision"
               {value}
@@ -1021,13 +1034,16 @@
       </Field.Field>
     </Field.FieldGroup>
     <Dialog.Footer>
-      <Button variant="outline" onclick={() => (reviewOpen = false)}
-        >Cancel</Button
+      <button
+        type="button"
+        onclick={() => (reviewOpen = false)}
+        class="btn btn-outline border-base-300 btn-sm">Cancel</button
       >
-      <Button
+      <button
+        type="button"
         disabled={reviewing || !reviewDecision}
         onclick={handleReview}
-        class="gap-1.5"
+        class="btn btn-primary btn-sm gap-1.5"
       >
         {#if reviewDecision === "approved"}
           <CheckIcon class="size-4" />
@@ -1041,7 +1057,7 @@
           : reviewDecision
             ? decisionLabel[reviewDecision]
             : "Select a decision"}
-      </Button>
+      </button>
     </Dialog.Footer>
   </Dialog.Content>
 </Dialog.Root>

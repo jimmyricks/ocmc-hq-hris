@@ -4,18 +4,17 @@
     sendAssistantMessage,
     type AssistantMessage,
   } from "$lib/assistant/api.js";
-  import { Button } from "$lib/components/ui/button/index.js";
   import { Textarea } from "$lib/components/ui/textarea/index.js";
   import { toast } from "$lib/notifications";
 
   import ArrowUpIcon from "@lucide/svelte/icons/arrow-up";
   import ArrowUpRightIcon from "@lucide/svelte/icons/arrow-up-right";
   import BotIcon from "@lucide/svelte/icons/bot";
-  import CalculatorIcon from "@lucide/svelte/icons/calculator";
   import FolderPlusIcon from "@lucide/svelte/icons/folder-plus";
   import ListTodoIcon from "@lucide/svelte/icons/list-todo";
   import MessageSquareTextIcon from "@lucide/svelte/icons/message-square-text";
   import PlusIcon from "@lucide/svelte/icons/plus";
+  import SearchIcon from "@lucide/svelte/icons/search";
   import SparklesIcon from "@lucide/svelte/icons/sparkles";
   import XIcon from "@lucide/svelte/icons/x";
 
@@ -25,24 +24,24 @@
 
   const suggestions = [
     {
-      label: "Create a project",
+      label: "Find a Project",
+      prompt: "Find a project by name.",
+      icon: SearchIcon,
+    },
+    {
+      label: "Create a Project",
       prompt: "Help me create a new project.",
       icon: FolderPlusIcon,
     },
     {
-      label: "Create a task",
+      label: "Create a Task",
       prompt: "Help me create a task.",
       icon: ListTodoIcon,
     },
     {
-      label: "Assign work",
+      label: "Assign Work",
       prompt: "Help me assign a task to a teammate.",
       icon: MessageSquareTextIcon,
-    },
-    {
-      label: "HR calculations",
-      prompt: "Help me calculate a payroll total.",
-      icon: CalculatorIcon,
     },
   ];
 
@@ -50,6 +49,7 @@
   let draft = $state("");
   let sending = $state(false);
   let conversationId = $state<string>(createConversationId());
+  let confirmationToken = $state<string | null>(null);
   let messageCounter = 0;
   let textareaRef = $state<HTMLTextAreaElement | null>(null);
   let threadRef = $state<HTMLDivElement | null>(null);
@@ -57,8 +57,7 @@
     {
       id: "welcome",
       role: "assistant",
-      content:
-        "Hi. I'm your OCMC HQ assistant. I can help with project and task workflows, answer workspace questions, and run HR calculations once the assistant API is connected.",
+      content: "Hi. I can help you find and manage projects and tasks.",
     },
   ]);
 
@@ -94,6 +93,7 @@
   function handleKeydown(event: KeyboardEvent) {
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
+      if (event.isComposing || event.keyCode === 229) return;
       void send();
     }
   }
@@ -101,6 +101,7 @@
   function startNewChat() {
     if (sending) return;
     conversationId = createConversationId();
+    confirmationToken = null;
     messageCounter = 0;
     messages = [
       {
@@ -129,14 +130,20 @@
         message,
         conversation_id: conversationId,
         history,
+        confirmation_token: confirmationToken ?? undefined,
       });
       conversationId = response.conversation_id || conversationId;
+      confirmationToken = response.confirmation_token ?? null;
       messages.push(makeMessage("assistant", response.answer));
     } catch (error) {
       const notConfigured = error instanceof ApiError && error.status === 503;
-      const copy = notConfigured
-        ? "The chat interface is ready, but the assistant provider and RAG tools haven't been connected yet. Add your provider settings on the backend to enable responses."
-        : "I couldn't reach the assistant service. Check that the backend is running and try again.";
+      const confirmationExpired =
+        error instanceof ApiError && error.status === 409;
+      const copy =
+        error instanceof ApiError
+          ? error.message
+          : "I couldn't reach the assistant service. Check that the backend is running and try again.";
+      if (confirmationExpired) confirmationToken = null;
       messages.push(makeMessage("assistant", copy));
       if (!notConfigured) toast.error("Assistant service unavailable");
     } finally {
@@ -168,50 +175,42 @@
               id="assistant-chat-title"
               class="text-sm font-semibold tracking-tight"
             >
-              OCMC assistant
+              OCMC Assistant
             </h2>
             <span
-              class="setup-badge rounded-md px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.12em]"
+              class="setup-badge rounded-md px-2 py-0.5 text-xs font-medium tracking-normal"
             >
-              API pending
+              Projects &amp; Tasks
             </span>
           </div>
-          <p class="mt-1 text-xs leading-relaxed text-base-content/60">
-            Your self-hosted project, task, and HR copilot.
-          </p>
         </div>
         <div class="flex shrink-0 items-center gap-1">
-          <Button
-            variant="ghost"
-            size="sm" icon
-            class="text-base-content/60"
-            aria-label="Start a new chat"
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm btn-square text-base-content/60"
+            aria-label="Start a New Chat"
             onclick={startNewChat}
             disabled={sending}
           >
             <PlusIcon />
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm" icon
-            class="text-base-content/60"
-            aria-label="Close chat"
+          </button>
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm btn-square text-base-content/60"
+            aria-label="Close Chat"
             onclick={() => (open = false)}
           >
             <XIcon />
-          </Button>
+          </button>
         </div>
-      </div>
-      <div class="mt-3 flex flex-wrap gap-1.5">
-        <span class="source-chip">Projects & tasks</span>
-        <span class="source-chip">HR calculations</span>
-        <span class="source-chip">Workspace RAG</span>
       </div>
     </header>
 
     <div
       bind:this={threadRef}
       class="assistant-thread flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4 sm:px-5"
+      aria-live="polite"
+      aria-relevant="additions text"
     >
       {#each messages as message (message.id)}
         <div
@@ -226,7 +225,7 @@
             </span>
           {/if}
           <div
-            class="message-bubble max-w-[88%] rounded-lg px-3.5 py-3 text-[13px] leading-relaxed"
+            class="message-bubble max-w-[88%] rounded-lg px-3.5 py-3 text-sm leading-relaxed"
           >
             {message.content}
           </div>
@@ -246,7 +245,7 @@
             <span class="typing-dot"></span>
             <span class="typing-dot delay-one"></span>
             <span class="typing-dot delay-two"></span>
-            <span class="sr-only">Assistant is thinking</span>
+            <span class="sr-only">Assistant Is Thinking</span>
           </div>
         </div>
       {/if}
@@ -254,9 +253,9 @@
       {#if messages.length === 1}
         <div class="mt-2 flex flex-col gap-2">
           <p
-            class="px-1 text-[10px] font-bold uppercase tracking-[0.13em] text-base-content/60"
+            class="px-1 text-xs font-semibold tracking-normal text-base-content/60"
           >
-            Try asking
+            Try Asking
           </p>
           {#each suggestions as suggestion (suggestion.label)}
             <button
@@ -287,36 +286,33 @@
           rows={2}
           maxlength={4000}
           placeholder="Ask about work, or describe an action…"
-          aria-label="Message the OCMC assistant"
-          class="min-h-[58px] border-0 bg-transparent px-2 py-1 text-sm shadow-none focus-visible:border-transparent focus-visible:ring-0"
+          aria-label="Message the OCMC Assistant"
+          class="min-h-[58px] border-0 bg-transparent px-2 py-1 text-sm shadow-none"
           disabled={sending}
         />
         <div class="flex items-center justify-between gap-2 px-1 pb-0.5">
-          <span class="text-[10px] text-base-content/60">
+          <span class="text-xs text-base-content/60">
             Enter to send · Shift+Enter for a new line
           </span>
-          <Button
+          <button
             type="submit"
-            size="sm" icon
-            class="send-button size-8 rounded-md"
-            aria-label="Send message"
+            class="btn btn-primary btn-sm btn-square send-button size-8 rounded-md"
+            aria-label="Send Message"
             disabled={!draft.trim() || sending}
           >
             <ArrowUpIcon />
-          </Button>
+          </button>
         </div>
       </form>
-      <p
-        class="mt-2 text-center text-[9px] leading-relaxed text-base-content/60"
-      >
-        Workspace data stays on your backend. Confirm changes before the
-        assistant executes them.
+      <p class="mt-2 text-center text-xs leading-relaxed text-base-content/60">
+        Reply yes to confirm a proposed change, or cancel to discard it.
       </p>
     </div>
   </section>
 
-  <Button
-    class="launcher-button h-11 gap-2 rounded-lg px-3.5 shadow-lg"
+  <button
+    type="button"
+    class="btn btn-primary btn-sm launcher-button gap-2 rounded-lg px-3.5 shadow-lg"
     aria-label={open ? "Close OCMC assistant" : "Open OCMC assistant"}
     aria-expanded={open}
     aria-controls="assistant-chat-panel"
@@ -328,7 +324,7 @@
       <SparklesIcon class="size-4" />
     </span>
     <span>{open ? "Close chat" : "Ask HQ"}</span>
-  </Button>
+  </button>
 </div>
 
 <style>
@@ -391,14 +387,6 @@
     color: var(--color-base-content);
   }
 
-  .source-chip {
-    border: 1px solid var(--color-base-300);
-    border-radius: var(--radius-selector);
-    padding: 0.2rem 0.5rem;
-    color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
-    font-size: 9px;
-  }
-
   .assistant-thread {
     background: var(--color-base-200);
     scrollbar-width: thin;
@@ -436,12 +424,6 @@
 
   .suggestion-row {
     color: var(--color-base-content);
-  }
-
-  .composer:focus-within {
-    border-color: var(--color-primary);
-    box-shadow: 0 0 0 3px
-      color-mix(in oklab, var(--color-primary) 18%, transparent);
   }
 
   .composer :global(.send-button) {

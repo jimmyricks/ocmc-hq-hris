@@ -153,6 +153,8 @@ async def list_users(
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=200),
     search: str = None,
+    role: list[str] | None = Query(None),
+    is_active: list[bool] | None = Query(None),
     db: AsyncSession = Depends(get_db),
     current_user: CurrentUser = Depends(get_current_user_from_token)
 ):
@@ -171,6 +173,10 @@ async def list_users(
             User.email.ilike(f"%{search}%") |
             User.full_name.ilike(f"%{search}%")
         )
+    if role:
+        query = query.where(User.roles.any(Role.id.in_(role)))
+    if is_active and len(set(is_active)) == 1:
+        query = query.where(User.is_active == is_active[0])
 
     count_query = select(func.count()).select_from(query.order_by(None).subquery())
     total_result = await db.execute(count_query)

@@ -45,8 +45,7 @@
 
 {#if child}
   <summary
-    class="dropdown-trigger inline-flex cursor-pointer list-none {className ??
-      ''}"
+    class="dropdown-trigger inline-flex cursor-pointer list-none {className ?? ''}"
     aria-expanded={menu.open}
     aria-haspopup="menu"
     onclick={handleTriggerClick}
@@ -54,8 +53,7 @@
   >
 {:else}
   <summary
-    class="dropdown-trigger inline-flex cursor-pointer list-none {className ??
-      ''}"
+    class="dropdown-trigger inline-flex cursor-pointer list-none {className ?? ''}"
     aria-expanded={menu.open}
     aria-haspopup="menu"
     onclick={handleTriggerClick}

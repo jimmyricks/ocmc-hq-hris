@@ -1,17 +1,15 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onDestroy, onMount } from "svelte";
   import { goto } from "$app/navigation";
   import { getToken } from "$lib/auth";
-  import { Button } from "$lib/components/ui/button/index.js";
-  import * as Empty from "$lib/components/ui/empty/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
   import { Spinner } from "$lib/components/ui/spinner/index.js";
   import { workspaceApi } from "$lib/workspaces/api";
   import type { DirectoryUser } from "$lib/workspaces/types";
   import { useAppState } from "$lib/app-state.svelte.js";
   import Pagination from "$lib/components/pagination.svelte";
-  import SearchIcon from "@lucide/svelte/icons/search";
-  import UsersIcon from "@lucide/svelte/icons/users";
+  import DataTable from "$lib/components/data-table.svelte";
+  import DataTableToolbar from "$lib/components/data-table-toolbar.svelte";
 
   const appState = useAppState();
   let users = $state<DirectoryUser[]>([]);
@@ -23,6 +21,27 @@
   let pageSize = $state(25);
   let total = $state(0);
   let errorMessage = $state("");
+  let searchTimer: ReturnType<typeof setTimeout> | undefined;
+  const columns = [
+    {
+      id: "name",
+      label: "Name",
+      value: (user: DirectoryUser) => user.full_name,
+      sortable: false,
+    },
+    {
+      id: "username",
+      label: "Username",
+      value: (user: DirectoryUser) => user.username,
+      sortable: false,
+    },
+    {
+      id: "email",
+      label: "Email",
+      value: (user: DirectoryUser) => user.email,
+      sortable: false,
+    },
+  ];
 
   async function load(targetPage = page) {
     loading = true;
@@ -56,11 +75,15 @@
     void load(targetPage);
   }
 
-  async function searchDirectory() {
-    appliedSearch = search.trim();
-    page = 1;
-    appState.rememberTablePage("hr-directory", 1);
-    await load(1);
+  function queueDirectorySearch(value: string) {
+    search = value;
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      appliedSearch = search.trim();
+      page = 1;
+      appState.rememberTablePage("hr-directory", 1);
+      void load(1);
+    }, 250);
   }
 
   onMount(async () => {
@@ -82,10 +105,12 @@
       await goto("/dashboard");
     }
   });
+
+  onDestroy(() => clearTimeout(searchTimer));
 </script>
 
 <svelte:head>
-  <title>User directory · OCMC HQ</title>
+  <title>User Directory · OCMC HQ</title>
   <meta
     name="description"
     content="Read-only global directory for HR and system administrators."
@@ -95,36 +120,19 @@
 {#if allowed}
   <div class="flex flex-col gap-6">
     <header class="flex flex-col">
-      <p
-        class="text-xs font-semibold uppercase tracking-[0.14em] text-base-content/60"
-      >
-        People
-      </p>
-      <h1 class="mt-2 text-2xl font-bold tracking-tight">User directory</h1>
+      <h1 class="text-2xl font-bold tracking-tight">User Directory</h1>
       <p class="mt-1 max-w-2xl text-sm text-base-content/60">
-        Read-only employee directory for payroll and coordination. Account
-        settings and access are managed by system administrators.
+        Search employee contact details.
       </p>
     </header>
 
-    <form
-      class="flex flex-col gap-2 sm:flex-row"
-      onsubmit={(event) => {
-        event.preventDefault();
-        searchDirectory();
-      }}
-    >
-      <Input
-        bind:value={search}
-        placeholder="Search name, username, or email"
-        aria-label="Search user directory"
-        class="sm:max-w-md"
-      />
-      <Button type="submit" variant="primary" disabled={loading}>
-        <SearchIcon data-icon="inline-start" />
-        Search
-      </Button>
-    </form>
+    <DataTableToolbar
+      label="Filter User Directory"
+      searchLabel="Search User Directory"
+      placeholder="Search name, username, or email..."
+      value={search}
+      onsearch={queueDirectorySearch}
+    />
 
     {#if errorMessage}
       <p
@@ -135,61 +143,34 @@
       </p>
     {/if}
 
-    <section
-      class="overflow-hidden rounded-box border border-base-300 bg-base-100"
-    >
+    <section class="flex flex-col gap-3">
       {#if loading}
-        <div class="flex min-h-48 items-center justify-center">
+        <div class="flex min-h-48 items-center justify-center rounded-box border border-base-300 bg-base-100">
           <Spinner class="size-7" />
         </div>
-      {:else if users.length}
-        <div class="overflow-x-auto">
-          <table class="table table-zebra">
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Username</th>
-                <th>Email</th>
-              </tr>
-            </thead>
-            <tbody>
-              {#each users as user (user.id)}
-                <tr>
-                  <td class="font-medium">{user.full_name}</td>
-                  <td class="font-mono text-xs text-base-content/65">
-                    {user.username}
-                  </td>
-                  <td>{user.email}</td>
-                </tr>
-              {/each}
-            </tbody>
-          </table>
-        </div>
-        <Pagination
-          {page}
-          {pageSize}
-          {total}
-          {loading}
-          pageSizeOptions={[10, 25, 50, 100]}
-          onchange={setPage}
-          onpagesizechange={(size) => {
-            pageSize = size;
-            setPage(1);
-          }}
-        />
       {:else}
-        <Empty.Root class="py-16">
-          <Empty.Media variant="icon">
-            <UsersIcon />
-          </Empty.Media>
-          <Empty.Header>
-            <Empty.Title>No directory matches</Empty.Title>
-            <Empty.Description>
-              Try another search term or clear the filter.
-            </Empty.Description>
-          </Empty.Header>
-        </Empty.Root>
+        <DataTable
+          data={users}
+          {columns}
+          caption="Employee Directory"
+          emptyText="No directory matches"
+          emptyDescription="Try another search term or clear the filter."
+        />
       {/if}
+      <Pagination
+        size="sm"
+        hideSummaryOnMobile
+        {page}
+        {pageSize}
+        {total}
+        {loading}
+        pageSizeOptions={[10, 25, 50, 100]}
+        onchange={setPage}
+        onpagesizechange={(size) => {
+          pageSize = size;
+          setPage(1);
+        }}
+      />
     </section>
   </div>
 {/if}

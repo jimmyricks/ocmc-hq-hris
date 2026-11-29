@@ -15,5 +15,5 @@
 <textarea
   bind:this={ref}
   bind:value
-  class={cn("textarea border-base-300 w-full", className)}
+  class={cn("textarea textarea-sm border-base-300 w-full", className)}
   {...rest}></textarea>

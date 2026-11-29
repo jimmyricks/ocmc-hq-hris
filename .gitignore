@@ -18,12 +18,15 @@ __pycache__/
 backend/.schema_cache/
 backend/backups/
 backend/uploads/
+/backups/postgres/
 
 # Frontend dependencies and generated output
 node_modules/
 .svelte-kit/
 build/
 .output/
+frontend/test-results/
+frontend/playwright-report/
 
 # Operating system and logs
 .DS_Store

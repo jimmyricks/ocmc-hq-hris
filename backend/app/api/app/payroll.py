@@ -119,7 +119,7 @@ async def _validate_employee_rate(db: AsyncSession, payload: EmployeeRateRequest
 @router.get("/task-types")
 async def list_payroll_task_types(
     search: str | None = Query(None),
-    workspace_id: str | None = Query(None),
+    workspace_id: list[str] | None = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=200),
     current_user: CurrentUser = Depends(require_authenticated_user),
@@ -129,7 +129,7 @@ async def list_payroll_task_types(
     _require_payroll_admin(current_user)
     query = select(TaskType).outerjoin(Workspace, Workspace.id == TaskType.workspace_id)
     if workspace_id:
-        query = query.where(TaskType.workspace_id == workspace_id)
+        query = query.where(TaskType.workspace_id.in_(workspace_id))
     if search:
         pattern = f"%{search.strip()}%"
         query = query.where(
@@ -158,7 +158,7 @@ async def list_payroll_task_types(
 
 @router.get("/rates")
 async def list_employee_rates(
-    workspace_id: str | None = None,
+    workspace_id: list[str] | None = Query(None),
     user_id: str | None = None,
     task_type_id: str | None = None,
     search: str | None = Query(None),
@@ -175,7 +175,7 @@ async def list_employee_rates(
         .outerjoin(TaskType, TaskType.id == UserTaskRate.task_type_id)
     )
     if workspace_id:
-        query = query.where(UserTaskRate.workspace_id == workspace_id)
+        query = query.where(UserTaskRate.workspace_id.in_(workspace_id))
     if user_id:
         query = query.where(UserTaskRate.user_id == user_id)
     if task_type_id:

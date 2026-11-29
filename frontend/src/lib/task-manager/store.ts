@@ -14,7 +14,7 @@ export interface TaskManagerState {
 export const taskManagerStore = writable<TaskManagerState>({
 	selectedProjectId: 'all',
 	currentUser: null,
-	allProject: { id: 'all', name: 'All Tasks', color: 'var(--color-base-content)', icon: 'layers', manager_id: '' },
+	allProject: { id: 'all', name: 'All Tasks', color: 'var(--color-base-content)', icon: 'layers', manager_id: '', project_type: 'general' },
 	projects: [],
 	tasks: [],
 	loading: true,

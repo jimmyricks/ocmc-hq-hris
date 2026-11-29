@@ -1,16 +1,18 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
-  import { Button } from "$lib/components/ui/button/index.js";
   import * as Tabs from "$lib/components/ui/tabs/index.js";
   import * as Stats from "$lib/components/ui/stat/index.js";
   import * as Field from "$lib/components/ui/field/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
+  import DatePicker from "$lib/components/ui/date-picker.svelte";
   import { getToken } from "$lib/auth";
   import { auditApi } from "$lib/audit/api.js";
   import type { AuditLog, Ledger } from "$lib/audit/types.js";
   import { useAppState } from "$lib/app-state.svelte.js";
   import Pagination from "$lib/components/pagination.svelte";
+  import DataTableEmptyState from "$lib/components/data-table-empty-state.svelte";
+  import DataTableFrame from "$lib/components/data-table-frame.svelte";
 
   const appState = useAppState();
   let tab = $state("audit");
@@ -149,7 +151,7 @@
     </Tabs.List>
 
     <Tabs.Content value="audit" class="flex flex-col gap-4 pt-4">
-      <div class="grid grid-cols-2 md:grid-cols-5 gap-4">
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <Field.Field class="gap-1">
           <Field.Label for="audit-entity">Entity</Field.Label>
           <Input
@@ -175,31 +177,37 @@
           <Input id="audit-actor" bind:value={auditFilters.actor_id} />
         </Field.Field>
         <div class="flex items-end">
-          <Button onclick={() => setAuditPage(1)} disabled={loading}
-            >Search</Button
-          >
+          <button type="button" onclick={() => setAuditPage(1)} disabled={loading}
+            class="btn btn-primary btn-sm">Search</button>
         </div>
       </div>
 
-      <div class="grid grid-cols-2 gap-4">
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field.Field class="gap-1">
           <Field.Label for="audit-from">From</Field.Label>
-          <Input
+          <DatePicker
             id="audit-from"
-            type="date"
-            bind:value={auditFilters.date_from}
+            label="From Date"
+            value={auditFilters.date_from}
+            onValueChange={(value) => (auditFilters.date_from = value)}
           />
         </Field.Field>
         <Field.Field class="gap-1">
           <Field.Label for="audit-to">To</Field.Label>
-          <Input id="audit-to" type="date" bind:value={auditFilters.date_to} />
+          <DatePicker
+            id="audit-to"
+            label="To Date"
+            value={auditFilters.date_to}
+            onValueChange={(value) => (auditFilters.date_to = value)}
+          />
         </Field.Field>
       </div>
 
       <p class="text-sm text-base-content/60">Total: {auditResult.total}</p>
 
-      <div class="overflow-hidden rounded-box border border-base-300 bg-base-100">
-        <table class="table table-zebra">
+      <section class="flex flex-col gap-3">
+        <DataTableFrame caption="Audit Logs">
+        <table class="table table-zebra data-table-responsive">
           <thead>
             <tr>
               <th class="w-[180px]">Timestamp</th>
@@ -214,7 +222,16 @@
           <tbody>
             {#each auditResult.items as record (record.id)}
               <tr>
-                <td class="text-xs">{record.timestamp}</td>
+                <td>
+                  <span class="data-table-desktop-value text-xs">{record.timestamp}</span>
+                  <span class="data-table-mobile-summary text-sm font-medium">{record.timestamp}</span>
+                  <div class="data-table-mobile-summary flex-wrap gap-x-3 gap-y-1 text-sm text-base-content/65">
+                    <span>{record.action}</span>
+                    <span>{record.reference_entity}</span>
+                    <span>{record.reference_id}</span>
+                    <span>{record.actor_id}</span>
+                  </div>
+                </td>
                 <td>{record.action}</td>
                 <td>{record.reference_entity}</td>
                 <td class="truncate max-w-[120px]"
@@ -248,14 +265,18 @@
               <tr>
                 <td
                   colspan={7}
-                  class="text-center text-base-content/60 py-6"
+                  class="text-center"
                 >
-                  No audit logs found
+                  <DataTableEmptyState
+                    title="No audit logs found"
+                    description="Audit activity matching these filters will appear here."
+                  />
                 </td>
               </tr>
             {/each}
           </tbody>
         </table>
+        </DataTableFrame>
         <Pagination
           page={auditPage}
           pageSize={auditResult.page_size}
@@ -268,7 +289,7 @@
             setAuditPage(1);
           }}
         />
-      </div>
+      </section>
     </Tabs.Content>
 
     <Tabs.Content value="ledger" class="flex flex-col gap-4 pt-4">
@@ -294,27 +315,28 @@
           />
         </Field.Field>
         <div class="flex items-end">
-          <Button onclick={() => setLedgerPage(1)} disabled={loading}
-            >Search</Button
-          >
+          <button type="button" onclick={() => setLedgerPage(1)} disabled={loading}
+            class="btn btn-primary btn-sm">Search</button>
         </div>
       </div>
 
       <div class="grid grid-cols-2 gap-4">
         <Field.Field class="gap-1">
           <Field.Label for="ledger-from">Period From</Field.Label>
-          <Input
+          <DatePicker
             id="ledger-from"
-            type="date"
-            bind:value={ledgerFilters.period_from}
+            label="Period From"
+            value={ledgerFilters.period_from}
+            onValueChange={(value) => (ledgerFilters.period_from = value)}
           />
         </Field.Field>
         <Field.Field class="gap-1">
           <Field.Label for="ledger-to">Period To</Field.Label>
-          <Input
+          <DatePicker
             id="ledger-to"
-            type="date"
-            bind:value={ledgerFilters.period_to}
+            label="Period To"
+            value={ledgerFilters.period_to}
+            onValueChange={(value) => (ledgerFilters.period_to = value)}
           />
         </Field.Field>
       </div>
@@ -349,8 +371,9 @@
 
       <p class="text-sm text-base-content/60">Total: {ledgerResult.total}</p>
 
-      <div class="overflow-hidden rounded-box border border-base-300 bg-base-100">
-        <table class="table table-zebra">
+      <section class="flex flex-col gap-3">
+        <DataTableFrame caption="Ledger Entries">
+        <table class="table table-zebra data-table-responsive">
           <thead>
             <tr>
               <th class="w-[120px]">Period</th>
@@ -364,7 +387,17 @@
           <tbody>
             {#each ledgerResult.items as record (record.id)}
               <tr>
-                <td class="text-xs">{record.period}</td>
+                <td>
+                  <span class="data-table-desktop-value text-xs">{record.period}</span>
+                  <span class="data-table-mobile-summary text-sm font-medium">{record.period}</span>
+                  <div class="data-table-mobile-summary flex-wrap gap-x-3 gap-y-1 text-sm text-base-content/65">
+                    <span>{record.reference_entity}:{record.reference_id}</span>
+                    <span>{record.user_id}</span>
+                    <span>{record.entry_type}</span>
+                    <span>{Number(record.amount ?? 0).toFixed(2)}</span>
+                    <span>{record.description}</span>
+                  </div>
+                </td>
                 <td class="truncate max-w-[140px]">
                   {record.reference_entity}:{record.reference_id}
                 </td>
@@ -383,14 +416,18 @@
               <tr>
                 <td
                   colspan={6}
-                  class="text-center text-base-content/60 py-6"
+                  class="text-center"
                 >
-                  No ledger entries found
+                  <DataTableEmptyState
+                    title="No ledger entries found"
+                    description="Ledger entries matching these filters will appear here."
+                  />
                 </td>
               </tr>
             {/each}
           </tbody>
         </table>
+        </DataTableFrame>
         <Pagination
           page={ledgerPage}
           pageSize={ledgerResult.page_size}
@@ -403,7 +440,7 @@
             setLedgerPage(1);
           }}
         />
-      </div>
+      </section>
     </Tabs.Content>
   </Tabs.Root>
 </div>

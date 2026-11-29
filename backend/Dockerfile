@@ -7,8 +7,11 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy application code.
+# Copy the application and migration environment for disposable startup upgrades.
 COPY app/ app/
+COPY alembic/ alembic/
+COPY alembic.ini .
+COPY scripts/ scripts/
 
 # Ensure uploads directory exists for file storage.
 RUN mkdir -p uploads

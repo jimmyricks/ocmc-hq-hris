@@ -18,8 +18,6 @@
 
   import * as Card from "$lib/components/ui/card/index.js";
   import * as Empty from "$lib/components/ui/empty/index.js";
-  import { Button } from "$lib/components/ui/button/index.js";
-  import { Badge } from "$lib/components/ui/badge/index.js";
   import * as Avatar from "$lib/components/ui/avatar/index.js";
   import { Skeleton } from "$lib/components/ui/skeleton/index.js";
   import DataTable from "./data-table.svelte";
@@ -65,12 +63,12 @@
 
   const ENTRY_STATUS_META: Record<
     string,
-    { label: string; variant: "outline" | "secondary" | "default" }
+    { label: string; badgeClass: string }
   > = {
-    draft: { label: "Draft", variant: "outline" },
-    under_review: { label: "Under Review", variant: "secondary" },
-    approved: { label: "Approved", variant: "default" },
-    paid: { label: "Paid", variant: "default" },
+    draft: { label: "Draft", badgeClass: "badge-soft badge-secondary" },
+    under_review: { label: "Under Review", badgeClass: "badge-soft badge-secondary" },
+    approved: { label: "Approved", badgeClass: "badge-soft badge-success" },
+    paid: { label: "Paid", badgeClass: "badge-soft badge-success" },
   };
 
   function formatCurrency(value: number | string | undefined): string {
@@ -277,15 +275,13 @@
 
 <div class="flex flex-col gap-6">
   <!-- Back link -->
-  <Button
-    variant="ghost"
-    size="sm"
+  <button type="button"
     onclick={() => goto(`/payroll/${periodId}`)}
-    class="gap-1.5 text-base-content/60"
+    class="btn btn-ghost btn-sm gap-1.5 text-base-content/60"
   >
     <ArrowLeftIcon class="size-4" />
     Back to {period?.label ?? "period"}
-  </Button>
+  </button>
 
   {#if error}
     <p class="rounded-md bg-error/10 p-3 text-sm text-error">
@@ -309,7 +305,7 @@
             <h1 class="text-2xl font-bold tracking-tight">
               {userName(entry.user_id)}
             </h1>
-            <Badge variant={es.variant}>{es.label}</Badge>
+            <div class={`badge ${es.badgeClass}`}>{es.label}</div>
           </div>
           <p class="text-sm text-base-content/60">
             {entry.total_tasks ?? 0}
@@ -329,52 +325,42 @@
       >
         <div>
           <Card.Title>Workflow</Card.Title>
-          <Card.Description>
-            Review this payroll entry and take its next available action.
-          </Card.Description>
         </div>
         <Card.Action class="w-full sm:w-auto">
           {#if entry.status === "draft" || entry.status === "under_review"}
-            <Button
+            <button type="button"
               onclick={handleApprove}
               disabled={loading || lineItems.length === 0}
-              class="gap-1.5"
+              class="btn btn-primary btn-sm gap-1.5"
             >
               <CheckIcon class="size-4" />
               Approve Entry
-            </Button>
+            </button>
           {:else if entry.status === "approved"}
-            <Button
+            <button type="button"
               onclick={handlePay}
               disabled={loading || lineItems.length === 0}
-              class="gap-1.5"
+              class="btn btn-primary btn-sm gap-1.5"
             >
               <BanknoteIcon class="size-4" />
               Disburse Payment
-            </Button>
+            </button>
           {:else if entry.status === "paid"}
-            <Badge variant="default" class="gap-1.5">
+            <div class="badge badge-soft badge-success gap-1.5">
               <CheckIcon class="size-3.5" />
-              Payment disbursed
-            </Badge>
+              Payment Disbursed
+            </div>
           {/if}
         </Card.Action>
       </Card.Header>
       <Card.Content class="pt-0">
         {#if entry.status === "draft" || entry.status === "under_review"}
           <p class="text-sm text-base-content/60">
-            Approval issues an invoice to the employee. Tasks remain in Done.
+            Approval creates an invoice. Tasks stay Done.
           </p>
         {:else if entry.status === "approved"}
           <p class="text-sm text-base-content/60">
-            The invoice is available to the employee. Disbursement writes a
-            ledger debit and notifies them.
-          </p>
-        {:else if entry.status === "paid"}
-          <p class="text-sm text-base-content/60">
-            This entry has been paid
-            {#if entry.approved_at}
-              · approved {formatDate(entry.approved_at)}{/if}.
+            Disbursement pays the invoice and records the payment.
           </p>
         {/if}
       </Card.Content>
@@ -385,8 +371,7 @@
       <Card.Header>
         <Card.Title>Task Breakdown</Card.Title>
         <Card.Description>
-          Approved tasks moved to Done during this cutoff, with the rate
-          snapshot captured at approval.
+          Completed tasks with the rates saved at approval.
         </Card.Description>
       </Card.Header>
       <Card.Content>
@@ -394,33 +379,25 @@
           {#each Array.from({ length: 3 }) as _, i (i)}
             <Skeleton class="h-12 w-full" />
           {/each}
-        {:else if lineItems.length === 0}
-          <Empty.Root>
-            <Empty.Media variant="icon"><BanknoteIcon /></Empty.Media>
-            <Empty.Header>
-              <Empty.Title>No line items</Empty.Title>
-              <Empty.Description
-                >This entry has no payable tasks.</Empty.Description
-              >
-            </Empty.Header>
-          </Empty.Root>
         {:else}
           <DataTable
             data={tableData}
             totalAmount={formatCurrency(entry.total_amount)}
           />
-          <Pagination
-            page={lineItemsPage}
-            pageSize={lineItemsPageSize}
-            total={lineItemsTotal}
-            {loading}
-            pageSizeOptions={[10, 25, 50, 100]}
-            onchange={setLineItemsPage}
-            onpagesizechange={(size) => {
-              lineItemsPageSize = size;
-              setLineItemsPage(1);
-            }}
-          />
+          {#if lineItemsTotal > 0}
+            <Pagination
+              page={lineItemsPage}
+              pageSize={lineItemsPageSize}
+              total={lineItemsTotal}
+              {loading}
+              pageSizeOptions={[10, 25, 50, 100]}
+              onchange={setLineItemsPage}
+              onpagesizechange={(size) => {
+                lineItemsPageSize = size;
+                setLineItemsPage(1);
+              }}
+            />
+          {/if}
         {/if}
       </Card.Content>
     </Card.Root>

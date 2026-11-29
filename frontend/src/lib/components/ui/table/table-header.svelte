@@ -14,7 +14,7 @@
 
 <thead
   class={cn(
-    "bg-base-200 text-xs font-semibold uppercase tracking-wider text-base-content/60",
+    "bg-base-200 text-xs font-semibold uppercase tracking-normal text-base-content/60",
     className,
   )}
   {...rest}>{@render children?.()}</thead

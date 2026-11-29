@@ -19,6 +19,10 @@ class Settings(BaseSettings):
     VERSION: str = "2.0.0"
     API_PREFIX: str = "/api"
     RUN_SEEDS: bool = False
+
+    # Error monitoring is disabled when no DSN is configured.
+    SENTRY_DSN: Optional[str] = None
+    SENTRY_ENVIRONMENT: str = "local"
     
     # Database - supports PostgreSQL (production) and SQLite (development)
     # PostgreSQL: postgresql+asyncpg://user:password@localhost:5432/eam_db
@@ -44,16 +48,20 @@ class Settings(BaseSettings):
     REFRESH_TOKEN_COOKIE_NAME: str = "refresh_token"
     REFRESH_TOKEN_COOKIE_SECURE: bool = False
     REFRESH_TOKEN_COOKIE_SAMESITE: str = "lax"
+    ATTENDANCE_TIMEZONE: str = "Asia/Manila"
     
     # Feature flags
     PURCHASE_ORDER_ENABLED: bool = False  # When False, PR flows directly to Purchase Receipt (skip PO)
 
-    # Workspace assistant provider. Keep credentials in backend/.env or a secret store.
-    # Use an OpenAI-compatible endpoint for hosted or local model servers (e.g. Ollama).
-    ASSISTANT_ENABLED: bool = False
-    ASSISTANT_API_BASE_URL: Optional[str] = None
-    ASSISTANT_API_KEY: Optional[str] = None
-    ASSISTANT_MODEL: Optional[str] = None
+    # GROQ_API_KEY belongs in backend/.env or a secret store, never in source.
+    GROQ_API_KEY: Optional[str] = None
+    GROQ_MODEL: str = "openai/gpt-oss-120b"
+    ASSISTANT_DAILY_MESSAGE_LIMIT: int = 20
+    ASSISTANT_CONVERSATION_RETENTION_DAYS: int = 7
+    ASSISTANT_USAGE_RETENTION_DAYS: int = 7
+    ASSISTANT_MAX_OUTPUT_TOKENS: int = 800
+    ASSISTANT_PROVIDER_REQUESTS_PER_MINUTE: int = 20
+    ASSISTANT_PROVIDER_TOKENS_PER_MINUTE: int = 6000
 
     # File uploads
     UPLOAD_DIR: str = str(Path(__file__).resolve().parents[2] / "uploads")

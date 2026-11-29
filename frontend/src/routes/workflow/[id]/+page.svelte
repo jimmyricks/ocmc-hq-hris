@@ -11,6 +11,8 @@
   import { workspaceApi } from "$lib/workspaces/api";
   import type { WorkspaceContext } from "$lib/workspaces/types";
   import { toast } from "$lib/notifications";
+  import DataTableEmptyState from "$lib/components/data-table-empty-state.svelte";
+  import DataTableFrame from "$lib/components/data-table-frame.svelte";
   import ArrowLeftIcon from "@lucide/svelte/icons/arrow-left";
   import PlusIcon from "@lucide/svelte/icons/plus";
   import Trash2Icon from "@lucide/svelte/icons/trash-2";
@@ -481,13 +483,12 @@
         {isNew ? "New Workflow" : formData.name || "Workflow"}
       </h1>
       <p class="mt-1 text-sm text-base-content/60">
-        Shape the flow visually, then fine-tune each state change and its
-        access.
+        Set states, transitions, and access rules.
       </p>
     </div>
     <button
       type="button"
-      class="btn btn-primary"
+      class="btn btn-sm btn-primary"
       onclick={save}
       disabled={saving || loading}
     >
@@ -509,10 +510,10 @@
     <section class="card bg-base-100 shadow-sm">
       <div class="card-body grid gap-4 p-5 sm:px-6 md:grid-cols-5">
         <fieldset class="fieldset min-w-0 gap-1 md:col-span-2">
-          <label class="label font-semibold" for="wf-name">Workflow name</label>
+          <label class="label font-semibold" for="wf-name">Workflow Name</label>
           <input
             id="wf-name"
-            class="input border-base-300 w-full"
+            class="input input-sm border-base-300 w-full"
             bind:value={formData.name}
             placeholder="Task workflow"
           />
@@ -554,10 +555,10 @@
       <div class="card-body gap-4 p-5 sm:px-6">
         <div class="flex flex-row items-start justify-between gap-3">
           <div>
-            <h2 class="card-title text-base font-semibold">Workflow diagram</h2>
+            <h2 class="card-title text-base font-semibold">Workflow Diagram</h2>
             <p class="mt-1 text-xs text-base-content/60">
-              Drag a connector between states to add a transition. Select a node
-              to highlight it in the state table.
+              Connect states to add transitions. Select a state to find it in
+              the table.
             </p>
           </div>
           <span class="badge badge-soft badge-info"
@@ -592,28 +593,28 @@
           class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
         >
           <div>
-            <h2 class="card-title text-base font-semibold">Workflow states</h2>
+            <h2 class="card-title text-base font-semibold">Workflow States</h2>
             <p class="mt-1 text-xs text-base-content/60">
               Rename states and choose the entry point for new tasks.
             </p>
           </div>
           <div class="flex w-full gap-2 sm:w-auto">
             <input
-              class="input border-base-300 w-full"
+              class="input input-sm border-base-300 w-full"
               bind:value={newStateLabel}
               placeholder="Add a state"
               list="workflow-state-options"
-              aria-label="New state name"
+              aria-label="New State Name"
               onkeydown={(event) => event.key === "Enter" && addState()}
             />
             <button
               type="button"
-              class="btn btn-outline border-base-300"
+              class="btn btn-sm btn-outline border-base-300"
               onclick={addState}
-              aria-label="Add state"
+              aria-label="Add State"
             >
               <PlusIcon class="size-4" />
-              <span class="hidden sm:inline">Add state</span>
+              <span class="hidden sm:inline">Add State</span>
             </button>
           </div>
           <datalist id="workflow-state-options">
@@ -623,14 +624,14 @@
           </datalist>
         </div>
       </div>
-      <div class="overflow-x-auto">
+      <DataTableFrame caption="Workflow States">
         <table class="table table-zebra">
           <thead>
             <tr>
               <th class="w-14">#</th>
-              <th>State name</th>
-              <th>Entry state</th>
-              <th>Outgoing actions</th>
+              <th>State Name</th>
+              <th>Entry State</th>
+              <th>Outgoing Actions</th>
               <th class="w-20 text-right">Remove</th>
             </tr>
           </thead>
@@ -647,7 +648,7 @@
                 </td>
                 <td class="min-w-52">
                   <label class="sr-only" for={`state-${state.key}`}
-                    >State name</label
+                    >State Name</label
                   >
                   <input
                     id={`state-${state.key}`}
@@ -671,7 +672,7 @@
                       >
                     {:else}
                       <span class="text-sm text-base-content/60"
-                        >Set initial</span
+                        >Set Initial</span
                       >
                     {/if}
                   </label>
@@ -684,7 +685,7 @@
                       </span>
                     {:else}
                       <span class="text-sm text-base-content/45"
-                        >No next state</span
+                        >No Next State</span
                       >
                     {/each}
                   </div>
@@ -705,14 +706,17 @@
               </tr>
             {:else}
               <tr>
-                <td colspan={5} class="py-10 text-center text-base-content/60">
-                  Add a state to start building this workflow.
+                <td colspan={5} class="text-center">
+                  <DataTableEmptyState
+                    title="No states yet"
+                    description="Add a state to start building this workflow."
+                  />
                 </td>
               </tr>
             {/each}
           </tbody>
         </table>
-      </div>
+      </DataTableFrame>
     </section>
 
     <section class="card overflow-hidden bg-base-100 shadow-sm">
@@ -720,11 +724,10 @@
         <div class="flex flex-row items-start justify-between gap-3">
           <div>
             <h2 class="card-title text-base font-semibold">
-              Transition matrix
+              Transition Matrix
             </h2>
             <p class="mt-1 text-xs text-base-content/60">
-              Each row defines what can happen before a task moves to its next
-              state.
+              Set allowed moves between task states.
             </p>
           </div>
           <span class="badge badge-outline"
@@ -740,10 +743,10 @@
             >
             <select
               id="new-transition-from"
-              class="select border-base-300 w-full"
+              class="select select-sm border-base-300 w-full"
               bind:value={newTransition.fromKey}
             >
-              <option value="" disabled>Choose current state</option>
+              <option value="" disabled>Choose Current State</option>
               {#each editorStates as state (state.key)}
                 <option value={state.key}>{state.label}</option>
               {/each}
@@ -751,11 +754,11 @@
           </fieldset>
           <fieldset class="fieldset min-w-0 gap-1.5">
             <label class="label font-semibold" for="new-transition-action"
-              >Action label</label
+              >Action Label</label
             >
             <input
               id="new-transition-action"
-              class="input border-base-300 w-full"
+              class="input input-sm border-base-300 w-full"
               bind:value={newTransition.actionText}
               placeholder="e.g. Submit for review"
               list="workflow-action-options"
@@ -763,14 +766,14 @@
           </fieldset>
           <fieldset class="fieldset min-w-0 gap-1.5">
             <label class="label font-semibold" for="new-transition-to"
-              >After / next state</label
+              >After / Next State</label
             >
             <select
               id="new-transition-to"
-              class="select border-base-300 w-full"
+              class="select select-sm border-base-300 w-full"
               bind:value={newTransition.toKey}
             >
-              <option value="" disabled>Choose next state</option>
+              <option value="" disabled>Choose Next State</option>
               {#each editorStates as state (state.key)}
                 <option value={state.key}>{state.label}</option>
               {/each}
@@ -778,12 +781,12 @@
           </fieldset>
           <button
             type="button"
-            class="btn btn-primary lg:mb-0.5"
+            class="btn btn-sm btn-primary lg:mb-0.5"
             onclick={() => addTransition()}
             disabled={editorStates.length < 2}
           >
             <PlusIcon class="size-4" />
-            Add transition
+            Add Transition
           </button>
           <div class="flex flex-wrap gap-4 lg:col-span-4">
             <label class="flex cursor-pointer items-center gap-2 text-sm">
@@ -792,7 +795,7 @@
                 class="checkbox checkbox-sm checkbox-primary"
                 bind:checked={newTransition.memberAllowed}
               />
-              Member can move
+              Member Can Move
             </label>
             <label class="flex cursor-pointer items-center gap-2 text-sm">
               <input
@@ -800,7 +803,7 @@
                 class="checkbox checkbox-sm checkbox-primary"
                 bind:checked={newTransition.supervisorAllowed}
               />
-              Supervisor can move
+              Supervisor Can Move
             </label>
           </div>
         </div>
@@ -811,14 +814,14 @@
           {/each}
         </datalist>
 
-        <div class="overflow-x-auto">
+        <DataTableFrame caption="Workflow Transitions">
           <table class="table table-zebra">
             <thead>
               <tr>
                 <th>Before</th>
                 <th>Action</th>
-                <th>After / next state</th>
-                <th>Who can move it?</th>
+                <th>After / Next State</th>
+                <th>Who Can Move It?</th>
                 <th class="w-16"><span class="sr-only">Remove</span></th>
               </tr>
             </thead>
@@ -832,7 +835,7 @@
                   </td>
                   <td class="min-w-48">
                     <label class="sr-only" for={`action-${transition.key}`}
-                      >Action label</label
+                      >Action Label</label
                     >
                     <input
                       id={`action-${transition.key}`}
@@ -847,7 +850,7 @@
                       bind:value={transition.toKey}
                       aria-label={`Next state after ${stateLabel(transition.fromKey)}`}
                     >
-                      <option value="" disabled>Select state</option>
+                      <option value="" disabled>Select State</option>
                       {#each editorStates as state (state.key)}
                         <option value={state.key}>{state.label}</option>
                       {/each}
@@ -902,24 +905,17 @@
                 </tr>
               {:else}
                 <tr>
-                  <td colspan={5} class="py-12 text-center">
-                    <div
-                      class="mx-auto grid max-w-sm justify-items-center gap-2"
-                    >
-                      <span class="text-sm font-semibold"
-                        >No transitions yet</span
-                      >
-                      <span class="text-sm text-base-content/60">
-                        Connect states in the diagram or add a before/after
-                        action above.
-                      </span>
-                    </div>
+                  <td colspan={5} class="text-center">
+                    <DataTableEmptyState
+                      title="No transitions yet"
+                      description="Connect states in the diagram or add a before/after action above."
+                    />
                   </td>
                 </tr>
               {/each}
             </tbody>
           </table>
-        </div>
+        </DataTableFrame>
       </div>
     </section>
   {/if}

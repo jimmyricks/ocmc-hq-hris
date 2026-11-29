@@ -77,7 +77,7 @@ async def init_db():
 async def verify_workspace_schema() -> None:
     """Fail before create_all/seeders obscure an unapplied workspace migration."""
     required_columns = {
-        "project": {"workspace_id", "team_id", "is_continuous"},
+        "project": {"workspace_id", "team_id", "is_continuous", "project_type"},
         "task": {"workspace_id"},
         "task_type": {"workspace_id", "submission_mode"},
         "task_submission": {"content"},

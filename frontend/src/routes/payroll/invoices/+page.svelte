@@ -7,10 +7,11 @@
   import { payrollApi } from "$lib/payroll/api.js";
   import type { PayrollInvoice } from "$lib/payroll/types.js";
   import Pagination from "$lib/components/pagination.svelte";
+  import DataTableEmptyState from "$lib/components/data-table-empty-state.svelte";
+  import DataTableFrame from "$lib/components/data-table-frame.svelte";
 
   import * as Card from "$lib/components/ui/card/index.js";
   import * as Empty from "$lib/components/ui/empty/index.js";
-  import { Badge } from "$lib/components/ui/badge/index.js";
   import { Skeleton } from "$lib/components/ui/skeleton/index.js";
 
   import ReceiptTextIcon from "@lucide/svelte/icons/receipt-text";
@@ -69,9 +70,9 @@
 
 <div class="flex flex-col gap-6">
   <div>
-    <h1 class="text-2xl font-bold tracking-tight">My invoices</h1>
+    <h1 class="text-2xl font-bold tracking-tight">My Invoices</h1>
     <p class="mt-1 text-sm text-base-content/60">
-      Approved payroll invoices and their task-by-task breakdowns.
+      Approved payroll invoices and task details.
     </p>
   </div>
 
@@ -87,8 +88,7 @@
           <Empty.Header>
             <Empty.Title>No invoices yet</Empty.Title>
             <Empty.Description>
-              Invoices will appear here after HR approves your payroll for a
-              cutoff.
+              Invoices appear here after payroll approval.
             </Empty.Description>
           </Empty.Header>
         </Empty.Root>
@@ -110,20 +110,23 @@
                   · Issued {formatDate(invoice.issued_at)}
                 </Card.Description>
               </div>
-              <Badge
-                variant={invoice.status === "paid" ? "default" : "secondary"}
+              <div
+                class={`badge badge-soft ${invoice.status === "paid" ? "badge-success" : "badge-secondary"}`}
               >
                 {invoice.status === "paid" ? "Paid" : "Issued"}
-              </Badge>
+              </div>
             </div>
           </Card.Header>
           <Card.Content>
-            <div class="overflow-x-auto rounded-box border border-base-300">
-              <table class="table table-zebra">
+            <DataTableFrame caption={`Invoice ${invoice.id} line items`}>
+              <table class="table table-zebra data-table-responsive">
+                <caption class="sr-only">
+                  Invoice {invoice.id} line items
+                </caption>
                 <thead>
                   <tr>
                     <th>Task</th>
-                    <th>Task type</th>
+                    <th>Task Type</th>
                     <th class="text-right">Rate</th>
                     <th class="text-right">Qty</th>
                     <th class="text-right">Amount</th>
@@ -133,14 +136,25 @@
                   {#each invoice.line_items as line (line.id)}
                     <tr>
                       <td>
-                        <div class="font-medium">{line.task_title}</div>
-                        {#if line.submission_notes}
-                          <div
-                            class="max-w-72 truncate text-xs text-base-content/60"
-                          >
-                            {line.submission_notes}
+                        <div class="data-table-desktop-value">
+                          <div class="font-medium">{line.task_title}</div>
+                          {#if line.submission_notes}
+                            <div class="max-w-72 truncate text-xs text-base-content/60">
+                              {line.submission_notes}
+                            </div>
+                          {/if}
+                        </div>
+                        <div class="data-table-mobile-summary">
+                          <span class="font-medium">{line.task_title}</span>
+                          <div class="flex flex-wrap gap-x-3 gap-y-1 text-sm text-base-content/65">
+                            <span>{line.task_type_name ?? "—"}</span>
+                            <span>{formatCurrency(line.rate)} × {line.quantity ?? 1}</span>
+                            <span>{formatCurrency(line.amount)}</span>
                           </div>
-                        {/if}
+                          {#if line.submission_notes}
+                            <span class="text-sm text-base-content/65">{line.submission_notes}</span>
+                          {/if}
+                        </div>
                       </td>
                       <td>{line.task_type_name ?? "—"}</td>
                       <td class="text-right tabular-nums">
@@ -155,14 +169,17 @@
                     </tr>
                   {:else}
                     <tr>
-                      <td colspan={5} class="text-center text-base-content/60">
-                        No task details available.
+                      <td colspan={5} class="text-center">
+                        <DataTableEmptyState
+                          title="No task details available"
+                          description="There are no task lines in this invoice."
+                        />
                       </td>
                     </tr>
                   {/each}
                 </tbody>
               </table>
-            </div>
+            </DataTableFrame>
             <div
               class="mt-4 flex justify-end gap-8 border-t border-base-300 pt-4"
             >

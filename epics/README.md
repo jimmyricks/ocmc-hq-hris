@@ -12,6 +12,7 @@ This folder contains product-level epics and feature backlogs.
 ## Active Epics
 
 1. **[07-23-26 Utils - Link Shortener and QR Generator](07-23-26-utils-link-shortener-qr/README.md)** — self-hosted Bitly-style link shortener with click logs and a QR code generator, exposed under a Utils sidebar page. Design: [`docs/features/UTILS.md`](../docs/features/UTILS.md).
+2. **[11-27-26 User-Testing Readiness](11-27-26-user-testing-readiness/README.md)** — harden frontend, backend, data integrity, and the local PostgreSQL test environment before user testing. Track progress in [`tracker.MD`](11-27-26-user-testing-readiness/tracker.MD).
 
 ## Completed Epics
 

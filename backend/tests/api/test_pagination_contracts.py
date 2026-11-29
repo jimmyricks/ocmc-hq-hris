@@ -310,6 +310,183 @@ async def test_my_tasks_paginate_assignments_and_statuses(
         "approved",
     }
 
+    filtered_by_multiple_states = await authenticated_client.get(
+        "/api/project-tasks/my-tasks",
+        params=[
+            ("status", "all"),
+            ("search", prefix),
+            ("states", "draft_assigned"),
+            ("states", "for_review"),
+            ("page", "1"),
+            ("page_size", "10"),
+        ],
+    )
+    assert filtered_by_multiple_states.status_code == 200
+    multi_state_payload = filtered_by_multiple_states.json()
+    assert multi_state_payload["total"] == 2
+    assert {row["status"] for row in multi_state_payload["data"]} == {
+        "pending",
+        "submitted",
+    }
+
+
+@pytest.mark.asyncio
+async def test_my_tasks_filter_by_assignee_id(
+    authenticated_client,
+    authenticated_user,
+    db_session,
+    record_id_factory,
+):
+    prefix = record_id_factory("assignee-filter")
+    workspace = Workspace(
+        id=record_id_factory("workspace"),
+        name=f"{prefix} workspace",
+        slug=record_id_factory("workspace-slug").lower(),
+        color="#3b82f6",
+        timezone="UTC",
+        is_active=True,
+    )
+    project = Project(
+        id=record_id_factory("project"),
+        workspace_id=workspace.id,
+        name=f"{prefix} project",
+    )
+    target_user = User(
+        id=record_id_factory("user"),
+        username=f"{prefix}-target",
+        email=f"{prefix}@example.test",
+        full_name="Target Assignee",
+        hashed_password="unused",
+        is_active=True,
+    )
+    task = Task(
+        id=record_id_factory("task"),
+        project_id=project.id,
+        workspace_id=workspace.id,
+        title=f"{prefix} task",
+        status="pending",
+    )
+    db_session.add_all([workspace, project, target_user, task])
+    await db_session.flush()
+    db_session.add(
+        TaskAssignment(
+            id=record_id_factory("assignment"),
+            task_id=task.id,
+            user_id=target_user.id,
+            is_active=True,
+        )
+    )
+    await db_session.flush()
+
+    response = await authenticated_client.get(
+        "/api/project-tasks/my-tasks",
+        params={
+            "assignee_id": target_user.id,
+            "project_id": project.id,
+            "status": "all",
+            "search": prefix,
+        },
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["total"] == 1
+    assert [row["id"] for row in payload["data"]] == [task.id]
+
+
+@pytest.mark.asyncio
+async def test_my_tasks_filter_by_multiple_assignee_ids(
+    authenticated_client,
+    authenticated_user,
+    db_session,
+    record_id_factory,
+):
+    prefix = record_id_factory("multi-assignee-filter")
+    workspace = Workspace(
+        id=record_id_factory("workspace"),
+        name=f"{prefix} workspace",
+        slug=record_id_factory("workspace-slug").lower(),
+        color="#3b82f6",
+        timezone="UTC",
+        is_active=True,
+    )
+    project = Project(
+        id=record_id_factory("project"),
+        workspace_id=workspace.id,
+        name=f"{prefix} project",
+    )
+    assignees = [
+        User(
+            id=record_id_factory("user"),
+            username=f"{prefix}-{index}",
+            email=f"{prefix}-{index}@example.test",
+            full_name=f"Assignee {index}",
+            hashed_password="unused",
+            is_active=True,
+        )
+        for index in range(3)
+    ]
+    tasks = [
+        Task(
+            id=record_id_factory("task"),
+            project_id=project.id,
+            workspace_id=workspace.id,
+            title=f"{prefix} task {index}",
+            status="pending",
+        )
+        for index in range(3)
+    ]
+    db_session.add_all([workspace, project, *assignees, *tasks])
+    await db_session.flush()
+    db_session.add_all(
+        [
+            TaskAssignment(
+                id=record_id_factory("assignment"),
+                task_id=tasks[0].id,
+                user_id=assignees[0].id,
+                is_active=True,
+            ),
+            TaskAssignment(
+                id=record_id_factory("assignment"),
+                task_id=tasks[0].id,
+                user_id=assignees[1].id,
+                is_active=True,
+            ),
+            TaskAssignment(
+                id=record_id_factory("assignment"),
+                task_id=tasks[1].id,
+                user_id=assignees[1].id,
+                is_active=True,
+            ),
+            TaskAssignment(
+                id=record_id_factory("assignment"),
+                task_id=tasks[2].id,
+                user_id=assignees[2].id,
+                is_active=True,
+            ),
+        ]
+    )
+    await db_session.flush()
+
+    response = await authenticated_client.get(
+        "/api/project-tasks/my-tasks",
+        params=[
+            ("assignee_ids", assignees[0].id),
+            ("assignee_ids", assignees[1].id),
+            ("project_id", project.id),
+            ("status", "all"),
+            ("search", prefix),
+        ],
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["total"] == 2
+    assert {row["id"] for row in payload["data"]} == {
+        tasks[0].id,
+        tasks[1].id,
+    }
+
 
 @pytest.mark.asyncio
 async def test_generic_entity_list_is_bounded_and_detail_loads_record(

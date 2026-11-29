@@ -12,6 +12,8 @@
     onpagesizechange,
     pageSizeOptions = [],
     showSummary = true,
+    hideSummaryOnMobile = false,
+    size = "sm",
   }: {
     page?: number;
     pageSize?: number;
@@ -21,8 +23,11 @@
     onpagesizechange?: (pageSize: number) => void;
     pageSizeOptions?: number[];
     showSummary?: boolean;
+    hideSummaryOnMobile?: boolean;
+    size?: "sm" | "md";
   } = $props();
 
+  const buttonSizeClass = $derived(size === "md" ? "btn-md" : "btn-sm");
   const pageCount = $derived(Math.max(1, Math.ceil(total / pageSize)));
   const currentPage = $derived(Math.min(Math.max(1, page), pageCount));
   const startItem = $derived(
@@ -66,11 +71,12 @@
   }
 </script>
 
-<div
-  class="flex flex-col gap-3 border-t border-base-300 px-2 py-3 sm:flex-row sm:items-center sm:justify-between"
->
+<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
   {#if showSummary}
-    <p class="text-xs text-base-content/60" aria-live="polite">
+    <p
+      class={`text-sm text-base-content/60 ${hideSummaryOnMobile ? "hidden sm:block" : ""}`}
+      aria-live="polite"
+    >
       {#if total === 0}
         No records
       {:else}
@@ -81,7 +87,7 @@
 
   <div class="flex flex-wrap items-center gap-3">
     {#if onpagesizechange && pageSizeOptions.length}
-      <div class="flex items-center gap-2 text-xs text-base-content/60">
+      <div class="flex items-center gap-2 text-sm text-base-content/60">
         <span>Rows</span>
         <Select.Root
           type="single"
@@ -89,7 +95,7 @@
           disabled={loading}
           onValueChange={(value) => onpagesizechange?.(Number(value))}
         >
-          <Select.Trigger size="sm" class="w-20" aria-label="Rows per page">
+          <Select.Trigger {size} class="w-20" aria-label="Rows per Page">
             {pageSize}
           </Select.Trigger>
           <Select.Content portal>
@@ -103,12 +109,15 @@
       </div>
     {/if}
 
-    <nav class="join join-horizontal" aria-label="Pagination">
+    <nav
+      class="join join-horizontal max-w-full flex-wrap"
+      aria-label="Pagination"
+    >
       <button
         type="button"
-        class="join-item btn btn-sm btn-square"
+        class="join-item btn {buttonSizeClass} btn-square"
         disabled={loading || currentPage <= 1}
-        aria-label="Previous page"
+        aria-label="Previous Page"
         onclick={() => go(currentPage - 1)}
       >
         <ChevronLeftIcon size={15} aria-hidden="true" />
@@ -117,14 +126,14 @@
         {#if item === "ellipsis"}
           <button
             type="button"
-            class="join-item btn btn-sm btn-disabled"
+            class="join-item btn {buttonSizeClass} btn-disabled"
             disabled
             aria-hidden="true">…</button
           >
         {:else}
           <button
             type="button"
-            class="join-item btn btn-sm"
+            class="join-item btn {buttonSizeClass}"
             class:btn-active={item === currentPage}
             aria-label={`Page ${item}`}
             aria-current={item === currentPage ? "page" : undefined}
@@ -136,9 +145,9 @@
       {/each}
       <button
         type="button"
-        class="join-item btn btn-sm btn-square"
+        class="join-item btn {buttonSizeClass} btn-square"
         disabled={loading || currentPage >= pageCount}
-        aria-label="Next page"
+        aria-label="Next Page"
         onclick={() => go(currentPage + 1)}
       >
         <ChevronRightIcon size={15} aria-hidden="true" />

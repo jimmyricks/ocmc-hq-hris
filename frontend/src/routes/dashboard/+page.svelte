@@ -6,9 +6,10 @@
   import { OFFICIAL_CURRENCY } from "$lib/constants.js";
   import { payrollApi } from "$lib/payroll/api.js";
   import type { PayrollEntry } from "$lib/payroll/types.js";
+  import type { PayrollInvoice } from "$lib/payroll/types.js";
+  import { useAppState } from "$lib/app-state.svelte.js";
+  import AttendanceClockPanel from "$lib/components/attendance-clock-panel.svelte";
   import TaskDetailModal from "$lib/components/task-manager/task-detail-modal.svelte";
-  import { Badge } from "$lib/components/ui/badge/index.js";
-  import { Button } from "$lib/components/ui/button/index.js";
   import * as Card from "$lib/components/ui/card/index.js";
   import * as Stats from "$lib/components/ui/stat/index.js";
   import { Skeleton } from "$lib/components/ui/skeleton/index.js";
@@ -41,11 +42,16 @@
   let tasks = $state<Task[]>([]);
   let assignments = $state<TaskAssignment[]>([]);
   let entries = $state<PayrollEntry[]>([]);
+  let employeeInvoices = $state<PayrollInvoice[]>([]);
   let loading = $state(true);
   let currentUser = $state(getUser());
   let detailOpen = $state(false);
   let detailTaskId = $state<string | null>(null);
   let loadError = $state("");
+  const appState = useAppState();
+  const canManagePayroll = $derived(
+    appState.workspaceContext?.capabilities?.can_manage_payroll === true,
+  );
 
   let isPM = $derived(isProjectManager(currentUser));
   let assignedTaskIds = $derived(
@@ -83,9 +89,13 @@
       .slice(0, 4),
   );
   let paidTotal = $derived(
-    entries
-      .filter((entry) => entry.status === "paid")
-      .reduce((sum, entry) => sum + (Number(entry.total_amount) || 0), 0),
+    canManagePayroll
+      ? entries
+          .filter((entry) => entry.status === "paid")
+          .reduce((sum, entry) => sum + (Number(entry.total_amount) || 0), 0)
+      : employeeInvoices
+          .filter((invoice) => invoice.status === "paid")
+          .reduce((sum, invoice) => sum + (Number(invoice.total_amount) || 0), 0),
   );
   let dateLabel = $derived(
     new Intl.DateTimeFormat("en-US", {
@@ -107,14 +117,14 @@
 
   const stats = $derived([
     {
-      label: "Active projects",
+      label: "Active Projects",
       value: activeProjects.length,
       note: "Across the workspace",
       icon: FolderKanbanIcon,
       tone: "success",
     },
     {
-      label: "My open tasks",
+      label: "My Open Tasks",
       value: myTasks.length,
       note: "Assigned to you",
       icon: CheckSquare2Icon,
@@ -128,9 +138,9 @@
       tone: "warning",
     },
     {
-      label: "Paid this period",
+      label: canManagePayroll ? "Paid this period" : "Paid to you",
       value: formatCurrency(paidTotal),
-      note: "Latest payroll run",
+      note: canManagePayroll ? "Latest payroll run" : "Your recorded payments",
       icon: BanknoteIcon,
       tone: "secondary",
     },
@@ -195,13 +205,15 @@
       tasks = taskData;
       assignments = assignmentData;
 
-      try {
+      if (canManagePayroll) {
         const periods = await payrollApi.getPeriods();
         entries = periods.length
           ? await payrollApi.getEntriesForPeriod(periods[0].id)
           : [];
-      } catch {
+        employeeInvoices = [];
+      } else {
         entries = [];
+        employeeInvoices = await payrollApi.getMyInvoices();
       }
     } catch (error) {
       console.error("Failed to load dashboard:", error);
@@ -223,26 +235,20 @@
 <div class="dashboard flex flex-col gap-6 sm:gap-8">
   <section class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
     <div>
-      <p
-        class="text-xs font-semibold uppercase tracking-[0.14em] text-base-content/60"
-      >
+      <p class="text-sm font-medium tracking-normal text-base-content/60">
         {dateLabel}
       </p>
-      <h1 class="mt-2 text-2xl font-bold tracking-tight">
+      <h1 class="mt-1 text-2xl font-bold tracking-tight">
         Good day, {firstName}<span class="greeting-mark">.</span>
       </h1>
-      <p class="mt-1 max-w-xl text-sm text-base-content/60">
-        Here's what's moving across your team today.
-      </p>
     </div>
-    <Button
+    <a
       href="/project/all"
-      variant="primary"
-      class="self-start sm:self-auto"
+      class="btn btn-primary btn-sm self-start sm:self-auto"
     >
       <PlusIcon class="size-4" />
-      Create a task
-    </Button>
+      Create a Task
+    </a>
   </section>
 
   {#if loadError}
@@ -259,9 +265,7 @@
     {#each stats as stat (stat.label)}
       <Stats.Item>
         <Stats.Figure
-          class="flex size-10 items-center justify-center rounded-2xl {statTones[
-            stat.tone
-          ]}"
+          class="flex size-10 items-center justify-center rounded-2xl {statTones[ stat.tone ]}"
         >
           <stat.icon class="size-[18px]" />
         </Stats.Figure>
@@ -274,22 +278,23 @@
     {/each}
   </Stats.Root>
 
+  <div
+    class="grid items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,1fr)]"
+  >
+    <div class="flex min-w-0 flex-col gap-6 sm:gap-8">
   <div class="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(300px,0.85fr)]">
     <Card.Root class="overflow-hidden">
       <Card.Header
         class="flex-row items-start justify-between gap-3 px-5 py-5 sm:px-6"
       >
         <div>
-          <Card.Title>Your work queue</Card.Title>
-          <p class="mt-1 text-xs text-base-content/60">
-            The next things to move forward.
-          </p>
+          <Card.Title>Your Work Queue</Card.Title>
         </div>
         <a
-          href="/tasks/my"
+          href="/project/all"
           class="inline-flex items-center gap-1 text-xs font-semibold text-primary transition hover:gap-2"
         >
-          All tasks <ArrowUpRightIcon class="size-3.5" />
+          All Tasks <ArrowUpRightIcon class="size-3.5" />
         </a>
       </Card.Header>
       <Card.Content class="p-0">
@@ -308,7 +313,7 @@
             </div>
             <p class="font-semibold">You're all clear</p>
             <p class="mt-1 max-w-xs text-sm text-base-content/60">
-              Tasks assigned to you will show up here when they need attention.
+              Tasks needing your attention will appear here.
             </p>
           </div>
         {:else}
@@ -338,22 +343,22 @@
                   >
                     <span class="truncate">{projectName(task.project_id)}</span>
                     {#if task.task_key}
-                      <span class="font-mono text-[10px]">{task.task_key}</span>
+                      <span class="font-mono text-xs">{task.task_key}</span>
                     {/if}
                   </span>
                 </span>
-                <span class="hidden shrink-0 text-right sm:block">
+                <div class="hidden shrink-0 text-right sm:block">
                   <span
-                    class="block text-xs font-medium {due.isOverdue
-                      ? 'text-error'
-                      : 'text-base-content/60'}"
+                    class="block text-xs font-medium {due.isOverdue ? 'text-error' : 'text-base-content/60'}"
                   >
                     {due.relative}
                   </span>
-                  <Badge variant={badge.variant} class="mt-1 text-[10px]">
+                  <div
+                    class={`badge badge-soft ${badge.badgeClass} mt-1 text-xs`}
+                  >
                     {badge.label}
-                  </Badge>
-                </span>
+                  </div>
+                </div>
                 <ChevronRightIcon
                   class="size-4 shrink-0 text-base-content/40"
                 />
@@ -367,14 +372,11 @@
     <Card.Root class="overflow-hidden">
       <Card.Header class="flex-row items-center justify-between px-5 py-5">
         <div>
-          <Card.Title>Coming up</Card.Title>
-          <p class="mt-1 text-xs text-base-content/60">
-            Your nearest due dates
-          </p>
+          <Card.Title>Due Soon</Card.Title>
         </div>
         <a
           href="/planner"
-          aria-label="Open planner"
+          aria-label="Open Planner"
           class="flex size-9 items-center justify-center rounded-xl bg-base-200 text-primary transition hover:bg-primary/10"
         >
           <CalendarDaysIcon class="size-4" />
@@ -411,9 +413,7 @@
                       >{task.title}</span
                     >
                     <span
-                      class="shrink-0 text-[11px] font-medium {due.isOverdue
-                        ? 'text-error'
-                        : 'text-base-content/60'}"
+                      class="shrink-0 text-xs font-medium {due.isOverdue ? 'text-error' : 'text-base-content/60'}"
                     >
                       {due.relative}
                     </span>
@@ -429,8 +429,8 @@
           </div>
         {/if}
         <Card.Action class="mt-auto justify-end">
-          <a href="/planner" class="btn btn-primary">
-            Open team planner
+          <a href="/planner" class="btn btn-sm btn-primary">
+            Open Team Planner
             <ArrowUpRightIcon class="size-4" />
           </a>
         </Card.Action>
@@ -438,24 +438,19 @@
     </Card.Root>
   </div>
 
-  <section
-    class="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(300px,0.85fr)]"
-  >
+  <section>
     <Card.Root>
       <Card.Header
         class="flex-row items-center justify-between gap-3 px-5 py-5 sm:px-6"
       >
         <div>
-          <Card.Title>Projects in motion</Card.Title>
-          <p class="mt-1 text-xs text-base-content/60">
-            A pulse on active team work
-          </p>
+          <Card.Title>Active Projects</Card.Title>
         </div>
         <a
           href="/project/all"
           class="inline-flex items-center gap-1 text-xs font-semibold text-primary"
         >
-          Browse projects <ArrowUpRightIcon class="size-3.5" />
+          Browse Projects <ArrowUpRightIcon class="size-3.5" />
         </a>
       </Card.Header>
       <Card.Content class="grid gap-3 px-5 pb-5 sm:grid-cols-2 sm:px-6">
@@ -492,7 +487,7 @@
                 />
               </div>
               <div
-                class="mt-5 flex items-center justify-between text-[11px] text-base-content/60"
+                class="mt-5 flex items-center justify-between text-xs text-base-content/60"
               >
                 <span
                   >{tasks.filter((task) => task.project_id === project.id)
@@ -512,52 +507,49 @@
       </Card.Content>
     </Card.Root>
 
-    <Card.Root class="overflow-hidden">
-      <Card.Content
-        class="relative flex h-full min-h-56 flex-col justify-between p-6 sm:p-7"
-      >
-        <div class="relative">
-          <div
-            class="pulse-mark mb-5 flex size-10 items-center justify-center rounded-lg"
+  </section>
+    </div>
+
+    <aside class="flex min-w-0 flex-col gap-4" aria-label="Time Clock and Announcements">
+      <AttendanceClockPanel />
+      <Card.Root class="overflow-hidden">
+        <Card.Header
+          class="flex-row items-center justify-between gap-3 px-5 py-5 sm:px-6"
+        >
+          <Card.Title>Team Pulse</Card.Title>
+          <span
+            class="pulse-mark flex size-9 shrink-0 items-center justify-center rounded-xl"
+            aria-hidden="true"
           >
-            <SparklesIcon class="size-5" />
-          </div>
-          <p
-            class="text-xs font-semibold uppercase tracking-[0.15em] text-base-content/60"
-          >
-            Team pulse
-          </p>
-          <h2
-            class="mt-2 max-w-xs text-2xl font-semibold tracking-tight text-base-content"
-          >
+            <SparklesIcon class="size-4" />
+          </span>
+        </Card.Header>
+        <Card.Content class="flex min-h-56 flex-col p-5 sm:p-6">
+          <h2 class="text-2xl font-semibold tracking-tight text-base-content">
             {#if isPM && reviewTasks.length > 0}
               {reviewTasks.length}
-              {reviewTasks.length === 1 ? "task needs" : "tasks need"} your review.
+              {reviewTasks.length === 1 ? "task needs" : "tasks need"} your review
+            {:else if isPM}
+              No reviews waiting
             {:else}
-              Make space for focused work.
+              Keep your tasks moving
             {/if}
           </h2>
-          <p class="mt-2 max-w-xs text-sm leading-relaxed text-base-content/60">
-            {#if isPM && reviewTasks.length > 0}
-              A quick review keeps work flowing and payments on schedule.
-            {:else}
-              Keep tasks moving and your team's shared plan stays clear.
-            {/if}
-          </p>
-        </div>
-        <a
-          href={isPM && reviewTasks.length ? "/project/all" : "/tasks/my"}
-          class="pulse-link relative mt-7 inline-flex w-fit items-center gap-2 rounded-lg px-4 py-2.5 text-xs font-bold transition"
-        >
-          {isPM && reviewTasks.length ? "Review submissions" : "View my tasks"}
-          <ArrowUpRightIcon class="size-3.5" />
-        </a>
-      </Card.Content>
-    </Card.Root>
-  </section>
+          <button
+            type="button"
+            onclick={() => goto("/project/all")}
+            class="btn btn-primary btn-sm pulse-link mt-auto w-fit gap-2 font-semibold transition"
+          >
+            {isPM && reviewTasks.length ? "Review submissions" : "View tasks"}
+            <ArrowUpRightIcon class="size-3.5" aria-hidden="true" />
+          </button>
+        </Card.Content>
+      </Card.Root>
+    </aside>
+  </div>
 </div>
 
-<TaskDetailModal bind:open={detailOpen} taskId={detailTaskId} {projects} />
+<TaskDetailModal bind:open={detailOpen} taskId={detailTaskId} {projects} formId="submit-work-dashboard" />
 
 <style>
   .dashboard {

@@ -1,27 +1,59 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import { page } from "$app/state";
   import { goto } from "$app/navigation";
   import { browser } from "$app/environment";
   import favicon from "$lib/assets/favicon.svg";
   import "../app.css";
   import { getToken } from "$lib/auth";
+  import { QueryClient, QueryClientProvider } from "@tanstack/svelte-query";
   import { createAppState } from "$lib/app-state.svelte.js";
   import { theme, toggleTheme } from "$lib/theme";
+  import { refCache } from "$lib/task-manager/ref-cache.js";
+  import { payrollApi } from "$lib/payroll/api.js";
+  import { workflowApi } from "$lib/workflow/api";
+  import type { Project, User } from "$lib/task-manager/types.js";
   import AppSidebar from "$lib/components/app-sidebar.svelte";
-  import AssistantChat from "$lib/components/assistant-chat.svelte";
+  import ProjectFormModal from "$lib/components/project-form-modal.svelte";
   import Breadcrumbs from "$lib/components/breadcrumbs.svelte";
   import Toaster from "$lib/components/toaster.svelte";
   import WorkspaceLoadingScreen from "$lib/components/workspace-loading-screen.svelte";
-  import { Button } from "$lib/components/ui/button/index.js";
   import * as Select from "$lib/components/ui/select/index.js";
   import MenuIcon from "@lucide/svelte/icons/menu";
+  import PanelLeftCloseIcon from "@lucide/svelte/icons/panel-left-close";
+  import PanelLeftOpenIcon from "@lucide/svelte/icons/panel-left-open";
   import MoonIcon from "@lucide/svelte/icons/moon";
   import SunIcon from "@lucide/svelte/icons/sun";
 
   let { children } = $props();
   const appState = createAppState();
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: { retry: 1, refetchOnWindowFocus: false },
+    },
+  });
+  onMount(() => {
+    const clearQueries = () => queryClient.clear();
+    const invalidateQueries = (event: Event) => {
+      const queryKey = (event as CustomEvent<readonly unknown[]>).detail;
+      if (Array.isArray(queryKey)) {
+        void queryClient.invalidateQueries({ queryKey: [...queryKey] });
+      }
+    };
+    window.addEventListener("oc:clear-query-cache", clearQueries);
+    window.addEventListener("oc:invalidate-query", invalidateQueries);
+    return () => {
+      window.removeEventListener("oc:clear-query-cache", clearQueries);
+      window.removeEventListener("oc:invalidate-query", invalidateQueries);
+    };
+  });
   let isPublic = $derived(page.url.pathname === "/login");
   let navOpen = $state(false);
+  let desktopSidebarCollapsed = $state(false);
+  let createProjectOpen = $state(false);
+  let projectUsers = $state<User[]>([]);
+  let projectUsersRequested = false;
+  let afterProjectSaved: ((project: Project) => void) | null = null;
 
   const workspaceContext = $derived(appState.workspaceContext);
   let switchingWorkspace = $state(false);
@@ -51,6 +83,27 @@
           : "Workspace"),
   );
 
+  function requestProjectCreate(onSaved: (project: Project) => void) {
+    afterProjectSaved = onSaved;
+    createProjectOpen = true;
+    if (projectUsersRequested) return;
+    projectUsersRequested = true;
+    refCache
+      .getUsers()
+      .then((rows) => (projectUsers = rows))
+      .catch(() => {});
+  }
+
+  function handleProjectSaved(project: Project) {
+    const onSaved = afterProjectSaved;
+    afterProjectSaved = null;
+    onSaved?.(project);
+  }
+
+  $effect(() => {
+    if (!createProjectOpen) afterProjectSaved = null;
+  });
+
   $effect(() => {
     if (!browser || isPublic) return;
     if (!getToken()) {
@@ -76,6 +129,8 @@
   }
 
   const LABEL_OVERRIDES: Record<string, string> = {
+    assistant: "AI Chatbot",
+    utils: "Tools",
     "tasks-rates": "Tasks & Rates",
     "task-type": "Task Types",
     "oc-audit-log": "Audit Logs",
@@ -83,6 +138,81 @@
     "task-submission": "Task Submissions",
     "task-approval": "Task Approvals",
   };
+
+  let crumbNames = $state<Record<string, string>>({});
+
+  $effect(() => {
+    const parts = page.url.pathname.split("/").filter(Boolean);
+    const names: Record<string, string> = {};
+    const jobs: Promise<void>[] = [];
+    const collect = (
+      href: string,
+      promise: Promise<string | null | undefined>,
+    ) => {
+      jobs.push(
+        promise
+          .then((label) => {
+            if (label) names[href] = label;
+          })
+          .catch(() => {}),
+      );
+    };
+
+    if (parts[0] === "project" && parts[1]) {
+      const id = parts[1];
+      if (id === "all") {
+        names["/project/all"] = "All Tasks";
+      } else {
+        collect(
+          `/project/${id}`,
+          refCache
+            .getProjects()
+            .then((projects) => projects.find((p) => p.id === id)?.name),
+        );
+      }
+    }
+
+    if (parts[0] === "payroll" && parts[1]) {
+      const periodId = parts[1];
+      collect(
+        `/payroll/${periodId}`,
+        payrollApi.getPeriod(periodId).then((period) => period.label),
+      );
+      if (parts[2]) {
+        const entryId = parts[2];
+        collect(
+          `/payroll/${periodId}/${entryId}`,
+          Promise.all([
+            payrollApi.getEntryForPeriod(periodId, entryId),
+            refCache.getUsers(),
+          ]).then(([entry, users]) => {
+            const user = users.find((u) => u.id === entry.user_id);
+            return user?.full_name || user?.username || user?.email || null;
+          }),
+        );
+      }
+    }
+
+    if (parts[0] === "workflow" && parts[1]) {
+      const id = parts[1];
+      if (id === "new") {
+        names["/workflow/new"] = "New Workflow";
+      } else {
+        collect(
+          `/workflow/${id}`,
+          workflowApi.get(id).then((workflow) => workflow.name),
+        );
+      }
+    }
+
+    let cancelled = false;
+    void Promise.all(jobs).then(() => {
+      if (!cancelled) crumbNames = { ...names };
+    });
+    return () => {
+      cancelled = true;
+    };
+  });
 
   function formatSegment(segment: string) {
     return (
@@ -94,7 +224,20 @@
     );
   }
 
-  function buildCrumbs(pathname: string, routeId: string | null) {
+  function fallbackLabel(parts: string[], i: number, segment: string) {
+    if (parts[i - 1] === "project")
+      return segment === "all" ? "All Tasks" : "Project";
+    if (parts[0] === "payroll") return i === 1 ? "Period" : "Entry";
+    if (parts[0] === "workflow")
+      return segment === "new" ? "New Workflow" : "Workflow";
+    return segment;
+  }
+
+  function buildCrumbs(
+    pathname: string,
+    routeId: string | null,
+    names: Record<string, string>,
+  ) {
     const parts = pathname.split("/").filter(Boolean);
     const routeParts = (routeId || "").split("/").filter(Boolean);
     const out: { label: string; href: string }[] = [];
@@ -103,14 +246,14 @@
       const segment = parts[i];
       href += `/${segment}`;
       const match = (routeParts[i] || "").match(/^\[(\w+)\]$/);
-      const label = match?.[1] === "id" ? segment : formatSegment(segment);
+      const label = match ? (names[href] ?? fallbackLabel(parts, i, segment)) : formatSegment(segment);
       out.push({ label, href });
     }
     return out.length ? out : [{ label: "Home", href: "/dashboard" }];
   }
 
   const crumbs = $derived(
-    buildCrumbs(page.url.pathname, page.route?.id ?? null),
+    buildCrumbs(page.url.pathname, page.route?.id ?? null, crumbNames),
   );
 </script>
 
@@ -120,17 +263,17 @@
   <link rel="apple-touch-icon" href={favicon} />
 </svelte:head>
 
-{#if isPublic}
-  <div class="min-h-screen bg-base-200 text-base-content">
-    {@render children()}
-  </div>
-{:else if !browser || !getToken() || !appState.bootReady}
-  <WorkspaceLoadingScreen
-    message={appState.bootError ||
-      "Checking your permissions and loading your workspace..."}
-  />
-{:else}
-  <div class="drawer min-h-screen lg:drawer-open">
+<QueryClientProvider client={queryClient}>
+  {#if isPublic}
+    <div class="min-h-screen bg-base-200 text-base-content">
+      {@render children()}
+    </div>
+  {:else if !browser || !getToken() || !appState.bootReady}
+    <WorkspaceLoadingScreen
+      message={appState.bootError || "Loading your workspace..."}
+    />
+  {:else}
+    <div class="drawer min-h-screen lg:drawer-open">
     <input
       id="app-nav-drawer"
       type="checkbox"
@@ -141,16 +284,28 @@
       <header
         class="sticky top-0 z-20 flex min-h-16 items-center gap-3 border-b border-base-300 bg-base-100/90 px-4 backdrop-blur sm:px-6"
       >
-        <Button
-          variant="ghost"
-          size="sm"
-          icon
-          class="drawer-button lg:hidden"
-          aria-label="Open navigation"
+        <button type="button"
+          class="btn btn-ghost btn-sm btn-square drawer-button lg:hidden"
+          aria-label={navOpen ? "Close navigation" : "Open navigation"}
+          aria-controls="app-sidebar"
+          aria-expanded={navOpen}
           onclick={() => (navOpen = !navOpen)}
         >
           <MenuIcon size={16} aria-hidden="true" />
-        </Button>
+        </button>
+        <button type="button"
+          class="btn btn-ghost btn-sm btn-square hidden lg:inline-flex"
+          aria-label={desktopSidebarCollapsed ? "Show sidebar" : "Hide sidebar"}
+          aria-controls="app-sidebar"
+          aria-expanded={!desktopSidebarCollapsed}
+          onclick={() => (desktopSidebarCollapsed = !desktopSidebarCollapsed)}
+        >
+          {#if desktopSidebarCollapsed}
+            <PanelLeftOpenIcon size={16} aria-hidden="true" />
+          {:else}
+            <PanelLeftCloseIcon size={16} aria-hidden="true" />
+          {/if}
+        </button>
         <Breadcrumbs items={crumbs} class="text-sm" />
         <div class="ml-auto flex items-center gap-2">
           <div class="hidden items-center gap-2 sm:flex">
@@ -164,9 +319,9 @@
                 class="w-64"
               >
                 <Select.Trigger
-                  size="md"
+                  size="sm"
                   class="w-full font-medium"
-                  aria-label="Select company workspace"
+                  aria-label="Select Company Workspace"
                 >
                   {workspaceContext?.active_workspace_id
                     ? (workspaceContext.workspaces.find(
@@ -180,8 +335,8 @@
                 </Select.Trigger>
                 <Select.Content>
                   {#if isSystemAdmin}
-                    <Select.Item value="all" label="All companies">
-                      All companies
+                    <Select.Item value="all" label="All Companies">
+                      All Companies
                     </Select.Item>
                   {/if}
                   {#each workspaceContext?.workspaces ?? [] as workspace (workspace.id)}
@@ -193,7 +348,7 @@
               </Select.Root>
             {:else}
               <span
-                class="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-base-content/60"
+                class="flex items-center gap-2 text-sm font-medium tracking-normal text-base-content/60"
               >
                 <span class="size-2 rounded-full bg-success" aria-hidden="true"
                 ></span>
@@ -201,9 +356,7 @@
               </span>
             {/if}
           </div>
-          <Button
-            variant="ghost"
-            icon
+          <button type="button"
             aria-label={$theme === "hq-dark"
               ? "Switch to light theme"
               : "Switch to dark theme"}
@@ -212,29 +365,41 @@
               ? "Switch to light theme"
               : "Switch to dark theme"}
             onclick={toggleTheme}
-          >
+          class="btn btn-ghost btn-sm btn-square">
             {#if $theme === "hq-dark"}
               <SunIcon size={16} aria-hidden="true" />
             {:else}
               <MoonIcon size={16} aria-hidden="true" />
             {/if}
-          </Button>
+          </button>
         </div>
       </header>
-      <main class="mx-auto w-full max-w-[1440px] px-4 py-5 sm:px-6 sm:py-6">
+      <main class="w-full min-w-0 px-4 py-5 sm:px-6 sm:py-6">
         {@render children()}
       </main>
     </div>
-    <div class="drawer-side z-40">
+    <div
+      class={desktopSidebarCollapsed
+        ? "drawer-side z-40 lg:hidden"
+        : "drawer-side z-40"}
+    >
       <label
         for="app-nav-drawer"
-        aria-label="Close navigation"
+        aria-label="Close Navigation"
         class="drawer-overlay"
       ></label>
-      <AppSidebar onClose={() => (navOpen = false)} />
+      <AppSidebar
+        onClose={() => (navOpen = false)}
+        onCreateProject={requestProjectCreate}
+      />
     </div>
-  </div>
-  <AssistantChat />
-{/if}
+    </div>
+    <ProjectFormModal
+      bind:open={createProjectOpen}
+      users={projectUsers}
+      onSaved={handleProjectSaved}
+    />
+  {/if}
 
-<Toaster />
+  <Toaster />
+</QueryClientProvider>

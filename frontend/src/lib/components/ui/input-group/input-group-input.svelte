@@ -15,6 +15,6 @@
 <input
   bind:this={ref}
   bind:value
-  class={cn("input border-base-300 w-full", className)}
+  class={cn("input input-sm border-base-300 w-full", className)}
   {...rest}
 />

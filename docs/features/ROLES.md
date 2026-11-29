@@ -1,0 +1,54 @@
+---
+date_created: 2026-11-25
+date_modified: 2026-11-26
+title: Roles & Access
+description: Product role definitions and current access scope for OCMC HQ features
+---
+
+# Roles & access
+
+Your role determines which parts of OCMC HQ you can use. Your company
+workspace and the permissions set by an administrator may further limit what
+you can see or change.
+
+| Role | What you usually do |
+| --- | --- |
+| **System administrator** | Set up company workspaces, accounts, permissions, and workflows; review system records |
+| **HR administrator** | Manage employee information, attendance review, pay rates, and payroll |
+| **Supervisor** | Coordinate projects, assign work, review submissions, schedule activities, and request inventory |
+| **Employee** | Complete assigned tasks, record personal attendance, and view personal invoices |
+
+## Access by area
+
+| Area | System administrator | HR administrator | Supervisor | Employee |
+| --- | --- | --- | --- | --- |
+| Overview | Use | Use | Use | Use |
+| Projects and tasks | Manage | Usually view | Manage assigned workspaces | View assigned work and submit it |
+| Planner | Manage | View | Manage assigned workspaces | View relevant schedules |
+| Tools | Use | Use | Use | Use |
+| Inventory | Manage | No access | View shared stock and submit own requests | No access |
+| Payroll and task rates | Manage | Manage | No access | View own invoices in Profile |
+| Attendance review and directory | Manage | Manage | No access | View own records in Profile |
+| Admin config | Manage | No access | No access | No access |
+| Profile | Own records | Own records | Own records | Own records |
+| Assistant chat | Not connected yet | Not connected yet | Not connected yet | Not connected yet |
+
+These are the usual access levels. A person may have less access in a
+particular workspace, and task actions depend on the workflow step. Ask your
+administrator if you believe you need access to an area.
+
+## Important access notes
+
+- Supervisors manage projects and schedules only in companies where they have
+  supervisor access.
+- Employees see their personal records and work they are allowed to access.
+- Inventory is shared across companies today; authorized supervisors can see
+  the same item catalog and stock.
+- The Admin Users page can list and delete accounts, but cannot add or edit
+  them yet.
+- Assistant chat is visible to all signed-in users, but cannot answer
+  questions yet.
+
+**Status today:** role-based access is implemented across the main workspace
+areas. The menu is tailored to your access; it may not match another person's
+menu.

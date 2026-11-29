@@ -11,6 +11,7 @@ import {
 	type EntityFilter,
 	type PaginatedResult,
 } from '$lib/api/index.js';
+import { invalidateQueryKey } from '$lib/api/query-keys.js';
 
 export const taskApi = {
 	async getCurrentUser(): Promise<User> {
@@ -61,7 +62,7 @@ export const taskApi = {
 		page = 1,
 		pageSize = 25,
 		search = '',
-		statusFilter = 'all',
+		statusFilters: string[] = [],
 	): Promise<PaginatedResult<Task>> {
 		const filters: EntityFilter[] = projectId === 'all'
 			? []
@@ -74,7 +75,7 @@ export const taskApi = {
 			approved: ['approved'],
 			closed: ['closed', 'approved', 'cancelled'],
 		};
-		const statuses = statusesByFilter[statusFilter];
+		const statuses = [...new Set(statusFilters.flatMap((filter) => statusesByFilter[filter] ?? []))];
 		if (statuses?.length) {
 			filters.push({ field: 'status', op: 'in', value: statuses });
 		}
@@ -86,20 +87,36 @@ export const taskApi = {
 		});
 	},
 
-	async getMyTasksPage(
-		status: 'active' | 'completed' = 'active',
-		search = '',
-		page = 1,
-		pageSize = 25,
-	): Promise<PaginatedResult<Task>> {
+	async getAssignedTasksPage(options: {
+		projectId?: string;
+		assigneeIds?: string[];
+		state?: string;
+		states?: string[];
+		search?: string;
+		page?: number;
+		pageSize?: number;
+	}): Promise<PaginatedResult<Task>> {
 		const params = new URLSearchParams({
-			status,
-			page: String(page),
-			page_size: String(pageSize),
+			status: 'all',
+			page: String(options.page ?? 1),
+			page_size: String(options.pageSize ?? 25),
 		});
-		if (search.trim()) params.set('search', search.trim());
+		if (options.projectId && options.projectId !== 'all') {
+			params.set('project_id', options.projectId);
+		}
+		for (const assigneeId of options.assigneeIds ?? []) {
+			params.append('assignee_ids', assigneeId);
+		}
+		if (options.states) {
+			for (const state of options.states) {
+				params.append('states', state);
+			}
+		} else if (options.state && options.state !== 'all') {
+			params.set('state', options.state);
+		}
+		if (options.search?.trim()) params.set('search', options.search.trim());
 		const res = await apiJSON(`/api/project-tasks/my-tasks?${params}`);
-		return toPaginatedResult<Task>(res, page, pageSize);
+		return toPaginatedResult<Task>(res, options.page ?? 1, options.pageSize ?? 25);
 	},
 
 	async getTask(id: string): Promise<Task | undefined> {
@@ -109,11 +126,13 @@ export const taskApi = {
 
 	async updateTask(updated: Task): Promise<Task> {
 		const res = await saveEntity('task', updated, updated.id);
+		invalidateQueryKey(['tasks']);
 		return res.data as Task;
 	},
 
 	async addTask(task: Omit<Task, 'id'>): Promise<Task> {
 		const res = await saveEntity('task', task);
+		invalidateQueryKey(['tasks']);
 		return res.data as Task;
 	},
 
@@ -131,6 +150,7 @@ export const taskApi = {
 			method: 'POST',
 			body: JSON.stringify(payload),
 		});
+		invalidateQueryKey(['tasks']);
 		return res.data as Task;
 	},
 
@@ -139,11 +159,13 @@ export const taskApi = {
 			method: 'POST',
 			body: JSON.stringify({ user_id: userId }),
 		});
+		invalidateQueryKey(['tasks']);
 		return res.data as TaskAssignment;
 	},
 
 	async deleteTask(id: string): Promise<void> {
 		await deleteEntity('task', id);
+		invalidateQueryKey(['tasks']);
 	},
 
 	// --- Project members (security boundary: only members can be assigned tasks) ---
@@ -233,6 +255,7 @@ export const taskApi = {
 			method: 'POST',
 			body: JSON.stringify(payload),
 		});
+		invalidateQueryKey(['tasks']);
 		return res.data as TaskSubmission;
 	},
 
@@ -265,6 +288,7 @@ export const taskApi = {
 			method: 'POST',
 			body: JSON.stringify({ decision, remarks }),
 		});
+		invalidateQueryKey(['tasks']);
 		return res.data as TaskApproval;
 	},
 

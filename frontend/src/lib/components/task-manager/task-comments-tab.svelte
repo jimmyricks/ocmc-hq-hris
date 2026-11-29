@@ -135,7 +135,7 @@
               <DropdownMenu.DropdownMenu class="ml-auto">
                 <DropdownMenu.DropdownMenuTrigger
                   class="grid size-5 place-items-center rounded-md text-base-content/40 hover:bg-base-200 hover:text-base-content"
-                  aria-label="Comment options"
+                  aria-label="Comment Options"
                 >
                   <EllipsisIcon class="size-3.5" />
                 </DropdownMenu.DropdownMenuTrigger>
@@ -160,19 +160,19 @@
           {#if editingCommentId === comment.id}
             <div class="col-start-2 row-start-2 flex flex-col gap-2">
               <textarea
-                class="textarea w-full resize-none border-base-300"
+                class="textarea textarea-sm w-full resize-none border-base-300"
                 rows="2"
                 bind:value={editBody}></textarea>
               <div class="flex gap-2">
                 <button
-                  class="btn btn-primary btn-xs"
+                  class="btn btn-primary btn-sm"
                   onclick={() => saveEditComment(comment.id)}
                   disabled={!editBody.trim()}
                 >
                   Save
                 </button>
                 <button
-                  class="btn btn-ghost btn-xs"
+                  class="btn btn-ghost btn-sm"
                   onclick={cancelEditComment}
                 >
                   Cancel
@@ -191,7 +191,7 @@
 
   <div class="relative">
     <textarea
-      class="textarea min-h-16 w-full resize-none border-base-300 pr-12"
+      class="textarea textarea-sm min-h-16 w-full resize-none border-base-300 pr-12"
       placeholder="Write a comment..."
       bind:value={commentBody}
       onkeydown={(event) => {
@@ -204,7 +204,7 @@
       class="btn btn-primary btn-sm btn-square absolute bottom-2 right-2"
       onclick={sendComment}
       disabled={!commentBody.trim() || commentSending}
-      aria-label="Send comment"
+      aria-label="Send Comment"
     >
       {#if commentSending}
         <span class="loading loading-spinner loading-xs"></span>
@@ -220,9 +220,5 @@
     max-height: 50vh;
     overflow-y: auto;
     border-radius: 8px;
-    outline: none;
-  }
-  .comment-scroll:focus-visible {
-    outline: 3px solid color-mix(in srgb, var(--color-primary) 22%, transparent);
   }
 </style>

@@ -101,7 +101,7 @@
             id={`in-${state.key}`}
             input
             direction="west"
-            title="Incoming transition"
+            title="Incoming Transition"
           />
           <Anchor
             slot="anchorEast"
@@ -111,7 +111,7 @@
             connections={connectionsFor(state.key)}
             edgeStyle="bezier"
             endStyles={[null, "arrow"]}
-            title="Drag to connect"
+            title="Drag to Connect"
             on:connection={handleConnection}
           />
         </Node>

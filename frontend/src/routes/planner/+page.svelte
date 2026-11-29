@@ -8,9 +8,9 @@
   import * as Tabs from "$lib/components/ui/tabs/index.js";
   import * as Field from "$lib/components/ui/field/index.js";
   import * as Select from "$lib/components/ui/select/index.js";
-  import { Button } from "$lib/components/ui/button/index.js";
+  import DatePicker from "$lib/components/ui/date-picker.svelte";
+  import DateTimePicker from "$lib/components/ui/date-time-picker.svelte";
   import { Input } from "$lib/components/ui/input/index.js";
-  import { Badge } from "$lib/components/ui/badge/index.js";
   import * as Card from "$lib/components/ui/card/index.js";
   import { Skeleton } from "$lib/components/ui/skeleton/index.js";
   import { workspaceApi } from "$lib/workspaces/api";
@@ -22,6 +22,7 @@
   import ArrowLeftIcon from "@lucide/svelte/icons/arrow-left";
   import ArrowRightIcon from "@lucide/svelte/icons/arrow-right";
   import CalendarDaysIcon from "@lucide/svelte/icons/calendar-days";
+  import FilterIcon from "@lucide/svelte/icons/filter";
   import PlusIcon from "@lucide/svelte/icons/plus";
 
   type CalendarCell = {
@@ -40,9 +41,12 @@
     new Date(new Date().getFullYear(), new Date().getMonth(), 1),
   );
   let selectedDate = $state(dateKey(new Date()));
-  let selectedProject = $state("all");
-  let selectedTeam = $state("all");
-  let selectedWorkspace = $state("all");
+  let projectFilters = $state<string[]>([]);
+  let teamFilters = $state<string[]>([]);
+  let workspaceFilters = $state<string[]>([]);
+  let projectPopoverOpen = $state(false);
+  let teamPopoverOpen = $state(false);
+  let workspacePopoverOpen = $state(false);
   let view = $state<"month" | "agenda">("month");
   let detailOpen = $state(false);
   let detailTaskId = $state<string | null>(null);
@@ -54,6 +58,7 @@
   let activityTitle = $state("");
   let activityDescription = $state("");
   let activityType = $state("plan");
+  let activityAllDay = $state(false);
   let activityProjectId = $state("");
   let activityWorkspaceId = $state("");
   let activityTeamId = $state("");
@@ -152,12 +157,15 @@
   const filteredActivities = $derived(
     [...activities, ...scheduleSummaries].filter((activity) => {
       const matchesProject =
-        selectedProject === "all" || activity.project?.id === selectedProject;
+        projectFilters.length === 0 ||
+        (activity.project != null &&
+          projectFilters.includes(activity.project.id));
       const matchesTeam =
-        selectedTeam === "all" || activity.team?.id === selectedTeam;
+        teamFilters.length === 0 ||
+        (activity.team != null && teamFilters.includes(activity.team.id));
       const matchesWorkspace =
-        selectedWorkspace === "all" ||
-        activity.workspace.id === selectedWorkspace;
+        workspaceFilters.length === 0 ||
+        workspaceFilters.includes(activity.workspace.id);
       return matchesProject && matchesTeam && matchesWorkspace;
     }),
   );
@@ -231,6 +239,45 @@
     load();
   }
 
+  function updateFilterValues(
+    current: string[],
+    value: string,
+    selected: boolean,
+  ) {
+    const next = new Set(current);
+    if (selected) next.add(value);
+    else next.delete(value);
+    return [...next].sort();
+  }
+
+  function setProjectFilter(projectId: string, selected: boolean) {
+    projectFilters = updateFilterValues(projectFilters, projectId, selected);
+  }
+
+  function clearProjectFilters() {
+    projectFilters = [];
+  }
+
+  function setTeamFilter(teamId: string, selected: boolean) {
+    teamFilters = updateFilterValues(teamFilters, teamId, selected);
+  }
+
+  function clearTeamFilters() {
+    teamFilters = [];
+  }
+
+  function setWorkspaceFilter(workspaceId: string, selected: boolean) {
+    workspaceFilters = updateFilterValues(
+      workspaceFilters,
+      workspaceId,
+      selected,
+    );
+  }
+
+  function clearWorkspaceFilters() {
+    workspaceFilters = [];
+  }
+
   function openActivity(activity: PlannerActivity) {
     if (activity.source_type === "task") {
       detailTaskId = activity.source_id;
@@ -245,6 +292,21 @@
     return local.toISOString().slice(0, 16);
   }
 
+  function finalAllDayDate() {
+    if (!activityEndsAt) return "";
+    const end = new Date(activityEndsAt);
+    end.setDate(end.getDate() - 1);
+    return dateKey(end);
+  }
+
+  function enableAllDay() {
+    const start = new Date(`${activityStartsAt.slice(0, 10)}T00:00`);
+    activityStartsAt = localDateTimeValue(start);
+    start.setDate(start.getDate() + 1);
+    activityEndsAt = localDateTimeValue(start);
+    recurrence = "none";
+  }
+
   async function openActivityComposer() {
     const context =
       workspaceContext ?? (await appState.ensureBoot())?.workspace_context;
@@ -255,6 +317,7 @@
     activityTitle = "";
     activityDescription = "";
     activityType = "plan";
+    activityAllDay = false;
     activityProjectId = "";
     activityWorkspaceId =
       context.active_workspace_id ??
@@ -299,8 +362,12 @@
         project_id: activityProjectId || undefined,
         team_id: activityTeamId || undefined,
         workspace_id: workspaceId,
-        starts_at: new Date(activityStartsAt).toISOString(),
-        ends_at: new Date(activityEndsAt).toISOString(),
+        starts_at: activityAllDay
+          ? `${activityStartsAt.slice(0, 10)}T00:00:00`
+          : new Date(activityStartsAt).toISOString(),
+        ends_at: activityAllDay
+          ? `${activityEndsAt.slice(0, 10)}T00:00:00`
+          : new Date(activityEndsAt).toISOString(),
         timezone: selectedComposerWorkspace?.timezone ?? "UTC",
         resource_id: activityResourceId || undefined,
       };
@@ -308,7 +375,7 @@
         await workspaceApi.createEvent({
           ...common,
           event_type: activityType,
-          all_day: false,
+          all_day: activityAllDay,
         });
       } else {
         const startWeekday = (new Date(activityStartsAt).getDay() + 6) % 7;
@@ -361,21 +428,27 @@
     );
   }
 
+  function activityDetailLabels(activity: PlannerActivity): string[] {
+    const labels = activity.summary_only
+      ? [activity.workspace.name, activity.status, activity.resource_label]
+      : [
+          activityTypeLabel(activity.kind),
+          activity.project?.name,
+          ...activity.resources.map((resource) => resource.name),
+        ];
+    return labels.filter((label): label is string => Boolean(label));
+  }
+
   function activitySubtitle(activity: PlannerActivity) {
-    if (activity.summary_only) {
-      return [activity.workspace.name, activity.status, activity.resource_label]
-        .filter(Boolean)
-        .join(" · ");
-    }
     return (
-      [
-        activity.project?.name,
-        activity.team?.name,
-        ...activity.resources.map((resource) => resource.name),
-      ]
-        .filter(Boolean)
-        .join(" · ") || activity.workspace.name
+      activityDetailLabels(activity).join(" · ") || activity.workspace.name
     );
+  }
+
+  function activityTypeLabel(kind: string) {
+    if (kind === "non_working") return "Special non-working day";
+    const label = kind.replaceAll("_", " ");
+    return label.charAt(0).toUpperCase() + label.slice(1);
   }
 
   function dueDateLabel(iso?: string | null) {
@@ -444,13 +517,7 @@
           source_type: "schedule_summary",
           source_id: "",
           kind: summary.kind,
-          title: `${
-            summary.kind === "project_deadline"
-              ? "Project deadline"
-              : summary.kind === "project_start"
-                ? "Project start"
-                : `${summary.kind[0]?.toUpperCase() ?? ""}${summary.kind.slice(1)}`
-          } · ${summary.workspace.name}`,
+          title: `${activityTypeLabel(summary.kind)} · ${summary.workspace.name}`,
           starts_at: summary.starts_at,
           ends_at: summary.ends_at,
           all_day: summary.all_day,
@@ -486,32 +553,31 @@
 <div class="planner flex flex-col gap-6">
   <section class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
     <div>
-      <p
-        class="text-xs font-semibold uppercase tracking-[0.14em] text-base-content/60"
-      >
-        Workspace calendar
-      </p>
-      <h1 class="mt-2 text-2xl font-bold tracking-tight">Team planner</h1>
+      <h1 class="text-2xl font-bold tracking-tight">Team Planner</h1>
       <p class="mt-1 max-w-xl text-sm text-base-content/60">
-        Authorized tasks, plans, lessons, and studio bookings in one calendar.
+        Tasks and planned activity across your teams.
       </p>
       {#if canViewGlobalSchedule}
         <p class="mt-2 max-w-xl text-xs text-base-content/60">
-          Other workspaces appear as coordination summaries only; their records
-          cannot be opened from this calendar.
+          Other workspaces show summaries only; their items cannot be opened
+          here.
         </p>
       {/if}
     </div>
     {#if canManage}
       <div class="flex flex-wrap gap-2 self-start sm:self-auto">
-        <Button variant="primary" onclick={openActivityComposer}>
+        <button
+          type="button"
+          onclick={openActivityComposer}
+          class="btn btn-primary btn-sm"
+        >
           <CalendarDaysIcon class="size-4" />
-          Add activity
-        </Button>
-        <Button href="/project/all" variant="outline">
+          Add Activity
+        </button>
+        <a href="/project/all" class="btn btn-outline border-base-300 btn-sm">
           <PlusIcon class="size-4" />
-          Add task
-        </Button>
+          Add Task
+        </a>
       </div>
     {/if}
   </section>
@@ -520,76 +586,196 @@
   <div
     class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"
   >
-    <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-      <Select.Root type="single" bind:value={selectedProject}>
-        <Select.Trigger
-          size="md"
-          class="w-full min-w-0 sm:w-44"
-          aria-label="Filter by project"
+    <div class="flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        class="btn btn-sm btn-primary btn-soft"
+        {...{ popovertarget: "planner-project-filter-popover" } as any}
+        aria-haspopup="dialog"
+        aria-controls="planner-project-filter-popover"
+        aria-expanded={projectPopoverOpen}
+      >
+        <FilterIcon class="size-4" aria-hidden="true" />
+        Project
+        {#if projectFilters.length > 0}
+          <div class="badge badge-sm badge-error rounded-full text-white">
+            {projectFilters.length}
+          </div>
+        {/if}
+      </button>
+
+      <div
+        id="planner-project-filter-popover"
+        class="planner-filter-popover rounded-box border border-base-300 bg-base-100 p-3 shadow-lg"
+        style="--planner-filter-popover-max-inline-size: 20rem"
+        {...{ popover: "auto" } as any}
+        role="dialog"
+        aria-label="Filter planner activities by project"
+        ontoggle={(event) => {
+          projectPopoverOpen = (event as ToggleEvent).newState === "open";
+        }}
+      >
+        {#if projects.length === 0}
+          <p class="mb-2 text-sm text-base-content/70">No projects found.</p>
+        {/if}
+        <form
+          class="filter flex max-w-full flex-wrap content-start gap-1"
+          aria-label="Filter planner activities by project"
+          onsubmit={(event) => event.preventDefault()}
+          onreset={(event) => {
+            event.preventDefault();
+            clearProjectFilters();
+          }}
         >
-          {selectedProject === "all"
-            ? "All projects"
-            : (projects.find((project) => project.id === selectedProject)
-                ?.name ?? "All projects")}
-        </Select.Trigger>
-        <Select.Content>
-          <Select.Item value="all" label="All projects">
-            All projects
-          </Select.Item>
           {#each projects as project (project.id)}
-            <Select.Item value={project.id} label={project.name}>
-              {project.name}
-            </Select.Item>
+            <input
+              class="btn btn-sm btn-soft"
+              type="checkbox"
+              name="planner-project-filter"
+              value={project.id}
+              aria-label={project.name}
+              checked={projectFilters.includes(project.id)}
+              onchange={(event) =>
+                setProjectFilter(project.id, event.currentTarget.checked)}
+            />
           {/each}
-        </Select.Content>
-      </Select.Root>
+          <input
+            class="btn btn-square btn-sm btn-soft"
+            type="reset"
+            value="×"
+            aria-label="Clear project filters"
+            disabled={projectFilters.length === 0}
+          />
+        </form>
+      </div>
 
       {#if canFilterWorkspace}
-        <Select.Root type="single" bind:value={selectedWorkspace}>
-          <Select.Trigger
-            size="md"
-            class="w-full min-w-0 sm:w-48"
-            aria-label="Filter by workspace"
+        <button
+          type="button"
+          class="btn btn-sm btn-soft btn-primary"
+          {...{ popovertarget: "planner-workspace-filter-popover" } as any}
+          aria-haspopup="dialog"
+          aria-controls="planner-workspace-filter-popover"
+          aria-expanded={workspacePopoverOpen}
+        >
+          <FilterIcon class="size-4" aria-hidden="true" />
+          Workspace
+          {#if workspaceFilters.length > 0}
+            <div class="badge badge-sm badge-error rounded-full text-white">
+              {workspaceFilters.length}
+            </div>
+          {/if}
+        </button>
+
+        <div
+          id="planner-workspace-filter-popover"
+          class="planner-filter-popover rounded-box border border-base-300 bg-base-100 p-3 shadow-lg"
+          style="--planner-filter-popover-max-inline-size: 20rem"
+          {...{ popover: "auto" } as any}
+          role="dialog"
+          aria-label="Filter planner activities by workspace"
+          ontoggle={(event) => {
+            workspacePopoverOpen = (event as ToggleEvent).newState === "open";
+          }}
+        >
+          {#if workspaceOptions.length === 0}
+            <p class="mb-2 text-sm text-base-content/70">
+              No workspaces found.
+            </p>
+          {/if}
+          <form
+            class="filter flex max-w-full flex-wrap content-start gap-1"
+            aria-label="Filter planner activities by workspace"
+            onsubmit={(event) => event.preventDefault()}
+            onreset={(event) => {
+              event.preventDefault();
+              clearWorkspaceFilters();
+            }}
           >
-            {selectedWorkspace === "all"
-              ? "All workspaces"
-              : (workspaceOptions.find(
-                  (workspace) => workspace.id === selectedWorkspace,
-                )?.name ?? "All workspaces")}
-          </Select.Trigger>
-          <Select.Content>
-            <Select.Item value="all" label="All workspaces">
-              All workspaces
-            </Select.Item>
             {#each workspaceOptions as workspace (workspace.id)}
-              <Select.Item value={workspace.id} label={workspace.name}>
-                {workspace.name}
-              </Select.Item>
+              <input
+                class="btn btn-sm btn-soft"
+                type="checkbox"
+                name="planner-workspace-filter"
+                value={workspace.id}
+                aria-label={workspace.name}
+                checked={workspaceFilters.includes(workspace.id)}
+                onchange={(event) =>
+                  setWorkspaceFilter(workspace.id, event.currentTarget.checked)}
+              />
             {/each}
-          </Select.Content>
-        </Select.Root>
+            <input
+              class="btn btn-square btn-sm btn-soft"
+              type="reset"
+              value="×"
+              aria-label="Clear workspace filters"
+              disabled={workspaceFilters.length === 0}
+            />
+          </form>
+        </div>
       {/if}
 
-      <Select.Root type="single" bind:value={selectedTeam}>
-        <Select.Trigger
-          size="md"
-          class="w-full min-w-0 sm:w-44"
-          aria-label="Filter by team"
+      <button
+        type="button"
+        class="btn btn-sm btn-soft btn-primary"
+        {...{ popovertarget: "planner-team-filter-popover" } as any}
+        aria-haspopup="dialog"
+        aria-controls="planner-team-filter-popover"
+        aria-expanded={teamPopoverOpen}
+      >
+        <FilterIcon class="size-4" aria-hidden="true" />
+        Team
+        {#if teamFilters.length > 0}
+          <div class="badge badge-sm badge-error rounded-full text-white">
+            {teamFilters.length}
+          </div>
+        {/if}
+      </button>
+
+      <div
+        id="planner-team-filter-popover"
+        class="planner-filter-popover rounded-box border border-base-300 bg-base-100 p-3 shadow-lg"
+        style="--planner-filter-popover-max-inline-size: 16rem"
+        {...{ popover: "auto" } as any}
+        role="dialog"
+        aria-label="Filter planner activities by team"
+        ontoggle={(event) => {
+          teamPopoverOpen = (event as ToggleEvent).newState === "open";
+        }}
+      >
+        {#if teamOptions.length === 0}
+          <p class="mb-2 text-sm text-base-content/70">No teams found.</p>
+        {/if}
+        <form
+          class="filter flex max-w-full flex-wrap content-start gap-1"
+          aria-label="Filter planner activities by team"
+          onsubmit={(event) => event.preventDefault()}
+          onreset={(event) => {
+            event.preventDefault();
+            clearTeamFilters();
+          }}
         >
-          {selectedTeam === "all"
-            ? "All teams"
-            : (teamOptions.find((team) => team.id === selectedTeam)?.name ??
-              "All teams")}
-        </Select.Trigger>
-        <Select.Content>
-          <Select.Item value="all" label="All teams">All teams</Select.Item>
           {#each teamOptions as team (team.id)}
-            <Select.Item value={team.id} label={team.name}>
-              {team.name}
-            </Select.Item>
+            <input
+              class="btn btn-sm btn-soft"
+              type="checkbox"
+              name="planner-team-filter"
+              value={team.id}
+              aria-label={team.name}
+              checked={teamFilters.includes(team.id)}
+              onchange={(event) =>
+                setTeamFilter(team.id, event.currentTarget.checked)}
+            />
           {/each}
-        </Select.Content>
-      </Select.Root>
+          <input
+            class="btn btn-square btn-sm btn-soft"
+            type="reset"
+            value="×"
+            aria-label="Clear team filters"
+            disabled={teamFilters.length === 0}
+          />
+        </form>
+      </div>
     </div>
 
     <Tabs.Root bind:value={view} class="w-full sm:w-auto">
@@ -608,32 +794,38 @@
     </div>
   {/if}
 
-  <div class="grid items-start gap-5 2xl:grid-cols-[minmax(0,1fr)_310px]">
-    <Card.Root class="overflow-hidden">
+  <div
+    class="grid grid-cols-1 items-start gap-5 2xl:grid-cols-[minmax(0,1fr)_310px]"
+  >
+    <Card.Root class="min-w-0 overflow-hidden">
       <div
         class="flex items-center gap-3 border-b border-base-300/70 p-4 sm:px-5"
       >
         <!-- Month navigation -->
         <div class="join shrink-0">
-          <Button
-            variant="outline"
-            icon
-            aria-label="Previous month"
+          <button
+            type="button"
+            aria-label="Previous Month"
             onclick={() => changeMonth(-1)}
+            class="btn btn-outline border-base-300 btn-sm btn-square"
           >
             <ArrowLeftIcon class="size-4" />
-          </Button>
-          <Button variant="outline" class="shrink-0" onclick={goToToday}>
+          </button>
+          <button
+            type="button"
+            class="btn btn-outline border-base-300 btn-sm shrink-0"
+            onclick={goToToday}
+          >
             Today
-          </Button>
-          <Button
-            variant="outline"
-            icon
-            aria-label="Next month"
+          </button>
+          <button
+            type="button"
+            aria-label="Next Month"
             onclick={() => changeMonth(1)}
+            class="btn btn-outline border-base-300 btn-sm btn-square"
           >
             <ArrowRightIcon class="size-4" />
-          </Button>
+          </button>
         </div>
 
         <h2 class="min-w-0 truncate text-xl font-semibold tracking-tight">
@@ -694,7 +886,7 @@
                   style="--task-color: {activity.workspace.color}"
                 >
                   <span
-                    class="block text-[10px] font-bold uppercase tracking-wider"
+                    class="block text-xs font-semibold uppercase tracking-normal"
                     >{new Date(
                       `${activity.starts_at!.slice(0, 10)}T00:00:00`,
                     ).toLocaleDateString("en-US", { month: "short" })}</span
@@ -713,9 +905,11 @@
                     >{activitySubtitle(activity)}</span
                   >
                 </span>
-                <span class="hidden items-center gap-2 sm:flex">
-                  <Badge variant="secondary">{activity.workspace.name}</Badge>
-                </span>
+                <div class="hidden items-center gap-2 sm:flex">
+                  <div class="badge badge-soft badge-secondary">
+                    {activity.workspace.name}
+                  </div>
+                </div>
               </button>
             {/each}
           {/if}
@@ -723,13 +917,13 @@
       {/if}
     </Card.Root>
 
-    <div class="flex flex-col gap-5">
-      <Card.Root>
+    <div class="flex min-w-0 flex-col gap-5">
+      <Card.Root class="min-w-0">
         <Card.Header class="px-5 pb-3 pt-5">
           <div class="flex items-center justify-between">
             <div>
-              <Card.Title class="text-base">Selected day</Card.Title>
-              <Card.Description class="mt-1">
+              <Card.Title class="text-base">Selected Day</Card.Title>
+              <Card.Description class="text-light">
                 {new Date(`${selectedDate}T00:00:00`).toLocaleDateString(
                   "en-US",
                   {
@@ -753,44 +947,52 @@
             <p
               class="rounded-xl bg-base-200/60 px-4 py-5 text-center text-xs leading-relaxed text-base-content/60"
             >
-              No activity is scheduled for this day. Pick a date with a marker
-              to see what's planned.
+              No activity is scheduled for this day.
             </p>
           {:else}
-            <div class="flex flex-col gap-2">
+            <ul class="list w-full gap-2">
               {#each selectedActivities as activity (activity.id)}
-                <button
-                  class="rounded-xl border border-base-300/70 p-3 text-left transition hover:border-primary/40 hover:bg-base-200/40"
-                  onclick={() => openActivity(activity)}
-                >
-                  <span class="block text-sm font-semibold"
-                    >{activity.title}</span
+                <li class="list-row min-w-0 p-0">
+                  <button
+                    type="button"
+                    class="list-col-grow planner-activity-row flex min-w-0 flex-col items-start gap-2 rounded-xl p-3 text-left"
+                    style="--activity-color: {activity.workspace.color}"
+                    onclick={() => openActivity(activity)}
                   >
-                  <span class="mt-1.5 flex items-center justify-between gap-2">
-                    <span class="truncate text-[11px] text-base-content/60"
-                      >{activitySubtitle(activity)}</span
-                    >
                     <span
-                      class="size-2 shrink-0 rounded-full"
-                      style="background: {activity.workspace.color}"
-                    ></span>
-                  </span>
-                </button>
+                      class="block w-full min-w-0 truncate text-sm font-semibold"
+                      title={activity.title}>{activity.title}</span
+                    >
+                    <span class="flex w-full min-w-0 flex-wrap gap-1.5">
+                      {#each activityDetailLabels(activity) as label, index (index)}
+                        <span
+                          class="badge badge-sm max-w-full truncate badge-soft {index ===
+                          0
+                            ? 'badge-primary'
+                            : 'badge-secondary'}"
+                          title={label}>{label}</span
+                        >
+                      {/each}
+                    </span>
+                  </button>
+                </li>
               {/each}
-            </div>
+            </ul>
           {/if}
         </Card.Content>
       </Card.Root>
 
-      <Card.Root>
+      <Card.Root class="min-w-0">
         <Card.Header class="px-5 pb-3 pt-5">
           <div class="flex items-center justify-between">
             <div>
-              <Card.Title class="text-base">Coming up</Card.Title>
-              <Card.Description class="mt-1">Next two weeks</Card.Description>
+              <Card.Title class="text-base">Coming Up</Card.Title>
+              <Card.Description class="text-light"
+                >Next Two Weeks</Card.Description
+              >
             </div>
             <span
-              class="rounded-md bg-base-200 px-2.5 py-1 text-[10px] font-bold text-base-content"
+              class="rounded-md bg-base-200 px-2.5 py-1 text-xs font-bold text-base-content"
               >{nextUp.length}</span
             >
           </div>
@@ -822,12 +1024,12 @@
                       >{activity.title}</span
                     >
                     <span
-                      class="mt-1 block truncate text-[10px] text-base-content/60"
+                      class="mt-1 block truncate text-xs text-base-content/60"
                       >{activitySubtitle(activity)}</span
                     >
                   </span>
                   <span
-                    class="shrink-0 text-[10px] font-medium text-base-content/60"
+                    class="shrink-0 text-xs font-medium text-base-content/60"
                     >{dueDateLabel(activity.starts_at)}</span
                   >
                 </button>
@@ -840,15 +1042,19 @@
   </div>
 </div>
 
-<TaskDetailModal bind:open={detailOpen} taskId={detailTaskId} {projects} />
+<TaskDetailModal
+  bind:open={detailOpen}
+  taskId={detailTaskId}
+  {projects}
+  formId="submit-work-planner"
+/>
 
 <Dialog.Root bind:open={activityOpen}>
   <Dialog.Content class="max-w-xl">
     <Dialog.Header>
-      <Dialog.Title>Add planned activity</Dialog.Title>
+      <Dialog.Title>Add Planned Activity</Dialog.Title>
       <Dialog.Description>
-        Schedule a company event, milestone, lesson, recording session, or
-        recurring series.
+        Add an event, milestone, lesson, or recurring series.
       </Dialog.Description>
     </Dialog.Header>
 
@@ -860,20 +1066,28 @@
 
       <div class="grid gap-4 sm:grid-cols-2">
         <Field.Field>
-          <Field.Label for="planner-type">Activity type</Field.Label>
+          <Field.Label for="planner-type">Activity Type</Field.Label>
           <Select.Root
             type="single"
             value={activityType}
-            onValueChange={(value) => (activityType = value ?? "plan")}
+            onValueChange={(value) => {
+              activityType = value ?? "plan";
+              if (["holiday", "non_working"].includes(activityType)) {
+                activityAllDay = true;
+                enableAllDay();
+              } else {
+                activityAllDay = false;
+              }
+            }}
           >
             <Select.Trigger id="planner-type" class="w-full">
-              <span class="capitalize">{activityType}</span>
+              <span>{activityTypeLabel(activityType)}</span>
             </Select.Trigger>
             <Select.Content>
               <Select.Group>
-                {#each ["plan", "milestone", "event", "lesson", "recording"] as kind (kind)}
-                  <Select.Item value={kind} label={kind}>
-                    <span class="capitalize">{kind}</span>
+                {#each ["plan", "milestone", "event", "lesson", "recording", "holiday", "non_working"] as kind (kind)}
+                  <Select.Item value={kind} label={activityTypeLabel(kind)}>
+                    <span>{activityTypeLabel(kind)}</span>
                   </Select.Item>
                 {/each}
               </Select.Group>
@@ -881,37 +1095,42 @@
           </Select.Root>
         </Field.Field>
 
-        <Field.Field>
-          <Field.Label for="planner-recurrence">Repeat</Field.Label>
-          <Select.Root
-            type="single"
-            value={recurrence}
-            onValueChange={(value) => (recurrence = value ?? "none")}
-          >
-            <Select.Trigger id="planner-recurrence" class="w-full">
-              <span class="capitalize"
-                >{recurrence === "none" ? "Does not repeat" : recurrence}</span
-              >
-            </Select.Trigger>
-            <Select.Content>
-              <Select.Group>
-                <Select.Item value="none" label="Does not repeat">
-                  Does not repeat
-                </Select.Item>
-                <Select.Item value="daily" label="Daily">Daily</Select.Item>
-                <Select.Item value="weekly" label="Weekly">Weekly</Select.Item>
-                <Select.Item value="monthly" label="Monthly"
-                  >Monthly</Select.Item
+        {#if !activityAllDay}
+          <Field.Field>
+            <Field.Label for="planner-recurrence">Repeat</Field.Label>
+            <Select.Root
+              type="single"
+              value={recurrence}
+              onValueChange={(value) => (recurrence = value ?? "none")}
+            >
+              <Select.Trigger id="planner-recurrence" class="w-full">
+                <span class="capitalize"
+                  >{recurrence === "none"
+                    ? "Does not repeat"
+                    : recurrence}</span
                 >
-              </Select.Group>
-            </Select.Content>
-          </Select.Root>
-        </Field.Field>
+              </Select.Trigger>
+              <Select.Content>
+                <Select.Group>
+                  <Select.Item value="none" label="Does Not Repeat">
+                    Does Not Repeat
+                  </Select.Item>
+                  <Select.Item value="daily" label="Daily">Daily</Select.Item>
+                  <Select.Item value="weekly" label="Weekly">Weekly</Select.Item
+                  >
+                  <Select.Item value="monthly" label="Monthly"
+                    >Monthly</Select.Item
+                  >
+                </Select.Group>
+              </Select.Content>
+            </Select.Root>
+          </Field.Field>
+        {/if}
       </div>
 
       {#if workspaceContext?.is_global && !activityProjectId}
         <Field.Field>
-          <Field.Label for="planner-workspace">Company workspace</Field.Label>
+          <Field.Label for="planner-workspace">Company Workspace</Field.Label>
           <Select.Root
             type="single"
             value={activityWorkspaceId}
@@ -966,8 +1185,8 @@
           </Select.Trigger>
           <Select.Content>
             <Select.Group>
-              <Select.Item value="none" label="No project"
-                >No project</Select.Item
+              <Select.Item value="none" label="No Project"
+                >No Project</Select.Item
               >
               {#each projects as project (project.id)}
                 <Select.Item value={project.id} label={project.name}>
@@ -996,7 +1215,7 @@
             </Select.Trigger>
             <Select.Content>
               <Select.Group>
-                <Select.Item value="none" label="No team">No team</Select.Item>
+                <Select.Item value="none" label="No Team">No Team</Select.Item>
                 {#each teams as team (team.id)}
                   <Select.Item value={team.id} label={team.name}>
                     {team.name}
@@ -1008,29 +1227,84 @@
         </Field.Field>
       {/if}
 
-      <div class="grid gap-4 sm:grid-cols-2">
-        <Field.Field>
-          <Field.Label for="planner-start">Starts</Field.Label>
-          <Input
-            id="planner-start"
-            type="datetime-local"
-            bind:value={activityStartsAt}
-          />
-        </Field.Field>
-        <Field.Field>
-          <Field.Label for="planner-end">Ends</Field.Label>
-          <Input
-            id="planner-end"
-            type="datetime-local"
-            bind:value={activityEndsAt}
-          />
-        </Field.Field>
-      </div>
-
-      {#if recurrence !== "none"}
+      {#if activityAllDay}
         <div class="grid gap-4 sm:grid-cols-2">
           <Field.Field>
-            <Field.Label for="planner-interval">Repeat every</Field.Label>
+            <Field.Label for="planner-start-date">Date</Field.Label>
+            <DatePicker
+              id="planner-start-date"
+              label="Date"
+              value={activityStartsAt.slice(0, 10)}
+              onValueChange={(date) => {
+                if (!date) {
+                  activityStartsAt = "";
+                  activityEndsAt = "";
+                  return;
+                }
+                activityStartsAt = `${date}T00:00`;
+                const endDate = new Date(`${date}T00:00`);
+                endDate.setDate(endDate.getDate() + 1);
+                activityEndsAt = localDateTimeValue(endDate);
+              }}
+            />
+          </Field.Field>
+          <Field.Field>
+            <Field.Label for="planner-end-date">Through</Field.Label>
+            <DatePicker
+              id="planner-end-date"
+              label="Through Date"
+              value={finalAllDayDate()}
+              onValueChange={(date) => {
+                if (!date) {
+                  activityEndsAt = "";
+                  return;
+                }
+                const endDate = new Date(`${date}T00:00`);
+                endDate.setDate(endDate.getDate() + 1);
+                activityEndsAt = localDateTimeValue(endDate);
+              }}
+            />
+          </Field.Field>
+        </div>
+      {:else}
+        <div class="grid gap-4 sm:grid-cols-2">
+          <Field.Field>
+            <Field.Label for="planner-start-date">Starts</Field.Label>
+            <DateTimePicker
+              id="planner-start"
+              label="Starts"
+              value={activityStartsAt}
+              onValueChange={(value) => (activityStartsAt = value)}
+            />
+          </Field.Field>
+          <Field.Field>
+            <Field.Label for="planner-end-date">Ends</Field.Label>
+            <DateTimePicker
+              id="planner-end"
+              label="Ends"
+              value={activityEndsAt}
+              onValueChange={(value) => (activityEndsAt = value)}
+            />
+          </Field.Field>
+        </div>
+      {/if}
+
+      <label class="flex items-center gap-3 text-sm">
+        <input
+          class="checkbox checkbox-sm"
+          type="checkbox"
+          bind:checked={activityAllDay}
+          onchange={() => {
+            if (activityAllDay) enableAllDay();
+          }}
+        />
+        All-day Date
+      </label>
+
+      {#if recurrence !== "none" && !activityAllDay}
+        <div class="grid gap-4 sm:grid-cols-2">
+          <Field.Field>
+            <Field.Label for="planner-interval">Repeat Every</Field.Label>
             <Input
               id="planner-interval"
               type="number"
@@ -1040,11 +1314,12 @@
             />
           </Field.Field>
           <Field.Field>
-            <Field.Label for="planner-until">Repeat through</Field.Label>
-            <Input
+            <Field.Label for="planner-until">Repeat Through</Field.Label>
+            <DatePicker
               id="planner-until"
-              type="date"
-              bind:value={recurrenceUntil}
+              label="Repeat Through"
+              value={recurrenceUntil}
+              onValueChange={(value) => (recurrenceUntil = value)}
             />
           </Field.Field>
         </div>
@@ -1052,7 +1327,7 @@
 
       <Field.Field>
         <Field.Label for="planner-resource"
-          >Reserve resource (optional)</Field.Label
+          >Reserve Resource (Optional)</Field.Label
         >
         <Select.Root
           type="single"
@@ -1069,8 +1344,8 @@
           </Select.Trigger>
           <Select.Content>
             <Select.Group>
-              <Select.Item value="none" label="No resource"
-                >No resource</Select.Item
+              <Select.Item value="none" label="No Resource"
+                >No Resource</Select.Item
               >
               {#each filteredResources as resource (resource.id)}
                 <Select.Item value={resource.id} label={resource.name}>
@@ -1099,17 +1374,70 @@
     {/if}
 
     <Dialog.Footer>
-      <Button variant="outline" onclick={() => (activityOpen = false)}>
+      <button
+        type="button"
+        onclick={() => (activityOpen = false)}
+        class="btn btn-outline border-base-300 btn-sm"
+      >
         Cancel
-      </Button>
-      <Button disabled={activitySaving || !canManage} onclick={createActivity}>
+      </button>
+      <button
+        type="button"
+        disabled={activitySaving || !canManage}
+        onclick={createActivity}
+        class="btn btn-primary btn-sm"
+      >
         {activitySaving ? "Saving…" : "Create activity"}
-      </Button>
+      </button>
     </Dialog.Footer>
   </Dialog.Content>
 </Dialog.Root>
 
 <style>
+  .planner-filter-popover {
+    inline-size: fit-content;
+    min-inline-size: min(12rem, calc(100vw - 2rem));
+    max-inline-size: min(
+      var(--planner-filter-popover-max-inline-size, 20rem),
+      calc(100vw - 2rem)
+    );
+    max-height: min(70dvh, 30rem);
+    overflow: auto;
+  }
+
+  .planner-activity-row {
+    border: 1px solid var(--color-base-300);
+    background-color: color-mix(
+      in oklab,
+      var(--activity-color) 10%,
+      var(--color-base-100)
+    );
+  }
+
+  .planner-activity-row:hover {
+    border-color: var(--activity-color);
+  }
+
+  @supports (position-area: block-end) {
+    .planner-filter-popover {
+      inset: auto;
+      margin: 0;
+      position-area: block-end span-inline-end;
+      position-try-fallbacks:
+        flip-block,
+        flip-inline,
+        flip-block flip-inline;
+    }
+  }
+
+  @supports not (position-area: block-end) {
+    .planner-filter-popover {
+      position: fixed;
+      inset: auto 1rem 1rem;
+      margin: 0 auto;
+    }
+  }
+
   .planner {
     animation: arrive 420ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
   }
@@ -1132,9 +1460,9 @@
   .weekday-label {
     padding: 0.7rem 0.75rem;
     color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
-    font-size: 0.63rem;
+    font-size: 0.75rem;
     font-weight: 700;
-    letter-spacing: 0.1em;
+    letter-spacing: normal;
     text-transform: uppercase;
   }
 

@@ -71,6 +71,7 @@ async def test_project_generic_crud(superuser_client, admin_id, record_id_factor
         json={
             "data": {
                 "name": name,
+                "project_type": "event",
                 "manager_id": admin_id,
                 "status": "active",
                 "start_date": "2026-07-01",
@@ -81,6 +82,7 @@ async def test_project_generic_crud(superuser_client, admin_id, record_id_factor
     assert create_resp.status_code == 201
     create_payload = create_resp.json()
     assert create_payload["status"] == "success"
+    assert create_payload["data"]["project_type"] == "event"
     project_id = create_payload["data"]["id"]
 
     list_resp = await superuser_client.get(
@@ -93,16 +95,79 @@ async def test_project_generic_crud(superuser_client, admin_id, record_id_factor
 
     detail_resp = await superuser_client.get(f"/api/entity/project/detail/{project_id}")
     assert detail_resp.json()["data"]["manager_id"] == admin_id
+    assert detail_resp.json()["data"]["project_type"] == "event"
 
     new_name = f"Updated-{name}"
     update_resp = await superuser_client.put(
         f"/api/entity/project/{project_id}",
-        json={"data": {"name": new_name}},
+        json={
+            "data": {
+                "name": new_name,
+                "project_type": "album_ep",
+                "is_continuous": True,
+            }
+        },
     )
     assert update_resp.json()["status"] == "success"
+    assert update_resp.json()["data"]["project_type"] == "album_ep"
+    assert update_resp.json()["data"]["end_date"] is None
 
     delete_resp = await superuser_client.delete(f"/api/entity/project/{project_id}")
     assert delete_resp.json()["status"] == "success"
+
+
+@pytest.mark.asyncio
+async def test_project_rejects_unsupported_type(
+    superuser_client, admin_id, record_id_factory
+):
+    response = await superuser_client.post(
+        "/api/entity/project",
+        json={
+            "data": {
+                "name": f"Invalid-type-{record_id_factory('proj')}",
+                "project_type": "retainer",
+                "manager_id": admin_id,
+            }
+        },
+    )
+    assert response.status_code == 400
+    assert "Project type must be one of" in response.json()["message"]
+
+
+@pytest.mark.asyncio
+async def test_project_type_defaults_to_general(
+    superuser_client, admin_id, record_id_factory
+):
+    response = await superuser_client.post(
+        "/api/entity/project",
+        json={
+            "data": {
+                "name": f"General-{record_id_factory('proj')}",
+                "manager_id": admin_id,
+            }
+        },
+    )
+    assert response.status_code == 201
+    assert response.json()["data"]["project_type"] == "general"
+
+
+@pytest.mark.asyncio
+async def test_project_rejects_end_date_before_start(
+    superuser_client, admin_id, record_id_factory
+):
+    response = await superuser_client.post(
+        "/api/entity/project",
+        json={
+            "data": {
+                "name": f"Invalid-dates-{record_id_factory('proj')}",
+                "manager_id": admin_id,
+                "start_date": "2026-08-02",
+                "end_date": "2026-08-01",
+            }
+        },
+    )
+    assert response.status_code == 400
+    assert "Project end date cannot be before its start date" in response.json()["message"]
 
 
 @pytest.mark.asyncio

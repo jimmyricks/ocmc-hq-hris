@@ -7,7 +7,7 @@ const API_URL = process.env.API_URL ?? 'http://localhost:8005';
 export default defineConfig({
 	plugins: [tailwindcss(), sveltekit()],
 	ssr: {
-		noExternal: ['@lucide/svelte']
+		noExternal: ['@lucide/svelte', '@tanstack/svelte-query']
 	},
 	server: {
 		proxy: {

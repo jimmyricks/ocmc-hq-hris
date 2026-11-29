@@ -1,15 +1,15 @@
 <script lang="ts">
-  import { onMount } from "svelte";
-  import { Button } from "$lib/components/ui/button/index.js";
+  import { onDestroy, onMount } from "svelte";
   import { Spinner } from "$lib/components/ui/spinner/index.js";
-  import * as Empty from "$lib/components/ui/empty/index.js";
   import * as Select from "$lib/components/ui/select/index.js";
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
   import { apiJSON } from "$lib/api/index.js";
   import { toast } from "$lib/notifications";
   import { useAppState } from "$lib/app-state.svelte.js";
   import Pagination from "$lib/components/pagination.svelte";
-  import ShieldIcon from "@lucide/svelte/icons/shield";
+  import DataTableEmptyState from "$lib/components/data-table-empty-state.svelte";
+  import DataTableFrame from "$lib/components/data-table-frame.svelte";
+  import DataTableToolbar from "$lib/components/data-table-toolbar.svelte";
 
   interface EntityRow {
     name: string;
@@ -57,13 +57,20 @@
   let entitiesPage = $state(appState.tablePage("admin-permissions"));
   let entitiesPageSize = $state(25);
   let entitiesTotal = $state(0);
+  let entitySearch = $state("");
+  let entitySearchTimer: ReturnType<typeof setTimeout> | undefined;
   let roleRequest = 0;
 
   async function loadEntities(page = entitiesPage) {
     loading = true;
     try {
+      const params = new URLSearchParams({
+        page: String(page),
+        page_size: String(entitiesPageSize),
+      });
+      if (entitySearch.trim()) params.set("search", entitySearch.trim());
       const response = await apiJSON(
-        `/api/admin/permissions/entities?page=${page}&page_size=${entitiesPageSize}`,
+        `/api/admin/permissions/entities?${params}`,
       );
       const data = response.data ?? {};
       const result = (data.rows ?? []) as EntityRow[];
@@ -119,6 +126,12 @@
     void loadEntities(page);
   }
 
+  function queueEntitySearch(value: string) {
+    entitySearch = value;
+    clearTimeout(entitySearchTimer);
+    entitySearchTimer = setTimeout(() => setEntitiesPage(1), 250);
+  }
+
   function togglePermission(
     entityName: string,
     key: keyof PermissionFlags,
@@ -161,6 +174,8 @@
     void loadRoles();
     void loadEntities(entitiesPage);
   });
+
+  onDestroy(() => clearTimeout(entitySearchTimer));
 </script>
 
 <div class="flex flex-col gap-6">
@@ -168,49 +183,58 @@
     <div>
       <h1 class="text-2xl font-bold tracking-tight">Permissions</h1>
       <p class="mt-1 text-sm text-base-content/60">
-        Manage role-based access control
+        Choose what each role can do.
       </p>
     </div>
-    <Button
+    <button type="button"
       onclick={savePermissions}
       disabled={saving || !selectedRole || roleLoading}
-    >
+    class="btn btn-primary btn-sm">
       {saving ? "Saving..." : "Save Changes"}
-    </Button>
+    </button>
   </div>
 
   <div class="flex flex-col gap-4">
-    <div class="flex items-center gap-3">
-      <span class="text-sm font-medium">Role:</span>
-      <Select.Root
-        type="single"
-        value={selectedRoleId}
-        onValueChange={(value) => (selectedRoleId = value ?? "")}
-      >
-        <Select.Trigger class="w-48">
-          {selectedRole?.name ?? "Select role..."}
-        </Select.Trigger>
-        <Select.Content>
-          {#each roles as role (role.id)}
-            <Select.Item value={role.id} label={role.name}>
-              {role.name}
-            </Select.Item>
-          {/each}
-        </Select.Content>
-      </Select.Root>
+    <DataTableToolbar
+      label="Filter Role Permissions"
+      searchLabel="Search Entities"
+      placeholder="Search entities or modules..."
+      value={entitySearch}
+      onsearch={queueEntitySearch}
+    >
+      <div class="flex items-center gap-3">
+        <span class="text-sm font-medium">Role:</span>
+        <Select.Root
+          type="single"
+          value={selectedRoleId}
+          onValueChange={(value) => (selectedRoleId = value ?? "")}
+        >
+          <Select.Trigger class="w-48">
+            {selectedRole?.name ?? "Select role..."}
+          </Select.Trigger>
+          <Select.Content>
+            {#each roles as role (role.id)}
+              <Select.Item value={role.id} label={role.name}>
+                {role.name}
+              </Select.Item>
+            {/each}
+          </Select.Content>
+        </Select.Root>
+      </div>
       {#if roleLoading}
         <Spinner class="size-4" />
       {/if}
-    </div>
+    </DataTableToolbar>
 
-    <div class="overflow-hidden rounded-box border border-base-300 bg-base-100">
+    <div class="flex flex-col gap-3">
       {#if loading && !entities.length}
-        <div class="flex items-center justify-center py-12">
+        <div class="flex min-h-48 items-center justify-center rounded-box border border-base-300 bg-base-100">
           <Spinner class="size-8" />
         </div>
-      {:else if entities.length}
-        <div class="overflow-x-auto">
-          <table class="table table-zebra">
+      {:else}
+        <DataTableFrame caption="Role Permissions">
+          <table class="table table-zebra data-table-responsive">
+            <caption class="sr-only">Role Permissions</caption>
             <thead>
               <tr>
                 <th>Entity</th>
@@ -224,9 +248,30 @@
               {#each entities as entity (entity.name)}
                 <tr>
                   <td>
-                    <div class="font-medium">{entity.label}</div>
-                    <div class="font-mono text-xs text-base-content/60">
-                      {entity.name}
+                    <div class="data-table-desktop-value">
+                      <div class="font-medium">{entity.label}</div>
+                      <div class="font-mono text-xs text-base-content/60">
+                        {entity.name}
+                      </div>
+                    </div>
+                    <div class="data-table-mobile-summary">
+                      <div class="font-medium">{entity.label}</div>
+                      <div class="font-mono text-sm text-base-content/65">
+                        {entity.name} · {entity.module}
+                      </div>
+                      <div class="grid grid-cols-2 gap-2">
+                        {#each permissionColumns as [key, label] (`mobile-${entity.name}-${key}`)}
+                          <label class="flex items-center justify-between gap-3 rounded-box border border-base-300 px-3 py-2 text-sm">
+                            {label}
+                            <Checkbox
+                              checked={Boolean(rolePermissions[entity.name]?.[key])}
+                              disabled={roleLoading || saving}
+                              onCheckedChange={(value) =>
+                                togglePermission(entity.name, key, value === true)}
+                            />
+                          </label>
+                        {/each}
+                      </div>
                     </div>
                   </td>
                   <td class="capitalize">{entity.module}</td>
@@ -241,34 +286,40 @@
                     </td>
                   {/each}
                 </tr>
+              {:else}
+                <tr>
+                  <td
+                    colspan={2 + permissionColumns.length}
+                    class="text-center"
+                  >
+                    <DataTableEmptyState
+                      title={entitySearch
+                        ? "No matching entities"
+                        : "No entities defined"}
+                      description={entitySearch
+                        ? "Try another search term."
+                        : "Permissions will appear here once entities are registered."}
+                    />
+                  </td>
+                </tr>
               {/each}
             </tbody>
           </table>
-        </div>
-        <Pagination
-          page={entitiesPage}
-          pageSize={entitiesPageSize}
-          total={entitiesTotal}
-          {loading}
-          pageSizeOptions={[10, 25, 50, 100]}
-          onchange={setEntitiesPage}
-          onpagesizechange={(size) => {
-            entitiesPageSize = size;
-            setEntitiesPage(1);
-          }}
-        />
-      {:else}
-        <Empty.Root class="py-16">
-          <Empty.Media variant="icon">
-            <ShieldIcon />
-          </Empty.Media>
-          <Empty.Header>
-            <Empty.Title>No entities defined</Empty.Title>
-            <Empty.Description>
-              Permissions will appear here once entities are registered.
-            </Empty.Description>
-          </Empty.Header>
-        </Empty.Root>
+        </DataTableFrame>
+        {#if entitiesTotal > 0}
+          <Pagination
+            page={entitiesPage}
+            pageSize={entitiesPageSize}
+            total={entitiesTotal}
+            {loading}
+            pageSizeOptions={[10, 25, 50, 100]}
+            onchange={setEntitiesPage}
+            onpagesizechange={(size) => {
+              entitiesPageSize = size;
+              setEntitiesPage(1);
+            }}
+          />
+        {/if}
       {/if}
     </div>
   </div>

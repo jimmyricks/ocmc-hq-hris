@@ -6,7 +6,7 @@
   import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   let {
     children,
-    size = "md",
+    size = "sm",
     class: className,
     ...rest
   }: Omit<HTMLButtonAttributes, "class"> & {
@@ -32,7 +32,6 @@
   aria-haspopup="listbox"
   class={cn(
     "input border-base-300 flex w-full items-center justify-between gap-2",
-    "focus:outline-none focus:ring-0 focus:shadow-none focus-visible:outline-2 focus-visible:outline-primary/55 focus-visible:outline-offset-2",
     sizeClasses[size],
     className,
   )}
@@ -44,5 +43,12 @@
   }}
 >
   {@render children?.()}
-  <ChevronDownIcon size={16} class="shrink-0 opacity-60" aria-hidden="true" />
+  <ChevronDownIcon
+    size={16}
+    class={cn(
+      "shrink-0 opacity-60 transition-transform duration-150",
+      select.open && "rotate-180",
+    )}
+    aria-hidden="true"
+  />
 </button>

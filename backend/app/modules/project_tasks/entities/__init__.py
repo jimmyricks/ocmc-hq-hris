@@ -3,7 +3,7 @@ Project & Task per-entity API hooks.
 
 Registers the project/task entity APIs used by the generic CRUD layer.
 """
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from app.application.services.base_entity_api import BaseEntityAPI, Context, register_entity_api
@@ -11,6 +11,7 @@ from app.core.serialization import record_to_dict
 from app.core.exceptions import BadRequestError
 from app.modules.collaboration_audit.services import AuditLogService
 from app.modules.project_tasks.services import ProjectTaskService
+from app.modules.project_tasks.project_types import PROJECT_TYPE_DEFAULT, PROJECT_TYPES
 
 
 class AuditedEntityAPI(BaseEntityAPI):
@@ -62,6 +63,56 @@ class AuditedEntityAPI(BaseEntityAPI):
 class ProjectAPI(AuditedEntityAPI):
     """Project business hooks."""
 
+    @staticmethod
+    def _validate_project_data(
+        data: dict[str, Any], current: Any | None = None
+    ) -> dict[str, Any]:
+        project_type = data.get(
+            "project_type",
+            getattr(current, "project_type", PROJECT_TYPE_DEFAULT),
+        )
+        if project_type not in PROJECT_TYPES:
+            raise BadRequestError(
+                f"Project type must be one of: {', '.join(PROJECT_TYPES)}"
+            )
+
+        start_date = data.get("start_date", getattr(current, "start_date", None))
+        end_date = data.get("end_date", getattr(current, "end_date", None))
+        is_continuous = data.get(
+            "is_continuous", getattr(current, "is_continuous", False)
+        )
+        if is_continuous:
+            end_date = None
+            data["end_date"] = None
+
+        def as_date(value: Any) -> date | None:
+            if isinstance(value, datetime):
+                return value.date()
+            if isinstance(value, date):
+                return value
+            if isinstance(value, str) and value:
+                try:
+                    return date.fromisoformat(value[:10])
+                except ValueError as exc:
+                    raise BadRequestError("Project dates must use YYYY-MM-DD") from exc
+            return None
+
+        start = as_date(start_date)
+        end = as_date(end_date)
+        if start and end and end < start:
+            raise BadRequestError("Project end date cannot be before its start date")
+        return data
+
+    async def before_create(self, data: dict[str, Any], ctx: Context) -> dict[str, Any]:
+        data.setdefault("project_type", PROJECT_TYPE_DEFAULT)
+        return self._validate_project_data(data)
+
+    async def before_update(
+        self, record: Any, data: dict[str, Any], ctx: Context
+    ) -> dict[str, Any]:
+        data = await super().before_update(record, data, ctx)
+        return self._validate_project_data(data, record)
+
 
 class ProjectMemberAPI(AuditedEntityAPI):
     """Project Member business hooks: set defaults on create."""
@@ -80,6 +131,11 @@ class TaskTypeAPI(AuditedEntityAPI):
 class TaskAPI(AuditedEntityAPI):
     """Task business hooks: generate task_key after create and audit."""
 
+    async def before_create(self, data: dict[str, Any], ctx: Context) -> dict[str, Any]:
+        if data.get("status") not in (None, "pending"):
+            raise BadRequestError("New tasks must start in the initial pending state")
+        return data
+
     async def before_update(self, record: Any, data: dict[str, Any], ctx: Context) -> dict[str, Any]:
         data = await super().before_update(record, data, ctx)
         if "status" in data and data["status"] != getattr(record, "status", None):
@@ -91,6 +147,19 @@ class TaskAPI(AuditedEntityAPI):
     async def after_create(self, record: Any, ctx: Context) -> None:
         await ProjectTaskService.finalize_task(record, ctx.db)
         await super().after_create(record, ctx)
+
+
+class WorkflowOwnedEntityAPI(BaseEntityAPI):
+    """Keep task submissions and approvals behind their transition service."""
+
+    async def validate_create(self, data, ctx):
+        return {"_error": "Use the task submission workflow to create this record."}
+
+    async def validate_update(self, id, data, ctx):
+        return {"_error": "Use the task submission workflow to change this record."}
+
+    async def validate_delete(self, record, ctx):
+        return {"_error": "Workflow-managed task records cannot be deleted directly."}
 
 
 class TaskAssignmentAPI(AuditedEntityAPI):
@@ -117,5 +186,7 @@ register_entity_api("project_member", ProjectMemberAPI())
 register_entity_api("task_type", TaskTypeAPI())
 register_entity_api("task_category", AuditedEntityAPI())
 register_entity_api("task", TaskAPI())
+register_entity_api("task_submission", WorkflowOwnedEntityAPI())
+register_entity_api("task_approval", WorkflowOwnedEntityAPI())
 register_entity_api("task_assignment", TaskAssignmentAPI())
 register_entity_api("task_link", AuditedEntityAPI())

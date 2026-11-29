@@ -1,6 +1,6 @@
 <script lang="ts">
   let {
-    message = "Checking your access and preparing your workspace...",
+    message = "Checking your access...",
   }: { message?: string } = $props();
 </script>
 
@@ -18,11 +18,8 @@
       OC
     </div>
     <span class="loading loading-spinner loading-md text-primary"></span>
-    <p class="mt-5 text-xs font-semibold uppercase tracking-[0.18em] text-base-content/50">
-      OCMC HQ
-    </p>
-    <h1 class="mt-2 text-xl font-semibold tracking-tight">
-      Preparing your workspace
+    <h1 class="mt-5 text-xl font-semibold tracking-tight">
+      Preparing Your Workspace
     </h1>
     <p class="mt-2 text-sm leading-6 text-base-content/60">{message}</p>
     <div class="mx-auto mt-7 h-1 w-40 overflow-hidden rounded-full bg-base-300">

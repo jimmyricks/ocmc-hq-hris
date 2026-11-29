@@ -2,6 +2,7 @@ import { writable } from 'svelte/store';
 import { browser } from '$app/environment';
 import { get } from 'svelte/store';
 import { clearActiveWorkspaceId } from '$lib/workspaces/context';
+import { clearQueryCache } from '$lib/api/query-keys';
 
 export interface User {
 	id: string;
@@ -66,6 +67,7 @@ export function setUser(user: User) {
 
 export function clearAuth() {
 	clearActiveWorkspaceId();
+	clearQueryCache();
 	if (browser) {
 		localStorage.removeItem('token');
 		localStorage.removeItem('refresh_token');

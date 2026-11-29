@@ -125,6 +125,7 @@ router = APIRouter(tags=["admin-permissions"])
 async def get_entities_by_module(
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=200),
+    search: str | None = Query(None),
     db: AsyncSession = Depends(get_db),
     current_user: CurrentUser = Depends(get_current_user_from_token)
 ):
@@ -152,6 +153,16 @@ async def get_entities_by_module(
             "sort_order": entity_orders.get(entity.name, 999),
         }
         rows.append(entity_payload)
+
+    if search and search.strip():
+        query = search.strip().casefold()
+        rows = [
+            row
+            for row in rows
+            if query in row["label"].casefold()
+            or query in row["name"].casefold()
+            or query in row["module"].casefold()
+        ]
     
     rows.sort(key=lambda e: (module_orders.get(e["module"], 999), e["sort_order"]))
     total = len(rows)

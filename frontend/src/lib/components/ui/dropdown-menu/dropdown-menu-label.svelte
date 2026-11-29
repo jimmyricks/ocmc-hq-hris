@@ -12,7 +12,7 @@
 </script>
 
 <div
-  class="px-2 py-1.5 text-xs font-semibold uppercase tracking-wider text-base-content/60 {className}"
+  class="px-2 py-1.5 text-xs font-semibold uppercase tracking-normal text-base-content/60 {className}"
   {...rest}
 >
   {@render children?.()}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { createQuery } from "@tanstack/svelte-query";
   import { page } from "$app/state";
   import { browser } from "$app/environment";
   import { goto } from "$app/navigation";
@@ -8,20 +9,19 @@
   import type { PayrollEntry, PayrollPeriod } from "$lib/payroll/types.js";
   import type { User } from "$lib/task-manager/types.js";
   import { getToken } from "$lib/auth";
+  import { useAppState } from "$lib/app-state.svelte.js";
+  import { queryKeys } from "$lib/api/query-keys.js";
   import { OFFICIAL_CURRENCY } from "$lib/constants.js";
 
   import * as Card from "$lib/components/ui/card/index.js";
-  import * as Empty from "$lib/components/ui/empty/index.js";
 
   import * as Stats from "$lib/components/ui/stat/index.js";
-  import { Button } from "$lib/components/ui/button/index.js";
-  import { Badge } from "$lib/components/ui/badge/index.js";
-  import * as Avatar from "$lib/components/ui/avatar/index.js";
   import { Skeleton } from "$lib/components/ui/skeleton/index.js";
+  import DataTable from "$lib/components/data-table.svelte";
+  import DataTableFilter from "$lib/components/data-table-filter.svelte";
+  import DataTableToolbar from "$lib/components/data-table-toolbar.svelte";
 
   import PlayIcon from "@lucide/svelte/icons/play";
-  import BanknoteIcon from "@lucide/svelte/icons/banknote";
-  import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
   import ArrowLeftIcon from "@lucide/svelte/icons/arrow-left";
   import UsersIcon from "@lucide/svelte/icons/users";
   import ListTodoIcon from "@lucide/svelte/icons/list-todo";
@@ -33,25 +33,47 @@
   let users = $state<User[]>([]);
   let loading = $state(true);
   let entriesLoading = $state(true);
+  let entrySearch = $state("");
+  let entryStatusFilters = $state<string[]>([]);
   let error = $state("");
+  const appState = useAppState();
+  const periodQuery = createQuery(() => ({
+    queryKey: queryKeys.payroll.period(
+      appState.user?.id ?? "anonymous",
+      appState.workspaceContext?.active_workspace_id ?? "global",
+      periodId,
+    ),
+    queryFn: () => payrollApi.getPeriod(periodId),
+    enabled: browser && Boolean(getToken()) && Boolean(periodId),
+  }));
+  const entriesQuery = createQuery(() => ({
+    queryKey: queryKeys.payroll.entries(
+      appState.user?.id ?? "anonymous",
+      appState.workspaceContext?.active_workspace_id ?? "global",
+      periodId,
+      1,
+    ),
+    queryFn: () => payrollApi.getEntriesForPeriod(periodId),
+    enabled: browser && Boolean(getToken()) && Boolean(periodId),
+  }));
 
   const PERIOD_STATUS_META: Record<
     string,
-    { label: string; variant: "outline" | "secondary" | "default" }
+    { label: string; badgeClass: string }
   > = {
-    open: { label: "Open", variant: "outline" },
-    closed: { label: "Closed", variant: "secondary" },
-    paid: { label: "Paid", variant: "default" },
+    open: { label: "Open", badgeClass: "badge-soft badge-secondary" },
+    closed: { label: "Closed", badgeClass: "badge-soft badge-secondary" },
+    paid: { label: "Paid", badgeClass: "badge-soft badge-success" },
   };
 
   const ENTRY_STATUS_META: Record<
     string,
-    { label: string; variant: "outline" | "secondary" | "default" }
+    { label: string; badgeClass: string }
   > = {
-    draft: { label: "Draft", variant: "outline" },
-    under_review: { label: "Under Review", variant: "secondary" },
-    approved: { label: "Approved", variant: "default" },
-    paid: { label: "Paid", variant: "default" },
+    draft: { label: "Draft", badgeClass: "badge-soft badge-secondary" },
+    under_review: { label: "Under Review", badgeClass: "badge-soft badge-secondary" },
+    approved: { label: "Approved", badgeClass: "badge-soft badge-success" },
+    paid: { label: "Paid", badgeClass: "badge-soft badge-success" },
   };
 
   function formatCurrency(value: number | string | undefined): string {
@@ -71,15 +93,44 @@
     return users.find((u) => u.id === id)?.full_name ?? id;
   }
 
-  function userInitials(id: string): string {
-    return userName(id)
-      .split(" ")
-      .map((p) => p[0])
-      .filter(Boolean)
-      .slice(0, 2)
-      .join("")
-      .toUpperCase();
-  }
+  const entryColumns = [
+    {
+      id: "employee",
+      label: "Employee",
+      value: (entry: PayrollEntry) => userName(entry.user_id),
+    },
+    {
+      id: "tasks",
+      label: "Tasks",
+      value: (entry: PayrollEntry) =>
+        `${entry.total_tasks ?? 0} ${(entry.total_tasks ?? 0) === 1 ? "task" : "tasks"}`,
+    },
+    {
+      id: "amount",
+      label: "Amount",
+      value: (entry: PayrollEntry) => formatCurrency(entry.total_amount),
+    },
+    {
+      id: "status",
+      label: "Status",
+      value: (entry: PayrollEntry) =>
+        (ENTRY_STATUS_META[entry.status] ?? ENTRY_STATUS_META.draft).label,
+    },
+  ];
+  const entryStatusOptions = Object.entries(ENTRY_STATUS_META).map(
+    ([value, meta]) => ({ value, label: meta.label }),
+  );
+  const visibleEntries = $derived(
+    entries.filter((entry) => {
+      const matchesSearch = entryColumns.some((column) =>
+        String(column.value(entry)).toLowerCase().includes(entrySearch.toLowerCase()),
+      );
+      return (
+        matchesSearch &&
+        (!entryStatusFilters.length || entryStatusFilters.includes(entry.status))
+      );
+    }),
+  );
 
   function periodTotal(): number {
     return entries.reduce((sum, e) => sum + (Number(e.total_amount) || 0), 0);
@@ -102,41 +153,31 @@
   });
 
   $effect(() => {
-    const currentPeriodId = periodId;
-    if (!browser || !getToken() || !currentPeriodId) return;
-    period = null;
-    entries = [];
-    void loadPeriod(currentPeriodId);
-    void loadEntries(currentPeriodId);
+    if (periodQuery.data) period = periodQuery.data;
+    if (entriesQuery.data) entries = entriesQuery.data;
+    loading = periodQuery.isPending || periodQuery.isFetching;
+    entriesLoading = entriesQuery.isPending || entriesQuery.isFetching;
+    const queryError = periodQuery.error ?? entriesQuery.error;
+    if (queryError) {
+      error = queryError instanceof Error ? queryError.message : "Payroll could not load";
+    }
   });
 
   async function loadPeriod(currentPeriodId: string) {
-    try {
-      const result = await payrollApi.getPeriod(currentPeriodId);
-      if (page.params.periodId === currentPeriodId) period = result;
-    } catch (err: any) {
-      if (page.params.periodId === currentPeriodId) {
-        error = err.message || "Failed to load period";
-      }
-    }
+    if (page.params.periodId !== currentPeriodId) return;
+    const result = await periodQuery.refetch();
+    if (result.data && page.params.periodId === currentPeriodId) period = result.data;
   }
 
   async function loadEntries(currentPeriodId: string) {
-    loading = true;
-    entriesLoading = true;
-    error = "";
-    try {
-      const result = await payrollApi.getEntriesForPeriod(currentPeriodId);
-      if (page.params.periodId === currentPeriodId) entries = result;
-    } catch (err: any) {
-      if (page.params.periodId === currentPeriodId) {
-        error = err.message || "Failed to load payroll entries";
-      }
-    } finally {
-      if (page.params.periodId === currentPeriodId) {
-        loading = false;
-        entriesLoading = false;
-      }
+    if (page.params.periodId !== currentPeriodId) return;
+    const result = await entriesQuery.refetch();
+    if (result.data && page.params.periodId === currentPeriodId) entries = result.data;
+    if (result.error) {
+      error =
+        result.error instanceof Error
+          ? result.error.message
+          : "Payroll entries could not load";
     }
   }
 
@@ -161,15 +202,13 @@
 
 <div class="flex flex-col gap-6">
   <!-- Back link -->
-  <Button
-    variant="ghost"
-    size="sm"
+  <button type="button"
     onclick={() => goto("/payroll")}
-    class="gap-1.5 text-base-content/60"
+    class="btn btn-ghost btn-sm gap-1.5 text-base-content/60"
   >
     <ArrowLeftIcon class="size-4" />
-    Back to periods
-  </Button>
+    Back to Periods
+  </button>
 
   {#if error}
     <p class="rounded-md bg-error/10 p-3 text-sm text-error">
@@ -183,24 +222,23 @@
       <div>
         <div class="flex items-center gap-2">
           <h1 class="text-2xl font-bold tracking-tight">{period.label}</h1>
-          <Badge variant={PERIOD_STATUS_META[period.status]?.variant}>
+          <div class={`badge ${PERIOD_STATUS_META[period.status]?.badgeClass}`}>
             {PERIOD_STATUS_META[period.status]?.label}
-          </Badge>
+          </div>
         </div>
         <p class="mt-1 text-sm text-base-content/60">
-          Done date window: {formatDate(period.start_date)} →
+          Eligible work: {formatDate(period.start_date)} →
           {formatDate(period.end_date)} (inclusive)
         </p>
       </div>
-      <Button
-        variant="outline"
+      <button type="button"
         onclick={handleGenerate}
-        class="gap-1.5"
+        class="btn btn-outline border-base-300 btn-sm gap-1.5"
         disabled={period.status === "paid"}
       >
         <PlayIcon class="size-4" />
         {entries.length > 0 ? "Regenerate" : "Generate Payroll"}
-      </Button>
+      </button>
     </div>
 
     <!-- Summary stats -->
@@ -249,54 +287,34 @@
         </li>
       {/each}
     </ul>
-  {:else if entries.length === 0}
-    <Card.Root>
-      <Card.Content class="pt-6">
-        <Empty.Root>
-          <Empty.Media variant="icon"><BanknoteIcon /></Empty.Media>
-          <Empty.Header>
-            <Empty.Title>No payroll entries</Empty.Title>
-            <Empty.Description>
-              Generate payroll to include approved tasks moved to Done during
-              this cutoff.
-            </Empty.Description>
-          </Empty.Header>
-        </Empty.Root>
-      </Card.Content>
-    </Card.Root>
   {:else}
-    <ul class="list w-full rounded-box bg-base-100 shadow-md">
-      {#each entries as entry (entry.id)}
-        {@const es = ENTRY_STATUS_META[entry.status] ?? ENTRY_STATUS_META.draft}
-        <li>
-          <a
-            class="list-row items-center"
-            href={`/payroll/${periodId}/${entry.id}`}
-          >
-            <div>
-              <Avatar.Root class="size-10">
-                <Avatar.Fallback class="text-xs"
-                  >{userInitials(entry.user_id)}</Avatar.Fallback
-                >
-              </Avatar.Root>
-            </div>
-            <div>
-              <div class="font-medium">{userName(entry.user_id)}</div>
-              <div class="text-xs opacity-60">
-                {entry.total_tasks ?? 0}
-                {(entry.total_tasks ?? 0) === 1 ? "task" : "tasks"}
-              </div>
-            </div>
-            <div class="flex items-center gap-2">
-              <span class="text-lg font-bold tabular-nums"
-                >{formatCurrency(entry.total_amount)}</span
-              >
-              <Badge variant={es.variant}>{es.label}</Badge>
-              <ChevronRightIcon class="size-4 text-base-content/60" />
-            </div>
-          </a>
-        </li>
-      {/each}
-    </ul>
+    <DataTableToolbar
+      label="Filter Payroll Entries"
+      searchLabel="Search Payroll Entries"
+      placeholder="Search employees, tasks, or status..."
+      value={entrySearch}
+      onsearch={(value) => (entrySearch = value)}
+    >
+      <DataTableFilter
+        label="Status"
+        options={entryStatusOptions}
+        selected={entryStatusFilters}
+        onchange={(value, checked) => {
+          entryStatusFilters = checked
+            ? [...entryStatusFilters, value]
+            : entryStatusFilters.filter((status) => status !== value);
+        }}
+      />
+    </DataTableToolbar>
+    <DataTable
+      data={visibleEntries}
+      columns={entryColumns}
+      caption="Payroll Entries for {period?.label ?? 'current period'}"
+      emptyText={entries.length ? "No matching payroll entries" : "No payroll entries"}
+      emptyDescription={entries.length
+        ? "Try another search term or status filter."
+        : "Generate payroll to include approved tasks moved to Done during this cutoff."}
+      onRowClick={(entry) => goto(`/payroll/${periodId}/${entry.id}`)}
+    />
   {/if}
 </div>

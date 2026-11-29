@@ -12,10 +12,7 @@
   import * as Field from "$lib/components/ui/field/index.js";
   import * as Select from "$lib/components/ui/select/index.js";
   import * as Empty from "$lib/components/ui/empty/index.js";
-
-  import { Button } from "$lib/components/ui/button/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
-  import { Badge } from "$lib/components/ui/badge/index.js";
   import { Separator } from "$lib/components/ui/separator/index.js";
   import { Skeleton } from "$lib/components/ui/skeleton/index.js";
   import { Switch } from "$lib/components/ui/switch/index.js";
@@ -61,11 +58,11 @@
   // ── Constants ────────────────────────────────────────────────────────
   const PERIOD_STATUS_META: Record<
     string,
-    { label: string; variant: "outline" | "secondary" | "default" }
+    { label: string; badgeClass: string }
   > = {
-    open: { label: "Open", variant: "outline" },
-    closed: { label: "Closed", variant: "secondary" },
-    paid: { label: "Paid", variant: "default" },
+    open: { label: "Open", badgeClass: "badge-soft badge-secondary" },
+    closed: { label: "Closed", badgeClass: "badge-soft badge-secondary" },
+    paid: { label: "Paid", badgeClass: "badge-soft badge-success" },
   };
 
   const CURRENCIES = [OFFICIAL_CURRENCY];
@@ -237,22 +234,21 @@
     <div>
       <h1 class="text-2xl font-bold tracking-tight">Payroll</h1>
       <p class="mt-1 text-sm text-base-content/60">
-        Generate, review, and disburse payroll per user.
+        Create, review, and pay payroll periods.
       </p>
     </div>
     <div class="flex gap-2">
-      <Button
-        variant="outline"
+      <button type="button"
         onclick={() => (settingsOpen = true)}
-        class="gap-1.5"
+        class="btn btn-outline border-base-300 btn-sm gap-1.5"
       >
         <SettingsIcon class="size-4" />
         Settings
-      </Button>
-      <Button onclick={openCreateDialog} class="gap-1.5">
+      </button>
+      <button type="button" onclick={openCreateDialog} class="btn btn-primary btn-sm gap-1.5">
         <PlusIcon class="size-4" />
         New Period
-      </Button>
+      </button>
     </div>
   </div>
 
@@ -284,9 +280,7 @@
           <Empty.Header>
             <Empty.Title>No payroll periods</Empty.Title>
             <Empty.Description>
-              Create a bi-monthly payroll period to get started. Generation will
-              include approved tasks when they enter Done and create per-user
-              entries.
+              Create a bi-monthly period to generate entries for approved tasks.
             </Empty.Description>
           </Empty.Header>
         </Empty.Root>
@@ -311,7 +305,7 @@
               </div>
             </div>
             <div class="flex items-center gap-2">
-              <Badge variant={ps.variant}>{ps.label}</Badge>
+              <div class={`badge ${ps.badgeClass}`}>{ps.label}</div>
               <ChevronRightIcon class="size-4 text-base-content/60" />
             </div>
           </a>
@@ -326,9 +320,7 @@
   <Dialog.Content class="max-w-lg">
     <Dialog.Header>
       <Dialog.Title>New Payroll Period</Dialog.Title>
-      <Dialog.Description
-        >Create a bi-monthly payroll period for generating entries.</Dialog.Description
-      >
+      <Dialog.Description>Choose dates for the new pay period.</Dialog.Description>
     </Dialog.Header>
 
     <Field.FieldGroup>
@@ -343,7 +335,7 @@
           />
         </Field.Field>
         <Field.Field>
-          <Field.Label for="period-half">Pay period</Field.Label>
+          <Field.Label for="period-half">Pay Period</Field.Label>
           <Select.Root
             type="single"
             value={selectedHalf}
@@ -369,18 +361,17 @@
         day of this period.
       </p>
       <Field.Field>
-        <Field.Label for="period-label">Period label</Field.Label>
+        <Field.Label for="period-label">Period Label</Field.Label>
         <Input id="period-label" bind:value={newPeriod.label} />
       </Field.Field>
     </Field.FieldGroup>
 
     <Dialog.Footer>
-      <Button variant="outline" onclick={() => (createOpen = false)}
-        >Cancel</Button
-      >
-      <Button disabled={creating} onclick={handleCreate}>
+      <button type="button" onclick={() => (createOpen = false)}
+        class="btn btn-outline border-base-300 btn-sm">Cancel</button>
+      <button type="button" disabled={creating} onclick={handleCreate} class="btn btn-primary btn-sm">
         {creating ? "Creating..." : "Create Period"}
-      </Button>
+      </button>
     </Dialog.Footer>
   </Dialog.Content>
 </Dialog.Root>
@@ -391,8 +382,7 @@
     <Dialog.Header>
       <Dialog.Title>Configure Payroll Settings</Dialog.Title>
       <Dialog.Description>
-        Default currency, cutoff rules, and approval thresholds for payroll
-        generation.
+        Set currency, cutoffs, and approval thresholds.
       </Dialog.Description>
     </Dialog.Header>
 
@@ -489,12 +479,11 @@
     </Field.FieldGroup>
 
     <Dialog.Footer>
-      <Button variant="outline" onclick={() => (settingsOpen = false)}
-        >Cancel</Button
-      >
-      <Button disabled={settingsSaving} onclick={handleSaveSettings}>
+      <button type="button" onclick={() => (settingsOpen = false)}
+        class="btn btn-outline border-base-300 btn-sm">Cancel</button>
+      <button type="button" disabled={settingsSaving} onclick={handleSaveSettings} class="btn btn-primary btn-sm">
         {settingsSaving ? "Saving..." : "Save Settings"}
-      </Button>
+      </button>
     </Dialog.Footer>
   </Dialog.Content>
 </Dialog.Root>

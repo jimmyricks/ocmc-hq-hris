@@ -7,6 +7,7 @@ import {
 	toPaginatedResult,
 	type PaginatedResult,
 } from '$lib/api/index.js';
+import { invalidateQueryKey } from '$lib/api/query-keys.js';
 import type { TaskType } from '$lib/task-manager/types.js';
 import type {
 	EmployeeRateOptions,
@@ -28,9 +29,11 @@ export const payrollApi = {
 		page = 1,
 		pageSize = 50,
 		search = '',
+		workspaceIds: string[] = [],
 	): Promise<PaginatedResult<UserTaskRate>> {
 		const params = new URLSearchParams({ page: String(page), page_size: String(pageSize) });
 		if (search.trim()) params.set('search', search.trim());
+		for (const workspaceId of workspaceIds) params.append('workspace_id', workspaceId);
 		const res = await apiJSON(`/api/payroll/rates?${params}`);
 		return toPaginatedResult<UserTaskRate>(res, page, pageSize);
 	},
@@ -39,9 +42,11 @@ export const payrollApi = {
 		page = 1,
 		pageSize = 50,
 		search = '',
+		workspaceIds: string[] = [],
 	): Promise<PaginatedResult<TaskType>> {
 		const params = new URLSearchParams({ page: String(page), page_size: String(pageSize) });
 		if (search.trim()) params.set('search', search.trim());
+		for (const workspaceId of workspaceIds) params.append('workspace_id', workspaceId);
 		const res = await apiJSON(`/api/payroll/task-types?${params}`);
 		return toPaginatedResult<TaskType>(res, page, pageSize);
 	},
@@ -62,11 +67,13 @@ export const payrollApi = {
 			method: id ? 'PUT' : 'POST',
 			body: JSON.stringify(payload)
 		});
+		invalidateQueryKey(['payroll']);
 		return res.data as UserTaskRate;
 	},
 
 	async deleteEmployeeRate(id: string): Promise<void> {
 		await apiJSON(`/api/payroll/rates/${id}`, { method: 'DELETE' });
+		invalidateQueryKey(['payroll']);
 	},
 
 	async getHrSummary(): Promise<{
@@ -90,6 +97,17 @@ export const payrollApi = {
 		});
 		const response = await apiJSON(`/api/payroll/my-invoices?${params}`);
 		return toPaginatedResult<PayrollInvoice>(response, page, pageSize);
+	},
+
+	async getMyInvoices(): Promise<PayrollInvoice[]> {
+		const firstPage = await this.getMyInvoicesPage(1, 100);
+		const pages = await Promise.all(
+			Array.from(
+				{ length: Math.max(0, Math.ceil(firstPage.total / firstPage.page_size) - 1) },
+				(_, index) => this.getMyInvoicesPage(index + 2, 100),
+			),
+		);
+		return [...firstPage.items, ...pages.flatMap((page) => page.items)];
 	},
 
 	async getPeriods(): Promise<PayrollPeriod[]> {
@@ -180,6 +198,7 @@ export const payrollApi = {
 		const res = id
 			? await apiJSON(`/api/entity/payroll_settings/${id}`, { method: 'PUT', body })
 			: await apiJSON('/api/entity/payroll_settings', { method: 'POST', body });
+		invalidateQueryKey(['payroll']);
 		return res.data as PayrollSettings;
 	},
 
@@ -224,6 +243,7 @@ export const payrollApi = {
 			method: 'POST',
 			body: JSON.stringify(payload),
 		});
+		invalidateQueryKey(['payroll']);
 		return res.data as PayrollPeriod;
 	},
 
@@ -232,16 +252,19 @@ export const payrollApi = {
 			method: 'POST',
 			body: JSON.stringify({ payroll_period_id: periodId }),
 		});
+		invalidateQueryKey(['payroll']);
 		return res.data as { count: number; entries: PayrollEntry[] };
 	},
 
 	async approveEntry(entryId: string): Promise<PayrollEntry> {
 		const res = await apiJSON(`/api/payroll/entries/${entryId}/approve`, { method: 'POST' });
+		invalidateQueryKey(['payroll']);
 		return res.data as PayrollEntry;
 	},
 
 	async payEntry(entryId: string): Promise<PayrollEntry> {
 		const res = await apiJSON(`/api/payroll/entries/${entryId}/pay`, { method: 'POST' });
+		invalidateQueryKey(['payroll']);
 		return res.data as PayrollEntry;
 	},
 };

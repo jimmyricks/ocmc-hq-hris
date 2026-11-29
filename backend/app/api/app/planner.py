@@ -40,7 +40,9 @@ class PlannerEventCreate(BaseModel):
 
     title: str = Field(min_length=1, max_length=255)
     description: str | None = None
-    event_type: Literal["plan", "milestone", "event", "lesson", "recording"] = "event"
+    event_type: Literal[
+        "plan", "milestone", "event", "lesson", "recording", "holiday", "non_working"
+    ] = "event"
     project_id: str | None = None
     workspace_id: str | None = None
     team_id: str | None = None
@@ -57,7 +59,9 @@ class PlannerEventUpdate(BaseModel):
 
     title: str | None = Field(default=None, min_length=1, max_length=255)
     description: str | None = None
-    event_type: Literal["plan", "milestone", "event", "lesson", "recording"] | None = None
+    event_type: Literal[
+        "plan", "milestone", "event", "lesson", "recording", "holiday", "non_working"
+    ] | None = None
     project_id: str | None = None
     team_id: str | None = None
     starts_at: datetime | None = None
@@ -130,6 +134,22 @@ def _to_local(value: datetime, zone: ZoneInfo) -> datetime:
 
 def _to_utc_naive(value: datetime, zone: ZoneInfo) -> datetime:
     return _to_local(value, zone).astimezone(timezone.utc).replace(tzinfo=None)
+
+
+def _validate_special_day(
+    event_type: str, starts_at: datetime, ends_at: datetime, all_day: bool, zone: ZoneInfo
+) -> None:
+    if event_type not in {"holiday", "non_working"}:
+        return
+    if not all_day:
+        raise BadRequestError("Holiday and non-working dates must be all-day planner events")
+    local_start = _to_local(starts_at, zone)
+    local_end = _to_local(ends_at, zone)
+    if (
+        local_start.time().replace(tzinfo=None) != datetime.min.time()
+        or local_end.time().replace(tzinfo=None) != datetime.min.time()
+    ):
+        raise BadRequestError("All-day planner dates must begin and end at local midnight")
 
 
 def _zone(value: str) -> ZoneInfo:
@@ -314,6 +334,13 @@ async def update_planner_event(
     )
     if ends_at <= starts_at:
         raise BadRequestError("ends_at must be later than starts_at")
+    _validate_special_day(
+        updates.get("event_type", record.event_type),
+        starts_at,
+        ends_at,
+        updates.get("all_day", record.all_day),
+        zone,
+    )
     project_id = updates.get("project_id", record.project_id)
     await _assert_event_project(db, record.workspace_id, project_id)
     await _assert_workspace_team(
@@ -811,6 +838,9 @@ async def create_planner_event(
     ends_at = _to_utc_naive(payload.ends_at, zone)
     if ends_at <= starts_at:
         raise BadRequestError("ends_at must be later than starts_at")
+    _validate_special_day(
+        payload.event_type, starts_at, ends_at, payload.all_day, zone
+    )
 
     record = PlannerEvent(
         id=str(uuid4()),

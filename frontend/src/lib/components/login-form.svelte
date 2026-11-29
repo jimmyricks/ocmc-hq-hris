@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { Button } from "$lib/components/ui/button/index.js";
   import * as Card from "$lib/components/ui/card/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
   import {
@@ -9,43 +8,52 @@
     FieldDescription,
     FieldError,
   } from "$lib/components/ui/field/index.js";
+  import type { Action } from "svelte/action";
 
   const id = $props.id();
 
   let {
-    username = $bindable(""),
-    password = $bindable(""),
+    formState,
+    formErrors,
+    formEnhance,
     loading = false,
     error = "",
     loadingText = "Signing in...",
     buttonText = "Login",
     usernameLabel = "Username",
     usernamePlaceholder = "admin",
-    onsubmit,
+    hydrated = false,
   }: {
-    username?: string;
-    password?: string;
+    formState: import("svelte/store").Writable<{
+      username: string;
+      password: string;
+    }>;
+    formErrors: import("svelte/store").Readable<{
+      username?: string[];
+      password?: string[];
+    }>;
+    formEnhance: Action<HTMLFormElement>;
     loading?: boolean;
     error?: string;
     loadingText?: string;
     buttonText?: string;
     usernameLabel?: string;
     usernamePlaceholder?: string;
-    /** Note: this is the form's onsubmit, not the button's */
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    onsubmit?: any;
+    hydrated?: boolean;
   } = $props();
 </script>
 
 <Card.Root class="mx-auto w-full max-w-sm">
   <Card.Header>
     <Card.Title class="text-2xl">Login</Card.Title>
-    <Card.Description
-      >Enter your credentials below to login to your account</Card.Description
-    >
+    <Card.Description>Enter your username and password.</Card.Description>
   </Card.Header>
   <Card.Content>
-    <form {onsubmit}>
+    <form
+      method="POST"
+      data-hydrated={hydrated ? "true" : undefined}
+      use:formEnhance
+    >
       <FieldGroup>
         <Field>
           <FieldLabel for="username-{id}">{usernameLabel}</FieldLabel>
@@ -53,8 +61,18 @@
             id="username-{id}"
             type="text"
             placeholder={usernamePlaceholder}
+            name="username"
+            autocomplete="username"
+            autocapitalize="none"
+            spellcheck="false"
             required
-            bind:value={username}
+            aria-invalid={$formErrors.username?.length ? "true" : undefined}
+            bind:value={$formState.username}
+          />
+          <FieldError
+            errors={($formErrors.username ?? []).map((message) => ({
+              message,
+            }))}
           />
         </Field>
         <Field>
@@ -67,15 +85,27 @@
           <Input
             id="password-{id}"
             type="password"
+            name="password"
+            autocomplete="current-password"
             required
-            bind:value={password}
+            aria-invalid={$formErrors.password?.length ? "true" : undefined}
+            bind:value={$formState.password}
+          />
+          <FieldError
+            errors={($formErrors.password ?? []).map((message) => ({
+              message,
+            }))}
           />
         </Field>
         <Field>
           <FieldError errors={error ? [{ message: error }] : []} />
-          <Button type="submit" class="w-full" disabled={loading}>
+          <button
+            type="submit"
+            class="btn btn-primary btn-sm w-full"
+            disabled={loading}
+          >
             {loading ? loadingText : buttonText}
-          </Button>
+          </button>
         </Field>
       </FieldGroup>
     </form>

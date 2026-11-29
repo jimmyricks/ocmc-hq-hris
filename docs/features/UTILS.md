@@ -1,11 +1,15 @@
 ---
 date_created: 2026-07-23
-date_modified: 2026-07-23
+date_modified: 2026-11-26
 title: Utils - Link Shortener and QR Generator
 description: Design for the self-hosted link shortener with click logs and QR code generator, including data model and security model.
 ---
 
 # Utils - Link Shortener and QR Generator
+
+> Maintainer reference: this file covers the design and security model. For
+> client instructions and current availability, see
+> [Tools](creator-tools/GUIDE.md).
 
 Design reference for the `07-23-26-utils-link-shortener-qr` epic. Covers the data model, architecture, and security model derived from published best practices for URL shorteners and QR generators.
 

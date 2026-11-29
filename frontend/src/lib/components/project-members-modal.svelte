@@ -2,7 +2,6 @@
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import * as Field from "$lib/components/ui/field/index.js";
   import * as Select from "$lib/components/ui/select/index.js";
-  import { Button } from "$lib/components/ui/button/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
   import { Avatar, AvatarFallback } from "$lib/components/ui/avatar/index.js";
   import { Separator } from "$lib/components/ui/separator/index.js";
@@ -134,7 +133,6 @@
       ? `${selectedUser.full_name}${workspaceRoleLabel(selectedUser) ? ` — ${workspaceRoleLabel(selectedUser)}` : ""}`
       : "",
   );
-
   async function handleAdd() {
     if (!selectedUserId || !projectId) return;
     adding = true;
@@ -170,8 +168,7 @@
     <Dialog.Header>
       <Dialog.Title>Project Members</Dialog.Title>
       <Dialog.Description>
-        {project?.name ?? ""} — members can work on tasks and managers can review
-        submissions.
+        {project?.name ?? ""} — members handle tasks; managers review submissions.
       </Dialog.Description>
     </Dialog.Header>
 
@@ -179,7 +176,7 @@
       <!-- Add member -->
       <div class="space-y-2">
         <Field.Field class="gap-1">
-          <Field.Label for="member-search">Find user</Field.Label>
+          <Field.Label for="member-search">Find User</Field.Label>
           <Input
             id="member-search"
             bind:value={searchQuery}
@@ -189,7 +186,7 @@
         </Field.Field>
         <div class="flex items-end gap-2">
           <Field.Field class="flex-1 gap-1">
-            <Field.Label for="member-select">Add member</Field.Label>
+            <Field.Label for="member-select">Add Member</Field.Label>
             <Select.Root
               type="single"
               value={selectedUserId}
@@ -230,7 +227,7 @@
             </Select.Root>
           </Field.Field>
           <Field.Field class="w-36 gap-1">
-            <Field.Label for="member-role">Project role</Field.Label>
+            <Field.Label for="member-role">Project Role</Field.Label>
             <Select.Root
               type="single"
               value={selectedRole}
@@ -247,9 +244,14 @@
               </Select.Content>
             </Select.Root>
           </Field.Field>
-          <Button disabled={!selectedUserId || adding} onclick={handleAdd}>
+          <button
+            type="button"
+            disabled={!selectedUserId || adding}
+            onclick={handleAdd}
+            class="btn btn-primary btn-sm"
+          >
             {adding ? "Adding..." : "Add"}
-          </Button>
+          </button>
         </div>
       </div>
 
@@ -284,14 +286,13 @@
                     {member.role === "manager" ? " · Project manager" : ""}
                   </p>
                 </div>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  class="text-error hover:text-error"
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-sm text-error hover:text-error"
                   onclick={() => handleRemove(member)}
                 >
                   Remove
-                </Button>
+                </button>
               </div>
             {/each}
           </div>
@@ -300,7 +301,11 @@
     </div>
 
     <Dialog.Footer>
-      <Button variant="outline" onclick={() => (open = false)}>Done</Button>
+      <button
+        type="button"
+        onclick={() => (open = false)}
+        class="btn btn-outline border-base-300 btn-sm">Done</button
+      >
     </Dialog.Footer>
   </Dialog.Content>
 </Dialog.Root>

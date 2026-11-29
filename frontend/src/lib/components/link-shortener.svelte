@@ -5,13 +5,13 @@
   import * as Field from "$lib/components/ui/field/index.js";
   import * as Card from "$lib/components/ui/card/index.js";
   import { Input } from "$lib/components/ui/input";
+  import DateTimePicker from "$lib/components/ui/date-time-picker.svelte";
   import * as Select from "$lib/components/ui/select/index.js";
-  import { Button } from "$lib/components/ui/button";
   import { Checkbox } from "$lib/components/ui/checkbox";
-  import { Badge } from "$lib/components/ui/badge";
   import { apiJSON, toPaginatedResult } from "$lib/api/index.js";
   import { useAppState } from "$lib/app-state.svelte.js";
   import Pagination from "$lib/components/pagination.svelte";
+  import DataTableEmptyState from "$lib/components/data-table-empty-state.svelte";
 
   let destination = $state("");
   let customSlug = $state("");
@@ -146,7 +146,7 @@
           </Field.Field>
           <Field.Field>
             <Field.FieldLabel for="slug"
-              >Custom slug (optional)</Field.FieldLabel
+              >Custom Slug (Optional)</Field.FieldLabel
             >
             <Input id="slug" bind:value={customSlug} placeholder="my-link" />
           </Field.Field>
@@ -155,10 +155,16 @@
             <Input id="title" bind:value={title} placeholder="My link" />
           </Field.Field>
           <Field.Field>
-            <Field.FieldLabel for="expires"
-              >Expires at (optional)</Field.FieldLabel
+            <Field.FieldLabel for="expires-date"
+              >Expires At (Optional)</Field.FieldLabel
             >
-            <Input id="expires" type="datetime-local" bind:value={expiresAt} />
+            <DateTimePicker
+              id="expires"
+              label="Expires At"
+              defaultTime="23:59"
+              value={expiresAt}
+              onValueChange={(value) => (expiresAt = value)}
+            />
           </Field.Field>
           <Field.Field>
             <Field.FieldLabel for="password"
@@ -169,17 +175,18 @@
           <Field.Field class="flex items-center gap-2">
             <Checkbox id="preview" bind:checked={showPreview} />
             <Field.FieldLabel for="preview" class="mb-0"
-              >Show preview interstitial</Field.FieldLabel
+              >Show Preview Interstitial</Field.FieldLabel
             >
           </Field.Field>
         </Field.FieldGroup>
-        <Button
-          class="mt-4"
+        <button
+          type="button"
+          class="btn btn-primary btn-sm mt-4"
           onclick={createLink}
           disabled={saving || !destination}
         >
           {saving ? "Creating..." : "Create"}
-        </Button>
+        </button>
       </Card.Content>
     </Card.Root>
 
@@ -194,7 +201,7 @@
             bind:value={status}
             onValueChange={() => setLinksPage(1)}
           >
-            <Select.Trigger size="md" class="w-auto">
+            <Select.Trigger size="sm" class="w-auto">
               {status === "all"
                 ? "All"
                 : status === "active"
@@ -221,8 +228,6 @@
 
         {#if loading}
           <p class="text-base-content/60">Loading...</p>
-        {:else if links.length === 0}
-          <p class="text-base-content/60">No short links yet.</p>
         {:else}
           <table class="table table-zebra">
             <thead>
@@ -242,48 +247,67 @@
                   <td>{link.click_count}</td>
                   <td>
                     {#if link.is_active}
-                      <Badge variant="default">Active</Badge>
+                      <div class="badge badge-soft badge-success">Active</div>
                     {:else}
-                      <Badge variant="secondary">Inactive</Badge>
+                      <div class="badge badge-soft badge-secondary">
+                        Inactive
+                      </div>
                     {/if}
                   </td>
                   <td>
                     <div class="flex gap-1">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onclick={() => copy(link.slug)}>Copy</Button
+                      <button
+                        type="button"
+                        onclick={() => copy(link.slug)}
+                        class="btn btn-outline border-base-300 btn-sm"
+                        >Copy</button
                       >
-                      <Button
-                        variant="outline"
-                        size="sm"
+                      <button
+                        type="button"
                         onclick={() => toggle(link)}
+                        class="btn btn-outline border-base-300 btn-sm"
                       >
                         {link.is_active ? "Disable" : "Enable"}
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onclick={() => view(link.id)}>Details</Button
+                      </button>
+                      <button
+                        type="button"
+                        onclick={() => view(link.id)}
+                        class="btn btn-outline border-base-300 btn-sm"
+                        >Details</button
                       >
                     </div>
+                  </td>
+                </tr>
+              {:else}
+                <tr>
+                  <td colspan={5} class="text-center">
+                    <DataTableEmptyState
+                      title={search || status !== "all"
+                        ? "No matching short links"
+                        : "No short links yet"}
+                      description={search || status !== "all"
+                        ? "Try changing your search or status filter."
+                        : "Short links you create will appear here."}
+                    />
                   </td>
                 </tr>
               {/each}
             </tbody>
           </table>
-          <Pagination
-            page={linksPage}
-            pageSize={linksPageSize}
-            total={linksTotal}
-            {loading}
-            pageSizeOptions={[10, 20, 50, 100]}
-            onchange={setLinksPage}
-            onpagesizechange={(size) => {
-              linksPageSize = size;
-              setLinksPage(1);
-            }}
-          />
+          {#if linksTotal > 0}
+            <Pagination
+              page={linksPage}
+              pageSize={linksPageSize}
+              total={linksTotal}
+              {loading}
+              pageSizeOptions={[10, 20, 50, 100]}
+              onchange={setLinksPage}
+              onpagesizechange={(size) => {
+                linksPageSize = size;
+                setLinksPage(1);
+              }}
+            />
+          {/if}
         {/if}
       </Card.Content>
     </Card.Root>

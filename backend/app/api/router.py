@@ -87,8 +87,10 @@ APP_ROUTE_MODULES = [
     "app.api.app.workspaces",
     "app.api.app.planner",
     "app.api.app.payroll",
+    "app.api.app.attendance",
     "app.api.app.utils",
     "app.api.app.bahandi_integration",
+    "app.api.app.inventory",
 ]
 
 # Product features — routes served under /api/features/
@@ -132,6 +134,10 @@ MODULE_LABELS: dict[str, dict[str, str]] = {
     "utils": {
         "label": "Utils",
         "description": "Link shortener and QR generator.",
+    },
+    "inventory": {
+        "label": "Inventory & Purchasing",
+        "description": "Shared inventory, purchase requests, and receipt confirmation.",
     },
 }
 
