@@ -19,6 +19,7 @@ from app.modules.payroll.models import (
     UserTaskRate,
 )
 from app.modules.payroll.services import PayrollService
+from app.modules.payroll.jobs import payroll_periods_due_for_creation
 from app.modules.project_tasks.models import (
     Project,
     Task,
@@ -41,6 +42,131 @@ def test_bi_monthly_periods_cover_both_halves_of_calendar_month(year, month, las
     assert first["end_date"] == first["cutoff"] == date(year, month, 14)
     assert second["start_date"] == date(year, month, 15)
     assert second["end_date"] == second["cutoff"] == date(year, month, last_day)
+
+
+@pytest.mark.asyncio
+async def test_payroll_period_overview_counts_review_and_payment_actions(
+    authenticated_client, db_session, authenticated_user, record_id_factory
+):
+    period = PayrollPeriod(
+        id=record_id_factory("period"),
+        label="October first half",
+        period_type="bi_monthly",
+        start_date=date(2026, 10, 1),
+        end_date=date(2026, 10, 14),
+        cutoff=date(2026, 10, 14),
+        status="open",
+    )
+    second_half = PayrollPeriod(
+        id=record_id_factory("period"),
+        label="October second half",
+        period_type="bi_monthly",
+        start_date=date(2026, 10, 15),
+        end_date=date(2026, 10, 31),
+        cutoff=date(2026, 10, 31),
+        status="paid",
+    )
+    db_session.add_all(
+        [
+            period,
+            second_half,
+            PayrollPeriod(
+                id=record_id_factory("period"),
+                label="September first half",
+                period_type="bi_monthly",
+                start_date=date(2026, 9, 1),
+                end_date=date(2026, 9, 14),
+                cutoff=date(2026, 9, 14),
+                status="closed",
+            ),
+        ]
+    )
+    await db_session.flush()
+    db_session.add_all(
+        [
+            PayrollEntry(
+                id=record_id_factory("entry"),
+                payroll_period_id=period.id,
+                user_id=authenticated_user.id,
+                total_tasks=2,
+                total_amount=Decimal("100.00"),
+                status="draft",
+            ),
+            PayrollEntry(
+                id=record_id_factory("entry"),
+                payroll_period_id=period.id,
+                user_id=authenticated_user.id,
+                total_tasks=3,
+                total_amount=Decimal("200.00"),
+                status="approved",
+            ),
+            PayrollEntry(
+                id=record_id_factory("entry"),
+                payroll_period_id=period.id,
+                user_id=authenticated_user.id,
+                total_tasks=1,
+                total_amount=Decimal("50.00"),
+                status="paid",
+            ),
+        ]
+    )
+    await db_session.flush()
+
+    response = await authenticated_client.get("/api/payroll/hr/periods/overview")
+
+    assert response.status_code == 200
+    payload = response.json()
+    period_payload = next(
+        item for item in payload["data"] if item["id"] == period.id
+    )
+    assert payload["summary"]["review_entry_count"] == 1
+    assert payload["summary"]["awaiting_payment_entry_count"] == 1
+    assert period_payload["task_count"] == 6
+    assert Decimal(period_payload["payroll_total"]) == Decimal("350.00")
+
+    filtered_response = await authenticated_client.get(
+        "/api/payroll/hr/periods/overview",
+        params={"period_month": "2026-10"},
+    )
+
+    assert filtered_response.status_code == 200
+    filtered_payload = filtered_response.json()
+    assert filtered_payload["total"] == 2
+    assert {item["id"] for item in filtered_payload["data"]} == {
+        period.id,
+        second_half.id,
+    }
+
+    status_response = await authenticated_client.get(
+        "/api/payroll/hr/periods/overview",
+        params=[("status", "open"), ("status", "closed")],
+    )
+
+    assert status_response.status_code == 200
+    assert status_response.json()["total"] == 2
+
+
+@pytest.mark.asyncio
+async def test_payroll_preflight_and_generation_both_reject_empty_period(
+    db_session, authenticated_user, record_id_factory
+):
+    period = PayrollPeriod(
+        id=record_id_factory("period"),
+        label="Empty period",
+        period_type="bi_monthly",
+        start_date=date(2026, 10, 1),
+        end_date=date(2026, 10, 14),
+        cutoff=date(2026, 10, 14),
+        status="open",
+    )
+    db_session.add(period)
+    await db_session.flush()
+
+    preview = await PayrollService.preview_payroll(db_session, period.id)
+
+    assert preview["can_generate"] is False
+    with pytest.raises(BadRequestError, match="there is no payroll to generate"):
+        await PayrollService.generate_payroll(db_session, authenticated_user, period.id)
 
 
 @pytest.mark.asyncio
@@ -382,6 +508,11 @@ async def test_approval_snapshot_survives_rate_change_and_payroll_replay(
     db_session.add(period)
     await db_session.flush()
 
+    preview = await PayrollService.preview_payroll(db_session, period.id)
+    assert preview["can_generate"] is True
+    assert preview["task_count"] == 1
+    assert preview["total_amount"] == "125.50"
+
     entries = await PayrollService.generate_payroll(
         db_session, employee, period.id
     )
@@ -408,17 +539,60 @@ async def test_approval_snapshot_survives_rate_change_and_payroll_replay(
     )
     db_session.add(overlapping_period)
     await db_session.flush()
+    blocked_preview = await PayrollService.preview_payroll(
+        db_session, overlapping_period.id
+    )
+    assert blocked_preview["can_generate"] is False
+    assert any(
+        blocker["code"] == "duplicate_inclusion"
+        for blocker in blocked_preview["blockers"]
+    )
     with pytest.raises(BadRequestError, match="another payroll period"):
         await PayrollService.generate_payroll(
             db_session, employee, overlapping_period.id
+        )
+
+    entry = await PayrollService.adjust_payroll_entry_rates(
+        db_session,
+        employee,
+        entries[0].id,
+        [{"line_item_id": line.id, "rate": Decimal("150.00")}],
+        "Package rate adjustment",
+    )
+    assert entry.status == "under_review"
+    assert entry.total_amount == Decimal("150.00")
+    await db_session.refresh(line)
+    assert line.rate == Decimal("150.00")
+    assert line.amount == Decimal("150.00")
+    assert line.adjustment_reason == "Package rate adjustment"
+    adjustment = await db_session.scalar(
+        select(Ledger).where(
+            Ledger.reference_entity == "payroll_line_item",
+            Ledger.reference_id == line.id,
+            Ledger.entry_type == "credit",
+        )
+    )
+    assert adjustment.amount == Decimal("24.50")
+
+    with pytest.raises(BadRequestError, match="Approve all employee pay entries"):
+        await PayrollService.approve_payroll_period(
+            db_session, employee, period.id
         )
 
     await PayrollService.approve_payroll_entry(db_session, employee, entries[0].id)
     invoice = await db_session.scalar(
         select(Invoice).where(Invoice.payroll_entry_id == entries[0].id)
     )
+    assert invoice is None
+    period = await PayrollService.approve_payroll_period(
+        db_session, employee, period.id
+    )
+    assert period.status == "closed"
+    invoice = await db_session.scalar(
+        select(Invoice).where(Invoice.payroll_entry_id == entries[0].id)
+    )
     assert invoice.status == "issued"
-    assert invoice.total_amount == Decimal("125.50")
+    assert invoice.total_amount == Decimal("150.00")
     await PayrollService.pay_payroll_entry(db_session, employee, entries[0].id)
     await db_session.refresh(invoice)
     assert invoice.status == "paid"
@@ -429,8 +603,8 @@ async def test_approval_snapshot_survives_rate_change_and_payroll_replay(
             Ledger.entry_type == "debit",
         )
     )
-    assert invoice.total_amount == Decimal("125.50")
-    assert debit.amount == Decimal("125.50")
+    assert invoice.total_amount == Decimal("150.00")
+    assert debit.amount == Decimal("150.00")
     with pytest.raises(BadRequestError, match="approved before payment"):
         await PayrollService.pay_payroll_entry(db_session, employee, entries[0].id)
     assert await db_session.scalar(
@@ -447,6 +621,21 @@ async def test_approval_snapshot_survives_rate_change_and_payroll_replay(
     ) == 1
     with pytest.raises(BadRequestError, match="paid period"):
         await PayrollService.generate_payroll(db_session, employee, period.id)
+
+
+@pytest.mark.parametrize(
+    ("run_date", "expected_ranges"),
+    [
+        (date(2026, 10, 29), [(date(2026, 10, 15), date(2026, 10, 31))]),
+        (date(2026, 10, 31), [(date(2026, 11, 1), date(2026, 11, 14))]),
+        (date(2026, 2, 27), [(date(2026, 2, 15), date(2026, 2, 28))]),
+    ],
+)
+def test_scheduled_payroll_periods_follow_configured_creation_dates(
+    run_date, expected_ranges
+):
+    periods = payroll_periods_due_for_creation(run_date)
+    assert [(item["start_date"], item["end_date"]) for item in periods] == expected_ranges
 
 
 @pytest.mark.asyncio
@@ -850,6 +1039,92 @@ async def test_employee_invoice_endpoint_only_returns_the_current_users_invoices
     assert mismatched_entry.status_code == 404
     assert response.status_code == 200
     assert [invoice["id"] for invoice in response.json()["data"]] == [own_invoice.id]
+
+
+@pytest.mark.asyncio
+async def test_hr_payroll_entry_line_items_include_task_details(
+    authenticated_client, db_session, authenticated_user, record_id_factory
+):
+    authenticated_user.is_superuser = False
+    authenticated_user.roles[0].name = "HR"
+    await db_session.flush()
+
+    period = PayrollPeriod(
+        id=record_id_factory("period"),
+        label="October 1–14",
+        period_type="bi_monthly",
+        start_date=date(2026, 10, 1),
+        end_date=date(2026, 10, 14),
+        cutoff=date(2026, 10, 14),
+        status="open",
+    )
+    db_session.add(period)
+    await db_session.flush()
+
+    task = Task(
+        id=record_id_factory("task"),
+        title="Prepare campaign package",
+        status="done",
+    )
+    db_session.add(task)
+    await db_session.flush()
+
+    assignment = TaskAssignment(
+        id=record_id_factory("assignment"),
+        task_id=task.id,
+        user_id=authenticated_user.id,
+    )
+    db_session.add(assignment)
+    await db_session.flush()
+
+    submission = TaskSubmission(
+        id=record_id_factory("submission"),
+        task_assignment_id=assignment.id,
+        status="approved",
+        notes="Final copy submitted",
+    )
+    db_session.add(submission)
+    await db_session.flush()
+
+    entry = PayrollEntry(
+        id=record_id_factory("entry"),
+        payroll_period_id=period.id,
+        user_id=authenticated_user.id,
+        total_tasks=26,
+        total_amount=Decimal("3250.00"),
+        status="draft",
+        generated_at=datetime.utcnow(),
+    )
+    db_session.add(entry)
+    await db_session.flush()
+
+    line_items = [
+        PayrollLineItem(
+            id=record_id_factory("line"),
+            payroll_entry_id=entry.id,
+            task_submission_id=submission.id,
+            idx=idx,
+            rate=Decimal("125.00"),
+            quantity=1,
+            amount=Decimal("125.00"),
+        )
+        for idx in range(1, 27)
+    ]
+    db_session.add_all(line_items)
+    await db_session.flush()
+
+    response = await authenticated_client.get(
+        f"/api/payroll/entries/{entry.id}/line-items"
+    )
+
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert len(data) == 26
+    assert response.json()["total"] == 26
+    assert data[0]["id"] == line_items[0].id
+    assert data[-1]["id"] == line_items[-1].id
+    assert data[0]["task_title"] == "Prepare campaign package"
+    assert data[0]["submission_notes"] == "Final copy submitted"
 
 
 @pytest.mark.asyncio

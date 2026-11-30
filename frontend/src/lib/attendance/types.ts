@@ -33,6 +33,7 @@ export interface AttendanceRecord {
   reviewed_by: string | null;
   reviewed_at: string | null;
   review_note: string | null;
+  pending_correction?: AttendanceCorrectionRequest | null;
 }
 
 export interface AttendancePage {
@@ -40,4 +41,25 @@ export interface AttendancePage {
   total: number;
   page: number;
   page_size: number;
+}
+
+export interface AttendanceEmployeeGroup {
+  user_id: string;
+  employee_name: string;
+  record_count: number;
+  pending_count: number;
+  correction_count: number;
+}
+
+export interface AttendanceEmployeePage {
+  items: AttendanceEmployeeGroup[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+export interface AttendancePeriodApprovalRow {
+  record_id: string;
+  started_at: string;
+  ended_at: string;
 }

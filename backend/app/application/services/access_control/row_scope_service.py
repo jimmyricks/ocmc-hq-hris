@@ -54,7 +54,7 @@ class RowScopeService:
         is_superuser: bool,
     ):
         """Add row-scope WHERE clauses to a query."""
-        if entity == "user_task_rate":
+        if entity in {"user_task_rate", "payroll_line_item"}:
             return query.where(False)
         if is_system_admin_entity(entity) and not self._is_system_admin(
             role_names, is_superuser
@@ -122,7 +122,7 @@ class RowScopeService:
         is_superuser: bool,
     ) -> bool:
         """Check if a single record is visible to the user under row scope."""
-        if entity == "user_task_rate":
+        if entity in {"user_task_rate", "payroll_line_item"}:
             return False
         if is_system_admin_entity(entity) and not self._is_system_admin(
             role_names, is_superuser
@@ -197,7 +197,7 @@ class RowScopeService:
         role_names: list[str],
         is_superuser: bool,
     ) -> bool:
-        if entity == "user_task_rate":
+        if entity in {"user_task_rate", "payroll_line_item"}:
             return False
         if is_system_admin_entity(entity):
             return self._is_system_admin(role_names, is_superuser)

@@ -16,7 +16,9 @@
   let saving = $state(false);
 
   const regular = $derived(records.find((record) => record.kind === "regular"));
-  const openRecord = $derived(records.find((record) => record.status === "open"));
+  const openRecord = $derived(
+    records.find((record) => record.status === "open"),
+  );
 
   async function load() {
     loading = true;
@@ -24,9 +26,7 @@
       records = (await attendanceApi.getToday()).records;
     } catch (error) {
       toast.error(
-        error instanceof Error
-          ? error.message
-          : "DTR could not load.",
+        error instanceof Error ? error.message : "DTR could not load.",
       );
     } finally {
       loading = false;
@@ -57,14 +57,9 @@
 </script>
 
 <Card.Root class="overflow-hidden">
-  <Card.Header class="flex-row items-center justify-between px-5 py-5">
+  <Card.Header class="flex-row items-center justify-between">
     <Card.Title>DTR / Logs</Card.Title>
-    <span
-      class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-base-200 text-primary"
-      aria-hidden="true"
-    >
-      <ClockIcon class="size-4" />
-    </span>
+    <ClockIcon class="size-4" />
   </Card.Header>
 
   {#if loading}
@@ -99,7 +94,8 @@
       {/if}
 
       {#if openRecord?.kind === "regular"}
-        <button type="button"
+        <button
+          type="button"
           class="btn btn-primary btn-sm w-full"
           disabled={saving}
           onclick={() => punch("time-out")}
@@ -107,7 +103,8 @@
           Time Out
         </button>
       {:else if !regular}
-        <button type="button"
+        <button
+          type="button"
           class="btn btn-primary btn-sm w-full"
           disabled={saving || Boolean(openRecord)}
           onclick={() => punch("time-in")}

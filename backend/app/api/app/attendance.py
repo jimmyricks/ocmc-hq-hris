@@ -6,17 +6,23 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import func, select
+from sqlalchemy import and_, case, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_db
 from app.core.config import settings
-from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError
+from app.core.exceptions import (
+    BadRequestError,
+    ConflictError,
+    ForbiddenError,
+    NotFoundError,
+)
 from app.core.framework.models.auth import User
 from app.core.security import CurrentUser, require_authenticated_user
 from app.modules.collaboration_audit.services import AuditLogService
 from app.modules.identity_hr.models import AttendanceCorrectionRequest, AttendanceRecord
+from app.modules.payroll.models import PayrollPeriod
 from app.modules.workspaces.services import WorkspaceService
 
 router = APIRouter(prefix="/attendance", tags=["attendance"])
@@ -40,6 +46,23 @@ class CorrectionRequestPayload(BaseModel):
     reason: str = Field(min_length=3, max_length=1000)
 
 
+class AttendancePeriodRowAdjustment(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    record_id: str = Field(min_length=1, max_length=50)
+    started_at: datetime
+    ended_at: datetime
+
+
+class AttendancePeriodApprovalRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    records: list[AttendancePeriodRowAdjustment] = Field(
+        default_factory=list, max_length=50
+    )
+    reason: str | None = Field(default=None, min_length=3, max_length=1000)
+
+
 def _is_hr(user: CurrentUser) -> bool:
     return WorkspaceService.is_payroll_admin(user.roles, user.is_superuser)
 
@@ -60,6 +83,19 @@ def _workplace_time_to_utc(value: datetime) -> datetime:
     if round_trip.replace(tzinfo=None) != value:
         raise ConflictError("This local time does not exist in the attendance timezone")
     return local.astimezone(timezone.utc).replace(tzinfo=None)
+
+
+async def _ensure_attendance_period_open(db: AsyncSession, work_date: date) -> None:
+    period = await db.scalar(
+        select(PayrollPeriod)
+        .where(
+            PayrollPeriod.start_date <= work_date,
+            PayrollPeriod.end_date >= work_date,
+        )
+        .with_for_update()
+    )
+    if period and period.status != "open":
+        raise ConflictError("Attendance cannot be changed after payroll is closed")
 
 
 def _record_dict(record: AttendanceRecord, user: User | None = None) -> dict:
@@ -94,6 +130,7 @@ def _record_dict(record: AttendanceRecord, user: User | None = None) -> dict:
 async def _start(current_user: CurrentUser, db: AsyncSession) -> dict:
     now = datetime.now(timezone.utc).replace(tzinfo=None)
     work_date = _local_time(now).date()
+    await _ensure_attendance_period_open(db, work_date)
     open_record = await db.scalar(
         select(AttendanceRecord).where(
             AttendanceRecord.user_id == current_user.id,
@@ -157,6 +194,7 @@ async def _finish(current_user: CurrentUser, db: AsyncSession) -> dict:
     )
     if not record:
         raise NotFoundError("Open DTR")
+    await _ensure_attendance_period_open(db, record.work_date)
     now = datetime.now(timezone.utc).replace(tzinfo=None)
     if now - record.started_at >= MISSED_PUNCH_AFTER:
         raise ConflictError("This is a missed time-out; request an HR correction")
@@ -279,6 +317,7 @@ async def request_correction(
         raise NotFoundError("Attendance record", record_id)
     if record.user_id != current_user.id:
         raise ForbiddenError("You can only request corrections to your own attendance")
+    await _ensure_attendance_period_open(db, record.work_date)
     today = _local_time(datetime.now(timezone.utc)).date()
     if record.kind != "regular" or (record.status == "open" and record.work_date >= today):
         raise ConflictError("Only completed or missed regular DTRs can be corrected")
@@ -388,22 +427,32 @@ async def review_correction(
 ):
     if not _is_hr(current_user):
         raise ForbiddenError("Only HR or system administrators can review attendance")
+    correction_record_result = await db.execute(
+        select(AttendanceCorrectionRequest.attendance_record_id).where(
+            AttendanceCorrectionRequest.id == correction_id
+        )
+    )
+    attendance_record_id = correction_record_result.scalar_one_or_none()
+    if not attendance_record_id:
+        raise NotFoundError("Attendance correction", correction_id)
+    record = await db.scalar(
+        select(AttendanceRecord)
+        .where(AttendanceRecord.id == attendance_record_id)
+        .with_for_update()
+    )
+    if not record:
+        raise NotFoundError("Attendance record", attendance_record_id)
+    await _ensure_attendance_period_open(db, record.work_date)
     correction = await db.scalar(
         select(AttendanceCorrectionRequest)
         .where(AttendanceCorrectionRequest.id == correction_id)
         .with_for_update()
+        .execution_options(populate_existing=True)
     )
     if not correction:
         raise NotFoundError("Attendance correction", correction_id)
     if correction.status != "pending":
         raise ConflictError("Only pending correction requests can be reviewed")
-    record = await db.scalar(
-        select(AttendanceRecord)
-        .where(AttendanceRecord.id == correction.attendance_record_id)
-        .with_for_update()
-    )
-    if not record:
-        raise NotFoundError("Attendance record", correction.attendance_record_id)
 
     reviewed_at = datetime.now(timezone.utc).replace(tzinfo=None)
     correction.status = payload.decision
@@ -453,6 +502,322 @@ async def review_correction(
             record,
             await db.get(User, correction.user_id),
         ),
+    }
+
+
+async def _get_payroll_period(db: AsyncSession, payroll_period_id: str) -> PayrollPeriod:
+    period = await db.get(PayrollPeriod, payroll_period_id)
+    if not period:
+        raise NotFoundError("Payroll Period", payroll_period_id)
+    if not period.start_date or not period.end_date or period.start_date > period.end_date:
+        raise ConflictError("Payroll period has an invalid date range")
+    return period
+
+
+@router.get("/hr/payroll-periods/{payroll_period_id}/employees")
+async def list_period_attendance_employees(
+    payroll_period_id: str,
+    page: int = Query(1, ge=1),
+    page_size: int = Query(25, ge=1, le=100),
+    current_user: CurrentUser = Depends(require_authenticated_user),
+    db: AsyncSession = Depends(get_db),
+):
+    if not _is_hr(current_user):
+        raise ForbiddenError("Only HR or system administrators can review attendance")
+    period = await _get_payroll_period(db, payroll_period_id)
+    pending_count = func.sum(
+        case(
+            (
+                and_(
+                    AttendanceRecord.status == "pending",
+                    AttendanceRecord.kind == "regular",
+                ),
+                1,
+            ),
+            else_=0,
+        )
+    )
+    correction_count = func.count(
+        case((AttendanceRecord.kind == "regular", AttendanceCorrectionRequest.id))
+    )
+    query = (
+        select(
+            User.id.label("user_id"),
+            User.full_name.label("employee_name"),
+            func.count(AttendanceRecord.id).label("record_count"),
+            pending_count.label("pending_count"),
+            correction_count.label("correction_count"),
+        )
+        .join(AttendanceRecord, AttendanceRecord.user_id == User.id)
+        .outerjoin(
+            AttendanceCorrectionRequest,
+            and_(
+                AttendanceCorrectionRequest.attendance_record_id == AttendanceRecord.id,
+                AttendanceCorrectionRequest.status == "pending",
+                AttendanceRecord.kind == "regular",
+            ),
+        )
+        .where(
+            AttendanceRecord.work_date >= period.start_date,
+            AttendanceRecord.work_date <= period.end_date,
+        )
+        .group_by(User.id, User.full_name)
+        .having((pending_count > 0) | (correction_count > 0))
+    )
+    total = await db.scalar(
+        select(func.count()).select_from(query.order_by(None).subquery())
+    )
+    rows = await db.execute(
+        query.order_by(User.full_name, User.id)
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    )
+    return {
+        "status": "success",
+        "data": [
+            {
+                "user_id": row.user_id,
+                "employee_name": row.employee_name,
+                "record_count": row.record_count,
+                "pending_count": row.pending_count,
+                "correction_count": row.correction_count,
+            }
+            for row in rows
+        ],
+        "total": total or 0,
+        "page": page,
+        "page_size": page_size,
+    }
+
+
+@router.get(
+    "/hr/payroll-periods/{payroll_period_id}/employees/{user_id}/records"
+)
+async def list_employee_period_attendance(
+    payroll_period_id: str,
+    user_id: str,
+    current_user: CurrentUser = Depends(require_authenticated_user),
+    db: AsyncSession = Depends(get_db),
+):
+    if not _is_hr(current_user):
+        raise ForbiddenError("Only HR or system administrators can review attendance")
+    period = await _get_payroll_period(db, payroll_period_id)
+    if period.status != "open":
+        raise ConflictError("DTRs cannot be approved after payroll is closed")
+    user = await db.get(User, user_id)
+    if not user:
+        raise NotFoundError("Employee", user_id)
+    rows = await db.execute(
+        select(AttendanceRecord, AttendanceCorrectionRequest)
+        .outerjoin(
+            AttendanceCorrectionRequest,
+            and_(
+                AttendanceCorrectionRequest.attendance_record_id == AttendanceRecord.id,
+                AttendanceCorrectionRequest.status == "pending",
+                AttendanceRecord.kind == "regular",
+            ),
+        )
+        .where(
+            AttendanceRecord.user_id == user_id,
+            AttendanceRecord.work_date >= period.start_date,
+            AttendanceRecord.work_date <= period.end_date,
+        )
+        .order_by(AttendanceRecord.work_date, AttendanceRecord.started_at)
+    )
+    return {
+        "status": "success",
+        "data": [
+            {
+                **_record_dict(record, user),
+                "pending_correction": (
+                    _correction_dict(correction, record, user)
+                    if correction
+                    else None
+                ),
+            }
+            for record, correction in rows
+        ],
+    }
+
+
+@router.post(
+    "/hr/payroll-periods/{payroll_period_id}/employees/{user_id}/approve"
+)
+async def approve_employee_period_attendance(
+    payroll_period_id: str,
+    user_id: str,
+    payload: AttendancePeriodApprovalRequest,
+    current_user: CurrentUser = Depends(require_authenticated_user),
+    db: AsyncSession = Depends(get_db),
+):
+    if not _is_hr(current_user):
+        raise ForbiddenError("Only HR or system administrators can review attendance")
+    period = await _get_payroll_period(db, payroll_period_id)
+    user = await db.get(User, user_id)
+    if not user:
+        raise NotFoundError("Employee", user_id)
+
+    submitted_ids = [row.record_id for row in payload.records]
+    if len(set(submitted_ids)) != len(submitted_ids):
+        raise ConflictError("The review contains duplicate attendance records")
+    submitted_by_id = {row.record_id: row for row in payload.records}
+
+    period_records = list(
+        (
+            await db.scalars(
+                select(AttendanceRecord)
+                .where(
+                    AttendanceRecord.user_id == user_id,
+                    AttendanceRecord.work_date >= period.start_date,
+                    AttendanceRecord.work_date <= period.end_date,
+                )
+                .order_by(AttendanceRecord.work_date, AttendanceRecord.started_at)
+                .with_for_update()
+            )
+        ).all()
+    )
+    record_by_id = {record.id: record for record in period_records}
+    regular_record_ids = [
+        record.id for record in period_records if record.kind == "regular"
+    ]
+    pending_corrections = list(
+        (
+            await db.scalars(
+                select(AttendanceCorrectionRequest)
+                .where(
+                    AttendanceCorrectionRequest.attendance_record_id.in_(regular_record_ids),
+                    AttendanceCorrectionRequest.status == "pending",
+                )
+                .with_for_update()
+            )
+        ).all()
+    )
+    corrections_by_record = {
+        correction.attendance_record_id: correction
+        for correction in pending_corrections
+    }
+    action_ids = [
+        record.id
+        for record in period_records
+        if record.kind == "regular"
+        and (record.status == "pending" or record.id in corrections_by_record)
+    ]
+    action_id_set = set(action_ids)
+    if not action_id_set:
+        raise ConflictError("There are no pending DTRs or corrections to approve")
+    if action_id_set != set(submitted_ids):
+        raise ConflictError(
+            "Pending DTRs or corrections changed; reload the employee's records"
+        )
+
+    changes: list[
+        tuple[AttendanceRecord, datetime, datetime, Decimal, AttendanceCorrectionRequest | None]
+    ] = []
+    for record_id in action_ids:
+        record = record_by_id[record_id]
+        correction = corrections_by_record.get(record_id)
+        adjustment = submitted_by_id[record.id]
+        started_at = _workplace_time_to_utc(adjustment.started_at)
+        ended_at = _workplace_time_to_utc(adjustment.ended_at)
+        elapsed_delta = ended_at - started_at
+        if (
+            _local_time(started_at).date() != record.work_date
+            or (record.status == "pending" and not record.ended_at and not correction)
+            or elapsed_delta <= timedelta(0)
+            or elapsed_delta > timedelta(hours=24)
+        ):
+            raise ConflictError(
+                f"Adjusted times are invalid for {record.work_date.isoformat()}"
+            )
+        if (
+            (started_at != record.started_at or ended_at != record.ended_at)
+            and not correction
+            and not (payload.reason and payload.reason.strip())
+        ):
+            raise BadRequestError("A reason is required when adjusting DTR times")
+        elapsed_hours = Decimal(
+            str(elapsed_delta.total_seconds() / 3600)
+        ).quantize(Decimal("0.000001"))
+        credited_hours = min(elapsed_hours, REGULAR_HOURS_CAP)
+        changes.append((record, started_at, ended_at, credited_hours, correction))
+
+    reviewed_at = datetime.now(timezone.utc).replace(tzinfo=None)
+    pending_dtr_count = sum(
+        1
+        for record in period_records
+        if record.kind == "regular" and record.status == "pending"
+    )
+    for record, started_at, ended_at, credited_hours, correction in changes:
+        old_record_status = record.status
+        old_values = {
+            "status": record.status,
+            "started_at": record.started_at,
+            "ended_at": record.ended_at,
+            "credited_hours": record.credited_hours,
+        }
+        record.started_at = started_at
+        record.ended_at = ended_at
+        record.credited_hours = credited_hours
+        if not correction and payload.reason:
+            record.review_note = payload.reason.strip()
+        record.status = "approved"
+        record.reviewed_by = current_user.id
+        record.reviewed_at = reviewed_at
+        record.last_modified_by = current_user.id
+        old_values["review_note"] = record.review_note
+        if correction:
+            correction.status = "approved"
+            correction.reviewed_by = current_user.id
+            correction.reviewed_at = reviewed_at
+            correction.last_modified_by = current_user.id
+            await AuditLogService.log_event(
+                db,
+                "attendance_correction_request",
+                correction.id,
+                "period_review_approved",
+                current_user.id,
+                old_values={
+                    "status": "pending",
+                    "proposed_started_at": correction.proposed_started_at,
+                    "proposed_ended_at": correction.proposed_ended_at,
+                    "reason": correction.reason,
+                },
+                new_values={
+                    "status": "approved",
+                    "attendance_record_id": record.id,
+                    "applied_started_at": started_at,
+                    "applied_ended_at": ended_at,
+                },
+            )
+        await AuditLogService.log_event(
+            db,
+            "attendance_record",
+            record.id,
+            (
+                "period_correction_approved"
+                if correction and old_record_status != "pending"
+                else "period_review_approved"
+            ),
+            current_user.id,
+            old_values=old_values,
+            new_values={
+                "status": record.status,
+                "started_at": record.started_at,
+                "ended_at": record.ended_at,
+                "credited_hours": record.credited_hours,
+                "review_note": record.review_note,
+            },
+        )
+
+    await db.commit()
+    return {
+        "status": "success",
+        "data": {
+            "approved_count": len(changes),
+            "approved_dtr_count": pending_dtr_count,
+            "approved_correction_count": len(pending_corrections),
+            "records": [_record_dict(record, user) for record, *_ in changes],
+        },
     }
 
 
@@ -520,6 +885,7 @@ async def review_record(
         raise NotFoundError("Attendance record", record_id)
     if record.status != "pending" or not record.ended_at:
         raise ConflictError("Only completed pending DTRs can be reviewed")
+    await _ensure_attendance_period_open(db, record.work_date)
     old_status = record.status
     record.status = payload.decision
     record.reviewed_by = current_user.id

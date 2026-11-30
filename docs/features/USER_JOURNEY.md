@@ -1,6 +1,6 @@
 ---
 date_created: 2026-11-26
-date_modified: 2026-11-26
+date_modified: 2026-11-28
 title: Your Journey Through OCMC HQ
 description: A plain-language guide to what each person does in OCMC HQ and what the system does next
 ---
@@ -76,17 +76,19 @@ structures are not.
 
 ## If you handle HR or payroll
 
-1. Set up the task types and standard rates used by your teams. Add an
+1. Start at **HRIS → Dashboard** to review payroll totals, recent periods,
+   attendance queues, and the employee directory count.
+2. Set up the task types and standard rates used by your teams. Add an
    employee-specific rate only when that person has an agreed different rate.
-2. After work is approved and marked complete, create or open the relevant
+3. After work is approved and marked complete, create or open the relevant
    pay period.
-3. Generate the period's employee totals and check each employee's task-by-task
+4. Generate the period's employee totals and check each employee's task-by-task
    breakdown.
-4. Approve an entry to issue an invoice. Record payment only after it has been
+5. Approve an entry to issue an invoice. Record payment only after it has been
    paid outside the app.
-5. Employees can then see the invoice and its payment status under
+6. Employees can then see the invoice and its payment status under
    **Profile → My invoices**.
-6. For attendance, open **Attendance review**, check completed time records,
+7. For attendance, open **Attendance review**, check completed time records,
    and approve or reject them. You may leave a note for the employee.
 
 **What to expect:** periods run from the 1st through the 14th, then from the
@@ -97,7 +99,8 @@ approved, so later rate changes do not alter past approved work.
 approval, invoice issuing, payment recording, and attendance review are
 implemented. Pay is calculated per approved task deliverable; automatic
 hourly pay is not supported. The app records payment status but does not send
-money.
+money. The HRIS Dashboard provides read-only rollups and links to the detailed
+payroll, attendance, and directory pages.
 
 ## If you administer the system
 
@@ -126,6 +129,7 @@ is not available yet.
 | Area | Current status |
 | --- | --- |
 | Sign-in, workspace selection, Overview, Profile | Working |
+| HRIS Dashboard | Working for HR role; read-only payroll, attendance, and directory summary |
 | Projects, tasks, comments, assignment, submission, and review | Working |
 | Planner activities, recurring schedules, and resource bookings | Working |
 | Attendance time-in/out and HR review | Working for regular daily records; overtime entry is not available |

@@ -1,6 +1,6 @@
 ---
 date_created: 2026-11-25
-date_modified: 2026-11-26
+date_modified: 2026-11-28
 title: OCMC HQ — Product Guide
 description: Client-facing overview of OCMC HQ and index of per-feature guides, organized like the app sidebar
 ---
@@ -49,6 +49,7 @@ link shortener and QR generator.
 
 | Sidebar item | Guide | Covers | Who can use it |
 | ------------ | ----- | ------ | ------ |
+| Dashboard | [`hr-dashboard/GUIDE.md`](hr-dashboard/GUIDE.md) | Payroll totals, recent periods, attendance queues, and directory size | HR administrators |
 | Payroll, Task Rates | [`payroll-management/GUIDE.md`](payroll-management/GUIDE.md) | Periods, rates, payroll review, invoices, payment records | HR administrators and system administrators |
 | Attendance review | [`attendance-review/GUIDE.md`](attendance-review/GUIDE.md) | Review of completed time records | HR administrators and system administrators |
 | User directory | [`user-directory/GUIDE.md`](user-directory/GUIDE.md) | Searchable employee contact list | HR administrators and system administrators |

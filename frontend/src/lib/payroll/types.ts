@@ -1,3 +1,10 @@
+import type {
+	AttendanceCorrectionRequest,
+	AttendanceEmployeeGroup,
+	AttendancePeriodApprovalRow,
+	AttendanceRecord,
+} from '$lib/attendance/types.js';
+
 export type PayrollPeriodStatus = 'open' | 'closed' | 'paid';
 export type PayrollEntryStatus = 'draft' | 'under_review' | 'approved' | 'paid';
 
@@ -12,6 +19,85 @@ export interface PayrollPeriod {
 	is_auto_generated?: boolean;
 	created_at?: string;
 	updated_at?: string;
+}
+
+export interface PayrollPeriodOverview extends PayrollPeriod {
+	entry_count: number;
+	task_count: number;
+	review_entry_count: number;
+	awaiting_payment_entry_count: number;
+	paid_entry_count: number;
+	payroll_total: number | string;
+	awaiting_payment_total: number | string;
+	paid_total: number | string;
+}
+
+export type PayrollAttendanceEmployee = AttendanceEmployeeGroup;
+export type PayrollAttendanceCorrection = AttendanceCorrectionRequest;
+export type PayrollAttendanceRecord = AttendanceRecord;
+export type PayrollAttendanceAdjustment = AttendancePeriodApprovalRow;
+
+export interface PayrollAttendanceEmployeePage {
+	items: PayrollAttendanceEmployee[];
+	total: number;
+	page: number;
+	page_size: number;
+}
+
+export interface PayrollOverviewSummary {
+	period_count: number;
+	open_period_count: number;
+	paid_period_count: number;
+	review_entry_count: number;
+	awaiting_payment_entry_count: number;
+	paid_entry_count: number;
+	payroll_total: number | string;
+	awaiting_payment_total: number | string;
+	paid_total: number | string;
+}
+
+export interface PayrollPeriodsOverviewPage {
+	items: PayrollPeriodOverview[];
+	total: number;
+	page: number;
+	page_size: number;
+	summary: PayrollOverviewSummary;
+}
+
+export interface PayrollPreviewEntry {
+	user_id: string;
+	employee_name: string;
+	task_count: number;
+	total_amount: number | string;
+	tasks: Array<{
+		submission_id: string;
+		task_title: string;
+		rate: number | string;
+		quantity: number | string;
+		amount: number | string;
+	}>;
+}
+
+export interface PayrollPreviewBlocker {
+	code: string;
+	message: string;
+	submission_id?: string;
+	task_title?: string;
+	employee_name?: string;
+	records?: Array<{ id: string; task_title: string }>;
+}
+
+export interface PayrollPreview {
+	period_id: string;
+	period_label: string;
+	start_date: string;
+	end_date: string;
+	employee_count: number;
+	task_count: number;
+	total_amount: number | string;
+	entries: PayrollPreviewEntry[];
+	blockers: PayrollPreviewBlocker[];
+	can_generate: boolean;
 }
 
 export interface PayrollEntry {
@@ -33,9 +119,13 @@ export interface PayrollLineItem {
 	payroll_entry_id: string;
 	idx?: number;
 	task_submission_id: string;
+	task_title?: string | null;
+	task_type_name?: string | null;
+	submission_notes?: string | null;
 	rate?: number;
 	quantity?: number;
 	amount?: number;
+	adjustment_reason?: string | null;
 	created_at?: string;
 	updated_at?: string;
 }

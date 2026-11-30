@@ -490,6 +490,13 @@ async def test_payroll_payment_creates_ledger_debit_and_updates_status(
     entry = await PayrollService.approve_payroll_entry(db_session, hr_user, entry.id)
     from app.modules.payroll.models import Invoice
 
+    assert await db_session.scalar(
+        select(Invoice).where(Invoice.payroll_entry_id == entry.id)
+    ) is None
+    period = await PayrollService.approve_payroll_period(
+        db_session, hr_user, period.id
+    )
+    assert period.status == "closed"
     invoice = await db_session.scalar(
         select(Invoice).where(Invoice.payroll_entry_id == entry.id)
     )
@@ -600,9 +607,10 @@ async def test_period_is_paid_only_after_all_employee_entries_are_paid(
 
     for entry in entries:
         await PayrollService.approve_payroll_entry(db_session, hr_user, entry.id)
+    await PayrollService.approve_payroll_period(db_session, hr_user, period.id)
     await PayrollService.pay_payroll_entry(db_session, hr_user, entries[0].id)
     await db_session.refresh(period)
-    assert period.status == "open"
+    assert period.status == "closed"
 
     await PayrollService.pay_payroll_entry(db_session, hr_user, entries[1].id)
     await db_session.refresh(period)

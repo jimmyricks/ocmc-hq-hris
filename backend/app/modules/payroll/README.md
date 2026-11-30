@@ -22,6 +22,12 @@
   or under review. It replaces those entries from approved snapshots and
   prevents a submission from appearing in multiple periods. Approved or paid
   entries are protected.
-- HR approval issues an employee-readable invoice. Payment reconciles entry,
+- A draft payroll line rate may be adjusted with a required reason. Each delta
+  is written to the employee ledger and the reason is retained on the line item.
+- HR reviews line items through the payroll-scoped endpoint, which returns task
+  details without widening generic task or line-item entity permissions.
+- Employee approval does not issue an invoice. Once every entry is approved,
+  period approval closes the period and issues invoices as a batch.
+- Payment is recorded only after an external transfer. It reconciles entry,
   line-item, and invoice totals, marks the invoice paid, and creates at most one
-  payroll debit per entry.
+  payroll debit per entry. A period stays closed until all entries are paid.

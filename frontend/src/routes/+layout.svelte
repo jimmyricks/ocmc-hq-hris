@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { blur, fade } from "svelte/transition";
   import { onMount } from "svelte";
   import { page } from "$app/state";
   import { goto } from "$app/navigation";
@@ -265,7 +266,7 @@
 
 <QueryClientProvider client={queryClient}>
   {#if isPublic}
-    <div class="min-h-screen bg-base-200 text-base-content">
+    <div class="min-h-dvh bg-base-200 text-base-content">
       {@render children()}
     </div>
   {:else if !browser || !getToken() || !appState.bootReady}
@@ -273,14 +274,14 @@
       message={appState.bootError || "Loading your workspace..."}
     />
   {:else}
-    <div class="drawer min-h-screen lg:drawer-open">
+    <div class="drawer min-h-dvh lg:drawer-open">
     <input
       id="app-nav-drawer"
       type="checkbox"
       class="drawer-toggle"
       bind:checked={navOpen}
     />
-    <div class="drawer-content min-h-screen">
+    <div class="drawer-content min-h-dvh">
       <header
         class="sticky top-0 z-20 flex min-h-16 items-center gap-3 border-b border-base-300 bg-base-100/90 px-4 backdrop-blur sm:px-6"
       >
@@ -367,9 +368,21 @@
             onclick={toggleTheme}
           class="btn btn-ghost btn-sm btn-square">
             {#if $theme === "hq-dark"}
-              <SunIcon size={16} aria-hidden="true" />
+              <span
+                class="inline-flex"
+                in:fade={{ duration: 140 }}
+                out:blur={{ amount: 4, duration: 140 }}
+              >
+                <SunIcon size={16} strokeWidth={1.75} aria-hidden="true" />
+              </span>
             {:else}
-              <MoonIcon size={16} aria-hidden="true" />
+              <span
+                class="inline-flex"
+                in:fade={{ duration: 140 }}
+                out:blur={{ amount: 4, duration: 140 }}
+              >
+                <MoonIcon size={16} strokeWidth={1.75} aria-hidden="true" />
+              </span>
             {/if}
           </button>
         </div>

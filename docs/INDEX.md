@@ -1,6 +1,6 @@
 ---
 date_created: 2026-07-14
-date_modified: 2026-11-26
+date_modified: 2026-11-29
 title: Documentation Index
 description: Table of contents for the OC HQ project and HRIS documentation
 ---
@@ -16,6 +16,7 @@ Use this index to find the right document for your question.
 | Core modules, concepts, and high-level architecture           | [`architecture/ARCHITECTURE.md`](architecture/ARCHITECTURE.md) |
 | Database entities, relationships, and constraints             | [`erd/ERD.md`](erd/ERD.md)                                     |
 | Payroll, task rates, verification workflows, and HR processes | [`hris/HRIS.md`](hris/HRIS.md)                                 |
+| HR-only payroll, attendance, and workforce dashboard | [`features/hr-dashboard/GUIDE.md`](features/hr-dashboard/GUIDE.md) |
 | Design language, UI tokens, and component rules               | [`design/DESIGN.md`](design/DESIGN.md)                         |
 | Quick employee-to-payroll user journey                        | [`../epics/user-journey.md`](../epics/user-journey.md)         |
 | Client-facing guide to current product features              | [`features/PLATFORM_GUIDE.md`](features/PLATFORM_GUIDE.md)   |
@@ -25,6 +26,7 @@ Use this index to find the right document for your question.
 | Utils feature design (link shortener, QR generator)           | [`features/UTILS.md`](features/UTILS.md)                       |
 | Workspace assistant setup and tool boundaries                 | [`features/ASSISTANT.md`](features/ASSISTANT.md)               |
 | How to write epics, stories, and sprints                      | [`../epics/DEVIN.md`](../epics/DEVIN.md)                       |
+| Dated Monday-Friday sprint schedules                          | [`sprints/`](sprints/)                                          |
 | Current epics and feature backlog                             | [`../epics/README.md`](../epics/README.md)                     |
 | User-testing readiness sprint and task tracker                 | [`../epics/11-27-26-user-testing-readiness/tracker.MD`](../epics/11-27-26-user-testing-readiness/tracker.MD) |
 
@@ -40,12 +42,14 @@ docs/
 │   └── DESIGN.md         <- design language and UI rules
 ├── erd/
 │   └── ERD.md            <- data model and entity relationships
+├── sprints/              <- dated Monday-Friday sprint schedules
 ├── features/
 │   ├── PLATFORM_GUIDE.md       <- client-facing product overview & index (mirrors sidebar)
 │   ├── USER_JOURNEY.md          <- end-to-end journey, expectations, and status
 │   ├── ROLES.md                <- product roles and current feature access
 │   ├── UTILS.md                <- link shortener and QR generator design
 │   ├── overview/               <- dashboard guide
+│   ├── hr-dashboard/           <- HR-only payroll, attendance & workforce summary
 │   ├── planner/                <- shared calendar guide
 │   ├── attendance/             <- personal DTR / time-clock section in Profile
 │   ├── my-invoices/            <- employee invoice section in Profile

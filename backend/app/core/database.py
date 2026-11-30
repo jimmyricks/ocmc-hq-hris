@@ -81,7 +81,7 @@ async def verify_workspace_schema() -> None:
         "task": {"workspace_id"},
         "task_type": {"workspace_id", "submission_mode"},
         "task_submission": {"content"},
-        "payroll_line_item": {"workspace_id"},
+        "payroll_line_item": {"workspace_id", "adjustment_reason"},
         "core_workflows": {"workspace_id", "is_default"},
     }
     async with engine.connect() as conn:

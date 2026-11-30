@@ -1,20 +1,28 @@
 """
 Payroll Automation app endpoints.
 
-Higher-level routes for payroll period management, payroll generation,
-approval, and disbursement.
+Higher-level routes for payroll period management, preview, generation,
+approval, and external payment recording.
 """
 from __future__ import annotations
 
+import calendar
 from datetime import date
 from decimal import Decimal
+from typing import Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import and_, func, select
+from sqlalchemy import and_, case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.app.attendance import (
+    approve_employee_period_attendance,
+    list_employee_period_attendance,
+    list_period_attendance_employees,
+    review_correction,
+)
 from app.api.dependencies import get_db, get_rbac_service
 from app.application.services.access_control.rbac_service import RBACAppService
 from app.core.exceptions import BadRequestError, ConflictError, ForbiddenError, NotFoundError
@@ -58,6 +66,18 @@ class GeneratePayrollRequest(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     payroll_period_id: str
+
+
+class PayrollRateChange(BaseModel):
+    line_item_id: str
+    rate: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
+
+
+class AdjustPayrollRatesRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    changes: list[PayrollRateChange] = Field(min_length=1)
+    reason: str = Field(min_length=3, max_length=500)
 
 
 class EmployeeRateRequest(BaseModel):
@@ -420,6 +440,212 @@ async def get_hr_payroll_summary(
     }
 
 
+@router.get("/hr/periods/overview")
+async def get_hr_payroll_periods_overview(
+    page: int = Query(1, ge=1),
+    page_size: int = Query(25, ge=1, le=100),
+    status: list[Literal["open", "closed", "paid"]] | None = Query(None),
+    period_month: str | None = Query(
+        None, pattern=r"^\d{4}-(0[1-9]|1[0-2])$"
+    ),
+    search: str | None = Query(None, max_length=100),
+    current_user: CurrentUser = Depends(require_authenticated_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Return paginated period summaries plus workflow totals for HR."""
+    _require_payroll_admin(current_user)
+
+    query = select(PayrollPeriod)
+    if status:
+        query = query.where(PayrollPeriod.status.in_(status))
+    if period_month:
+        year, month = map(int, period_month.split("-"))
+        month_start = date(year, month, 1)
+        month_end = date(year, month, calendar.monthrange(year, month)[1])
+        query = query.where(
+            PayrollPeriod.start_date <= month_end,
+            PayrollPeriod.end_date >= month_start,
+        )
+    if search and search.strip():
+        query = query.where(PayrollPeriod.label.ilike(f"%{search.strip()}%"))
+    total = await db.scalar(
+        select(func.count()).select_from(query.order_by(None).subquery())
+    )
+    # TODO: Revisit Payroll overview pagination behavior in a later sprint.
+    periods = (
+        await db.scalars(
+            query.order_by(PayrollPeriod.start_date.desc(), PayrollPeriod.id)
+            .offset((page - 1) * page_size)
+            .limit(page_size)
+        )
+    ).all()
+
+    period_metrics = (
+        await db.execute(
+            select(
+                func.count(PayrollPeriod.id),
+                func.coalesce(
+                    func.sum(case((PayrollPeriod.status == "open", 1), else_=0)), 0
+                ),
+                func.coalesce(
+                    func.sum(case((PayrollPeriod.status == "paid", 1), else_=0)), 0
+                ),
+            )
+        )
+    ).one()
+    entry_metrics = (
+        await db.execute(
+            select(
+                func.count(PayrollEntry.id),
+                func.coalesce(
+                    func.sum(
+                        case(
+                            (PayrollEntry.status.in_(["draft", "under_review"]), 1),
+                            else_=0,
+                        )
+                    ),
+                    0,
+                ),
+                func.coalesce(
+                    func.sum(case((PayrollEntry.status == "approved", 1), else_=0)), 0
+                ),
+                func.coalesce(
+                    func.sum(case((PayrollEntry.status == "paid", 1), else_=0)), 0
+                ),
+                func.coalesce(func.sum(PayrollEntry.total_amount), 0),
+                func.coalesce(
+                    func.sum(
+                        case(
+                            (PayrollEntry.status == "approved", PayrollEntry.total_amount),
+                            else_=0,
+                        )
+                    ),
+                    0,
+                ),
+                func.coalesce(
+                    func.sum(
+                        case(
+                            (PayrollEntry.status == "paid", PayrollEntry.total_amount),
+                            else_=0,
+                        )
+                    ),
+                    0,
+                ),
+            )
+        )
+    ).one()
+
+    metrics_by_period: dict[str, dict[str, Any]] = {}
+    period_ids = [period.id for period in periods]
+    if period_ids:
+        rows = (
+            await db.execute(
+                select(
+                    PayrollEntry.payroll_period_id,
+                    func.count(PayrollEntry.id),
+                    func.coalesce(func.sum(PayrollEntry.total_tasks), 0),
+                    func.coalesce(
+                        func.sum(
+                            case(
+                                (PayrollEntry.status.in_(["draft", "under_review"]), 1),
+                                else_=0,
+                            )
+                        ),
+                        0,
+                    ),
+                    func.coalesce(
+                        func.sum(
+                            case((PayrollEntry.status == "approved", 1), else_=0)
+                        ),
+                        0,
+                    ),
+                    func.coalesce(
+                        func.sum(case((PayrollEntry.status == "paid", 1), else_=0)), 0
+                    ),
+                    func.coalesce(func.sum(PayrollEntry.total_amount), 0),
+                    func.coalesce(
+                        func.sum(
+                            case(
+                                (PayrollEntry.status == "approved", PayrollEntry.total_amount),
+                                else_=0,
+                            )
+                        ),
+                        0,
+                    ),
+                    func.coalesce(
+                        func.sum(
+                            case(
+                                (PayrollEntry.status == "paid", PayrollEntry.total_amount),
+                                else_=0,
+                            )
+                        ),
+                        0,
+                    ),
+                )
+                .where(PayrollEntry.payroll_period_id.in_(period_ids))
+                .group_by(PayrollEntry.payroll_period_id)
+            )
+        ).all()
+        for (
+            period_id,
+            entry_count,
+            task_count,
+            review_count,
+            awaiting_payment_count,
+            paid_count,
+            payroll_total,
+            awaiting_payment_total,
+            paid_total,
+        ) in rows:
+            metrics_by_period[period_id] = {
+                "entry_count": int(entry_count or 0),
+                "task_count": int(task_count or 0),
+                "review_entry_count": int(review_count or 0),
+                "awaiting_payment_entry_count": int(awaiting_payment_count or 0),
+                "paid_entry_count": int(paid_count or 0),
+                "payroll_total": str(payroll_total or 0),
+                "awaiting_payment_total": str(awaiting_payment_total or 0),
+                "paid_total": str(paid_total or 0),
+            }
+
+    return {
+        "status": "success",
+        "data": [
+            {
+                **record_to_dict(period),
+                **metrics_by_period.get(
+                    period.id,
+                    {
+                        "entry_count": 0,
+                        "task_count": 0,
+                        "review_entry_count": 0,
+                        "awaiting_payment_entry_count": 0,
+                        "paid_entry_count": 0,
+                        "payroll_total": "0.00",
+                        "awaiting_payment_total": "0.00",
+                        "paid_total": "0.00",
+                    },
+                ),
+            }
+            for period in periods
+        ],
+        "total": total or 0,
+        "page": page,
+        "page_size": page_size,
+        "summary": {
+            "period_count": int(period_metrics[0] or 0),
+            "open_period_count": int(period_metrics[1] or 0),
+            "paid_period_count": int(period_metrics[2] or 0),
+            "review_entry_count": int(entry_metrics[1] or 0),
+            "awaiting_payment_entry_count": int(entry_metrics[2] or 0),
+            "paid_entry_count": int(entry_metrics[3] or 0),
+            "payroll_total": str(entry_metrics[4] or 0),
+            "awaiting_payment_total": str(entry_metrics[5] or 0),
+            "paid_total": str(entry_metrics[6] or 0),
+        },
+    }
+
+
 @router.get("/hr/tasks")
 async def list_hr_payroll_tasks(
     page: int = Query(1, ge=1),
@@ -556,6 +782,19 @@ async def get_payroll_period(
     return {"status": "success", "data": record_to_dict(period)}
 
 
+@router.get("/periods/{period_id}/preview")
+async def preview_payroll(
+    period_id: str,
+    current_user: CurrentUser = Depends(require_authenticated_user),
+    db: AsyncSession = Depends(get_db),
+):
+    _require_payroll_admin(current_user)
+    return {
+        "status": "success",
+        "data": await PayrollService.preview_payroll(db, period_id),
+    }
+
+
 @router.get("/periods/{period_id}/entries")
 async def list_payroll_period_entries(
     period_id: str,
@@ -603,6 +842,57 @@ async def get_payroll_period_entry(
     return {"status": "success", "data": record_to_dict(entry)}
 
 
+@router.get("/entries/{payroll_entry_id}/line-items")
+async def list_payroll_entry_line_items(
+    payroll_entry_id: str,
+    current_user: CurrentUser = Depends(require_authenticated_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Return payroll line items with task details for HR review."""
+    _require_payroll_admin(current_user)
+    if not await db.get(PayrollEntry, payroll_entry_id):
+        raise NotFoundError("Payroll Entry", payroll_entry_id)
+
+    line_items_query = (
+        select(
+            PayrollLineItem,
+            Task.title,
+            TaskType.name,
+            TaskSubmission.notes,
+        )
+        .outerjoin(
+            TaskSubmission,
+            TaskSubmission.id == PayrollLineItem.task_submission_id,
+        )
+        .outerjoin(
+            TaskAssignment,
+            TaskAssignment.id == TaskSubmission.task_assignment_id,
+        )
+        .outerjoin(Task, Task.id == TaskAssignment.task_id)
+        .outerjoin(TaskType, TaskType.id == Task.task_type_id)
+        .where(PayrollLineItem.payroll_entry_id == payroll_entry_id)
+    )
+    rows = (
+        await db.execute(
+            line_items_query.order_by(PayrollLineItem.idx, PayrollLineItem.id)
+        )
+    ).all()
+
+    return {
+        "status": "success",
+        "data": [
+            {
+                **record_to_dict(line_item),
+                "task_title": task_title,
+                "task_type_name": task_type_name,
+                "submission_notes": submission_notes,
+            }
+            for line_item, task_title, task_type_name, submission_notes in rows
+        ],
+        "total": len(rows),
+    }
+
+
 @router.post("/periods/generate")
 async def generate_payroll(
     payload: GeneratePayrollRequest,
@@ -617,6 +907,25 @@ async def generate_payroll(
         status="success",
         message=f"Generated {len(records)} payroll entries",
         data={"count": len(records), "entries": [record_to_dict(r) for r in records]},
+    )
+
+
+@router.post("/periods/{period_id}/approve")
+async def approve_payroll_period(
+    period_id: str,
+    current_user: CurrentUser = Depends(require_authenticated_user),
+    db: AsyncSession = Depends(get_db),
+    rbac: RBACAppService = Depends(get_rbac_service),
+):
+    await _check_permission(current_user, rbac, "payroll_period", "update")
+    _require_payroll_admin(current_user)
+    record = await PayrollService.approve_payroll_period(
+        db, current_user, period_id
+    )
+    return ActionResponse(
+        status="success",
+        message="Payroll period approved and closed",
+        data=record_to_dict(record),
     )
 
 
@@ -720,6 +1029,31 @@ async def approve_payroll_entry(
     )
 
 
+@router.put("/entries/{payroll_entry_id}/rates")
+async def adjust_payroll_entry_rates(
+    payroll_entry_id: str,
+    payload: AdjustPayrollRatesRequest,
+    current_user: CurrentUser = Depends(require_authenticated_user),
+    db: AsyncSession = Depends(get_db),
+    rbac: RBACAppService = Depends(get_rbac_service),
+):
+    await _check_permission(current_user, rbac, "payroll_entry", "update")
+    _require_payroll_admin(current_user)
+
+    record = await PayrollService.adjust_payroll_entry_rates(
+        db,
+        current_user,
+        payroll_entry_id,
+        [change.model_dump() for change in payload.changes],
+        payload.reason,
+    )
+    return ActionResponse(
+        status="success",
+        message="Payroll rates adjusted",
+        data=record_to_dict(record),
+    )
+
+
 @router.post("/entries/{payroll_entry_id}/pay")
 async def pay_payroll_entry(
     payroll_entry_id: str,
@@ -735,3 +1069,35 @@ async def pay_payroll_entry(
         message="Payroll entry paid",
         data=record_to_dict(record),
     )
+
+
+# Period review is the payroll workflow's canonical surface. Keep the existing
+# attendance URLs as compatibility aliases while both clients migrate.
+router.add_api_route(
+    "/periods/{payroll_period_id}/employees",
+    list_period_attendance_employees,
+    methods=["GET"],
+    name="payroll_period_attendance_employees",
+    operation_id="payroll_period_attendance_employees",
+)
+router.add_api_route(
+    "/periods/{payroll_period_id}/employees/{user_id}/attendance",
+    list_employee_period_attendance,
+    methods=["GET"],
+    name="payroll_employee_period_attendance",
+    operation_id="payroll_employee_period_attendance",
+)
+router.add_api_route(
+    "/periods/{payroll_period_id}/employees/{user_id}/attendance/approve",
+    approve_employee_period_attendance,
+    methods=["POST"],
+    name="payroll_approve_employee_period_attendance",
+    operation_id="payroll_approve_employee_period_attendance",
+)
+router.add_api_route(
+    "/attendance/corrections/{correction_id}/decision",
+    review_correction,
+    methods=["POST"],
+    name="payroll_review_attendance_correction",
+    operation_id="payroll_review_attendance_correction",
+)

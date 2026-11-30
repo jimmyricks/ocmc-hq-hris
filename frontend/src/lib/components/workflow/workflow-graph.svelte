@@ -171,10 +171,15 @@
     height: 560px;
     min-height: 420px;
     overflow: hidden;
-    border: 1px solid var(--color-base-300);
+    border: 1px solid var(--color-border-subtle);
     border-radius: 12px;
-    background: linear-gradient(var(--color-base-200) 1px, transparent 1px),
-      linear-gradient(90deg, var(--color-base-200) 1px, transparent 1px);
+    background:
+      linear-gradient(in oklab, var(--color-base-200) 1px, transparent 1px),
+      linear-gradient(
+        90deg in oklab,
+        var(--color-base-200) 1px,
+        transparent 1px
+      );
     background-size: 24px 24px;
   }
 </style>

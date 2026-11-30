@@ -1,4 +1,5 @@
-from datetime import datetime, time, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
+from decimal import Decimal
 from uuid import uuid4
 
 import pytest
@@ -8,7 +9,8 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from app.core.database import Base
 from app.core.security import CurrentUser, get_current_user_from_token, get_password_hash
 from app.core.framework.models.auth import User
-from app.modules.identity_hr.models import AttendanceRecord
+from app.modules.identity_hr.models import AttendanceCorrectionRequest, AttendanceRecord
+from app.modules.payroll.models import PayrollPeriod
 from app.modules.workspaces.models import Workspace
 from app.modules.workspaces.services import WorkspaceService
 
@@ -28,6 +30,182 @@ class FrozenDateTime(datetime):
     @classmethod
     def now(cls, tz=None):
         return cls.current.astimezone(tz) if tz else cls.current.replace(tzinfo=None)
+
+
+@pytest.mark.asyncio
+async def test_employee_period_review_groups_dtrs_and_accepts_corrections_atomically(
+    superuser_client, db_session, record_id_factory
+):
+    employee = User(
+        id=record_id_factory("employee"),
+        username=record_id_factory("employee"),
+        email=f"{uuid4().hex[:10]}@example.com",
+        full_name="Period Review Employee",
+        hashed_password=get_password_hash("secret123"),
+        is_active=True,
+        is_superuser=False,
+    )
+    period = PayrollPeriod(
+        id=record_id_factory("period"),
+        label="November 1–15",
+        start_date=date(2026, 11, 1),
+        end_date=date(2026, 11, 15),
+        status="open",
+    )
+    pending_record = AttendanceRecord(
+        id=record_id_factory("attendance"),
+        user_id=employee.id,
+        work_date=date(2026, 11, 3),
+        kind="regular",
+        status="pending",
+        started_at=datetime(2026, 11, 3, 0),
+        ended_at=datetime(2026, 11, 3, 8),
+        credited_hours=Decimal("8"),
+    )
+    correction_record = AttendanceRecord(
+        id=record_id_factory("attendance"),
+        user_id=employee.id,
+        work_date=date(2026, 11, 4),
+        kind="regular",
+        status="approved",
+        started_at=datetime(2026, 11, 4, 0),
+        ended_at=datetime(2026, 11, 4, 8),
+        credited_hours=Decimal("8"),
+    )
+    correction = AttendanceCorrectionRequest(
+        id=record_id_factory("correction"),
+        attendance_record_id=correction_record.id,
+        user_id=employee.id,
+        proposed_started_at=datetime(2026, 11, 4, 1),
+        proposed_ended_at=datetime(2026, 11, 4, 9),
+        reason="Forgot to record the updated start time",
+        status="pending",
+    )
+    db_session.add_all([employee, period, pending_record, correction_record, correction])
+    await db_session.commit()
+
+    groups = await superuser_client.get(
+        f"/api/attendance/hr/payroll-periods/{period.id}/employees"
+    )
+    assert groups.status_code == 200, groups.text
+    assert groups.json()["total"] == 1
+    assert groups.json()["data"][0]["pending_count"] == 1
+    assert groups.json()["data"][0]["correction_count"] == 1
+
+    records = await superuser_client.get(
+        f"/api/attendance/hr/payroll-periods/{period.id}/employees/{employee.id}/records"
+    )
+    assert records.status_code == 200, records.text
+    rows = records.json()["data"]
+    assert len(rows) == 2
+    correction_row = next(row for row in rows if row["id"] == correction_record.id)
+    assert correction_row["pending_correction"]["reason"] == correction.reason
+
+    approval = await superuser_client.post(
+        f"/api/attendance/hr/payroll-periods/{period.id}/employees/{employee.id}/approve",
+        json={
+            "records": [
+                {
+                    "record_id": pending_record.id,
+                    "started_at": "2026-11-03T09:00",
+                    "ended_at": "2026-11-03T17:00",
+                },
+                {
+                    "record_id": correction_record.id,
+                    "started_at": "2026-11-04T08:00",
+                    "ended_at": "2026-11-04T16:00",
+                },
+            ]
+        },
+    )
+    assert approval.status_code == 200, approval.text
+    assert approval.json()["data"]["approved_dtr_count"] == 1
+    assert approval.json()["data"]["approved_correction_count"] == 1
+
+    await db_session.refresh(pending_record)
+    await db_session.refresh(correction_record)
+    await db_session.refresh(correction)
+    assert pending_record.status == "approved"
+    assert pending_record.credited_hours == Decimal("8")
+    assert correction_record.status == "approved"
+    assert correction_record.started_at == datetime(2026, 11, 4, 0)
+    assert correction.status == "approved"
+    remaining = await superuser_client.get(
+        f"/api/attendance/hr/payroll-periods/{period.id}/employees"
+    )
+    assert remaining.json()["total"] == 0
+
+
+@pytest.mark.asyncio
+async def test_employee_period_batch_rejects_invalid_row_without_partial_approval(
+    superuser_client, db_session, record_id_factory
+):
+    employee = User(
+        id=record_id_factory("employee"),
+        username=record_id_factory("employee"),
+        email=f"{uuid4().hex[:10]}@example.com",
+        full_name="Atomic Review Employee",
+        hashed_password=get_password_hash("secret123"),
+        is_active=True,
+        is_superuser=False,
+    )
+    period = PayrollPeriod(
+        id=record_id_factory("period"),
+        label="November review",
+        start_date=date(2026, 11, 1),
+        end_date=date(2026, 11, 15),
+        status="open",
+    )
+    records = [
+        AttendanceRecord(
+            id=record_id_factory("attendance"),
+            user_id=employee.id,
+            work_date=date(2026, 11, day),
+            kind="regular",
+            status="pending",
+            started_at=datetime(2026, 11, day, 0),
+            ended_at=datetime(2026, 11, day, 8),
+            credited_hours=Decimal("8"),
+        )
+        for day in (5, 6)
+    ]
+    correction = AttendanceCorrectionRequest(
+        id=record_id_factory("correction"),
+        attendance_record_id=records[0].id,
+        user_id=employee.id,
+        proposed_started_at=datetime(2026, 11, 5, 1),
+        proposed_ended_at=datetime(2026, 11, 5, 9),
+        reason="Correct missed time",
+        status="pending",
+    )
+    db_session.add_all([employee, period, *records, correction])
+    await db_session.commit()
+
+    response = await superuser_client.post(
+        f"/api/attendance/hr/payroll-periods/{period.id}/employees/{employee.id}/approve",
+        json={
+            "records": [
+                {
+                    "record_id": records[0].id,
+                    "started_at": "2026-11-05T09:00",
+                    "ended_at": "2026-11-05T17:00",
+                },
+                {
+                    "record_id": records[1].id,
+                    "started_at": "2026-11-06T18:00",
+                    "ended_at": "2026-11-06T17:00",
+                },
+            ]
+        },
+    )
+    assert response.status_code == 409
+    await db_session.refresh(records[0])
+    await db_session.refresh(records[1])
+    await db_session.refresh(correction)
+    assert records[0].status == "pending"
+    assert records[0].started_at == datetime(2026, 11, 5, 0)
+    assert records[1].status == "pending"
+    assert correction.status == "pending"
 
 
 @pytest.mark.asyncio
@@ -176,10 +354,23 @@ async def test_non_hr_cannot_review_attendance(
             "/api/attendance/hr/not-a-record/decision",
             json={"decision": "approved"},
         )
+        period_groups = await authenticated_client.get(
+            "/api/attendance/hr/payroll-periods/not-a-period/employees"
+        )
+        period_records = await authenticated_client.get(
+            "/api/attendance/hr/payroll-periods/not-a-period/employees/not-an-employee/records"
+        )
+        period_approval = await authenticated_client.post(
+            "/api/attendance/hr/payroll-periods/not-a-period/employees/not-an-employee/approve",
+            json={"records": []},
+        )
     finally:
         fastapi_app.dependency_overrides.pop(get_current_user_from_token, None)
     assert response.status_code == 403
     assert decision.status_code == 403
+    assert period_groups.status_code == 403
+    assert period_records.status_code == 403
+    assert period_approval.status_code == 403
 
 
 @pytest.mark.asyncio

@@ -56,7 +56,7 @@
   <DataTableFrame caption="Project Tasks" class="task-table-scroll">
     <table class="table table-zebra min-w-max task-table">
       <caption class="sr-only">Project Tasks for the Current Filter</caption>
-      <thead>
+      <thead class="text-sm font-semibold leading-normal">
         <tr>
           <th scope="col"><div class="flex items-center">Task</div></th>
           <th scope="col"><div class="flex items-center">Type</div></th>
@@ -70,7 +70,7 @@
           </th>
         </tr>
       </thead>
-      <tbody>
+      <tbody class="text-base leading-normal">
         {#if loading}
           {#each Array.from({ length: 5 }) as _, rowIndex (rowIndex)}
             <tr>
@@ -79,7 +79,7 @@
                   <Skeleton class="h-4 w-full max-w-32" />
                 </div>
                 <div class="task-mobile-summary hidden items-center gap-3">
-                  <div class="flex min-w-0 flex-1 flex-col gap-2 text-sm">
+                  <div class="flex min-w-0 flex-1 flex-col gap-2 text-base">
                     <div class="flex min-w-0 flex-nowrap items-baseline gap-1">
                       <Skeleton class="h-4 w-12" />
                       <Skeleton class="h-4 w-2/3" />
@@ -135,25 +135,25 @@
                 <div class="task-desktop-title">
                   <span class="block truncate font-medium">{task.title}</span>
                   {#if task.task_key}
-                    <span class="font-mono text-xs text-base-content/60">
+                    <span class="font-mono text-base text-base-content/60">
                       {task.task_key}
                     </span>
                   {/if}
                 </div>
                 <div class="task-mobile-summary hidden items-center gap-3">
-                  <div class="flex min-w-0 flex-1 flex-col gap-2 text-sm">
+                  <div class="flex min-w-0 flex-1 flex-col gap-2 text-base">
                     <div class="flex min-w-0 flex-nowrap items-baseline gap-1">
                       <span
-                        class="task-mobile-type shrink-0 font-light text-sm uppercase"
+                        class="task-mobile-type shrink-0 font-light text-base uppercase"
                         >[{taskTypeName}]</span
                       >
                       <span
-                        class="task-mobile-title min-w-0 break-words font-medium leading-none"
+                        class="task-mobile-title min-w-0 break-words font-medium"
                       >
                         {task.title}
                       </span>
                       <div
-                        class={`badge badge-sm badge-soft ${priority.badgeClass} shrink-0`}
+                        class={`badge badge-sm badge-soft text-base ${priority.badgeClass} shrink-0`}
                       >
                         <span class="sr-only">Priority: </span>
                         {priority.label}
@@ -176,7 +176,7 @@
                         </span>
                       {/if}
                       <div
-                        class={`badge badge-sm badge-soft ${badge.badgeClass} task-mobile-status shrink-0 gap-1`}
+                        class={`badge badge-sm badge-soft text-base ${badge.badgeClass} task-mobile-status shrink-0 gap-1`}
                       >
                         <span class="sr-only">Status: </span>
                         {badge.label}
@@ -212,12 +212,12 @@
                 {/if}
               </td>
               <td>
-                <div class={`badge badge-soft ${priority.badgeClass}`}>
+                <div class={`badge badge-soft text-base ${priority.badgeClass}`}>
                   {priority.label}
                 </div>
               </td>
               <td>
-                <div class={`badge badge-soft ${badge.badgeClass}`}>
+                <div class={`badge badge-soft text-base ${badge.badgeClass}`}>
                   {badge.label}
                 </div>
               </td>
@@ -248,7 +248,7 @@
                       );
                     }}
                   >
-                    <div class="badge badge-sm rounded-full">{linkCount}</div>
+                    <div class="badge badge-sm rounded-full text-base">{linkCount}</div>
                     <ExternalLinkIcon class="size-4" aria-hidden="true" />
                   </button>
                 {:else if summary?.has_deliverable}

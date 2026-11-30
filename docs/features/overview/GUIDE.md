@@ -1,6 +1,6 @@
 ---
 date_created: 2026-11-25
-date_modified: 2026-11-26
+date_modified: 2026-11-28
 title: Overview (Dashboard)
 description: Client-facing guide to the OCMC HQ overview dashboard
 ---
@@ -25,6 +25,10 @@ picture of work that may need your attention.
 Open a task in your work queue to read its details or continue working. Use
 the project list or **Planner** when you need more context. For your full
 attendance history or invoices, open **Profile**.
+
+HR administrators also have a separate **HRIS → Dashboard** for organization-
+wide payroll, attendance-review, and directory summaries. The standard
+**Overview** remains the shared workspace dashboard.
 
 **Status today:** the Overview and time clock are implemented. The cards are a
 quick workspace view, not a complete payroll or project report; counts depend

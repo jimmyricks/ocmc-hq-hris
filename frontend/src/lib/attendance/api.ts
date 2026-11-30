@@ -1,7 +1,10 @@
-import { ApiError, toPaginatedResult } from "$lib/api";
+import { ApiError, apiJSON, toPaginatedResult } from "$lib/api";
 import { typedApi } from "$lib/api/typed-client";
 import { invalidateQueryKey } from "$lib/api/query-keys";
 import type {
+  AttendanceEmployeeGroup,
+  AttendanceEmployeePage,
+  AttendancePeriodApprovalRow,
   AttendanceCorrectionRequest,
   AttendancePage,
   AttendanceRecord,
@@ -75,6 +78,62 @@ export const attendanceApi = {
       page,
       pageSize,
     );
+  },
+
+  async getPeriodEmployees(
+    payrollPeriodId: string,
+    page = 1,
+    pageSize = 25,
+  ): Promise<AttendanceEmployeePage> {
+    const params = new URLSearchParams({
+      page: String(page),
+      page_size: String(pageSize),
+    });
+    const response = await apiJSON(
+      `/api/attendance/hr/payroll-periods/${encodeURIComponent(payrollPeriodId)}/employees?${params}`,
+    );
+    return {
+      items: (response.data ?? []) as AttendanceEmployeeGroup[],
+      total: Number(response.total ?? 0),
+      page: Number(response.page ?? page),
+      page_size: Number(response.page_size ?? pageSize),
+    };
+  },
+
+  async getEmployeePeriodRecords(
+    payrollPeriodId: string,
+    userId: string,
+  ): Promise<AttendanceRecord[]> {
+    const response = await apiJSON(
+      `/api/attendance/hr/payroll-periods/${encodeURIComponent(payrollPeriodId)}/employees/${encodeURIComponent(userId)}/records`,
+    );
+    return (response.data ?? []) as AttendanceRecord[];
+  },
+
+  async approveEmployeePeriod(
+    payrollPeriodId: string,
+    userId: string,
+    records: AttendancePeriodApprovalRow[],
+  ): Promise<{
+    approved_count: number;
+    approved_dtr_count: number;
+    approved_correction_count: number;
+    records: AttendanceRecord[];
+  }> {
+    const response = await apiJSON(
+      `/api/attendance/hr/payroll-periods/${encodeURIComponent(payrollPeriodId)}/employees/${encodeURIComponent(userId)}/approve`,
+      {
+        method: "POST",
+        body: JSON.stringify({ records }),
+      },
+    );
+    invalidateQueryKey(["attendance"]);
+    return response.data as {
+      approved_count: number;
+      approved_dtr_count: number;
+      approved_correction_count: number;
+      records: AttendanceRecord[];
+    };
   },
 
   async review(

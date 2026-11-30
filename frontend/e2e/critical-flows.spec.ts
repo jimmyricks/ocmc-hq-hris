@@ -45,23 +45,85 @@ test("employee time punches receive an HR decision", async ({ page, browser }) =
   await page.getByRole("button", { name: "Time in" }).click();
   await expect(page.getByRole("button", { name: "Time out" })).toBeVisible();
   await page.getByRole("button", { name: "Time out" }).click();
+  const punchedDtr = await page.evaluate(async () => {
+    const response = await fetch("/api/attendance/today", {
+      headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+    });
+    const body = await response.json();
+    return body.data.records.find(
+      (record: { status: string }) => record.status === "pending",
+    );
+  });
+  expect(punchedDtr?.id).toBeTruthy();
 
   const hrPage = await browser.newPage();
   await login(hrPage, hr);
-  await hrPage.goto("/hr/attendance");
+  const payrollPeriod = await hrPage.evaluate(async (workDate: string) => {
+    const token = localStorage.getItem("token");
+    const periodsResponse = await fetch(
+      "/api/entity/payroll_period/list?page=1&page_size=200",
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
+    const periodsBody = await periodsResponse.json();
+    const periods = periodsBody.data ?? periodsBody.items ?? [];
+    let period = periods.find(
+      (item: { start_date: string; end_date: string }) =>
+        item.start_date.slice(0, 10) <= workDate &&
+        item.end_date.slice(0, 10) >= workDate,
+    );
+    if (!period) {
+      const [year, month, day] = workDate.split("-").map(Number);
+      const startDay = day <= 14 ? 1 : 15;
+      const endDay =
+        day <= 14 ? 14 : new Date(Date.UTC(year, month, 0)).getUTCDate();
+      const startDate = `${year}-${String(month).padStart(2, "0")}-${String(startDay).padStart(2, "0")}`;
+      const endDate = `${year}-${String(month).padStart(2, "0")}-${String(endDay).padStart(2, "0")}`;
+      const createResponse = await fetch("/api/payroll/periods", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          label: `Attendance E2E ${Date.now()}`,
+          period_type: "bi_monthly",
+          start_date: startDate,
+          end_date: endDate,
+        }),
+      });
+      const created = await createResponse.json();
+      if (!createResponse.ok) {
+        throw new Error(created.detail ?? created.message ?? "Period creation failed");
+      }
+      period = created.data;
+    }
+    return period.id as string;
+  }, punchedDtr.work_date);
+
+  await hrPage.goto(
+    `/hr/attendance?payroll_period_id=${encodeURIComponent(payrollPeriod)}`,
+  );
   await expect(
     hrPage.getByRole("region", { name: "Attendance review queue" }),
   ).toHaveAttribute("aria-busy", "false");
-  const approveButton = hrPage.getByRole("button", { name: "Approve" }).first();
-  await expect(approveButton).toBeVisible();
+  const employeeGroup = hrPage.locator(
+    `[data-user-id="${punchedDtr.user_id}"]`,
+  );
+  await expect(employeeGroup).toBeVisible();
+  await employeeGroup.getByRole("button", { name: /Review DTRs for/ }).click();
+  const dialog = hrPage.getByRole("dialog");
+  await expect(dialog.getByRole("table")).toBeVisible();
+  const approveButton = dialog.getByRole("button", {
+    name: /Approve \d+ pending DTRs/,
+  });
   const decisionResponse = hrPage.waitForResponse((response) =>
-    /\/api\/attendance\/hr\/[^/]+\/decision$/.test(
+    /\/api\/attendance\/hr\/payroll-periods\/[^/]+\/employees\/[^/]+\/approve$/.test(
       new URL(response.url()).pathname,
     ),
   );
   await approveButton.click();
   expect((await decisionResponse).status()).toBe(200);
-  await expect(hrPage.getByRole("button", { name: "Approve" })).toHaveCount(0);
+  await expect(employeeGroup).toHaveCount(0);
   await hrPage.close();
 });
 

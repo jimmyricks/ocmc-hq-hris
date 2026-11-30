@@ -1,6 +1,6 @@
 ---
 date_created: 2026-11-25
-date_modified: 2026-11-26
+date_modified: 2026-11-28
 title: Roles & Access
 description: Product role definitions and current access scope for OCMC HQ features
 ---
@@ -27,6 +27,7 @@ you can see or change.
 | Planner | Manage | View | Manage assigned workspaces | View relevant schedules |
 | Tools | Use | Use | Use | Use |
 | Inventory | Manage | No access | View shared stock and submit own requests | No access |
+| HRIS dashboard | No access | Use | No access | No access |
 | Payroll and task rates | Manage | Manage | No access | View own invoices in Profile |
 | Attendance review and directory | Manage | Manage | No access | View own records in Profile |
 | Admin config | Manage | No access | No access | No access |
@@ -42,6 +43,8 @@ administrator if you believe you need access to an area.
 - Supervisors manage projects and schedules only in companies where they have
   supervisor access.
 - Employees see their personal records and work they are allowed to access.
+- The HRIS Dashboard is limited to accounts with the **HR** role. System
+  administrators can still use the separate payroll and attendance pages.
 - Inventory is shared across companies today; authorized supervisors can see
   the same item catalog and stock.
 - The Admin Users page can list and delete accounts, but cannot add or edit

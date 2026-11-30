@@ -8,6 +8,6 @@
 	});
 </script>
 
-<div class="flex h-screen items-center justify-center">
+<div class="flex h-dvh items-center justify-center">
 	<p class="text-base-content/60">Loading...</p>
 </div>

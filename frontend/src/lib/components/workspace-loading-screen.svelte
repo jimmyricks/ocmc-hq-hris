@@ -5,7 +5,7 @@
 </script>
 
 <div
-  class="grid min-h-screen place-items-center bg-base-200 px-5 text-base-content"
+  class="grid min-h-dvh place-items-center bg-base-200 px-5 text-base-content"
   role="status"
   aria-live="polite"
   aria-busy="true"

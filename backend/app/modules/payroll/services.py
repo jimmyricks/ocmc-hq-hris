@@ -19,12 +19,14 @@ from app.application.services.documents.naming_service import NamingAppService
 from app.application.services.entity_service import EntityService
 from app.core.exceptions import BadRequestError, ConflictError, NotFoundError
 from app.core.constants import OFFICIAL_CURRENCY
+from app.core.framework.models.auth import User
 from app.core.framework.models.infrastructure import WorkflowLedger
 from app.core.serialization import record_to_dict
 from app.infrastructure.database.repositories.entity_repository import EntityRepository, get_entity_model
 from app.infrastructure.database.repositories.naming_repository import NamingRepository
 from app.meta.registry import MetaRegistry
 from app.modules.collaboration_audit.services import AuditLogService, LedgerService, NotificationService
+from app.modules.identity_hr.models import AttendanceCorrectionRequest, AttendanceRecord
 from app.modules.payroll.models import (
     Invoice,
     PayrollEntry,
@@ -135,26 +137,38 @@ class PayrollService:
         return record
 
     @staticmethod
-    async def generate_payroll(
-        db: AsyncSession, user: Any, payroll_period_id: str
-    ) -> list[PayrollEntry]:
-        """Generate payroll entries and line items for a period.
-
-        Period membership uses the recorded transition into Done. Approved
-        snapshots remain authoritative; legacy work without a transition date
-        or pay snapshot must be reviewed rather than assigned to a period by guess.
-        """
-        period = await db.scalar(
-            select(PayrollPeriod)
-            .where(PayrollPeriod.id == payroll_period_id)
-            .with_for_update()
+    async def _payroll_generation_plan(
+        db: AsyncSession,
+        payroll_period_id: str,
+        *,
+        lock_period: bool = False,
+    ) -> tuple[PayrollPeriod, dict[str, list[tuple]], list[dict[str, Any]]]:
+        """Validate and collect the exact snapshots used by preview and generation."""
+        period_query = select(PayrollPeriod).where(
+            PayrollPeriod.id == payroll_period_id
         )
+        if lock_period:
+            period_query = period_query.with_for_update()
+        period = await db.scalar(period_query)
         if not period:
             raise NotFoundError("Payroll Period", payroll_period_id)
+
+        blockers: list[dict[str, Any]] = []
         if period.cutoff and period.cutoff != period.end_date:
-            raise BadRequestError("Payroll period cutoff must match its end date")
+            blockers.append({
+                "code": "invalid_cutoff",
+                "message": "Payroll period cutoff must match its end date",
+            })
         if period.status == "paid":
-            raise BadRequestError("Cannot generate payroll for a paid period")
+            blockers.append({
+                "code": "period_paid",
+                "message": "Cannot generate payroll for a paid period",
+            })
+        elif period.status != "open":
+            blockers.append({
+                "code": "period_closed",
+                "message": "Cannot generate payroll for a closed period",
+            })
 
         has_finalized_entries = await db.scalar(
             select(func.count())
@@ -165,9 +179,32 @@ class PayrollService:
             )
         )
         if has_finalized_entries:
-            raise BadRequestError(
-                "Cannot regenerate payroll after an entry has been approved or paid"
+            blockers.append({
+                "code": "entries_finalized",
+                "message": "Cannot regenerate payroll after an entry has been approved or paid",
+            })
+        has_adjusted_entries = await db.scalar(
+            select(func.count())
+            .select_from(PayrollLineItem)
+            .join(
+                PayrollEntry,
+                PayrollEntry.id == PayrollLineItem.payroll_entry_id,
             )
+            .where(
+                PayrollEntry.payroll_period_id == payroll_period_id,
+                PayrollLineItem.adjustment_reason.is_not(None),
+            )
+        )
+        if has_adjusted_entries:
+            blockers.append({
+                "code": "entries_adjusted",
+                "message": (
+                    "Cannot regenerate payroll after a rate adjustment; "
+                    "the reviewed pay snapshot must be preserved."
+                ),
+            })
+        if blockers:
+            return period, {}, blockers
 
         start_dt = datetime.combine(period.start_date, datetime.min.time())
         end_exclusive = datetime.combine(
@@ -193,9 +230,9 @@ class PayrollService:
             WorkflowLedger.previous_state == "approved",
             WorkflowLedger.next_state == "done",
         ).exists()
-        missing_done_dates = (
-            await db.scalars(
-                select(Task.id)
+        missing_done_tasks = (
+            await db.execute(
+                select(Task.id, Task.title)
                 .join(TaskAssignment, TaskAssignment.task_id == Task.id)
                 .join(
                     TaskSubmission,
@@ -206,14 +243,23 @@ class PayrollService:
                     TaskSubmission.status == "approved",
                     ~has_done_transition,
                 )
-                .limit(5)
+                .group_by(Task.id, Task.title)
+                .limit(20)
             )
         ).all()
-        if missing_done_dates:
-            raise BadRequestError(
-                "Approved Done tasks without a recorded Done date need manual review: "
-                + ", ".join(missing_done_dates)
-            )
+        if missing_done_tasks:
+            ids = [task_id for task_id, _ in missing_done_tasks]
+            blockers.append({
+                "code": "missing_done_date",
+                "message": (
+                    "Approved Done tasks without a recorded Done date need manual review: "
+                    + ", ".join(ids[:5])
+                ),
+                "records": [
+                    {"id": task_id, "task_title": title}
+                    for task_id, title in missing_done_tasks
+                ],
+            })
 
         submissions_result = await db.execute(
             select(
@@ -222,6 +268,8 @@ class PayrollService:
                 TaskType,
                 Project.workspace_id,
                 done_transitions.c.done_at,
+                Task.title,
+                User.full_name,
             )
             .join(
                 TaskAssignment,
@@ -230,6 +278,7 @@ class PayrollService:
             .join(Task, TaskAssignment.task_id == Task.id)
             .join(Project, Project.id == Task.project_id)
             .outerjoin(TaskType, Task.task_type_id == TaskType.id)
+            .join(User, User.id == TaskAssignment.user_id)
             .join(done_transitions, done_transitions.c.task_id == Task.id)
             .where(
                 TaskSubmission.status == "approved",
@@ -239,65 +288,181 @@ class PayrollService:
             )
             .order_by(done_transitions.c.done_at, TaskSubmission.id)
         )
-        submission_rows = submissions_result.all()
 
-        # Group snapshots by assignee. Never resolve current rates during payroll.
-        by_user: dict[
-            str, list[tuple[TaskSubmission, str | None, Decimal, Decimal, Decimal]]
-        ] = {}
-        for submission, assignment, task_type, workspace_id, _done_at in submission_rows:
+        # Keep the approval-time snapshot authoritative; never re-resolve today's rates.
+        by_user: dict[str, list[tuple]] = {}
+        for (
+            submission,
+            assignment,
+            task_type,
+            workspace_id,
+            _done_at,
+            task_title,
+            employee_name,
+        ) in submissions_result.all():
+            record = {
+                "submission_id": submission.id,
+                "task_title": task_title or "Untitled task",
+                "employee_name": employee_name or assignment.user_id,
+            }
             if not workspace_id or not task_type or task_type.workspace_id != workspace_id:
-                raise BadRequestError(
-                    "Approved work has unmapped or cross-workspace project/task-type data"
-                )
+                blockers.append({
+                    "code": "invalid_workspace_mapping",
+                    "message": "Approved work has unmapped or cross-workspace project/task-type data",
+                    **record,
+                })
+                continue
             if (
                 submission.approved_rate is None
                 or submission.approved_quantity is None
                 or submission.approved_amount is None
             ):
-                raise BadRequestError(
-                    f"Approved submission {submission.id} has no pay snapshot; "
-                    "review its historical rate before payroll generation"
-                )
-            rate = _money(submission.approved_rate)
-            quantity = _money(submission.approved_quantity)
-            amount = _money(submission.approved_amount)
-            if rate <= 0 or quantity != Decimal("1.00"):
-                raise BadRequestError(
-                    f"Approved submission {submission.id} has an invalid pay snapshot"
-                )
-            if _money(rate * quantity) != amount:
-                raise BadRequestError(
-                    f"Approved submission {submission.id} has an inconsistent pay snapshot"
-                )
+                blockers.append({
+                    "code": "missing_pay_snapshot",
+                    "message": (
+                        f"Approved submission {submission.id} has no pay snapshot; "
+                        "review its historical rate before payroll generation"
+                    ),
+                    **record,
+                })
+                continue
+            try:
+                rate = _money(submission.approved_rate)
+                quantity = _money(submission.approved_quantity)
+                amount = _money(submission.approved_amount)
+                if rate <= 0 or quantity != Decimal("1.00"):
+                    raise BadRequestError(
+                        f"Approved submission {submission.id} has an invalid pay snapshot"
+                    )
+                if _money(rate * quantity) != amount:
+                    raise BadRequestError(
+                        f"Approved submission {submission.id} has an inconsistent pay snapshot"
+                    )
+            except BadRequestError as error:
+                blockers.append({
+                    "code": "invalid_pay_snapshot",
+                    "message": str(error),
+                    **record,
+                })
+                continue
+
             by_user.setdefault(assignment.user_id, []).append(
-                (submission, workspace_id, rate, quantity, amount)
+                (
+                    submission,
+                    workspace_id,
+                    rate,
+                    quantity,
+                    amount,
+                    task_title or "Untitled task",
+                    employee_name or assignment.user_id,
+                )
             )
 
         submission_ids = {
-            submission.id
+            item[0].id
             for user_submissions in by_user.values()
-            for submission, *_ in user_submissions
+            for item in user_submissions
         }
+        duplicate_ids: set[str] = set()
         if submission_ids:
-            duplicate_ids = (
-                await db.scalars(
-                    select(PayrollLineItem.task_submission_id)
-                    .join(
-                        PayrollEntry,
-                        PayrollEntry.id == PayrollLineItem.payroll_entry_id,
+            duplicate_ids = set(
+                (
+                    await db.scalars(
+                        select(PayrollLineItem.task_submission_id)
+                        .join(
+                            PayrollEntry,
+                            PayrollEntry.id == PayrollLineItem.payroll_entry_id,
+                        )
+                        .where(
+                            PayrollLineItem.task_submission_id.in_(submission_ids),
+                            PayrollEntry.payroll_period_id != payroll_period_id,
+                        )
                     )
-                    .where(
-                        PayrollLineItem.task_submission_id.in_(submission_ids),
-                        PayrollEntry.payroll_period_id != payroll_period_id,
-                    )
-                )
-            ).all()
-            if duplicate_ids:
-                raise BadRequestError(
-                    "Approved work is already included in another payroll period: "
-                    + ", ".join(sorted(set(duplicate_ids)))
-                )
+                ).all()
+            )
+        if duplicate_ids:
+            for user_id, user_submissions in list(by_user.items()):
+                for item in user_submissions:
+                    if item[0].id in duplicate_ids:
+                        blockers.append({
+                            "code": "duplicate_inclusion",
+                            "message": (
+                                "Approved work is already included in another payroll period: "
+                                + item[0].id
+                            ),
+                            "submission_id": item[0].id,
+                            "task_title": item[5],
+                            "employee_name": item[6],
+                        })
+                by_user[user_id] = [
+                    item for item in user_submissions if item[0].id not in duplicate_ids
+                ]
+                if not by_user[user_id]:
+                    del by_user[user_id]
+
+        if not by_user and not blockers:
+            blockers.append({
+                "code": "no_eligible_work",
+                "message": "No approved tasks moved to Done during this period; there is no payroll to generate.",
+            })
+
+        return period, by_user, blockers
+
+    @staticmethod
+    async def preview_payroll(
+        db: AsyncSession, payroll_period_id: str
+    ) -> dict[str, Any]:
+        """Return a read-only run preview using the generation validation rules."""
+        period, by_user, blockers = await PayrollService._payroll_generation_plan(
+            db, payroll_period_id
+        )
+        entries = []
+        for user_id, items in sorted(
+            by_user.items(), key=lambda pair: (pair[1][0][6].casefold(), pair[0])
+        ):
+            entries.append({
+                "user_id": user_id,
+                "employee_name": items[0][6],
+                "task_count": len(items),
+                "total_amount": str(_money(sum((item[4] for item in items), Decimal("0.00")))),
+                "tasks": [
+                    {
+                        "submission_id": item[0].id,
+                        "task_title": item[5],
+                        "rate": str(item[2]),
+                        "quantity": str(item[3]),
+                        "amount": str(item[4]),
+                    }
+                    for item in items
+                ],
+            })
+        task_count = sum(entry["task_count"] for entry in entries)
+        total_amount = _money(
+            sum((Decimal(entry["total_amount"]) for entry in entries), Decimal("0.00"))
+        )
+        return {
+            "period_id": period.id,
+            "period_label": period.label,
+            "start_date": period.start_date,
+            "end_date": period.end_date,
+            "employee_count": len(entries),
+            "task_count": task_count,
+            "total_amount": str(total_amount),
+            "entries": entries,
+            "blockers": blockers,
+            "can_generate": not blockers,
+        }
+
+    @staticmethod
+    async def generate_payroll(
+        db: AsyncSession, user: Any, payroll_period_id: str
+    ) -> list[PayrollEntry]:
+        """Generate entries only after the shared payroll preflight passes."""
+        period, by_user, blockers = await PayrollService._payroll_generation_plan(
+            db, payroll_period_id, lock_period=True
+        )
+        if blockers:
+            raise BadRequestError(blockers[0]["message"])
 
         # Remove existing draft/under_review entries for this period before regenerating
         old_entries_result = await db.execute(
@@ -345,7 +510,15 @@ class PayrollService:
             entry = await EntityRepository(db).create("payroll_entry", entry_data)
 
             total = Decimal("0.00")
-            for idx, (submission, workspace_id, rate, quantity, amount) in enumerate(
+            for idx, (
+                submission,
+                workspace_id,
+                rate,
+                quantity,
+                amount,
+                _task_title,
+                _employee_name,
+            ) in enumerate(
                 user_submissions, start=1
             ):
                 total += amount
@@ -398,10 +571,136 @@ class PayrollService:
         return created_entries
 
     @staticmethod
+    async def adjust_payroll_entry_rates(
+        db: AsyncSession,
+        user: Any,
+        payroll_entry_id: str,
+        changes: list[dict[str, Any]],
+        reason: str,
+    ) -> PayrollEntry:
+        """Adjust draft line rates and reconcile the employee ledger delta."""
+        reason = reason.strip()
+        if not reason:
+            raise BadRequestError("An adjustment reason is required")
+        if not changes:
+            raise BadRequestError("At least one line rate must be provided")
+
+        entry = await db.scalar(
+            select(PayrollEntry)
+            .where(PayrollEntry.id == payroll_entry_id)
+            .with_for_update()
+        )
+        if not entry:
+            raise NotFoundError("Payroll Entry", payroll_entry_id)
+        if entry.status not in {"draft", "under_review"}:
+            raise BadRequestError("Only unapproved payroll entries can be adjusted")
+
+        period = await db.scalar(
+            select(PayrollPeriod)
+            .where(PayrollPeriod.id == entry.payroll_period_id)
+            .with_for_update()
+        )
+        if not period:
+            raise NotFoundError("Payroll Period", entry.payroll_period_id)
+        if period.status != "open":
+            raise BadRequestError("Payroll rates can only be adjusted in an open period")
+
+        requested_rates: dict[str, Decimal] = {}
+        for change in changes:
+            line_item_id = str(change.get("line_item_id") or "")
+            if not line_item_id or line_item_id in requested_rates:
+                raise BadRequestError("Line rate changes must have unique line item IDs")
+            rate = _money(change.get("rate"))
+            if rate <= 0:
+                raise BadRequestError("Payroll rates must be greater than zero")
+            requested_rates[line_item_id] = rate
+
+        line_items = list(
+            (
+                await db.scalars(
+                    select(PayrollLineItem)
+                    .where(PayrollLineItem.payroll_entry_id == entry.id)
+                    .with_for_update()
+                )
+            ).all()
+        )
+        line_items_by_id = {item.id: item for item in line_items}
+        if not requested_rates.keys() <= line_items_by_id.keys():
+            raise BadRequestError("A line item does not belong to this payroll entry")
+
+        updates: list[tuple[PayrollLineItem, Decimal, Decimal, Decimal, Decimal]] = []
+        for line_item_id, rate in requested_rates.items():
+            item = line_items_by_id[line_item_id]
+            old_rate = _money(item.rate)
+            old_amount = _money(item.amount)
+            amount = _money(rate * _money(item.quantity or 1))
+            if rate != old_rate:
+                updates.append((item, old_rate, old_amount, rate, amount))
+        if not updates:
+            raise BadRequestError("Enter a rate that differs from the current rate")
+
+        old_total = _money(entry.total_amount or 0)
+        for item, old_rate, old_amount, rate, amount in updates:
+            delta = amount - old_amount
+            item.rate = rate
+            item.amount = amount
+            item.adjustment_reason = reason
+            item.last_modified_by = user.id
+
+            await AuditLogService.log_event(
+                db,
+                entity="payroll_line_item",
+                record_id=item.id,
+                action="update",
+                actor_id=user.id,
+                old_values={"rate": old_rate, "amount": old_amount},
+                new_values={
+                    "rate": rate,
+                    "amount": amount,
+                    "adjustment_reason": reason,
+                },
+            )
+            if delta:
+                await LedgerService.create_ledger_entry(
+                    db,
+                    reference_entity="payroll_line_item",
+                    reference_id=item.id,
+                    user_id=entry.user_id,
+                    amount=float(abs(delta)),
+                    entry_type="credit" if delta > 0 else "debit",
+                    description=f"Payroll rate adjustment for {period.label}: {reason}",
+                    period=period.end_date,
+                    created_by=user.id,
+                )
+
+        entry.total_amount = _money(
+            sum((_money(item.amount) for item in line_items), Decimal("0.00"))
+        )
+        if entry.status == "draft":
+            entry.status = "under_review"
+        entry.last_modified_by = user.id
+        await AuditLogService.log_event(
+            db,
+            entity="payroll_entry",
+            record_id=entry.id,
+            action="update",
+            actor_id=user.id,
+            old_values={"total_amount": old_total},
+            new_values={
+                "total_amount": entry.total_amount,
+                "status": entry.status,
+                "adjustment_reason": reason,
+            },
+        )
+        await db.commit()
+        await db.refresh(entry)
+        return entry
+
+    @staticmethod
     async def approve_payroll_entry(
         db: AsyncSession, user: Any, payroll_entry_id: str
     ) -> PayrollEntry:
-        """Move a payroll entry to approved status."""
+        """Approve one employee's pay without issuing its invoice yet."""
         entry = await db.scalar(
             select(PayrollEntry)
             .where(PayrollEntry.id == payroll_entry_id)
@@ -412,6 +711,8 @@ class PayrollService:
         if entry.status not in {"draft", "under_review"}:
             raise BadRequestError("Payroll entry cannot be approved from its current status")
         period = await db.get(PayrollPeriod, entry.payroll_period_id)
+        if not period or period.status != "open":
+            raise BadRequestError("Employee pay can only be approved in an open period")
         line_total = await db.scalar(
             select(func.coalesce(func.sum(PayrollLineItem.amount), 0)).where(
                 PayrollLineItem.payroll_entry_id == entry.id
@@ -422,9 +723,6 @@ class PayrollService:
             raise BadRequestError(
                 "Payroll entry total does not match its line items; reconcile before approval"
             )
-        invoice = await PayrollService._ensure_invoice(
-            db, user, entry, period, total, status="issued"
-        )
 
         old_status = entry.status
         entry.status = "approved"
@@ -439,22 +737,139 @@ class PayrollService:
             action="update",
             actor_id=user.id,
             old_values={"status": old_status},
-            new_values={"status": entry.status, "approved_by": user.id},
-        )
-        await NotificationService.create_notification(
-            db,
-            user_id=entry.user_id,
-            reference_entity="invoice",
-            reference_id=invoice.id,
-            type="payroll_invoice_issued",
-            message=(
-                f"Invoice {invoice.invoice_number} for {total} is available "
-                f"for {period.label if period else entry.payroll_period_id}."
-            ),
-            actor_id=user.id,
+            new_values={
+                "status": entry.status,
+                "approved_by": user.id,
+                "approved_amount": total,
+            },
         )
         await db.commit()
         return entry
+
+    @staticmethod
+    async def approve_payroll_period(
+        db: AsyncSession, user: Any, payroll_period_id: str
+    ) -> PayrollPeriod:
+        """Close an approved period and issue all employee invoices as one batch."""
+        period = await db.scalar(
+            select(PayrollPeriod)
+            .where(PayrollPeriod.id == payroll_period_id)
+            .with_for_update()
+        )
+        if not period:
+            raise NotFoundError("Payroll Period", payroll_period_id)
+        if period.status in {"closed", "paid"}:
+            return period
+        if period.status != "open":
+            raise BadRequestError("Only open payroll periods can be approved")
+        pending_dtrs = await db.scalar(
+            select(func.count()).select_from(AttendanceRecord).where(
+                AttendanceRecord.work_date >= period.start_date,
+                AttendanceRecord.work_date <= period.end_date,
+                AttendanceRecord.kind == "regular",
+                AttendanceRecord.status == "pending",
+            )
+        )
+        pending_corrections = await db.scalar(
+            select(func.count())
+            .select_from(AttendanceCorrectionRequest)
+            .join(
+                AttendanceRecord,
+                AttendanceRecord.id
+                == AttendanceCorrectionRequest.attendance_record_id,
+            )
+            .where(
+                AttendanceRecord.work_date >= period.start_date,
+                AttendanceRecord.work_date <= period.end_date,
+                AttendanceCorrectionRequest.status == "pending",
+            )
+        )
+        if pending_dtrs or pending_corrections:
+            raise ConflictError(
+                "Resolve all DTRs and attendance corrections before approving payroll"
+            )
+
+        entries = list(
+            (
+                await db.scalars(
+                    select(PayrollEntry)
+                    .where(PayrollEntry.payroll_period_id == period.id)
+                    .order_by(PayrollEntry.user_id)
+                    .with_for_update()
+                )
+            ).all()
+        )
+        if not entries:
+            raise BadRequestError("Generate employee entries before approving payroll")
+        pending_count = sum(
+            entry.status not in {"approved", "paid"} for entry in entries
+        )
+        if pending_count:
+            raise BadRequestError(
+                f"Approve all employee pay entries first ({pending_count} remaining)"
+            )
+
+        payroll_total = Decimal("0.00")
+        invoices_issued = 0
+        for entry in entries:
+            line_total = _money(
+                await db.scalar(
+                    select(func.coalesce(func.sum(PayrollLineItem.amount), 0)).where(
+                        PayrollLineItem.payroll_entry_id == entry.id
+                    )
+                )
+            )
+            if line_total != _money(entry.total_amount or 0):
+                raise BadRequestError(
+                    f"Payroll total for entry {entry.id} does not match its line items"
+                )
+            payroll_total += line_total
+
+            if entry.status == "paid":
+                continue
+
+            existing_invoice_id = await db.scalar(
+                select(Invoice.id).where(Invoice.payroll_entry_id == entry.id)
+            )
+            invoice = await PayrollService._ensure_invoice(
+                db, user, entry, period, line_total, status="issued"
+            )
+            if not existing_invoice_id:
+                invoices_issued += 1
+                await NotificationService.create_notification(
+                    db,
+                    user_id=entry.user_id,
+                    reference_entity="invoice",
+                    reference_id=invoice.id,
+                    type="payroll_invoice_issued",
+                    message=(
+                        f"Invoice {invoice.invoice_number} for {line_total} is available "
+                        f"for {period.label}."
+                    ),
+                    actor_id=user.id,
+                )
+
+        old_status = period.status
+        period.status = "closed"
+        period.last_modified_by = user.id
+        await AuditLogService.log_event(
+            db,
+            entity="payroll_period",
+            record_id=period.id,
+            action="update",
+            actor_id=user.id,
+            old_values={"status": old_status},
+            new_values={
+                "status": period.status,
+                "approved_by": user.id,
+                "employee_count": len(entries),
+                "payroll_total": _money(payroll_total),
+                "invoices_issued": invoices_issued,
+            },
+        )
+        await db.commit()
+        await db.refresh(period)
+        return period
 
     @staticmethod
     async def pay_payroll_entry(
@@ -472,6 +887,10 @@ class PayrollService:
             raise BadRequestError("Payroll entry must be approved before payment")
 
         period = await db.get(PayrollPeriod, entry.payroll_period_id)
+        if not period or period.status != "closed":
+            raise BadRequestError(
+                "Approve and close the payroll period before recording payment"
+            )
         line_total = await db.scalar(
             select(func.coalesce(func.sum(PayrollLineItem.amount), 0)).where(
                 PayrollLineItem.payroll_entry_id == entry.id
@@ -561,7 +980,7 @@ class PayrollService:
                     PayrollEntry.status != "paid",
                 )
             )
-            period.status = "open" if unpaid_entries else "paid"
+            period.status = "closed" if unpaid_entries else "paid"
             period.last_modified_by = user.id
 
         await db.commit()

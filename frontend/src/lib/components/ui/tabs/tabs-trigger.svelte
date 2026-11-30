@@ -22,6 +22,8 @@
   type="button"
   role="tab"
   aria-selected={active}
+  tabindex={active ? 0 : -1}
+  data-value={value}
   data-state={active ? "active" : "inactive"}
   class={cn("tab", active && "tab-active", className)}
   {...rest}

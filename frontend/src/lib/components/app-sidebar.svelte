@@ -52,14 +52,14 @@
     { title: "Payroll", url: "/payroll", icon: BanknoteIcon },
     { title: "Task Rates", url: "/payroll/tasks-rates", icon: ListChecksIcon },
   ];
+  const hrDashboardItem = {
+    title: "Dashboard",
+    url: "/hr/dashboard",
+    icon: LayoutDashboardIcon,
+  };
   const peopleItems = [
     { title: "User Directory", url: "/hr/directory", icon: ClipboardListIcon },
   ];
-  const attendanceReviewItem = {
-    title: "Attendance Review",
-    url: "/hr/attendance",
-    icon: ClipboardCheckIcon,
-  };
   const toolsItem = { title: "Tools", url: "/utils", icon: WrenchIcon };
   const assistantItem = { title: "AI Chatbot", url: "/assistant", icon: SparklesIcon };
 
@@ -75,6 +75,7 @@
   const workspaceContext = $derived(appState.workspaceContext);
   const user = $derived(appState.user);
   const canManageProjects = $derived(workspaceContext?.can_manage ?? false);
+  const isHRAdmin = $derived(Boolean(user?.roles?.includes("HR")));
   const isSystemAdmin = $derived(
     workspaceContext?.capabilities?.is_system_admin ??
       Boolean(
@@ -90,8 +91,9 @@
   const canViewHRDirectory = $derived(
     Boolean(workspaceContext?.capabilities?.can_view_hr_directory),
   );
-  const canViewPayroll = $derived(canManagePayroll || isSystemAdmin);
-  const canViewAttendanceReview = $derived(canViewHRDirectory || isSystemAdmin);
+  const canViewPayroll = $derived(
+    canManagePayroll || isSystemAdmin || canViewHRDirectory,
+  );
   const canViewInventory = $derived(
     isSystemAdmin ||
       Boolean(
@@ -348,13 +350,28 @@
       {/if}
 
       <!-- HRIS -->
-      {#if canViewPayroll || canViewAttendanceReview || visiblePeopleItems.length}
+      {#if isHRAdmin ||
+        canViewPayroll ||
+        visiblePeopleItems.length}
         <ul class="menu menu-md w-full gap-0.5 p-0">
           <li
             class="menu-title flex flex-row items-center justify-between py-0"
           >
             <span class="uppercase text-sm">HRIS</span>
           </li>
+          {#if isHRAdmin}
+            <li>
+              <a
+                class={{ "menu-active": isActive(hrDashboardItem.url) }}
+                href={hrDashboardItem.url}
+                aria-current={isActive(hrDashboardItem.url) ? "page" : undefined}
+                onclick={closeAfterNavigate}
+              >
+                <hrDashboardItem.icon size={16} aria-hidden="true" />
+                {hrDashboardItem.title}
+              </a>
+            </li>
+          {/if}
           {#if canViewPayroll}
             {#each payrollItems as item (item.url)}
               <li>
@@ -369,23 +386,6 @@
                 </a>
               </li>
             {/each}
-          {/if}
-          {#if canViewAttendanceReview}
-            <li>
-              <a
-                class={{
-                  "menu-active": isActive(attendanceReviewItem.url),
-                }}
-                href={attendanceReviewItem.url}
-                aria-current={isActive(attendanceReviewItem.url)
-                  ? "page"
-                  : undefined}
-                onclick={closeAfterNavigate}
-              >
-                <attendanceReviewItem.icon size={16} aria-hidden="true" />
-                {attendanceReviewItem.title}
-              </a>
-            </li>
           {/if}
           {#each visiblePeopleItems as item (item.url)}
             <li>

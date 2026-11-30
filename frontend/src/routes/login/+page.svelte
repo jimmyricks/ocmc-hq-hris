@@ -136,7 +136,7 @@
   />
 {:else}
   <div
-    class="flex min-h-screen flex-col items-center justify-center gap-4 bg-base-200 p-4 md:flex-row"
+    class="flex min-h-dvh flex-col items-center justify-center gap-4 bg-base-200 p-4 md:flex-row"
   >
     <LoginForm
       formState={loginForm.form}
