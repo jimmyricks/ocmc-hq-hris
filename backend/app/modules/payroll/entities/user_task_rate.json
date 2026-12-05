@@ -9,14 +9,6 @@
   "group": "Payroll",
   "fields": [
     {
-      "name": "workspace_id",
-      "label": "Workspace",
-      "field_type": "link",
-      "link_entity": "workspace",
-      "required": true,
-      "in_list_view": true
-    },
-    {
       "name": "task_type_id",
       "label": "Task Type",
       "field_type": "link",
@@ -34,7 +26,7 @@
     },
     {
       "name": "rate",
-      "label": "Override Rate",
+      "label": "Rate",
       "field_type": "currency",
       "required": true,
       "in_list_view": true

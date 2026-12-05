@@ -123,9 +123,7 @@ async def seed_entity_permissions(db: AsyncSession) -> SeedResult:
                 setattr(permission, field, value)
     hr_role = roles.get("HR")
     if hr_role:
-        # HR gets global read-only visibility on operational entities.
-        # Re-assert _READ on existing rows so DBs seeded by older versions
-        # (which zeroed these grants) self-heal on the next seed run.
+        # HR has no operational visibility; revoke grants left by older seeds.
         hr_operational_grants = await db.scalars(
             select(EntityPermission).where(
                 EntityPermission.role_id == hr_role.id,
@@ -133,7 +131,7 @@ async def seed_entity_permissions(db: AsyncSession) -> SeedResult:
             )
         )
         for permission in hr_operational_grants:
-            for field, value in _READ.items():
+            for field, value in _NONE.items():
                 setattr(permission, field, value)
 
     permission_matrix = []
@@ -152,7 +150,7 @@ async def seed_entity_permissions(db: AsyncSession) -> SeedResult:
         if not supervisor:
             continue
         for entity in OPERATIONAL_ENTITIES:
-            permission_matrix.append((supervisor, entity, _CRUD))
+            permission_matrix.append((supervisor, entity, _READ if entity == "task_type" else _CRUD))
 
     # Workspace employees can read operational records and submit assigned work.
     employee = roles.get("Employee")
@@ -176,12 +174,9 @@ async def seed_entity_permissions(db: AsyncSession) -> SeedResult:
         for entity in OPERATIONAL_ENTITIES:
             permission_matrix.append((viewer, entity, _READ))
 
-    # HR: global read-only on operational entities plus payroll operations
-    # as declared in each entity's "rbac" block (read/create/update on
-    # payroll records, read-only on the ledger).
+    # HR: payroll operations as declared in each entity's "rbac" block
+    # (read/create/update on payroll records, read-only on the ledger).
     if hr_role:
-        for entity in OPERATIONAL_ENTITIES:
-            permission_matrix.append((hr_role, entity, _READ))
         for entity in PAYROLL_ENTITIES:
             perms = _READ if entity == "ledger" else _PAYROLL_OPS
             permission_matrix.append((hr_role, entity, perms))

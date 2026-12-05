@@ -1,3 +1,4 @@
+from decimal import Decimal
 from sqlalchemy import Float, ForeignKey, Integer, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 from app.core.base_model import BaseModel
@@ -13,7 +14,7 @@ class PayrollLineItem(BaseModel):
     workspace_id: Mapped[str] = mapped_column(
         String(50), ForeignKey("workspace.id"), nullable=True, default=None, index=True
     )
-    rate: Mapped[float] = mapped_column(Numeric(12, 2), nullable=True, default=None)
+    rate: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=True, default=None)
     quantity: Mapped[float] = mapped_column(Float, nullable=True, default=1)
-    amount: Mapped[float] = mapped_column(Numeric(12, 2), nullable=True, default=0)
+    amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=True, default=0)
     adjustment_reason: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)

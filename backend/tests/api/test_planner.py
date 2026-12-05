@@ -18,8 +18,6 @@ async def _create_planner_tables(db_engine):
     async with async_sessionmaker(db_engine, expire_on_commit=False)() as db:
         await WorkspaceService.seed_defaults(db)
     yield
-    async with db_engine.begin() as connection:
-        await connection.run_sync(Base.metadata.drop_all)
 
 
 @pytest.mark.asyncio

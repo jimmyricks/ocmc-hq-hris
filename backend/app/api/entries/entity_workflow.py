@@ -20,6 +20,7 @@ from app.api.dependencies import (
     get_workflow_progress_service,
     get_workflow_repo,
 )
+from app.api.entries.payroll_write_guard import ensure_payroll_history_is_read_only
 from app.application.services.access_control.rbac_service import RBACAppService
 from app.application.services.access_control.row_scope_service import RowScopeService
 from app.application.utils.doc_utils import format_state_label, get_user_id
@@ -115,6 +116,7 @@ async def workflow_action(
             message=f"Entity '{entity}' not found",
             errors={"entity": f"Unknown entity: {entity}"}
         )
+    ensure_payroll_history_is_read_only(entity)
 
     model = get_entity_model(entity)
     if not model:

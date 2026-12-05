@@ -3,10 +3,6 @@
   import CheckIcon from "@lucide/svelte/icons/check";
   import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import UsersIcon from "@lucide/svelte/icons/users";
-  import {
-    Avatar,
-    AvatarFallback,
-  } from "$lib/components/ui/avatar/index.js";
   import type { User } from "$lib/task-manager/types.js";
 
   let {
@@ -295,11 +291,11 @@
               onmouseenter={() => (activeIndex = index + optionOffset)}
             >
               {#if showAvatars}
-                <Avatar class="size-8 bg-primary/10 text-xs text-primary">
-                  <AvatarFallback>
-                    {initials(user.full_name || user.username || user.email)}
-                  </AvatarFallback>
-                </Avatar>
+                <div class="avatar avatar-placeholder">
+                  <div class="w-8 rounded-full bg-primary/10 text-xs text-primary">
+                    <span>{initials(user.full_name || user.username || user.email)}</span>
+                  </div>
+                </div>
               {/if}
               <span class="min-w-0 flex-1">
                 <span class="block truncate font-medium">

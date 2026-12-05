@@ -7,7 +7,7 @@ audit and notification side-effects required by the project-task story.
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 from uuid import uuid4
 
@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.services.documents.naming_service import NamingAppService
 from app.application.services.entity_service import EntityService
-from app.core.exceptions import BadRequestError, ForbiddenError, NotFoundError
+from app.core.exceptions import BadRequestError, ConflictError, ForbiddenError, NotFoundError
 from app.core.constants import DEFAULT_TASK_PRIORITY
 from app.core.framework.models.auth import User
 from app.core.serialization import record_to_dict
@@ -146,8 +146,6 @@ class ProjectTaskService:
         task_type = await db.get(TaskType, data.get("task_type_id"))
         if not task_type:
             raise NotFoundError("Task Type", data.get("task_type_id"))
-        if task_type.workspace_id != project.workspace_id:
-            raise BadRequestError("Task type must belong to the project's workspace")
         if data.get("workspace_id") not in (None, project.workspace_id):
             raise BadRequestError("Task workspace is derived from its project")
         data["workspace_id"] = project.workspace_id
@@ -204,6 +202,8 @@ class ProjectTaskService:
         task = task or await db.get(Task, record.task_id)
         if not task:
             return None
+        if task.payroll_period_id:
+            raise ConflictError("A payroll-locked task cannot be reassigned")
 
         old_status = task.status
         now = datetime.utcnow()
@@ -262,8 +262,10 @@ class ProjectTaskService:
         task = await db.get(Task, task_id)
         if not task:
             raise NotFoundError("Task", task_id)
+        if task.payroll_period_id:
+            raise ConflictError("A payroll-locked task cannot be reassigned")
 
-        if task.status in {"approved", "done", "closed", "cancelled"}:
+        if task.status in {"approved", "closed", "cancelled"}:
             raise BadRequestError("Cannot assign a task that is already completed or cancelled")
 
         assignee = await db.get(User, user_id)
@@ -275,8 +277,21 @@ class ProjectTaskService:
         if task.workspace_id != project.workspace_id:
             raise BadRequestError("Task workspace must match its project")
         task_type = await db.get(TaskType, task.task_type_id)
-        if not task_type or task_type.workspace_id != project.workspace_id:
-            raise BadRequestError("Task type must belong to the task's workspace")
+        if not task_type:
+            raise BadRequestError("Task type must exist before assigning this task")
+        from app.modules.payroll.models import UserTaskRate
+
+        eligible = await db.scalar(
+            select(UserTaskRate.id).where(
+                UserTaskRate.user_id == user_id,
+                UserTaskRate.task_type_id == task.task_type_id,
+                UserTaskRate.is_assigned.is_(True),
+            )
+        )
+        if not eligible:
+            raise BadRequestError(
+                "This employee is not set up for this task type. Add it on the Employees page first."
+            )
         membership = await db.scalar(
             select(ProjectMember.id).where(
                 ProjectMember.project_id == project.id,
@@ -394,13 +409,15 @@ class TaskSubmissionService:
         task = await db.get(Task, assignment.task_id)
         if not task:
             raise NotFoundError("Task", assignment.task_id)
+        if task.payroll_period_id:
+            raise ConflictError("A payroll-locked task cannot receive new submissions")
         project = await db.get(Project, task.project_id)
         if not project or task.workspace_id != project.workspace_id:
             raise BadRequestError("Task workspace must match its project")
         task_type = await db.get(TaskType, task.task_type_id)
-        if not task_type or task_type.workspace_id != project.workspace_id:
-            raise BadRequestError("Task type must belong to the task's workspace")
-        if task.status in {"approved", "done", "closed", "cancelled"}:
+        if not task_type:
+            raise BadRequestError("Task type must exist before submitting work")
+        if task.status in {"approved", "closed", "cancelled"}:
             raise BadRequestError("Cannot submit work for a completed or cancelled task")
         workflow, transition = await _find_task_transition(
             db, user, task, ("submit_for_review", "submit")
@@ -653,6 +670,8 @@ class TaskApprovalService:
         )
         if not task:
             raise NotFoundError("Task", assignment.task_id)
+        if task.payroll_period_id:
+            raise ConflictError("A payroll-locked task cannot be re-approved")
 
         review_actions = {
             "approved": ("approve",),
@@ -725,7 +744,7 @@ class TaskApprovalService:
             from app.modules.payroll.services import PayrollService
 
             applied_rate = await PayrollService.resolve_rate(
-                db, task_type, project.workspace_id, assignment.user_id
+                db, task_type, assignment.user_id
             )
             applied_rate, applied_quantity, applied_amount = (
                 PayrollService.resolve_snapshot(applied_rate)
@@ -733,6 +752,10 @@ class TaskApprovalService:
             submission.approved_rate = applied_rate
             submission.approved_quantity = applied_quantity
             submission.approved_amount = applied_amount
+            task.approved_by = user.id
+            task.approved_at = datetime.now(timezone.utc)
+            if task.pay_amount is None:
+                task.pay_amount = applied_amount
 
             await LedgerService.create_ledger_entry(
                 db,

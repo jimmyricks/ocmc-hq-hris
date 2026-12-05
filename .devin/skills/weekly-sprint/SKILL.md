@@ -38,6 +38,10 @@ by user-visible feature, not by backend/frontend phase.
    `04-thu-short-title.md`, and `05-fri-short-title.md`. Use meaningful short
    titles; keep the numeric weekday prefixes unchanged for sorting. Do not
    put an extra standalone weekly sprint file directly under `docs/sprints/`.
+   The folder holds `INDEX.md` and those five files only. Reference material
+   (old plans, decisions, research) goes in `docs/planning/`, not the sprint
+   folder. A day with no committed feature still gets its file: it becomes a
+   closeout or verification day with explicit walkthroughs.
    Follow `docs/DEVIN.md` frontmatter on each Markdown file (`date_created`,
    `date_modified`, `title`, `description`). Use the actual day written for
    creation/modification dates, not the future sprint start. Add a link to
@@ -89,3 +93,43 @@ by user-visible feature, not by backend/frontend phase.
      the feature journey against the backend on safe test data. Record the
      result (including failures) in that day's checkpoint; do not defer first
      UI integration or testing to tomorrow.
+
+## Daily plan template
+
+Every daily file uses these sections, in this order:
+
+1. Front matter (`date_created`, `date_modified`, `title`, `description`).
+2. `# <Weekday>, <Month> <day>, <year> - <feature title>`.
+3. **Feature goal:** one sentence, a user-visible outcome.
+4. **Status (date):** planned, partly verified, or verified. Say which parts
+   were checked and how.
+5. **Walkthrough (route, role, test data):** numbered steps a person can run,
+   including at least one negative case (wrong role or invalid input).
+6. **Assignments:** provisional lanes (Product/UX, Backend/API, Frontend/UI,
+   Integration/review). Do not invent names.
+7. **Decisions:** current decisions only. When a decision changes, mark the old
+   one **Superseded** and point to the one that replaces it.
+8. **End-of-day checkpoint:** a table with one row per walkthrough step:
+   Check, Result (Pass, Fail, Partly verified, or Not run), Evidence.
+9. **Completed work**, **Blockers and carryover**, and **Check-in** (owners,
+   results).
+10. Links to the previous and next day and the week index.
+
+## Closeout and deferral rules
+
+- Friday is a closeout day. It runs each earlier day's walkthroughs in the
+  browser and records the evidence. It builds nothing new.
+- A walkthrough that passes is closed with its evidence.
+- A walkthrough that fails, or is not run by the end of Friday, moves to the
+  next sprint's Monday, with the failing step and an owner.
+- Work done after its planned day is recorded on the day it belongs to, with
+  the real date. Never backdate. Do not create a retro day to hold late work.
+
+## Rules that prevent drift
+
+- Do not mark a checkpoint passed without evidence. Use "Partly verified" when
+  only some checks ran.
+- After a schema or API change, update the day that owns it, the week index,
+  and every link that names a route or file.
+- Keep the week index's table, status column, and open-decisions list in line
+  with the daily files. Check every relative link before reporting done.

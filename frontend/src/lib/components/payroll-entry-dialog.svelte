@@ -9,7 +9,6 @@
   import type { User } from "$lib/task-manager/types.js";
   import { OFFICIAL_CURRENCY } from "$lib/constants.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
-  import { Skeleton } from "$lib/components/ui/skeleton/index.js";
 
   import BanknoteIcon from "@lucide/svelte/icons/banknote";
   import CheckIcon from "@lucide/svelte/icons/check";
@@ -68,7 +67,7 @@
     Boolean(
       entry &&
         (entry.status === "draft" || entry.status === "under_review") &&
-        period?.status === "open",
+        period?.status === "OPEN",
     ),
   );
   const editableLineItems = $derived(
@@ -320,7 +319,7 @@
         <div class="space-y-1">
           <h2 id="entry-next-step-heading" class="font-semibold">Next Step</h2>
           {#if entry.status === "approved"}
-            {#if period?.status === "closed"}
+            {#if period?.status === "APPROVED"}
               <p class="text-sm text-base-content/75">
                 Record payment only after the employee has been paid outside
                 OCMC HQ.
@@ -386,7 +385,7 @@
         {#if entryLoading || lineItemsLoading}
           <ul class="grid gap-2" aria-label="Loading payroll line items">
             {#each Array.from({ length: 3 }) as _, index (index)}
-              <li><Skeleton class="h-12 w-full rounded-box" /></li>
+              <li><div class="skeleton h-12 w-full rounded-box" aria-hidden="true"></div></li>
             {/each}
           </ul>
         {:else if lineItems.length === 0}
@@ -522,7 +521,7 @@
           </form>
         {/if}
       </section>
-      {#if canEditRates || (entry.status === "approved" && period?.status === "closed")}
+      {#if canEditRates || (entry.status === "approved" && period?.status === "APPROVED")}
         <footer class="sticky bottom-0 z-10 mt-5 bg-base-100/95">
           <div class="flex flex-wrap items-center justify-between gap-3">
             {#if canEditRates && hasRateChanges}
@@ -559,7 +558,7 @@
                   <CheckIcon class="size-4" aria-hidden="true" />
                   Approve Employee Pay
                 </button>
-              {:else if entry.status === "approved" && period?.status === "closed"}
+              {:else if entry.status === "approved" && period?.status === "APPROVED"}
                 <button
                   type="button"
                   onclick={handlePay}
@@ -578,8 +577,8 @@
         </footer>
       {/if}
     {:else if entryLoading}
-      <Skeleton class="h-20 w-full" />
-      <Skeleton class="h-64 w-full" />
+      <div class="skeleton h-20 w-full" aria-hidden="true"></div>
+      <div class="skeleton h-64 w-full" aria-hidden="true"></div>
     {:else if error}
       <p role="status" class="rounded-box border border-base-300 p-4">
         Payroll Entry Details Could Not Load.

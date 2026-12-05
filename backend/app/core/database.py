@@ -79,9 +79,25 @@ async def verify_workspace_schema() -> None:
     required_columns = {
         "project": {"workspace_id", "team_id", "is_continuous", "project_type"},
         "task": {"workspace_id"},
-        "task_type": {"workspace_id", "submission_mode"},
+        "task_type": {"submission_mode", "superseded_by"},
         "task_submission": {"content"},
         "payroll_line_item": {"workspace_id", "adjustment_reason"},
+        "core_users": {"is_monthly", "is_task_based", "base_rate", "rate_divisor", "hours_per_day"},
+        "payroll_period": {"pay_date", "locked_at", "approved_at", "paid_at"},
+        "payroll_settings": {
+            "shift_start",
+            "shift_end",
+            "grace_minutes",
+            "overtime_multiplier",
+            "work_week",
+        },
+        "task": {
+            "pay_amount",
+            "approved_at",
+            "approved_by",
+            "payroll_period_id",
+            "payslip_id",
+        },
         "core_workflows": {"workspace_id", "is_default"},
     }
     async with engine.connect() as conn:
@@ -124,6 +140,6 @@ async def verify_workspace_schema() -> None:
                 "baseline before applying or stamping migrations."
             )
         raise RuntimeError(
-            f"Database schema is behind the workspace/project schedule migrations: {details}. "
+            f"Database schema is behind the workspace/project/payroll migrations: {details}. "
             f"{remediation}"
         )

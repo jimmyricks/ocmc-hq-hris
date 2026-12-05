@@ -1,11 +1,11 @@
 ---
 date_created: 2026-11-29
-date_modified: 2026-11-30
+date_modified: 2026-12-05
 title: Friday - Company Planner and Closeout
-description: December 4 end-to-end company schedule and sprint closeout
+description: December 11 end-to-end company schedule and sprint closeout
 ---
 
-# Friday, December 4, 2026 - Company Planner and Closeout
+# Friday, December 11, 2026 - Company Planner and Closeout
 
 **Feature goal:** A supervisor can schedule a company event or holiday without
 a project, and employees can see it in Planner. Scheduling on a holiday or

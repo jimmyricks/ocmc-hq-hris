@@ -120,10 +120,6 @@ class WorkspaceService:
                 raise NotFoundError("Workspace", requested_workspace_id)
             return WorkspaceContext((workspace.id,), workspace.id)
 
-        # HR resolves globally: read visibility spans all workspaces.
-        if WorkspaceService.is_hr(roles):
-            return WorkspaceContext((), None, is_global=True)
-
         if requested_workspace_id == "all":
             raise ForbiddenError("Only system administrators can select all workspaces")
 

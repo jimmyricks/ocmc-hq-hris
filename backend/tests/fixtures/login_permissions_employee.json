@@ -1,0 +1,340 @@
+{
+  "allowed_dashboards": [],
+  "branding_settings": {
+    "description": "Asset Management",
+    "logo_url": null,
+    "organization_name": "EAM 2.1"
+  },
+  "feature_flags": {
+    "purchase_order_enabled": false
+  },
+  "permissions": {
+    "planner_event": {
+      "can_create": false,
+      "can_delete": false,
+      "can_export": true,
+      "can_import": false,
+      "can_read": true,
+      "can_select": true,
+      "can_update": false,
+      "in_sidebar": false,
+      "row_scope": [
+        "all"
+      ]
+    },
+    "project": {
+      "can_create": false,
+      "can_delete": false,
+      "can_export": true,
+      "can_import": false,
+      "can_read": true,
+      "can_select": true,
+      "can_update": false,
+      "in_sidebar": true,
+      "row_scope": [
+        "all"
+      ]
+    },
+    "project_member": {
+      "can_create": false,
+      "can_delete": false,
+      "can_export": true,
+      "can_import": false,
+      "can_read": true,
+      "can_select": true,
+      "can_update": false,
+      "in_sidebar": false,
+      "row_scope": [
+        "all"
+      ]
+    },
+    "resource_booking": {
+      "can_create": false,
+      "can_delete": false,
+      "can_export": true,
+      "can_import": false,
+      "can_read": true,
+      "can_select": true,
+      "can_update": false,
+      "in_sidebar": false,
+      "row_scope": [
+        "all"
+      ]
+    },
+    "schedule_occurrence": {
+      "can_create": false,
+      "can_delete": false,
+      "can_export": true,
+      "can_import": false,
+      "can_read": true,
+      "can_select": true,
+      "can_update": false,
+      "in_sidebar": false,
+      "row_scope": [
+        "all"
+      ]
+    },
+    "schedule_series": {
+      "can_create": false,
+      "can_delete": false,
+      "can_export": true,
+      "can_import": false,
+      "can_read": true,
+      "can_select": true,
+      "can_update": false,
+      "in_sidebar": false,
+      "row_scope": [
+        "all"
+      ]
+    },
+    "task": {
+      "can_create": false,
+      "can_delete": false,
+      "can_export": true,
+      "can_import": false,
+      "can_read": true,
+      "can_select": true,
+      "can_update": false,
+      "in_sidebar": true,
+      "row_scope": [
+        "all"
+      ]
+    },
+    "task_approval": {
+      "can_create": false,
+      "can_delete": false,
+      "can_export": true,
+      "can_import": false,
+      "can_read": true,
+      "can_select": true,
+      "can_update": false,
+      "in_sidebar": false,
+      "row_scope": [
+        "all"
+      ]
+    },
+    "task_assignment": {
+      "can_create": false,
+      "can_delete": false,
+      "can_export": true,
+      "can_import": false,
+      "can_read": true,
+      "can_select": true,
+      "can_update": false,
+      "in_sidebar": false,
+      "row_scope": [
+        "all"
+      ]
+    },
+    "task_category": {
+      "can_create": false,
+      "can_delete": false,
+      "can_export": true,
+      "can_import": false,
+      "can_read": true,
+      "can_select": true,
+      "can_update": false,
+      "in_sidebar": false,
+      "row_scope": [
+        "all"
+      ]
+    },
+    "task_link": {
+      "can_create": false,
+      "can_delete": false,
+      "can_export": true,
+      "can_import": false,
+      "can_read": true,
+      "can_select": true,
+      "can_update": false,
+      "in_sidebar": false,
+      "row_scope": [
+        "all"
+      ]
+    },
+    "task_submission": {
+      "can_create": true,
+      "can_delete": false,
+      "can_export": true,
+      "can_import": false,
+      "can_read": true,
+      "can_select": true,
+      "can_update": false,
+      "in_sidebar": true,
+      "row_scope": [
+        "all"
+      ]
+    },
+    "task_type": {
+      "can_create": false,
+      "can_delete": false,
+      "can_export": true,
+      "can_import": false,
+      "can_read": true,
+      "can_select": true,
+      "can_update": false,
+      "in_sidebar": false,
+      "row_scope": [
+        "all"
+      ]
+    },
+    "workspace_resource": {
+      "can_create": false,
+      "can_delete": false,
+      "can_export": true,
+      "can_import": false,
+      "can_read": true,
+      "can_select": true,
+      "can_update": false,
+      "in_sidebar": false,
+      "row_scope": [
+        "all"
+      ]
+    },
+    "workspace_team": {
+      "can_create": false,
+      "can_delete": false,
+      "can_export": true,
+      "can_import": false,
+      "can_read": true,
+      "can_select": true,
+      "can_update": false,
+      "in_sidebar": false,
+      "row_scope": [
+        "all"
+      ]
+    }
+  },
+  "sidebar": {
+    "entities": [
+      {
+        "group": "Projects",
+        "icon": "folder",
+        "in_sidebar": true,
+        "is_child_table": false,
+        "label": "Project",
+        "module": "project_tasks",
+        "name": "project",
+        "permissions": {
+          "can_create": false,
+          "can_delete": false,
+          "can_export": true,
+          "can_import": false,
+          "can_read": true,
+          "can_select": true,
+          "can_update": false,
+          "in_sidebar": true,
+          "row_scope": [
+            "all"
+          ]
+        }
+      },
+      {
+        "group": "Projects",
+        "icon": "clipboard-list",
+        "in_sidebar": true,
+        "is_child_table": false,
+        "label": "Task",
+        "module": "project_tasks",
+        "name": "task",
+        "permissions": {
+          "can_create": false,
+          "can_delete": false,
+          "can_export": true,
+          "can_import": false,
+          "can_read": true,
+          "can_select": true,
+          "can_update": false,
+          "in_sidebar": true,
+          "row_scope": [
+            "all"
+          ]
+        }
+      },
+      {
+        "group": "Projects",
+        "icon": "send",
+        "in_sidebar": true,
+        "is_child_table": false,
+        "label": "Task Submission",
+        "module": "project_tasks",
+        "name": "task_submission",
+        "permissions": {
+          "can_create": true,
+          "can_delete": false,
+          "can_export": true,
+          "can_import": false,
+          "can_read": true,
+          "can_select": true,
+          "can_update": false,
+          "in_sidebar": true,
+          "row_scope": [
+            "all"
+          ]
+        }
+      }
+    ],
+    "navigation": [
+      {
+        "icon": "i-lucide-folder",
+        "items": [
+          {
+            "children": [
+              {
+                "entity": "project",
+                "icon": "i-lucide-folder",
+                "label": "Project",
+                "to": "/project"
+              },
+              {
+                "entity": "task",
+                "icon": "i-lucide-clipboard-list",
+                "label": "Task",
+                "to": "/task"
+              },
+              {
+                "entity": "task_submission",
+                "icon": "i-lucide-send",
+                "label": "Task Submission",
+                "to": "/task_submission"
+              }
+            ],
+            "defaultOpen": true,
+            "icon": "i-lucide-folder",
+            "label": "Projects",
+            "type": "group"
+          }
+        ],
+        "key": "project_tasks",
+        "label": "Project Tasks"
+      }
+    ]
+  },
+  "user": {
+    "email": "snap_employee@example.com",
+    "full_name": "Snapshot Employee",
+    "id": "snap-user-employee",
+    "is_superuser": false,
+    "roles": [
+      "Employee"
+    ],
+    "username": "snap_employee"
+  },
+  "workflow_states": [],
+  "workspace_context": {
+    "active_workspace_id": null,
+    "can_manage": false,
+    "capabilities": {
+      "can_manage_active_workspace": false,
+      "can_manage_payroll": false,
+      "can_view_all_workspaces": false,
+      "can_view_global_schedule": false,
+      "can_view_hr_directory": false,
+      "is_system_admin": false
+    },
+    "home_workspace_id": null,
+    "is_global": false,
+    "manageable_workspaces": [],
+    "workspaces": []
+  }
+}

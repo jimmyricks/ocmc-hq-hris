@@ -50,7 +50,7 @@ async def test_employee_period_review_groups_dtrs_and_accepts_corrections_atomic
         label="November 1–15",
         start_date=date(2026, 11, 1),
         end_date=date(2026, 11, 15),
-        status="open",
+        status="OPEN",
     )
     pending_record = AttendanceRecord(
         id=record_id_factory("attendance"),
@@ -81,7 +81,9 @@ async def test_employee_period_review_groups_dtrs_and_accepts_corrections_atomic
         reason="Forgot to record the updated start time",
         status="pending",
     )
-    db_session.add_all([employee, period, pending_record, correction_record, correction])
+    db_session.add_all([employee, period, pending_record, correction_record])
+    await db_session.flush()
+    db_session.add(correction)
     await db_session.commit()
 
     groups = await superuser_client.get(
@@ -115,7 +117,8 @@ async def test_employee_period_review_groups_dtrs_and_accepts_corrections_atomic
                     "started_at": "2026-11-04T08:00",
                     "ended_at": "2026-11-04T16:00",
                 },
-            ]
+            ],
+            "reason": "Confirmed against the biometric log",
         },
     )
     assert approval.status_code == 200, approval.text
@@ -154,7 +157,7 @@ async def test_employee_period_batch_rejects_invalid_row_without_partial_approva
         label="November review",
         start_date=date(2026, 11, 1),
         end_date=date(2026, 11, 15),
-        status="open",
+        status="OPEN",
     )
     records = [
         AttendanceRecord(
@@ -178,7 +181,9 @@ async def test_employee_period_batch_rejects_invalid_row_without_partial_approva
         reason="Correct missed time",
         status="pending",
     )
-    db_session.add_all([employee, period, *records, correction])
+    db_session.add_all([employee, period, *records])
+    await db_session.flush()
+    db_session.add(correction)
     await db_session.commit()
 
     response = await superuser_client.post(

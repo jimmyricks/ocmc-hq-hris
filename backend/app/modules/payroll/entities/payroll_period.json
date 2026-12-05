@@ -49,11 +49,13 @@
       "label": "Status",
       "field_type": "select",
       "required": true,
-      "default": "open",
+      "default": "OPEN",
       "options": [
-        "open",
-        "closed",
-        "paid"
+        "OPEN",
+        "LOCKED",
+        "IN_REVIEW",
+        "APPROVED",
+        "PAID"
       ],
       "in_list_view": true
     },

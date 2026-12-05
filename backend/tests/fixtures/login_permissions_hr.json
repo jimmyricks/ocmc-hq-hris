@@ -1,0 +1,322 @@
+{
+  "allowed_dashboards": [],
+  "branding_settings": {
+    "description": "Asset Management",
+    "logo_url": null,
+    "organization_name": "EAM 2.1"
+  },
+  "feature_flags": {
+    "purchase_order_enabled": false
+  },
+  "permissions": {
+    "invoice": {
+      "can_create": true,
+      "can_delete": false,
+      "can_export": true,
+      "can_import": false,
+      "can_read": true,
+      "can_select": true,
+      "can_update": true,
+      "in_sidebar": true,
+      "row_scope": [
+        "all"
+      ]
+    },
+    "ledger": {
+      "can_create": false,
+      "can_delete": false,
+      "can_export": true,
+      "can_import": false,
+      "can_read": true,
+      "can_select": true,
+      "can_update": false,
+      "in_sidebar": true,
+      "row_scope": [
+        "all"
+      ]
+    },
+    "payroll_entry": {
+      "can_create": true,
+      "can_delete": false,
+      "can_export": true,
+      "can_import": false,
+      "can_read": true,
+      "can_select": true,
+      "can_update": true,
+      "in_sidebar": true,
+      "row_scope": [
+        "all"
+      ]
+    },
+    "payroll_line_item": {
+      "can_create": true,
+      "can_delete": false,
+      "can_export": true,
+      "can_import": false,
+      "can_read": true,
+      "can_select": true,
+      "can_update": true,
+      "in_sidebar": true,
+      "row_scope": [
+        "all"
+      ]
+    },
+    "payroll_period": {
+      "can_create": true,
+      "can_delete": false,
+      "can_export": true,
+      "can_import": false,
+      "can_read": true,
+      "can_select": true,
+      "can_update": true,
+      "in_sidebar": true,
+      "row_scope": [
+        "all"
+      ]
+    },
+    "payroll_settings": {
+      "can_create": true,
+      "can_delete": false,
+      "can_export": true,
+      "can_import": false,
+      "can_read": true,
+      "can_select": true,
+      "can_update": true,
+      "in_sidebar": true,
+      "row_scope": [
+        "all"
+      ]
+    }
+  },
+  "sidebar": {
+    "entities": [
+      {
+        "group": "Audit",
+        "icon": "book-open",
+        "in_sidebar": true,
+        "is_child_table": false,
+        "label": "Ledger",
+        "module": "collaboration_audit",
+        "name": "ledger",
+        "permissions": {
+          "can_create": false,
+          "can_delete": false,
+          "can_export": true,
+          "can_import": false,
+          "can_read": true,
+          "can_select": true,
+          "can_update": false,
+          "in_sidebar": true,
+          "row_scope": [
+            "all"
+          ]
+        }
+      },
+      {
+        "group": "Payroll",
+        "icon": "wallet",
+        "in_sidebar": true,
+        "is_child_table": false,
+        "label": "Payroll Entry",
+        "module": "payroll",
+        "name": "payroll_entry",
+        "permissions": {
+          "can_create": true,
+          "can_delete": false,
+          "can_export": true,
+          "can_import": false,
+          "can_read": true,
+          "can_select": true,
+          "can_update": true,
+          "in_sidebar": true,
+          "row_scope": [
+            "all"
+          ]
+        }
+      },
+      {
+        "group": "Payroll",
+        "icon": "settings",
+        "in_sidebar": true,
+        "is_child_table": false,
+        "label": "Payroll Settings",
+        "module": "payroll",
+        "name": "payroll_settings",
+        "permissions": {
+          "can_create": true,
+          "can_delete": false,
+          "can_export": true,
+          "can_import": false,
+          "can_read": true,
+          "can_select": true,
+          "can_update": true,
+          "in_sidebar": true,
+          "row_scope": [
+            "all"
+          ]
+        }
+      },
+      {
+        "group": "Payroll",
+        "icon": "list",
+        "in_sidebar": true,
+        "is_child_table": true,
+        "label": "Payroll Line Item",
+        "module": "payroll",
+        "name": "payroll_line_item",
+        "permissions": {
+          "can_create": true,
+          "can_delete": false,
+          "can_export": true,
+          "can_import": false,
+          "can_read": true,
+          "can_select": true,
+          "can_update": true,
+          "in_sidebar": true,
+          "row_scope": [
+            "all"
+          ]
+        }
+      },
+      {
+        "group": "Payroll",
+        "icon": "receipt",
+        "in_sidebar": true,
+        "is_child_table": false,
+        "label": "Invoice",
+        "module": "payroll",
+        "name": "invoice",
+        "permissions": {
+          "can_create": true,
+          "can_delete": false,
+          "can_export": true,
+          "can_import": false,
+          "can_read": true,
+          "can_select": true,
+          "can_update": true,
+          "in_sidebar": true,
+          "row_scope": [
+            "all"
+          ]
+        }
+      },
+      {
+        "group": "Payroll",
+        "icon": "calendar",
+        "in_sidebar": true,
+        "is_child_table": false,
+        "label": "Payroll Period",
+        "module": "payroll",
+        "name": "payroll_period",
+        "permissions": {
+          "can_create": true,
+          "can_delete": false,
+          "can_export": true,
+          "can_import": false,
+          "can_read": true,
+          "can_select": true,
+          "can_update": true,
+          "in_sidebar": true,
+          "row_scope": [
+            "all"
+          ]
+        }
+      }
+    ],
+    "navigation": [
+      {
+        "icon": "i-lucide-folder",
+        "items": [
+          {
+            "children": [
+              {
+                "entity": "ledger",
+                "icon": "i-lucide-book-open",
+                "label": "Ledger",
+                "to": "/ledger"
+              }
+            ],
+            "defaultOpen": true,
+            "icon": "i-lucide-folder",
+            "label": "Audit",
+            "type": "group"
+          }
+        ],
+        "key": "collaboration_audit",
+        "label": "Collaboration Audit"
+      },
+      {
+        "icon": "i-lucide-folder",
+        "items": [
+          {
+            "children": [
+              {
+                "entity": "payroll_entry",
+                "icon": "i-lucide-wallet",
+                "label": "Payroll Entry",
+                "to": "/payroll_entry"
+              },
+              {
+                "entity": "payroll_settings",
+                "icon": "i-lucide-settings",
+                "label": "Payroll Settings",
+                "to": "/payroll_settings"
+              },
+              {
+                "entity": "payroll_line_item",
+                "icon": "i-lucide-list",
+                "label": "Payroll Line Item",
+                "to": "/payroll_line_item"
+              },
+              {
+                "entity": "invoice",
+                "icon": "i-lucide-receipt",
+                "label": "Invoice",
+                "to": "/invoice"
+              },
+              {
+                "entity": "payroll_period",
+                "icon": "i-lucide-calendar",
+                "label": "Payroll Period",
+                "to": "/payroll_period"
+              }
+            ],
+            "defaultOpen": true,
+            "icon": "i-lucide-folder",
+            "label": "Payroll",
+            "type": "group"
+          }
+        ],
+        "key": "payroll",
+        "label": "Payroll"
+      }
+    ]
+  },
+  "user": {
+    "email": "snap_hr@example.com",
+    "full_name": "Snapshot HR",
+    "id": "snap-user-hr",
+    "is_superuser": false,
+    "roles": [
+      "HR"
+    ],
+    "username": "snap_hr"
+  },
+  "workflow_states": [],
+  "workspace_context": {
+    "active_workspace_id": null,
+    "can_manage": false,
+    "capabilities": {
+      "can_manage_active_workspace": false,
+      "can_manage_payroll": true,
+      "can_view_all_workspaces": false,
+      "can_view_global_schedule": false,
+      "can_view_hr_directory": true,
+      "is_system_admin": false
+    },
+    "home_workspace_id": null,
+    "is_global": false,
+    "manageable_workspaces": [],
+    "workspaces": []
+  }
+}

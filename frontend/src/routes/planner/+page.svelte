@@ -12,7 +12,6 @@
   import DateTimePicker from "$lib/components/ui/date-time-picker.svelte";
   import { Input } from "$lib/components/ui/input/index.js";
   import * as Card from "$lib/components/ui/card/index.js";
-  import { Skeleton } from "$lib/components/ui/skeleton/index.js";
   import { workspaceApi } from "$lib/workspaces/api";
   import type { PlannerActivity } from "$lib/workspaces/types";
   import { useAppState } from "$lib/app-state.svelte.js";
@@ -843,7 +842,7 @@
           {#if loading}
             <div class="calendar-grid loading-grid">
               {#each Array.from({ length: 42 }) as _, index (index)}
-                <div class="skeleton-cell"><Skeleton class="h-4 w-5" /></div>
+                <div class="skeleton-cell"><div class="skeleton h-4 w-5" aria-hidden="true"></div></div>
               {/each}
             </div>
           {:else}
@@ -864,7 +863,7 @@
           {#if loading}
             <div class="space-y-4 p-6">
               {#each Array.from({ length: 5 }) as _, i (i)}
-                <Skeleton class="h-14 w-full" />
+                <div class="skeleton h-14 w-full" aria-hidden="true"></div>
               {/each}
             </div>
           {:else if monthActivities.length === 0}
@@ -940,8 +939,8 @@
         <Card.Content class="px-5 pb-5">
           {#if loading}
             <div class="space-y-3">
-              <Skeleton class="h-12 w-full" />
-              <Skeleton class="h-12 w-full" />
+              <div class="skeleton h-12 w-full" aria-hidden="true"></div>
+              <div class="skeleton h-12 w-full" aria-hidden="true"></div>
             </div>
           {:else if selectedActivities.length === 0}
             <p
@@ -1001,7 +1000,7 @@
           {#if loading}
             <div class="space-y-3">
               {#each Array.from({ length: 3 }) as _, i (i)}
-                <Skeleton class="h-10 w-full" />
+                <div class="skeleton h-10 w-full" aria-hidden="true"></div>
               {/each}
             </div>
           {:else if nextUp.length === 0}

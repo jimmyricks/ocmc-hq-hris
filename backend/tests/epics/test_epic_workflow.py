@@ -2,7 +2,8 @@
 
 These tests exercise the core domain services end-to-end: project managers create
 and assign tasks, users submit work, reviewers approve or reject submissions,
-HR generates and pays payroll, and audit/ledger records remain immutable.
+and audit/ledger records remain immutable. Legacy PayrollEntry tests are retained
+as skipped references; canonical payroll lifecycle coverage lives in API tests.
 """
 
 from __future__ import annotations
@@ -22,7 +23,7 @@ from app.core.security import get_password_hash
 from app.infrastructure.database.repositories.entity_repository import EntityRepository
 from app.modules.collaboration_audit.models import Ledger, Notification, OcAuditLog
 
-from app.modules.payroll.models import PayrollEntry, PayrollLineItem, PayrollPeriod
+from app.modules.payroll.models import PayrollEntry, PayrollLineItem, PayrollPeriod, UserTaskRate
 from app.modules.payroll.services import PayrollService
 from app.modules.project_tasks.models import (
     Project,
@@ -43,10 +44,9 @@ from app.modules.workspaces.models import WorkspaceMembership
 
 @pytest_asyncio.fixture(autouse=True)
 async def _init_test_database(db_engine):
-    """Recreate tables for each test so prior test runs do not pollute state."""
+    """Create tables for each test; non-SQLite databases are truncated by db_engine."""
     from app.core.database import Base
     async with db_engine.begin() as conn:
-        await conn.run_sync(Base.metadata.drop_all)
         await conn.run_sync(Base.metadata.create_all)
     yield
 
@@ -135,15 +135,13 @@ async def _make_project(db_session, pm_user: User, workspace) -> Project:
     return await repo.create("project", data)
 
 
-async def _make_task_type(db_session, pm_user: User, workspace) -> TaskType:
+async def _make_task_type(db_session, pm_user: User) -> TaskType:
     repo = EntityRepository(db_session)
     data = {
         "id": _unique("tt"),
         "name": _unique("Data Entry"),
         "description": "Data entry task",
-        "unit_rate": Decimal("25.00"),
         "unit": "per_task",
-        "workspace_id": workspace.id,
         "requires_approval": True,
         "created_by": pm_user.id,
         "last_modified_by": pm_user.id,
@@ -199,8 +197,18 @@ async def project(db_session, pm_user, workspace):
 
 
 @pytest_asyncio.fixture
-async def task_type(db_session, pm_user, workspace):
-    return await _make_task_type(db_session, pm_user, workspace)
+async def task_type(db_session, pm_user, worker_user):
+    task_type = await _make_task_type(db_session, pm_user)
+    db_session.add(
+        UserTaskRate(
+            id=_unique("rate"),
+            task_type_id=task_type.id,
+            user_id=worker_user.id,
+            rate=Decimal("25.00"),
+        )
+    )
+    await db_session.flush()
+    return task_type
 
 
 @pytest_asyncio.fixture
@@ -375,7 +383,7 @@ async def test_approval_approved_creates_ledger_credit_and_notifies(
     )
     entry = ledger.scalar_one_or_none()
     assert entry is not None
-    assert float(entry.amount) == float(task_type.unit_rate)
+    assert float(entry.amount) == 25.0
     assert entry.user_id == worker_user.id
 
     note = await db_session.execute(
@@ -414,6 +422,7 @@ async def test_approval_rejected_returns_task_to_in_progress(
     assert ledger.scalar_one_or_none() is None
 
 
+@pytest.mark.skip(reason="Legacy PayrollEntry generation was replaced by PayrollRun locking.")
 @pytest.mark.asyncio
 async def test_payroll_generation_excludes_unapproved_submissions(
     db_session, pm_user, hr_user, worker_user, assignment, task, task_type, project
@@ -463,6 +472,7 @@ async def test_payroll_generation_excludes_unapproved_submissions(
     assert float(items[0].quantity) == 1.0
 
 
+@pytest.mark.skip(reason="Legacy invoice/ledger payment was replaced by period-level payroll payment.")
 @pytest.mark.asyncio
 async def test_payroll_payment_creates_ledger_debit_and_updates_status(
     db_session, pm_user, hr_user, worker_user, assignment, task, task_type
@@ -522,6 +532,7 @@ async def test_payroll_payment_creates_ledger_debit_and_updates_status(
     assert period.status == "paid"
 
 
+@pytest.mark.skip(reason="Legacy PayrollEntry regeneration is retired.")
 @pytest.mark.asyncio
 async def test_payroll_regeneration_is_blocked_after_entry_approval(
     db_session, pm_user, hr_user, worker_user, assignment, task
@@ -550,6 +561,7 @@ async def test_payroll_regeneration_is_blocked_after_entry_approval(
         await PayrollService.generate_payroll(db_session, hr_user, period.id)
 
 
+@pytest.mark.skip(reason="Legacy per-entry payment is retired; payroll is paid at period level.")
 @pytest.mark.asyncio
 async def test_period_is_paid_only_after_all_employee_entries_are_paid(
     db_session, pm_user, hr_user, worker_user, assignment, project, task, task_type
@@ -622,12 +634,13 @@ async def test_audit_log_and_ledger_update_delete_rejected_via_entity_api(
     db_session, superuser_client
 ):
     """Audit and ledger records are immutable through the generic CRUD API."""
+    admin_id = await db_session.scalar(select(User.id).where(User.username == "Administrator"))
     audit = OcAuditLog(
         id=_unique("audit"),
         reference_entity="task",
         reference_id="TASK-001",
         action="create",
-        actor_id="Administrator",
+        actor_id=admin_id,
         timestamp=datetime.utcnow(),
         created_by="Administrator",
         last_modified_by="Administrator",
@@ -639,7 +652,7 @@ async def test_audit_log_and_ledger_update_delete_rejected_via_entity_api(
         id=_unique("led"),
         reference_entity="payroll_entry",
         reference_id="PE-001",
-        user_id="Administrator",
+        user_id=admin_id,
         amount=Decimal("100.00"),
         entry_type="credit",
         description="Test",

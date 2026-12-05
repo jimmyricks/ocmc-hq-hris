@@ -6,9 +6,9 @@ import {
 	type PaginatedResult,
 } from '$lib/api/index.js';
 import { invalidateQueryKey } from '$lib/api/query-keys.js';
-import type { TaskType } from '$lib/task-manager/types.js';
 import type {
 	EmployeeRateOptions,
+	PayrollTaskType,
 	PayrollEntry,
 	PayrollInvoice,
 	PayrollLineItem,
@@ -21,6 +21,13 @@ import type {
 	PayrollPeriodOverview,
 	PayrollPeriodsOverviewPage,
 	PayrollPreview,
+	PayrollDtrRow,
+	PayrollRunDetail,
+	PayrollRunFinal,
+	PayrollRunSummary,
+	PayrollTaskRow,
+	PayrollEmployeeProfile,
+	PayrollPayslip,
 	PayrollSettings,
 	UserTaskRate
 } from './types.js';
@@ -31,30 +38,15 @@ export const payrollApi = {
 		return (res.data ?? []) as UserTaskRate[];
 	},
 
-	async getEmployeeRatesPage(
-		page = 1,
-		pageSize = 50,
-		search = '',
-		workspaceIds: string[] = [],
-	): Promise<PaginatedResult<UserTaskRate>> {
-		const params = new URLSearchParams({ page: String(page), page_size: String(pageSize) });
-		if (search.trim()) params.set('search', search.trim());
-		for (const workspaceId of workspaceIds) params.append('workspace_id', workspaceId);
-		const res = await apiJSON(`/api/payroll/rates?${params}`);
-		return toPaginatedResult<UserTaskRate>(res, page, pageSize);
-	},
-
 	async getTaskTypesPage(
 		page = 1,
 		pageSize = 50,
 		search = '',
-		workspaceIds: string[] = [],
-	): Promise<PaginatedResult<TaskType>> {
+	): Promise<PaginatedResult<PayrollTaskType>> {
 		const params = new URLSearchParams({ page: String(page), page_size: String(pageSize) });
 		if (search.trim()) params.set('search', search.trim());
-		for (const workspaceId of workspaceIds) params.append('workspace_id', workspaceId);
 		const res = await apiJSON(`/api/payroll/task-types?${params}`);
-		return toPaginatedResult<TaskType>(res, page, pageSize);
+		return toPaginatedResult<PayrollTaskType>(res, page, pageSize);
 	},
 
 	async getEmployeeRateOptions(workspaceId?: string): Promise<EmployeeRateOptions> {
@@ -66,7 +58,7 @@ export const payrollApi = {
 	},
 
 	async saveEmployeeRate(
-		payload: Omit<UserTaskRate, 'id' | 'created_at' | 'updated_at'>,
+		payload: Pick<UserTaskRate, 'user_id' | 'task_type_id' | 'rate' | 'is_assigned'>,
 		id?: string
 	): Promise<UserTaskRate> {
 		const res = await apiJSON(id ? `/api/payroll/rates/${id}` : '/api/payroll/rates', {
@@ -84,10 +76,10 @@ export const payrollApi = {
 
 	async getHrSummary(): Promise<{
 		period_count: number;
-		entry_count: number;
+		run_count: number;
 		approved_submission_count: number;
 		payroll_total: number;
-		invoice_total: number;
+		payslip_total: number;
 	}> {
 		const res = await apiJSON('/api/payroll/hr/summary');
 		return res.data;
@@ -145,15 +137,29 @@ export const payrollApi = {
 		return [...firstPage.items, ...pages.flatMap((page) => page.items)];
 	},
 
-	async getPeriods(): Promise<PayrollPeriod[]> {
-		const firstPage = await this.getPeriodsPage(1, 100);
+	async getMyPayslipsPage(page = 1, pageSize = 25): Promise<PaginatedResult<PayrollPayslip>> {
+		const params = new URLSearchParams({
+			page: String(page),
+			page_size: String(pageSize),
+		});
+		const response = await apiJSON(`/api/payroll/my-payslips?${params}`);
+		return toPaginatedResult<PayrollPayslip>(response, page, pageSize);
+	},
+
+	async getMyPayslips(): Promise<PayrollPayslip[]> {
+		const firstPage = await this.getMyPayslipsPage(1, 100);
 		const pages = await Promise.all(
 			Array.from(
 				{ length: Math.max(0, Math.ceil(firstPage.total / firstPage.page_size) - 1) },
-				(_, index) => this.getPeriodsPage(index + 2, 100),
+				(_, index) => this.getMyPayslipsPage(index + 2, 100),
 			),
 		);
 		return [...firstPage.items, ...pages.flatMap((page) => page.items)];
+	},
+
+	async getPeriods(): Promise<PayrollPeriod[]> {
+		const res = await apiJSON('/api/payroll/periods');
+		return (res.data ?? []) as PayrollPeriod[];
 	},
 
 	async getPeriodsPage(page = 1, pageSize = 50): Promise<PaginatedResult<PayrollPeriod>> {
@@ -309,13 +315,149 @@ export const payrollApi = {
 		return res.data as PayrollPeriod;
 	},
 
-	async generate(periodId: string): Promise<{ count: number; entries: PayrollEntry[] }> {
+	async generate(periodId: string): Promise<{ count: number; runs: PayrollRunSummary[] }> {
 		const res = await apiJSON('/api/payroll/periods/generate', {
 			method: 'POST',
 			body: JSON.stringify({ payroll_period_id: periodId }),
 		});
 		invalidateQueryKey(['payroll']);
-		return res.data as { count: number; entries: PayrollEntry[] };
+		return res.data as { count: number; runs: PayrollRunSummary[] };
+	},
+
+	async lockPeriod(periodId: string): Promise<{ count: number; runs: PayrollRunSummary[] }> {
+		const res = await apiJSON(`/api/payroll/periods/${encodeURIComponent(periodId)}/lock`, {
+			method: 'POST',
+		});
+		invalidateQueryKey(['payroll']);
+		return res.data;
+	},
+
+	async getRuns(periodId: string): Promise<PayrollRunSummary[]> {
+		const res = await apiJSON(`/api/payroll/periods/${encodeURIComponent(periodId)}/runs`);
+		return res.data ?? [];
+	},
+
+	async getRun(runId: string): Promise<PayrollRunDetail> {
+		const res = await apiJSON(`/api/payroll/runs/${encodeURIComponent(runId)}`);
+		return res.data;
+	},
+
+	async getRunDtr(runId: string): Promise<{ dtr_status: string; rows: PayrollDtrRow[]; anomalies: Array<{ work_date: string; code: string }> }> {
+		const res = await apiJSON(`/api/payroll/runs/${encodeURIComponent(runId)}/dtr`);
+		return res.data;
+	},
+
+	async addDtrAdjustment(runId: string, payload: {
+		work_date: string; adjustment_type: string; minutes?: number; punch_in?: string; punch_out?: string; reason: string;
+	}): Promise<void> {
+		await apiJSON(`/api/payroll/runs/${encodeURIComponent(runId)}/dtr/adjustments`, {
+			method: 'POST', body: JSON.stringify(payload),
+		});
+		invalidateQueryKey(['payroll']);
+	},
+
+	async approveRunDtr(
+		runId: string,
+		acknowledgeAnomalies = false,
+		acknowledgementReason?: string,
+	): Promise<void> {
+		await apiJSON(`/api/payroll/runs/${encodeURIComponent(runId)}/dtr/approve`, {
+			method: 'POST',
+			body: JSON.stringify({
+				acknowledge_anomalies: acknowledgeAnomalies,
+				acknowledgement_reason: acknowledgementReason?.trim() || undefined,
+			}),
+		});
+		invalidateQueryKey(['payroll']);
+	},
+
+	async getRunTasks(runId: string): Promise<PayrollTaskRow[]> {
+		const res = await apiJSON(`/api/payroll/runs/${encodeURIComponent(runId)}/tasks`);
+		return res.data ?? [];
+	},
+
+	async setRunTasks(runId: string, tasks: Array<{ task_id: string; included: boolean; reason?: string }>): Promise<void> {
+		await apiJSON(`/api/payroll/runs/${encodeURIComponent(runId)}/tasks`, {
+			method: 'PUT', body: JSON.stringify({ tasks }),
+		});
+		invalidateQueryKey(['payroll']);
+	},
+
+	async getRunFinal(runId: string): Promise<PayrollRunFinal> {
+		const res = await apiJSON(`/api/payroll/runs/${encodeURIComponent(runId)}/final`);
+		return res.data;
+	},
+
+	async addRunOverride(runId: string, payload: {
+		line_type: 'earning' | 'deduction'; description: string; amount: string; reason: string;
+	}): Promise<void> {
+		await apiJSON(`/api/payroll/runs/${encodeURIComponent(runId)}/lines`, {
+			method: 'POST', body: JSON.stringify(payload),
+		});
+		invalidateQueryKey(['payroll']);
+	},
+
+	async updateRunOverride(runId: string, lineId: string, payload: {
+		description: string; amount: string; reason: string;
+	}): Promise<void> {
+		await apiJSON(`/api/payroll/runs/${encodeURIComponent(runId)}/lines/${encodeURIComponent(lineId)}`, {
+			method: 'PUT', body: JSON.stringify(payload),
+		});
+		invalidateQueryKey(['payroll']);
+	},
+
+	async approveRun(runId: string): Promise<void> {
+		await apiJSON(`/api/payroll/runs/${encodeURIComponent(runId)}/approve`, { method: 'POST' });
+		invalidateQueryKey(['payroll']);
+	},
+
+	async markPeriodPaid(periodId: string): Promise<PayrollPeriod> {
+		const res = await apiJSON(`/api/payroll/periods/${encodeURIComponent(periodId)}/mark-paid`, {
+			method: 'POST',
+		});
+		invalidateQueryKey(['payroll']);
+		return res.data;
+	},
+
+	async getEmployeePayProfilesPage(
+		page = 1,
+		pageSize = 50,
+		search = '',
+	): Promise<PaginatedResult<PayrollEmployeeProfile>> {
+		const params = new URLSearchParams({ page: String(page), page_size: String(pageSize) });
+		if (search.trim()) params.set('search', search.trim());
+		const res = await apiJSON(`/api/payroll/employees?${params}`);
+		return toPaginatedResult<PayrollEmployeeProfile>(res, page, pageSize);
+	},
+
+	async getEmployeeTaskRates(userId: string): Promise<UserTaskRate[]> {
+		const res = await apiJSON(`/api/payroll/rates?user_id=${encodeURIComponent(userId)}&page_size=200`);
+		return (res.data ?? []) as UserTaskRate[];
+	},
+
+	async updateEmployeeProfile(
+		employeeId: string,
+		profile: {
+			is_monthly: boolean;
+			is_task_based: boolean;
+			base_rate: string | null;
+			rate_divisor: number;
+			hours_per_day: string;
+		},
+	): Promise<PayrollEmployeeProfile> {
+		const res = await apiJSON(
+			`/api/payroll/employees/${encodeURIComponent(employeeId)}/profile`,
+			{ method: 'PUT', body: JSON.stringify(profile) },
+		);
+		invalidateQueryKey(['payroll']);
+		return res.data;
+	},
+
+	async carryOverTask(runId: string, taskId: string, reason: string): Promise<void> {
+		await apiJSON(`/api/payroll/runs/${encodeURIComponent(runId)}/tasks/carry-over`, {
+			method: 'POST', body: JSON.stringify({ task_id: taskId, reason }),
+		});
+		invalidateQueryKey(['payroll']);
 	},
 
 	async approvePeriod(periodId: string): Promise<PayrollPeriod> {

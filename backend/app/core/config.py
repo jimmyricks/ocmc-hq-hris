@@ -49,6 +49,7 @@ class Settings(BaseSettings):
     REFRESH_TOKEN_COOKIE_SECURE: bool = False
     REFRESH_TOKEN_COOKIE_SAMESITE: str = "lax"
     ATTENDANCE_TIMEZONE: str = "Asia/Manila"
+    PAYROLL_TIMEZONE: str = "Asia/Manila"
     
     # Feature flags
     PURCHASE_ORDER_ENABLED: bool = False  # When False, PR flows directly to Purchase Receipt (skip PO)

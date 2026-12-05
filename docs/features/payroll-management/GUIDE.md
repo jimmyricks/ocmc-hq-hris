@@ -16,9 +16,10 @@ recording payment.
 
 ## Set up rates
 
-Before work is assigned, HR should check **Tasks & Rates** and make sure each
-task type has the right standard amount and submission format. Use
-**Employee Rates** when one employee has an agreed different amount.
+Before work is approved, HR should check **Task Types** for the submission
+format and approval rule. Then, on **Employees**, make sure every employee who
+will do that work has a rate for the task type. Approval is blocked until the
+rate exists.
 
 See [Task types and pay rates](../projects/TASK_TYPES.md) for how those
 amounts are used. After draft payroll is generated, HR can also adjust individual
@@ -27,17 +28,16 @@ delta so the employee balance stays reconciled.
 
 ## Generate and review payroll
 
-The scheduler creates an Open period one day before the first and second
-creation dates: the next month's 1st–14th period is created before the 1st;
-the current 15th–month-end period is created on the 29th. In February, the
-second period is created one day before month-end. HR can still create a period
+The scheduler creates a period at the end of its last day: the 1st–14th period
+on the 14th, and the 15th–month-end period on the last day of the month. Pay
+dates are the 15th and the last day of the month. HR can still create a period
 manually from **Payroll** when needed.
 
 1. Open the period and choose **Preview Eligible Work**. The preview shows
    employee totals and blocks generation when required history or pay snapshots
    need review.
 2. Choose **Generate Draft Entries** after the preview is clear. The system groups work by
-   employee and includes approved submissions whose task reached **Done**
+   employee and includes approved tasks that are not yet paid
    during the period.
 3. Open each employee row to review its work and total. Use **Adjust Pay** to
    change line rates for packages or deals; enter a reason and choose

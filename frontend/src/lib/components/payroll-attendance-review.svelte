@@ -13,7 +13,6 @@
   } from "$lib/payroll/types.js";
   import Pagination from "$lib/components/pagination.svelte";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
-  import { Skeleton } from "$lib/components/ui/skeleton/index.js";
 
   import CheckIcon from "@lucide/svelte/icons/check";
 
@@ -245,7 +244,7 @@
   {:else if loading}
     <ul class="grid gap-3 md:grid-cols-2" aria-label="Loading DTR review">
       {#each Array.from({ length: 2 }) as _, index (index)}
-        <li><Skeleton class="h-28 w-full" /></li>
+        <li><div class="skeleton h-28 w-full" aria-hidden="true"></div></li>
       {/each}
     </ul>
   {:else if employees.length === 0}
@@ -321,7 +320,7 @@
     {:else if recordsLoading}
       <div class="grid gap-3" aria-label="Loading employee DTRs">
         {#each Array.from({ length: 3 }) as _, index (index)}
-          <Skeleton class="h-12 w-full" />
+          <div class="skeleton h-12 w-full" aria-hidden="true"></div>
         {/each}
       </div>
     {:else}

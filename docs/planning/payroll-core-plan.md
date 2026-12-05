@@ -1,3 +1,13 @@
+---
+date_created: 2026-11-29
+date_modified: 2026-12-05
+title: Payroll Core Plan (DTR, Task Pay, Payslip Snapshot)
+description: Earlier payroll core implementation plan kept for reference; not a daily sprint plan
+---
+
+> Reference only. This plan predates the Dec 5 decisions. Where it conflicts
+> with the Tuesday decisions, the sprint records win.
+
 # Sprint: Payroll Core (DTR + Task Pay + Payslip Snapshot)
 
 **Stack:** Svelte (frontend), FastAPI (backend), PostgreSQL (DB)
@@ -14,17 +24,21 @@ Status reflects the current implementation. `Partial` means some related functio
 
 | Task | Status | Existing implementation / gap |
 | ---- | ------ | ----------------------------- |
-| 1. Schema + migrations | Partial | Attendance and payroll line adjustment migrations exist; payroll-run, DTR-adjustment, snapshot, and lock enforcement schema is not implemented. |
-| 2. Payroll period service | Partial | Legacy period creation and task-pay generation exist; the requested state machine, scheduled period creation, and transition tests do not. |
-| 3. Punch editing rules and audit | Partial | Attendance records, HR review, correction requests, audit logging, and payroll-close edit guards exist; raw punch immutability and the new lock-state rules do not. |
-| 4. Supervisor task approval | Partial | Existing project task workflows provide approval; fixed payroll amounts, approval timestamps, and payroll-lock restrictions are not implemented. |
-| 5. Payroll lock job | Not started | No transactional, idempotent period lock job or draft payroll-run generation is present. |
-| 6. Payroll API | Partial | Period DTR review and correction actions are now also exposed under `/api/payroll`; sprint-specific runs, adjustments, task inclusion, snapshots, and the remaining role acceptance criteria are not implemented. |
-| 7. Approve + snapshot | Not started | Legacy entry approval and invoices exist; immutable payslip snapshots and carry-over behavior do not. |
-| 8. Consolidated payroll page | In progress | The existing period payroll page now embeds DTR review alongside task-pay review, and the old HR attendance route redirects into Payroll. Per-employee DTR/Tasks/Final Pay tabs and the full run workflow remain incomplete. |
-| 9. Tests and docs | Partial | Legacy attendance/payroll tests and feature docs exist; computation, lock, snapshot, and role acceptance coverage plus `docs/payroll.md` are missing. |
+| 1. Schema + migrations | Partial | Added payroll runs, raw punches, DTR adjustments, snapshots, money fields, task locking, period-state constraints, and reversible migration logic. On a bootstrapped PostgreSQL 18 scratch DB, `downgrade -1` then `upgrade head` passes after fixing a duplicate `created_by` column and an index created before its table in `20261203_payroll_core.py`. Direct SQL checks confirm payslip and payslip-line UPDATE/DELETE, illegal period transitions, and punch edits after lock are rejected by the database. Migration tests from the legacy workspace baseline run on PostgreSQL and pass; `20261203` tolerates a missing `payroll_settings.default_period_end_day` column (verified on a scratch database). Real database: a `pg_dump` backup was taken (`~/oc_hq_backups/oc_hq_20261204_181721.dump`) and restored to a scratch copy, which is at `20261203_payroll_core` (head); the real database is also at head. Open: `alembic check` reports drift between the models and the migrated schema (indexes, nullability, a sequence, and some columns on `assistant_*`, `core_workflows`, and `task`/`payroll` tables), so the migrations do not yet reproduce the models exactly. A blank database also cannot run `alembic upgrade head` from the first revision (`20261020` needs `core_users`; pre-existing). |
+| 2. Payroll period service | Partial | Canonical 1-15 / 16-month-end creation and overlap rejection, plus legal and illegal transitions, pass on PostgreSQL. Scheduled creation is not yet verified. |
+| 3. Punch editing rules and audit | Partial | Punches are dual-written to the canonical table with actor/time audit; app and database guards prevent edits after lock. HR In/Out edits are stored as `set_punch` DTR adjustments (migration `20261205_dtr_punch_overrides`), and raw punches stay unchanged. Legacy correction requests are not yet reconciled with canonical punch adjustments. |
+| 4. Supervisor task approval | Partial | Approval snapshots fixed Decimal amount/rate/quantity and approval actor/time; reassignment and re-approval are guarded while locked. Task create with a timezone-aware `due_date` now stores UTC. The `done` state is removed: `approved` is the only pay-eligible state, and `closed` is set when the payslip is approved. Locked tasks reject updates in the API and in the database trigger (`20261206_task_closed_on_payslip`). Open: a task type from another workspace returns 500 instead of a 4xx; the drawer fields for locked tasks are disabled in code but not yet checked in a browser; the three `done` tasks in `oc_hq` (Areglo, Poster, Reel 1) are unpaid and need a decision; existing workflow variants still need integration coverage. |
+| 5. Payroll lock job | Partial | Added scheduled end-of-day locking, transactional/idempotent run generation, full-time rate validation, and eligible-task association. PostgreSQL tests pass for idempotent locking, rollback when recompute fails, and DTR/task locks after lock. Browser lock on an empty period is refused with a clear message. Eligibility now uses the approval date: only unpaid tasks approved inside the period (company timezone) are locked, and a later approval rolls into the next period. The Dec 1-15 2026 period was locked on oc_hq: 4 runs created, and `payroll.ft.01` is approved with a payslip snapshot; `ft.02`, `pt.01`, and `pt.02` are still draft. Open: scheduled trigger on the 15th and 30th is not verified; the open punch for `payroll.ft.02` on Dec 3 is flagged in the DTR but unresolved; the Oct 16-31 tasks (Areglo, Poster, Reel 1) have no period yet; the Oct 1-15 period has a legacy entry that blocks its lock. |
+| 6. Payroll API | Partial | Live check on PostgreSQL: an employee gets 403 on period creation and on the HR overview. PayrollRun endpoints are the only active mutation workflow. New endpoints: `PUT /runs/{id}/lines/{line_id}` edits an override line, and DTR adjustments accept `set_punch`. Task inclusion no longer needs a reason. Legacy per-entry adjustment, approval, payment, generic CRUD, workflow, and child writes are rejected, and preview is retired. Historical reads remain available. Focused tests cover HR/finance/employee access and retired writes; the full permission matrix (Task 6 below) remains pending. |
+| 7. Approve + snapshot | Partial | Acceptance met earlier on PostgreSQL: base-rate changes after approval leave the payslip unchanged, a task cannot be snapshotted into two payslips, approved-run mutation is rejected, and payslip/line UPDATE and DELETE are blocked by the database. Employees read only their own payslips. New: payslip approval sets every task on the run to `closed` (included or not), and carry-over sets a released task back to `approved`. Migration `20261206_task_closed_on_payslip` lets the trigger allow only those two transitions. `pdemo-task-04` is backfilled to `closed`. Open: payslip approval through the trigger is not yet tested end to end; no test covers the closing or carry-over rules; the approved payslip view is UI-only. |
+| 8. Consolidated payroll page | In progress | Browser-checked against a PostgreSQL demo backend: HR creates a period through the UI, the detail page shows "Lock period" only while OPEN, and locking an empty period shows a clear error. Role-hiding is verified: the employee gets an access error and no "New Pay Period" button (hidden in this pass using the same `can_manage_payroll` rule as the backend), while HR still sees it. Built: consolidated page (`/payroll/[periodId]`), DTR edits saved on Approve DTR, Tasks with Approve tasks, Final Pay with an Add override mode (New Amount column, old/new summary), and an approved payslip view. Verified on the Dec period: lock, DTR approval, and payslip approval for `payroll.ft.01`. Open: approve/mark-paid by a finance role (no Finance role exists yet), read-only checks on approved runs, loading and error states, and screenshots for the evidence log. Still open: Final Pay New Amount for Semi-monthly base, Absence, and Tasks saves as override lines, and absence changes do not move Gross (see TODO). |
+| 9. Tests and docs | Partial | Full backend suite on PostgreSQL: 302 passed, 0 failed, 7 skipped. HR visibility now matches the workspace tests, and the legacy migration tests run on PostgreSQL. Test isolation truncates non-SQLite test databases before each test, and destructive resets require a database name ending in `_test`; documented in `backend/tests/README_TESTS.md`. Open: `alembic check` reports model/schema drift on a restored copy of the real database (see Task 1), so the migration chain does not yet reproduce the models exactly. Docs: open items are tracked in `docs/TODO.md`. |
 
 Update this table as each task's full acceptance criteria pass; do not mark a task complete for partial or legacy-equivalent behavior.
+
+Retirement decision applied: `PayrollEntry`, `PayrollLineItem`, and `Invoice` records are preserved as historical data; active payroll totals and employee views use only `PayrollRun` and immutable `Payslip` snapshots. Legacy entry mutation and preview endpoints return 409, generic entity CRUD/workflow/child writes are blocked, service-level generation delegates to the canonical lock, and legacy per-entry adjustment/approval/payment are rejected. Three legacy tests are skipped because their behavior is superseded by canonical lifecycle tests.
+
+Latest checks: `pnpm check` passes with 0 errors/warnings. Payroll and workflow suites on the scratch test database (`backend_test`, port 5433): 73 passed, 3 skipped (run after the `done` removal and the closing change). The full backend suite was last run before these changes (298 passed, 4 pre-existing failures, 7 skipped) and needs a re-run. Migration downgrade and re-upgrade were run on a separate scratch database. Do not run downgrade against the application database; it drops payroll-core tables. Note: `backend/.env` points `DATABASE_URL` at the application database, so always set `DATABASE_URL` and `TEST_DATABASE_URL` to scratch databases when running tests or seeds.
 
 ---
 
@@ -35,7 +49,7 @@ Update this table as each task's full acceptance criteria pass; do not mark a ta
 - `full_time`: has `base_rate` (monthly), paid semi-monthly. Has a DTR. Can also be paid for out-of-scope tasks.
 - `part_time`: no base rate, no DTR. Paid only for approved tasks.
 
-**Pay period:** semi-monthly (1st-15th, 16th-end of month). Payout dates 15th and 30th (or last day of the month).
+**Pay period:** semi-monthly (1st-14th, 15th-end of month). Pay dates are the 15th and the last day of the month.
 
 **Period state machine** (single source of truth; enforce server-side)
 
@@ -56,9 +70,9 @@ Per-employee payslips also have their own status: `DRAFT -> APPROVED`.
 **Task eligibility rule**
 A task is eligible for a period when:
 
-1. `status = approved` (approved by a project supervisor in the PM module)
+1. `status = approved` (approved by a project supervisor in the PM module). After the payslip is approved, the task moves to `closed`. There is no `done` state.
 2. `payroll_period_id IS NULL` (not yet locked into a period)
-3. `approved_at <= period.lock_time`
+3. `approved_at` falls inside the period's dates (company timezone). A task approved after the period end rolls into the next period.
 4. `pay_amount` is set (fixed at task creation or supervisor approval, not at payroll time)
 
 When the payroll job runs, all eligible tasks get `payroll_period_id` set and become **locked** (not editable, not re-approvable). Tasks approved after the lock roll into the next period automatically.

@@ -17,6 +17,7 @@ from app.application.services.access_control.rbac_service import RBACAppService
 from app.application.services.access_control.row_scope_service import RowScopeService
 from app.api.dependencies import get_rbac_service, get_row_scope_service
 from app.application.services.documents.server_actions import server_actions, ActionContext
+from app.api.entries.payroll_write_guard import ensure_payroll_history_is_read_only
 from app.infrastructure.database.repositories.entity_repository import get_entity_model
 
 router = APIRouter(tags=["entity"])
@@ -49,6 +50,7 @@ async def document_action(
     meta = MetaRegistry.get(entity)
     if not meta:
         return ActionResponse(status="error", message=f"Entity '{entity}' not found")
+    ensure_payroll_history_is_read_only(entity)
 
     user = await get_current_user_from_token(authorization, db)
     has_permission = await rbac.check_permission(

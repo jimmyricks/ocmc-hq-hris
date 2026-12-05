@@ -8,6 +8,7 @@
     PayrollPeriodOverview,
   } from "$lib/payroll/types.js";
   import { getToken } from "$lib/auth";
+  import { useAppState } from "$lib/app-state.svelte.js";
   import { OFFICIAL_CURRENCY } from "$lib/constants.js";
   import Pagination from "$lib/components/pagination.svelte";
   import DataTable from "$lib/components/data-table.svelte";
@@ -17,13 +18,16 @@
   import * as Field from "$lib/components/ui/field/index.js";
   import * as Select from "$lib/components/ui/select/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
-  import { Skeleton } from "$lib/components/ui/skeleton/index.js";
 
   import CalendarDaysIcon from "@lucide/svelte/icons/calendar-days";
   import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import CheckIcon from "@lucide/svelte/icons/check";
   import PlusIcon from "@lucide/svelte/icons/plus";
 
+  const appState = useAppState();
+  const canManagePayroll = $derived(
+    Boolean(appState.workspaceContext?.capabilities?.can_manage_payroll),
+  );
   const pageSizeOptions = [25, 50, 100];
   const now = new Date();
   const currentYear = now.getFullYear();
@@ -77,9 +81,11 @@
     PayrollPeriodOverview["status"],
     { label: string; badgeClass: string }
   > = {
-    open: { label: "Open", badgeClass: "badge-soft badge-secondary" },
-    closed: { label: "Closed", badgeClass: "badge-soft badge-secondary" },
-    paid: { label: "Paid", badgeClass: "badge-soft badge-success" },
+    OPEN: { label: "Open", badgeClass: "badge-soft badge-secondary" },
+    LOCKED: { label: "Locked", badgeClass: "badge-soft badge-warning" },
+    IN_REVIEW: { label: "In review", badgeClass: "badge-soft badge-warning" },
+    APPROVED: { label: "Approved", badgeClass: "badge-soft badge-secondary" },
+    PAID: { label: "Paid", badgeClass: "badge-soft badge-success" },
   };
   const periodStatusOptions = Object.entries(PERIOD_STATUS_META).map(
     ([value, meta]) => ({ value, label: meta.label }),
@@ -161,7 +167,7 @@
     {
       id: "employees",
       label: "Employees",
-      value: (period: PayrollPeriodOverview) => period.entry_count,
+      value: (period: PayrollPeriodOverview) => period.run_count,
       sortable: false,
     },
     {
@@ -179,9 +185,9 @@
     },
     {
       id: "paid",
-      label: "Paid Entries",
+      label: "Paid Runs",
       value: (period: PayrollPeriodOverview) =>
-        `${period.paid_entry_count} of ${period.entry_count}`,
+        `${period.paid_run_count} of ${period.run_count}`,
       sortable: false,
     },
   ];
@@ -267,14 +273,16 @@
       <div>
         <h2 class="text-xl font-bold">Payroll</h2>
       </div>
-      <button
-        type="button"
-        onclick={openCreateDialog}
-        class="btn btn-primary btn-sm gap-2"
-      >
-        <PlusIcon class="size-4" aria-hidden="true" />
-        New Pay Period
-      </button>
+      {#if canManagePayroll}
+        <button
+          type="button"
+          onclick={openCreateDialog}
+          class="btn btn-primary btn-sm gap-2"
+        >
+          <PlusIcon class="size-4" aria-hidden="true" />
+          New Pay Period
+        </button>
+      {/if}
     </div>
   </header>
 
@@ -294,9 +302,9 @@
       <li
         class="flex items-center justify-between gap-4 rounded-box border border-base-300 bg-base-100 px-4 py-3"
       >
-        <span class="text-base-content/70">Entries to Review</span>
+        <span class="text-base-content/70">Runs to Review</span>
         <strong class="text-lg tabular-nums">
-          {summary.review_entry_count}
+          {summary.review_run_count}
         </strong>
       </li>
       <li
@@ -304,7 +312,7 @@
       >
         <span class="text-base-content/70">Payments to Record</span>
         <strong class="text-lg tabular-nums">
-          {summary.awaiting_payment_entry_count}
+          {summary.awaiting_payment_run_count}
         </strong>
       </li>
     </ul>
@@ -465,7 +473,7 @@
     {:else if loading}
       <div class="grid gap-3 pt-2">
         {#each Array.from({ length: 3 }) as _, index (index)}
-          <Skeleton class="h-12 w-full" />
+          <div class="skeleton h-12 w-full" aria-hidden="true"></div>
         {/each}
       </div>
     {:else}

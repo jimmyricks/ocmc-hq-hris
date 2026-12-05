@@ -39,7 +39,7 @@ the kind of work, but do not create a special checklist or automatic schedule.
    **All assignees** to see the rest of the project.
 
 Task lists can be searched and filtered by status. The usual statuses include
-Draft, Pending, For Approval, Needs Revision, Approved, and Done. The exact
+Draft, Pending, For Approval, Needs Revision, Approved, and Closed. The exact
 actions shown on a task depend on its stage, your role, and the workflow set
 for the company.
 
@@ -57,7 +57,7 @@ for the company.
 5. If changes are requested, the assignee updates the work and submits a new
    version. Earlier versions remain available in the task history.
 6. Approved work is completed through the task workflow. Once it reaches
-   Done, it can be picked up by payroll.
+   Approved, it can be picked up by payroll. Closed tasks are paid and cannot change.
 
 The task page shows the actions currently available. Fields may be locked
 while a task is being reviewed or after it is closed. Work is submitted as

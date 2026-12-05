@@ -13,13 +13,10 @@
   import { OFFICIAL_CURRENCY } from "$lib/constants.js";
   import { toast } from "$lib/notifications";
   import { payrollApi } from "$lib/payroll/api.js";
-  import type { PayrollEntry } from "$lib/payroll/types.js";
-  import type { PayrollInvoice } from "$lib/payroll/types.js";
   import { useAppState } from "$lib/app-state.svelte.js";
   import TaskDetailModal from "$lib/components/task-manager/task-detail-modal.svelte";
   import * as Card from "$lib/components/ui/card/index.js";
   import * as Stats from "$lib/components/ui/stat/index.js";
-  import { Skeleton } from "$lib/components/ui/skeleton/index.js";
   import { Spinner } from "$lib/components/ui/spinner/index.js";
   import { taskApi } from "$lib/task-manager/api.js";
   import type {
@@ -50,8 +47,7 @@
   let projects = $state<Project[]>([]);
   let tasks = $state<Task[]>([]);
   let assignments = $state<TaskAssignment[]>([]);
-  let entries = $state<PayrollEntry[]>([]);
-  let employeeInvoices = $state<PayrollInvoice[]>([]);
+  let payrollPaidTotal = $state(0);
   let loading = $state(true);
   let currentUser = $state(getUser());
   let detailOpen = $state(false);
@@ -106,18 +102,7 @@
       )
       .slice(0, 4),
   );
-  let paidTotal = $derived(
-    canManagePayroll
-      ? entries
-          .filter((entry) => entry.status === "paid")
-          .reduce((sum, entry) => sum + (Number(entry.total_amount) || 0), 0)
-      : employeeInvoices
-          .filter((invoice) => invoice.status === "paid")
-          .reduce(
-            (sum, invoice) => sum + (Number(invoice.total_amount) || 0),
-            0,
-          ),
-  );
+  let paidTotal = $derived(payrollPaidTotal);
   let dateLabel = $derived(
     new Intl.DateTimeFormat("en-US", {
       weekday: "long",
@@ -264,14 +249,13 @@
       assignments = assignmentData;
 
       if (canManagePayroll) {
-        const periods = await payrollApi.getPeriods();
-        entries = periods.length
-          ? await payrollApi.getEntriesForPeriod(periods[0].id)
-          : [];
-        employeeInvoices = [];
+        const overview = await payrollApi.getPeriodsOverviewPage(1, 100);
+        payrollPaidTotal = Number(overview.summary.paid_total) || 0;
       } else {
-        entries = [];
-        employeeInvoices = await payrollApi.getMyInvoices();
+        const payslips = await payrollApi.getMyPayslips();
+        payrollPaidTotal = payslips
+          .filter((payslip) => payslip.status === "paid")
+          .reduce((sum, payslip) => sum + (Number(payslip.net_pay) || 0), 0);
       }
     } catch (error) {
       console.error("Failed to load dashboard:", error);
@@ -364,7 +348,7 @@
             {#if loading}
               <div class="space-y-4 p-6">
                 {#each Array.from({ length: 4 }) as _, i (i)}
-                  <Skeleton class="h-12 w-full" />
+                  <div class="skeleton h-12 w-full" aria-hidden="true"></div>
                 {/each}
               </div>
             {:else if myTasks.length === 0}
@@ -446,7 +430,7 @@
             {#if loading}
               <div class="space-y-4">
                 {#each Array.from({ length: 3 }) as _, i (i)}
-                  <Skeleton class="h-12 w-full" />
+                  <div class="skeleton h-12 w-full" aria-hidden="true"></div>
                 {/each}
               </div>
             {:else if upcomingTasks.length === 0}
@@ -523,7 +507,7 @@
           <Card.Content class="grid gap-3 px-5 pb-5 sm:grid-cols-2 sm:px-6">
             {#if loading}
               {#each Array.from({ length: 2 }) as _, i (i)}
-                <Skeleton class="h-24 w-full rounded-2xl" />
+                <div class="skeleton h-24 w-full rounded-2xl" aria-hidden="true"></div>
               {/each}
             {:else if activeProjects.length === 0}
               <div

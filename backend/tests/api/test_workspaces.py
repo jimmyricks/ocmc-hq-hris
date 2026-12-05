@@ -467,9 +467,10 @@ async def test_boot_workspace_context_matches_workspace_context_endpoint(
         is_active=True,
     )
     member.roles.append(role)
+    db_session.add_all([role, member])
+    await db_session.flush()
     db_session.add_all(
         [
-            member,
             EntityPermission(
                 id="boot-member-project-permission",
                 role_id=role.id,

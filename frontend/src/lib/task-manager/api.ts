@@ -154,6 +154,11 @@ export const taskApi = {
 		return res.data as Task;
 	},
 
+	async getEligibility(): Promise<Array<{ user_id: string; task_type_id: string }>> {
+		const res = await apiJSON('/api/project-tasks/eligibility');
+		return res.data ?? [];
+	},
+
 	async assignTask(taskId: string, userId: string): Promise<TaskAssignment> {
 		const res = await apiJSON(`/api/project-tasks/tasks/${taskId}/assign`, {
 			method: 'POST',

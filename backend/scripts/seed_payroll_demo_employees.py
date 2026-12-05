@@ -62,7 +62,7 @@ async def seed_demo_employees() -> tuple[int, int]:
         task_types = (
             await db.scalars(
                 select(TaskType).where(
-                    TaskType.workspace_id == WORKSPACE_ID,
+                    TaskType.superseded_by.is_(None),
                     TaskType.name.in_(TASK_RATES),
                 )
             )
@@ -137,7 +137,6 @@ async def seed_demo_employees() -> tuple[int, int]:
                 rate_value = base_rate + increment * (index - 1)
                 existing_rate = await db.scalar(
                     select(UserTaskRate).where(
-                        UserTaskRate.workspace_id == WORKSPACE_ID,
                         UserTaskRate.task_type_id == task_type.id,
                         UserTaskRate.user_id == user.id,
                     )
@@ -152,7 +151,6 @@ async def seed_demo_employees() -> tuple[int, int]:
                 db.add(
                     UserTaskRate(
                         id=stable_id(f"rate:{index:02d}:{task_type.id}"),
-                        workspace_id=WORKSPACE_ID,
                         task_type_id=task_type.id,
                         user_id=user.id,
                         rate=rate_value,

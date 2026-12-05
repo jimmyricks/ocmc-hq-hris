@@ -110,7 +110,6 @@ class WorkflowRepository:
             "draft_assigned": "draft",
             "in_progress": "pending",
             "for_review": "for_approval",
-            "closed": "done",
         }
         alias = legacy_aliases.get(current_state)
         return alias if alias in linked_states else current_state

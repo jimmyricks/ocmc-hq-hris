@@ -30,7 +30,7 @@ stateDiagram-v2
     submitted --> needs_revision: PM requests revision
     needs_revision --> submitted: user resubmits (version+1)
     submitted --> approved: PM approves
-    approved --> done: eligible for payroll
+    approved --> closed: payslip approved
     submitted --> cancelled
     pending --> cancelled
 ```
@@ -51,7 +51,7 @@ stateDiagram-v2
 ## Payroll Calculation
 
 1. A `PayrollPeriod` covers the 1st-14th or 15th through the end of one month.
-2. Payroll includes approved `TaskSubmission` records whose task's recorded transition to `Done` falls within the period.
+2. Payroll includes approved `TaskSubmission` records whose task's recorded approval falls within the period.
 3. For each included submission, it uses the rate, quantity, and amount saved when the work was approved; current rates are not re-resolved.
 4. The engine creates a `PayrollLineItem` pointing to the approved `TaskSubmission`.
 5. `PayrollEntry.total_amount` is the sum of line items for the employee.
@@ -69,8 +69,8 @@ PayrollEntry.total_amount = SUM(PayrollLineItem.amount)
 1. User submits a `TaskSubmission` with the deliverable required by the task type's `submission_mode`: `external_link` for link tasks or `content` for text tasks.
 2. The Project Manager reviews the submission and adds a `TaskApproval` decision.
 3. If rejected or sent for revision, the user is notified and can create a new revision.
-4. If approved, the submission stores an immutable pay snapshot; the task then reaches `Done`.
-5. Payroll generation selects approved submissions by the recorded transition into `Done` and validates the saved snapshot before creating entries.
+4. If approved, the submission stores an immutable pay snapshot; when the payslip is approved, the task reaches `Closed`.
+5. Payroll generation selects approved submissions whose task is not yet paid and validates the saved snapshot before creating entries.
 6. After payment is made outside OCMC HQ, HR records it in the entry workflow. This records the payment in OCMC HQ; it does not initiate a transfer.
 
 ## Data Integrity
@@ -85,7 +85,7 @@ PayrollEntry.total_amount = SUM(PayrollLineItem.amount)
 - **Period 1:** 1st to 14th.
 - **Period 2:** 15th to the end of the month.
 - HR creates and generates each period manually; generation is not scheduled automatically.
-- The recorded `approved`-to-`Done` transition timestamp determines period eligibility.
+- The recorded approval timestamp determines period eligibility.
 
 ## Key Interfaces
 
@@ -106,7 +106,7 @@ and the number of records in the HR directory.
 The dashboard is read-only. It shows open periods, entries needing review,
 approved payments still to record, attendance review queues, and the employee
 directory count. Its links open the existing Payroll, Attendance Review, and
-User Directory pages for detailed work. Payroll value is summed across all
+Employees pages for detailed work. Payroll value is summed across all
 entry statuses, and invoice value includes all invoice statuses; neither
 amount is a current-period or paid-only total. Accounts without the **HR**
 role are redirected away from this dashboard.

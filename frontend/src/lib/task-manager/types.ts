@@ -11,7 +11,6 @@ export type TaskStatus =
 	| 'submitted'
 	| 'needs_revision'
 	| 'approved'
-	| 'done'
 	| 'closed'
 	| 'cancelled'
 	| (string & {});
@@ -118,7 +117,6 @@ export interface TaskType {
 	id: string;
 	name: string;
 	description?: string;
-	unit_rate: number;
 	unit: string;
 	requires_approval?: boolean;
 	submission_mode?: SubmissionMode;
@@ -137,6 +135,7 @@ export interface TaskCategory {
 
 export interface Task {
 	id: string;
+	payroll_period_id?: string | null;
 	project_id: string;
 	task_type_id: string;
 	category_id?: string;

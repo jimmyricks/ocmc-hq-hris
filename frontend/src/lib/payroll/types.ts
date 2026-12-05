@@ -5,7 +5,7 @@ import type {
 	AttendanceRecord,
 } from '$lib/attendance/types.js';
 
-export type PayrollPeriodStatus = 'open' | 'closed' | 'paid';
+export type PayrollPeriodStatus = 'OPEN' | 'LOCKED' | 'IN_REVIEW' | 'APPROVED' | 'PAID';
 export type PayrollEntryStatus = 'draft' | 'under_review' | 'approved' | 'paid';
 
 export interface PayrollPeriod {
@@ -16,17 +16,103 @@ export interface PayrollPeriod {
 	end_date: string;
 	cutoff?: string;
 	status: PayrollPeriodStatus;
+	pay_date?: string;
+	locked_at?: string | null;
+	approved_at?: string | null;
+	paid_at?: string | null;
 	is_auto_generated?: boolean;
 	created_at?: string;
 	updated_at?: string;
 }
 
+export interface PayrollRunSummary {
+	id: string;
+	payroll_period_id: string;
+	employee_id: string;
+	employee_name: string;
+	is_monthly: boolean;
+	is_task_based: boolean;
+	status: 'DRAFT' | 'APPROVED';
+	dtr_status: 'N/A' | 'PENDING' | 'APPROVED';
+	tasks_pending_count: number;
+	draft_net: number | string;
+}
+
+export interface PayrollDtrRow {
+	work_date: string;
+	punch_in: string | null;
+	punch_out: string | null;
+	worked_minutes: number;
+	late_minutes: number;
+	undertime_minutes: number;
+	potential_overtime_minutes: number;
+	absent: boolean;
+	anomalies: string[];
+}
+
+export interface PayrollTaskRow {
+	task_id: string;
+	task_name: string;
+	project_name: string | null;
+	approved_by: string | null;
+	approved_at: string | null;
+	amount: number | string;
+	included: boolean;
+	included_by?: string | null;
+	included_at?: string | null;
+	carried_over?: boolean;
+	inclusion_reason?: string | null;
+}
+
+export interface PayrollRunDetail {
+	run: PayrollRunSummary;
+	period: PayrollPeriod;
+	timezone: string;
+	employee: { id: string; full_name: string; is_monthly: boolean; is_task_based: boolean };
+	summary: {
+		gross_pay: number | string;
+		total_deductions: number | string;
+		net_pay: number | string;
+		anomalies: Array<{ work_date: string; code: string }>;
+	};
+}
+
+export interface PayrollRunFinal {
+	run_status: 'DRAFT' | 'APPROVED';
+	period_status: PayrollPeriodStatus;
+	lines: Array<{
+		id: string;
+		line_type: 'earning' | 'deduction';
+		source: string;
+		description: string;
+		amount: number | string;
+		override_reason?: string | null;
+	}>;
+	gross_pay: number | string;
+	total_deductions: number | string;
+	net_pay: number | string;
+	payslip?: { id: string; snapshot: Record<string, unknown> } | null;
+}
+
+export interface PayrollEmployeeProfile {
+	id: string;
+	username: string;
+	email: string;
+	full_name: string;
+	is_monthly: boolean;
+	is_task_based: boolean;
+	base_rate: number | string | null;
+	rate_divisor: number;
+	hours_per_day: number | string;
+	task_rate_count: number;
+}
+
 export interface PayrollPeriodOverview extends PayrollPeriod {
-	entry_count: number;
+	run_count: number;
 	task_count: number;
-	review_entry_count: number;
-	awaiting_payment_entry_count: number;
-	paid_entry_count: number;
+	review_run_count: number;
+	awaiting_payment_run_count: number;
+	paid_run_count: number;
 	payroll_total: number | string;
 	awaiting_payment_total: number | string;
 	paid_total: number | string;
@@ -48,9 +134,9 @@ export interface PayrollOverviewSummary {
 	period_count: number;
 	open_period_count: number;
 	paid_period_count: number;
-	review_entry_count: number;
-	awaiting_payment_entry_count: number;
-	paid_entry_count: number;
+	review_run_count: number;
+	awaiting_payment_run_count: number;
+	paid_run_count: number;
 	payroll_total: number | string;
 	awaiting_payment_total: number | string;
 	paid_total: number | string;
@@ -152,6 +238,32 @@ export interface PayrollInvoice {
 	}>;
 }
 
+export interface PayrollPayslip {
+	id: string;
+	payroll_run_id: string;
+	employee_id: string;
+	payroll_period_id: string;
+	period_label: string;
+	period_start_date: string;
+	period_end_date: string;
+	period_status: PayrollPeriodStatus;
+	status: 'approved' | 'paid';
+	gross_pay: number | string;
+	total_deductions: number | string;
+	net_pay: number | string;
+	snapshot: Record<string, unknown>;
+	created_at?: string;
+	line_items: Array<{
+		id: string;
+		line_type: 'earning' | 'deduction';
+		source: string;
+		description: string;
+		amount: number | string;
+		reference_type?: string | null;
+		reference_id?: string | null;
+	}>;
+}
+
 export interface PayrollSettings {
 	id?: string;
 	currency: string;
@@ -165,12 +277,22 @@ export interface PayrollSettings {
 	updated_at?: string;
 }
 
+export interface PayrollTaskType {
+	id: string;
+	name: string;
+	description?: string | null;
+	unit: string;
+	requires_approval: boolean;
+	submission_mode: 'link' | 'text';
+	employee_rate_count: number;
+}
+
 export interface UserTaskRate {
 	id: string;
-	workspace_id: string;
 	task_type_id: string;
 	user_id: string;
 	rate: number;
+	is_assigned: boolean;
 	created_at?: string;
 	updated_at?: string;
 }
@@ -185,9 +307,7 @@ export interface EmployeeRateOptions {
 	}>;
 	task_types: Array<{
 		id: string;
-		workspace_id: string;
 		name: string;
-		unit_rate: number | null;
 		unit: string | null;
 	}>;
 }

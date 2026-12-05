@@ -1,15 +1,12 @@
-"""
-Payroll Automation app endpoints.
+"""Payroll period/profile routes and read-only legacy history endpoints.
 
-Higher-level routes for payroll period management, preview, generation,
-approval, and external payment recording.
+Canonical run and payslip mutations are implemented in ``payroll_runs``.
 """
 from __future__ import annotations
 
 import calendar
 from datetime import date
 from decimal import Decimal
-from typing import Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Query
@@ -37,6 +34,13 @@ from app.modules.payroll.models import (
     UserTaskRate,
 )
 from app.modules.payroll.services import PayrollService
+from app.modules.payroll.core_service import PayrollCoreService
+from app.modules.payroll.models import (
+    PayrollRun,
+    PayrollRunLine,
+    PayrollRunTask,
+    Payslip,
+)
 from app.modules.collaboration_audit.services import AuditLogService
 from app.modules.project_tasks.models import (
     Project,
@@ -48,6 +52,7 @@ from app.modules.project_tasks.models import (
 from app.modules.workspaces.models import Workspace, WorkspaceMembership
 from app.modules.workspaces.services import WorkspaceService
 from app.schemas.base import ActionResponse
+from app.api.app.payroll_runs import router as payroll_runs_router
 
 router = APIRouter(prefix="/payroll", tags=["payroll"])
 
@@ -83,10 +88,10 @@ class AdjustPayrollRatesRequest(BaseModel):
 class EmployeeRateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    workspace_id: str
     task_type_id: str
     user_id: str
     rate: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
+    is_assigned: bool = True
 
 
 async def _check_permission(
@@ -113,63 +118,78 @@ def _require_payroll_admin(current_user: CurrentUser) -> None:
         raise ForbiddenError("Only HR or system administrators can manage payroll rates")
 
 
+def _require_payroll_viewer(current_user: CurrentUser) -> None:
+    roles = {str(role).lower() for role in (current_user.roles or [])}
+    if not WorkspaceService.is_payroll_admin(
+        current_user.roles, current_user.is_superuser
+    ) and "finance" not in roles:
+        raise ForbiddenError("Only HR, finance, and system administrators can view payroll")
+
+
+def _legacy_payroll_retired() -> None:
+    raise ConflictError(
+        "Legacy payroll entries are read-only. Use payroll period runs and payslips."
+    )
+
+
 async def _validate_employee_rate(db: AsyncSession, payload: EmployeeRateRequest) -> None:
-    workspace = await db.get(Workspace, payload.workspace_id)
-    if not workspace or not workspace.is_active:
-        raise NotFoundError("Workspace", payload.workspace_id)
     task_type = await db.get(TaskType, payload.task_type_id)
-    if not task_type:
+    if not task_type or task_type.superseded_by is not None:
         raise NotFoundError("Task Type", payload.task_type_id)
-    if task_type.workspace_id != workspace.id:
-        raise BadRequestError("Task type must belong to the selected workspace")
     user = await db.get(User, payload.user_id)
     if not user or not user.is_active:
         raise NotFoundError("Active User", payload.user_id)
     member = await db.scalar(
         select(WorkspaceMembership.id).where(
-            WorkspaceMembership.workspace_id == workspace.id,
             WorkspaceMembership.user_id == user.id,
             WorkspaceMembership.is_active.is_(True),
         )
     )
     if not member:
-        raise BadRequestError("Employee must have an active membership in this workspace")
+        raise BadRequestError("Employee must have an active workspace membership")
 
 
 @router.get("/task-types")
 async def list_payroll_task_types(
     search: str | None = Query(None),
-    workspace_id: list[str] | None = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=200),
     current_user: CurrentUser = Depends(require_authenticated_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """List task-rate records for payroll administrators."""
+    """List the global task type catalog with each type's employee-rate count."""
     _require_payroll_admin(current_user)
-    query = select(TaskType).outerjoin(Workspace, Workspace.id == TaskType.workspace_id)
-    if workspace_id:
-        query = query.where(TaskType.workspace_id.in_(workspace_id))
+    rate_counts = select(
+        UserTaskRate.task_type_id,
+        func.count(UserTaskRate.id).label("employee_count"),
+    ).group_by(UserTaskRate.task_type_id)
+    rate_counts = rate_counts.subquery()
+    query = (
+        select(TaskType, func.coalesce(rate_counts.c.employee_count, 0))
+        .outerjoin(rate_counts, rate_counts.c.task_type_id == TaskType.id)
+        .where(TaskType.superseded_by.is_(None))
+    )
     if search:
         pattern = f"%{search.strip()}%"
         query = query.where(
-            TaskType.name.ilike(pattern)
-            | TaskType.description.ilike(pattern)
-            | Workspace.name.ilike(pattern)
+            TaskType.name.ilike(pattern) | TaskType.description.ilike(pattern)
         )
     total = await db.scalar(
         select(func.count()).select_from(query.order_by(None).subquery())
     )
     rows = (
-        await db.scalars(
-            query.order_by(Workspace.name, TaskType.name)
+        await db.execute(
+            query.order_by(TaskType.name)
             .offset((page - 1) * page_size)
             .limit(page_size)
         )
     ).all()
     return {
         "status": "success",
-        "data": [record_to_dict(row) for row in rows],
+        "data": [
+            {**record_to_dict(task_type), "employee_rate_count": int(count)}
+            for task_type, count in rows
+        ],
         "total": total or 0,
         "page": page,
         "page_size": page_size,
@@ -191,11 +211,17 @@ async def list_employee_rates(
     query = (
         select(UserTaskRate)
         .outerjoin(User, User.id == UserTaskRate.user_id)
-        .outerjoin(Workspace, Workspace.id == UserTaskRate.workspace_id)
         .outerjoin(TaskType, TaskType.id == UserTaskRate.task_type_id)
     )
     if workspace_id:
-        query = query.where(UserTaskRate.workspace_id.in_(workspace_id))
+        query = query.where(
+            UserTaskRate.user_id.in_(
+                select(WorkspaceMembership.user_id).where(
+                    WorkspaceMembership.workspace_id.in_(workspace_id),
+                    WorkspaceMembership.is_active.is_(True),
+                )
+            )
+        )
     if user_id:
         query = query.where(UserTaskRate.user_id == user_id)
     if task_type_id:
@@ -205,7 +231,6 @@ async def list_employee_rates(
         query = query.where(
             User.full_name.ilike(pattern)
             | User.email.ilike(pattern)
-            | Workspace.name.ilike(pattern)
             | TaskType.name.ilike(pattern)
         )
 
@@ -215,7 +240,6 @@ async def list_employee_rates(
     rows = (
         await db.scalars(
             query.order_by(
-                Workspace.name,
                 User.full_name,
                 TaskType.name,
             )
@@ -243,13 +267,12 @@ async def employee_rate_options(
     memberships_query = select(WorkspaceMembership).where(
         WorkspaceMembership.is_active.is_(True)
     )
-    task_types_query = select(TaskType)
+    task_types_query = select(TaskType).where(TaskType.superseded_by.is_(None))
     if workspace_id:
         workspaces_query = workspaces_query.where(Workspace.id == workspace_id)
         memberships_query = memberships_query.where(
             WorkspaceMembership.workspace_id == workspace_id
         )
-        task_types_query = task_types_query.where(TaskType.workspace_id == workspace_id)
     workspaces = (await db.scalars(workspaces_query.order_by(Workspace.name))).all()
     memberships = (await db.scalars(memberships_query)).all()
     user_ids = {membership.user_id for membership in memberships}
@@ -289,9 +312,7 @@ async def employee_rate_options(
             "task_types": [
                 {
                     "id": item.id,
-                    "workspace_id": item.workspace_id,
                     "name": item.name,
-                    "unit_rate": item.unit_rate,
                     "unit": item.unit,
                 }
                 for item in task_types
@@ -310,19 +331,18 @@ async def create_employee_rate(
     await _validate_employee_rate(db, payload)
     duplicate = await db.scalar(
         select(UserTaskRate.id).where(
-            UserTaskRate.workspace_id == payload.workspace_id,
             UserTaskRate.task_type_id == payload.task_type_id,
             UserTaskRate.user_id == payload.user_id,
         )
     )
     if duplicate:
-        raise ConflictError("An employee rate already exists for this workspace and task type")
+        raise ConflictError("An employee rate already exists for this task type")
     rate = UserTaskRate(
         id=str(uuid4()),
-        workspace_id=payload.workspace_id,
         task_type_id=payload.task_type_id,
         user_id=payload.user_id,
         rate=payload.rate,
+        is_assigned=payload.is_assigned,
         created_by=current_user.id,
         last_modified_by=current_user.id,
     )
@@ -358,17 +378,16 @@ async def update_employee_rate(
     duplicate = await db.scalar(
         select(UserTaskRate.id).where(
             UserTaskRate.id != rate.id,
-            UserTaskRate.workspace_id == payload.workspace_id,
             UserTaskRate.task_type_id == payload.task_type_id,
             UserTaskRate.user_id == payload.user_id,
         )
     )
     if duplicate:
-        raise ConflictError("An employee rate already exists for this workspace and task type")
-    rate.workspace_id = payload.workspace_id
+        raise ConflictError("An employee rate already exists for this task type")
     rate.task_type_id = payload.task_type_id
     rate.user_id = payload.user_id
     rate.rate = payload.rate
+    rate.is_assigned = payload.is_assigned
     rate.last_modified_by = current_user.id
     await AuditLogService.log_event(
         db,
@@ -416,26 +435,37 @@ async def get_hr_payroll_summary(
 ):
     _require_payroll_admin(current_user)
     period_count = await db.scalar(select(func.count()).select_from(PayrollPeriod))
-    entry_count = await db.scalar(select(func.count()).select_from(PayrollEntry))
-    payroll_total = await db.scalar(
-        select(func.coalesce(func.sum(PayrollEntry.total_amount), 0))
+    run_count = await db.scalar(select(func.count()).select_from(PayrollRun))
+    draft_total = await db.scalar(
+        select(func.coalesce(func.sum(case(
+            (PayrollRunLine.line_type == "earning", PayrollRunLine.amount),
+            else_=-PayrollRunLine.amount,
+        )), 0))
+        .join(PayrollRun, PayrollRun.id == PayrollRunLine.payroll_run_id)
+        .where(PayrollRun.status == "DRAFT")
+    )
+    payslip_total = await db.scalar(
+        select(func.coalesce(func.sum(Payslip.net_pay), 0))
     )
     approved_count = await db.scalar(
         select(func.count())
-        .select_from(TaskSubmission)
-        .where(TaskSubmission.status == "approved")
-    )
-    invoice_total = await db.scalar(
-        select(func.coalesce(func.sum(Invoice.total_amount), 0))
+        .select_from(Task)
+        .where(
+            Task.status == "approved",
+            Task.approved_at.is_not(None),
+            Task.pay_amount.is_not(None),
+            Task.payroll_period_id.is_(None),
+            Task.payslip_id.is_(None),
+        )
     )
     return {
         "status": "success",
         "data": {
             "period_count": period_count or 0,
-            "entry_count": entry_count or 0,
+            "run_count": run_count or 0,
             "approved_submission_count": approved_count or 0,
-            "payroll_total": payroll_total,
-            "invoice_total": invoice_total,
+            "payroll_total": Decimal(str(draft_total or 0)) + Decimal(str(payslip_total or 0)),
+            "payslip_total": payslip_total,
         },
     }
 
@@ -444,7 +474,7 @@ async def get_hr_payroll_summary(
 async def get_hr_payroll_periods_overview(
     page: int = Query(1, ge=1),
     page_size: int = Query(25, ge=1, le=100),
-    status: list[Literal["open", "closed", "paid"]] | None = Query(None),
+    status: list[str] | None = Query(None),
     period_month: str | None = Query(
         None, pattern=r"^\d{4}-(0[1-9]|1[0-2])$"
     ),
@@ -453,11 +483,17 @@ async def get_hr_payroll_periods_overview(
     db: AsyncSession = Depends(get_db),
 ):
     """Return paginated period summaries plus workflow totals for HR."""
-    _require_payroll_admin(current_user)
+    _require_payroll_viewer(current_user)
 
     query = select(PayrollPeriod)
     if status:
-        query = query.where(PayrollPeriod.status.in_(status))
+        normalized_statuses = [
+            {"open": "OPEN", "closed": "APPROVED", "paid": "PAID"}.get(
+                value.lower(), value.upper()
+            )
+            for value in status
+        ]
+        query = query.where(PayrollPeriod.status.in_(normalized_statuses))
     if period_month:
         year, month = map(int, period_month.split("-"))
         month_start = date(year, month, 1)
@@ -485,127 +521,94 @@ async def get_hr_payroll_periods_overview(
             select(
                 func.count(PayrollPeriod.id),
                 func.coalesce(
-                    func.sum(case((PayrollPeriod.status == "open", 1), else_=0)), 0
+                    func.sum(case((PayrollPeriod.status == "OPEN", 1), else_=0)), 0
                 ),
                 func.coalesce(
-                    func.sum(case((PayrollPeriod.status == "paid", 1), else_=0)), 0
+                    func.sum(case((PayrollPeriod.status == "PAID", 1), else_=0)), 0
                 ),
             )
         )
     ).one()
-    entry_metrics = (
+    run_metrics = (
         await db.execute(
             select(
-                func.count(PayrollEntry.id),
-                func.coalesce(
-                    func.sum(
-                        case(
-                            (PayrollEntry.status.in_(["draft", "under_review"]), 1),
-                            else_=0,
-                        )
-                    ),
-                    0,
-                ),
-                func.coalesce(
-                    func.sum(case((PayrollEntry.status == "approved", 1), else_=0)), 0
-                ),
-                func.coalesce(
-                    func.sum(case((PayrollEntry.status == "paid", 1), else_=0)), 0
-                ),
-                func.coalesce(func.sum(PayrollEntry.total_amount), 0),
-                func.coalesce(
-                    func.sum(
-                        case(
-                            (PayrollEntry.status == "approved", PayrollEntry.total_amount),
-                            else_=0,
-                        )
-                    ),
-                    0,
-                ),
-                func.coalesce(
-                    func.sum(
-                        case(
-                            (PayrollEntry.status == "paid", PayrollEntry.total_amount),
-                            else_=0,
-                        )
-                    ),
-                    0,
-                ),
+                func.count(PayrollRun.id),
+                func.coalesce(func.sum(case((PayrollRun.status == "DRAFT", 1), else_=0)), 0),
+                func.coalesce(func.sum(case((PayrollRun.status == "APPROVED", 1), else_=0)), 0),
+                func.coalesce(func.sum(case(
+                    (and_(PayrollRun.status == "APPROVED", PayrollPeriod.status == "APPROVED"), 1),
+                    else_=0,
+                )), 0),
+                func.coalesce(func.sum(case(
+                    (and_(PayrollRun.status == "APPROVED", PayrollPeriod.status == "PAID"), 1),
+                    else_=0,
+                )), 0),
             )
+            .select_from(PayrollRun)
+            .join(PayrollPeriod, PayrollPeriod.id == PayrollRun.payroll_period_id)
         )
     ).one()
+    draft_run_total = await db.scalar(
+        select(func.coalesce(func.sum(case(
+            (PayrollRunLine.line_type == "earning", PayrollRunLine.amount),
+            else_=-PayrollRunLine.amount,
+        )), 0))
+        .join(PayrollRun, PayrollRun.id == PayrollRunLine.payroll_run_id)
+        .where(PayrollRun.status == "DRAFT")
+    )
+    approved_run_total = await db.scalar(
+        select(func.coalesce(func.sum(Payslip.net_pay), 0))
+    )
+    awaiting_run_total = await db.scalar(
+        select(func.coalesce(func.sum(Payslip.net_pay), 0))
+        .join(PayrollPeriod, PayrollPeriod.id == Payslip.payroll_period_id)
+        .where(PayrollPeriod.status == "APPROVED")
+    )
+    paid_run_total = await db.scalar(
+        select(func.coalesce(func.sum(Payslip.net_pay), 0))
+        .join(PayrollPeriod, PayrollPeriod.id == Payslip.payroll_period_id)
+        .where(PayrollPeriod.status == "PAID")
+    )
 
     metrics_by_period: dict[str, dict[str, Any]] = {}
     period_ids = [period.id for period in periods]
     if period_ids:
-        rows = (
-            await db.execute(
-                select(
-                    PayrollEntry.payroll_period_id,
-                    func.count(PayrollEntry.id),
-                    func.coalesce(func.sum(PayrollEntry.total_tasks), 0),
-                    func.coalesce(
-                        func.sum(
-                            case(
-                                (PayrollEntry.status.in_(["draft", "under_review"]), 1),
-                                else_=0,
-                            )
-                        ),
-                        0,
-                    ),
-                    func.coalesce(
-                        func.sum(
-                            case((PayrollEntry.status == "approved", 1), else_=0)
-                        ),
-                        0,
-                    ),
-                    func.coalesce(
-                        func.sum(case((PayrollEntry.status == "paid", 1), else_=0)), 0
-                    ),
-                    func.coalesce(func.sum(PayrollEntry.total_amount), 0),
-                    func.coalesce(
-                        func.sum(
-                            case(
-                                (PayrollEntry.status == "approved", PayrollEntry.total_amount),
-                                else_=0,
-                            )
-                        ),
-                        0,
-                    ),
-                    func.coalesce(
-                        func.sum(
-                            case(
-                                (PayrollEntry.status == "paid", PayrollEntry.total_amount),
-                                else_=0,
-                            )
-                        ),
-                        0,
-                    ),
-                )
-                .where(PayrollEntry.payroll_period_id.in_(period_ids))
-                .group_by(PayrollEntry.payroll_period_id)
+        for period_id in period_ids:
+            run_rows = (await db.scalars(
+                select(PayrollRun).where(PayrollRun.payroll_period_id == period_id)
+            )).all()
+            if not run_rows:
+                continue
+            period = next(item for item in periods if item.id == period_id)
+            total_net = Decimal("0.00")
+            tasks_count = await db.scalar(
+                select(func.count()).select_from(PayrollRunTask).join(
+                    PayrollRun, PayrollRun.id == PayrollRunTask.payroll_run_id
+                ).where(PayrollRun.payroll_period_id == period_id)
             )
-        ).all()
-        for (
-            period_id,
-            entry_count,
-            task_count,
-            review_count,
-            awaiting_payment_count,
-            paid_count,
-            payroll_total,
-            awaiting_payment_total,
-            paid_total,
-        ) in rows:
+            approved_count = sum(run.status == "APPROVED" for run in run_rows)
+            draft_count = sum(run.status == "DRAFT" for run in run_rows)
+            for run in run_rows:
+                slip = await db.scalar(select(Payslip).where(Payslip.payroll_run_id == run.id))
+                if slip:
+                    total_net += slip.net_pay
+                else:
+                    lines = (await db.scalars(select(PayrollRunLine).where(
+                        PayrollRunLine.payroll_run_id == run.id
+                    ))).all()
+                    total_net += sum(
+                        (line.amount if line.line_type == "earning" else -line.amount for line in lines),
+                        Decimal("0.00"),
+                    )
             metrics_by_period[period_id] = {
-                "entry_count": int(entry_count or 0),
-                "task_count": int(task_count or 0),
-                "review_entry_count": int(review_count or 0),
-                "awaiting_payment_entry_count": int(awaiting_payment_count or 0),
-                "paid_entry_count": int(paid_count or 0),
-                "payroll_total": str(payroll_total or 0),
-                "awaiting_payment_total": str(awaiting_payment_total or 0),
-                "paid_total": str(paid_total or 0),
+                "run_count": len(run_rows),
+                "task_count": int(tasks_count or 0),
+                "review_run_count": draft_count,
+                "awaiting_payment_run_count": approved_count if period.status == "APPROVED" else 0,
+                "paid_run_count": approved_count if period.status == "PAID" else 0,
+                "payroll_total": str(total_net),
+                "awaiting_payment_total": str(total_net if period.status == "APPROVED" else 0),
+                "paid_total": str(total_net if period.status == "PAID" else 0),
             }
 
     return {
@@ -616,11 +619,11 @@ async def get_hr_payroll_periods_overview(
                 **metrics_by_period.get(
                     period.id,
                     {
-                        "entry_count": 0,
+                        "run_count": 0,
                         "task_count": 0,
-                        "review_entry_count": 0,
-                        "awaiting_payment_entry_count": 0,
-                        "paid_entry_count": 0,
+                        "review_run_count": 0,
+                        "awaiting_payment_run_count": 0,
+                        "paid_run_count": 0,
                         "payroll_total": "0.00",
                         "awaiting_payment_total": "0.00",
                         "paid_total": "0.00",
@@ -636,12 +639,12 @@ async def get_hr_payroll_periods_overview(
             "period_count": int(period_metrics[0] or 0),
             "open_period_count": int(period_metrics[1] or 0),
             "paid_period_count": int(period_metrics[2] or 0),
-            "review_entry_count": int(entry_metrics[1] or 0),
-            "awaiting_payment_entry_count": int(entry_metrics[2] or 0),
-            "paid_entry_count": int(entry_metrics[3] or 0),
-            "payroll_total": str(entry_metrics[4] or 0),
-            "awaiting_payment_total": str(entry_metrics[5] or 0),
-            "paid_total": str(entry_metrics[6] or 0),
+            "review_run_count": int(run_metrics[1] or 0),
+            "awaiting_payment_run_count": int(run_metrics[3] or 0),
+            "paid_run_count": int(run_metrics[4] or 0),
+            "payroll_total": str(Decimal(str(draft_run_total or 0)) + Decimal(str(approved_run_total or 0))),
+            "awaiting_payment_total": str(awaiting_run_total or 0),
+            "paid_total": str(paid_run_total or 0),
         },
     }
 
@@ -705,15 +708,6 @@ async def get_employee_rate_breakdown(
     employee = await db.get(User, user_id)
     if not employee:
         raise NotFoundError("User", user_id)
-    membership_workspaces = (
-        select(WorkspaceMembership.workspace_id)
-        .join(Workspace, Workspace.id == WorkspaceMembership.workspace_id)
-        .where(
-            WorkspaceMembership.user_id == user_id,
-            WorkspaceMembership.is_active.is_(True),
-            Workspace.is_active.is_(True),
-        )
-    )
     rate_rows = (
         await db.execute(
             select(TaskType, UserTaskRate)
@@ -721,12 +715,11 @@ async def get_employee_rate_breakdown(
                 UserTaskRate,
                 and_(
                     UserTaskRate.task_type_id == TaskType.id,
-                    UserTaskRate.workspace_id == TaskType.workspace_id,
                     UserTaskRate.user_id == user_id,
                 ),
             )
-            .where(TaskType.workspace_id.in_(membership_workspaces))
-            .order_by(TaskType.workspace_id, TaskType.name)
+            .where(TaskType.superseded_by.is_(None))
+            .order_by(TaskType.name)
         )
     ).all()
     return {
@@ -735,17 +728,13 @@ async def get_employee_rate_breakdown(
             "user": {"id": employee.id, "full_name": employee.full_name},
             "rates": [
                 {
-                    "workspace_id": task_type.workspace_id,
                     "task_type_id": task_type.id,
                     "task_type_name": task_type.name,
                     "unit": task_type.unit,
-                    "default_rate": task_type.unit_rate,
-                    "override_rate": override.rate if override else None,
-                    "applied_rate": (
-                        override.rate if override else task_type.unit_rate
-                    ),
+                    "override_rate": rate.rate if rate else None,
+                    "applied_rate": rate.rate if rate else None,
                 }
-                for task_type, override in rate_rows
+                for task_type, rate in rate_rows
             ],
         },
     }
@@ -769,33 +758,42 @@ async def create_payroll_period(
     )
 
 
+@router.get("/periods")
+async def list_payroll_periods(
+    current_user: CurrentUser = Depends(require_authenticated_user),
+    db: AsyncSession = Depends(get_db),
+):
+    _require_payroll_viewer(current_user)
+    periods = (await db.scalars(
+        select(PayrollPeriod).order_by(PayrollPeriod.start_date.desc())
+    )).all()
+    return {"status": "success", "data": [record_to_dict(period) for period in periods]}
+
+
 @router.get("/periods/{period_id}")
 async def get_payroll_period(
     period_id: str,
     current_user: CurrentUser = Depends(require_authenticated_user),
     db: AsyncSession = Depends(get_db),
 ):
-    _require_payroll_admin(current_user)
+    _require_payroll_viewer(current_user)
     period = await db.get(PayrollPeriod, period_id)
     if not period:
         raise NotFoundError("Payroll Period", period_id)
     return {"status": "success", "data": record_to_dict(period)}
 
 
-@router.get("/periods/{period_id}/preview")
+@router.get("/periods/{period_id}/preview", deprecated=True)
 async def preview_payroll(
     period_id: str,
     current_user: CurrentUser = Depends(require_authenticated_user),
     db: AsyncSession = Depends(get_db),
 ):
     _require_payroll_admin(current_user)
-    return {
-        "status": "success",
-        "data": await PayrollService.preview_payroll(db, period_id),
-    }
+    _legacy_payroll_retired()
 
 
-@router.get("/periods/{period_id}/entries")
+@router.get("/periods/{period_id}/entries", deprecated=True)
 async def list_payroll_period_entries(
     period_id: str,
     page: int = Query(1, ge=1),
@@ -828,7 +826,7 @@ async def list_payroll_period_entries(
     }
 
 
-@router.get("/periods/{period_id}/entries/{entry_id}")
+@router.get("/periods/{period_id}/entries/{entry_id}", deprecated=True)
 async def get_payroll_period_entry(
     period_id: str,
     entry_id: str,
@@ -842,7 +840,7 @@ async def get_payroll_period_entry(
     return {"status": "success", "data": record_to_dict(entry)}
 
 
-@router.get("/entries/{payroll_entry_id}/line-items")
+@router.get("/entries/{payroll_entry_id}/line-items", deprecated=True)
 async def list_payroll_entry_line_items(
     payroll_entry_id: str,
     current_user: CurrentUser = Depends(require_authenticated_user),
@@ -900,13 +898,14 @@ async def generate_payroll(
     db: AsyncSession = Depends(get_db),
     rbac: RBACAppService = Depends(get_rbac_service),
 ):
-    await _check_permission(current_user, rbac, "payroll_entry", "create")
-
-    records = await PayrollService.generate_payroll(db, current_user, payload.payroll_period_id)
+    _require_payroll_admin(current_user)
+    records = await PayrollCoreService.lock_period(
+        db, payload.payroll_period_id, current_user.id
+    )
     return ActionResponse(
         status="success",
-        message=f"Generated {len(records)} payroll entries",
-        data={"count": len(records), "entries": [record_to_dict(r) for r in records]},
+        message=f"Locked the period and generated {len(records)} payroll runs",
+        data={"count": len(records), "runs": [record_to_dict(r) for r in records]},
     )
 
 
@@ -919,17 +918,15 @@ async def approve_payroll_period(
 ):
     await _check_permission(current_user, rbac, "payroll_period", "update")
     _require_payroll_admin(current_user)
-    record = await PayrollService.approve_payroll_period(
-        db, current_user, period_id
-    )
+    record = await PayrollCoreService.approve_period(db, period_id, current_user.id)
     return ActionResponse(
         status="success",
-        message="Payroll period approved and closed",
+        message="Payroll period approved",
         data=record_to_dict(record),
     )
 
 
-@router.get("/my-invoices")
+@router.get("/my-invoices", deprecated=True)
 async def list_my_payroll_invoices(
     page: int = Query(1, ge=1),
     page_size: int = Query(25, ge=1, le=100),
@@ -1012,7 +1009,7 @@ async def list_my_payroll_invoices(
     }
 
 
-@router.post("/entries/{payroll_entry_id}/approve")
+@router.post("/entries/{payroll_entry_id}/approve", deprecated=True)
 async def approve_payroll_entry(
     payroll_entry_id: str,
     current_user: CurrentUser = Depends(require_authenticated_user),
@@ -1020,16 +1017,10 @@ async def approve_payroll_entry(
     rbac: RBACAppService = Depends(get_rbac_service),
 ):
     await _check_permission(current_user, rbac, "payroll_entry", "update")
-
-    record = await PayrollService.approve_payroll_entry(db, current_user, payroll_entry_id)
-    return ActionResponse(
-        status="success",
-        message="Payroll entry approved",
-        data=record_to_dict(record),
-    )
+    _legacy_payroll_retired()
 
 
-@router.put("/entries/{payroll_entry_id}/rates")
+@router.put("/entries/{payroll_entry_id}/rates", deprecated=True)
 async def adjust_payroll_entry_rates(
     payroll_entry_id: str,
     payload: AdjustPayrollRatesRequest,
@@ -1039,22 +1030,10 @@ async def adjust_payroll_entry_rates(
 ):
     await _check_permission(current_user, rbac, "payroll_entry", "update")
     _require_payroll_admin(current_user)
-
-    record = await PayrollService.adjust_payroll_entry_rates(
-        db,
-        current_user,
-        payroll_entry_id,
-        [change.model_dump() for change in payload.changes],
-        payload.reason,
-    )
-    return ActionResponse(
-        status="success",
-        message="Payroll rates adjusted",
-        data=record_to_dict(record),
-    )
+    _legacy_payroll_retired()
 
 
-@router.post("/entries/{payroll_entry_id}/pay")
+@router.post("/entries/{payroll_entry_id}/pay", deprecated=True)
 async def pay_payroll_entry(
     payroll_entry_id: str,
     current_user: CurrentUser = Depends(require_authenticated_user),
@@ -1062,13 +1041,7 @@ async def pay_payroll_entry(
     rbac: RBACAppService = Depends(get_rbac_service),
 ):
     await _check_permission(current_user, rbac, "payroll_entry", "update")
-
-    record = await PayrollService.pay_payroll_entry(db, current_user, payroll_entry_id)
-    return ActionResponse(
-        status="success",
-        message="Payroll entry paid",
-        data=record_to_dict(record),
-    )
+    _legacy_payroll_retired()
 
 
 # Period review is the payroll workflow's canonical surface. Keep the existing
@@ -1101,3 +1074,5 @@ router.add_api_route(
     name="payroll_review_attendance_correction",
     operation_id="payroll_review_attendance_correction",
 )
+
+router.include_router(payroll_runs_router)

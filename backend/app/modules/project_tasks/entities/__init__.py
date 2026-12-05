@@ -10,6 +10,7 @@ from app.application.services.base_entity_api import BaseEntityAPI, Context, reg
 from app.core.serialization import record_to_dict
 from app.core.exceptions import BadRequestError
 from app.modules.collaboration_audit.services import AuditLogService
+from app.modules.project_tasks.models import Project, Task, TaskAssignment, TaskType
 from app.modules.project_tasks.services import ProjectTaskService
 from app.modules.project_tasks.project_types import PROJECT_TYPE_DEFAULT, PROJECT_TYPES
 
@@ -136,6 +137,12 @@ class TaskAPI(AuditedEntityAPI):
             raise BadRequestError("New tasks must start in the initial pending state")
         return data
 
+    async def validate_update(self, id: str, data: dict[str, Any], ctx: Context):
+        task = await ctx.db.get(Task, id)
+        if task and task.payroll_period_id:
+            return {"_error": "A payroll-locked task cannot be edited."}
+        return None
+
     async def before_update(self, record: Any, data: dict[str, Any], ctx: Context) -> dict[str, Any]:
         data = await super().before_update(record, data, ctx)
         if "status" in data and data["status"] != getattr(record, "status", None):
@@ -164,6 +171,25 @@ class WorkflowOwnedEntityAPI(BaseEntityAPI):
 
 class TaskAssignmentAPI(AuditedEntityAPI):
     """TaskAssignment business hooks: set defaults and notify/audit on create."""
+
+    async def validate_create(self, data: dict[str, Any], ctx: Context):
+        task = await ctx.db.get(Task, data.get("task_id"))
+        if task and task.payroll_period_id:
+            return {"_error": "A payroll-locked task cannot be reassigned."}
+        return None
+
+    async def validate_update(self, id: str, data: dict[str, Any], ctx: Context):
+        assignment = await ctx.db.get(TaskAssignment, id)
+        task = await ctx.db.get(Task, assignment.task_id) if assignment else None
+        if task and task.payroll_period_id:
+            return {"_error": "A payroll-locked task assignment is immutable."}
+        return None
+
+    async def validate_delete(self, record: Any, ctx: Context):
+        task = await ctx.db.get(Task, record.task_id)
+        if task and task.payroll_period_id:
+            return {"_error": "A payroll-locked task assignment is immutable."}
+        return None
 
     async def before_create(self, data: dict[str, Any], ctx: Context) -> dict[str, Any]:
         data.setdefault(

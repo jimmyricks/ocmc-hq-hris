@@ -1,11 +1,11 @@
 ---
 date_created: 2026-11-29
-date_modified: 2026-11-30
+date_modified: 2026-12-05
 title: Thursday - Workflow Project Board
-description: December 3 end-to-end project board with authorized workflow moves
+description: December 10 end-to-end project board with authorized workflow moves
 ---
 
-# Thursday, December 3, 2026 - Workflow Project Board
+# Thursday, December 10, 2026 - Workflow Project Board
 
 **Feature goal:** Supervisors and employees can see project tasks in columns
 derived from the active database workflow and use authorized move actions

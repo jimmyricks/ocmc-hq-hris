@@ -1,16 +1,20 @@
 ---
 date_created: 2026-11-29
-date_modified: 2026-11-30
+date_modified: 2026-12-05
 title: Wednesday - Eligible Task Assignment
-description: December 2 employee opt-in and supervisor assignment journey
+description: December 9 employee opt-in and supervisor assignment journey
 ---
 
-# Wednesday, December 2, 2026 - Eligible Task Assignment
+# Wednesday, December 9, 2026 - Eligible Task Assignment
 
 **Feature goal:** An employee opts into a shared task type for one workspace
 and a supervisor can then assign that type to them in that workspace. The
 choice must be visible and enforceable through the UI and API today, not left
 as an unfinished backend from Tuesday.
+
+> **Moved:** the eligible-assignment work built on Dec 5 is recorded in
+> [this sprint's Thursday, Dec 3](../2026-11-30_to_2026-12-04/04-thu-eligible-task-assignment.md).
+> Trim this file to any remaining work before it starts.
 
 ## Assignments
 
@@ -45,5 +49,15 @@ complete the journey.
 
 Owner names, completed work, blockers, decisions, and carryover: _to record_.
 
-[Tuesday](02-tue-shared-task-rates.md) | [Week overview](INDEX.md) |
+### Decisions (Dec 4)
+
+- Eligibility is opted into per employee and per workspace, for a global task
+  type. Opt-in is what makes an employee assignable to that type in that
+  workspace.
+- Opt-in is enforced for new assignments only. Existing assignments are
+  grandfathered and are not revoked silently, including on opt-out.
+- Effective rate: employee override, then workspace default. A missing or
+  invalid rate blocks approval rather than being inferred.
+
+[Tuesday](../2026-11-30_to_2026-12-04/02-tue-shared-task-rates.md) | [Week overview](INDEX.md) |
 [Thursday](04-thu-workflow-project-board.md)

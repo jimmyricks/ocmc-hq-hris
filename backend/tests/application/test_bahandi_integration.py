@@ -139,9 +139,17 @@ async def test_artist_feed_only_contains_opted_in_public_work(db_session, monkey
                 project_id=project.id,
                 workspace_id=project.workspace_id,
                 title="Public song",
-                status="done",
+                status="approved",
                 artist_portal_kind="song",
                 public_summary="Artist-safe note",
+            ),
+            Task(
+                id=f"TASK-{uuid4().hex[:8]}",
+                project_id=project.id,
+                workspace_id=project.workspace_id,
+                title="Done song",
+                status="done",
+                artist_portal_kind="song",
             ),
             Task(
                 id=f"TASK-{uuid4().hex[:8]}",
@@ -178,7 +186,9 @@ async def test_artist_feed_only_contains_opted_in_public_work(db_session, monkey
 
     assert [item["title"] for item in feed["projects"]] == ["Album Project"]
     assert feed["projects"][0]["description"] == "Public project summary"
-    assert [item["title"] for item in feed["projects"][0]["items"]] == ["Public song"]
-    assert feed["projects"][0]["items"][0]["progress"] == 100
-    assert feed["projects"][0]["items"][0]["notes"] == "Artist-safe note"
+    items = {item["title"]: item for item in feed["projects"][0]["items"]}
+    assert set(items) == {"Public song", "Done song"}
+    assert items["Public song"]["progress"] == 100
+    assert items["Done song"]["progress"] == 100
+    assert items["Public song"]["notes"] == "Artist-safe note"
     assert feed["schedules"][0]["startsAt"] == "2026-11-15T10:00:00+08:00"

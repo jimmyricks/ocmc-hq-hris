@@ -7,11 +7,11 @@ entity CRUD kernel; this module exposes the task-specific workflow helpers.
 """
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, Query
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -56,6 +56,13 @@ class CreateTaskRequest(BaseModel):
     priority: str = "medium"
     due_date: datetime | None = None
     status: str = "pending"
+
+    @field_validator("due_date")
+    @classmethod
+    def _due_date_as_naive_utc(cls, value: datetime | None) -> datetime | None:
+        if value is None or value.tzinfo is None:
+            return value
+        return value.astimezone(timezone.utc).replace(tzinfo=None)
 
 
 class AssignTaskRequest(BaseModel):
@@ -483,12 +490,7 @@ async def assign_task(
         raise ForbiddenError("Task is unavailable in this workspace")
     project = await db.get(Project, task.project_id)
     task_type = await db.get(TaskType, task.task_type_id)
-    if (
-        not project
-        or task.workspace_id != project.workspace_id
-        or not task_type
-        or task_type.workspace_id != project.workspace_id
-    ):
+    if not project or task.workspace_id != project.workspace_id or not task_type:
         raise ForbiddenError("Project is unavailable in this workspace")
     await _check_task_assignment_access(
         current_user,
@@ -794,13 +796,7 @@ async def create_submission(
     task = await db.get(Task, assignment.task_id) if assignment else None
     project = await db.get(Project, task.project_id) if task else None
     task_type = await db.get(TaskType, task.task_type_id) if task else None
-    if (
-        not project
-        or not task
-        or task.workspace_id != project.workspace_id
-        or not task_type
-        or task_type.workspace_id != project.workspace_id
-    ):
+    if not project or not task or task.workspace_id != project.workspace_id or not task_type:
         raise ForbiddenError("Task assignment is unavailable in this workspace")
     if not await row_scope_service.can_access_record(
         task,
@@ -847,13 +843,7 @@ async def approve_submission(
     task = await db.get(Task, assignment.task_id) if assignment else None
     project = await db.get(Project, task.project_id) if task else None
     task_type = await db.get(TaskType, task.task_type_id) if task else None
-    if (
-        not project
-        or not task
-        or task.workspace_id != project.workspace_id
-        or not task_type
-        or task_type.workspace_id != project.workspace_id
-    ):
+    if not project or not task or task.workspace_id != project.workspace_id or not task_type:
         raise ForbiddenError("Submission is unavailable in this workspace")
     await _check_submission_reviewer(
         current_user,
@@ -875,3 +865,24 @@ async def approve_submission(
         message=f"Submission {payload.decision}",
         data=record_to_dict(record),
     )
+
+
+@router.get("/eligibility")
+async def list_task_eligibility(
+    current_user: CurrentUser = Depends(require_authenticated_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Employee and task-type pairs the employee is assigned to (for filtering)."""
+    from app.modules.payroll.models import UserTaskRate
+
+    rows = (
+        await db.execute(
+            select(UserTaskRate.user_id, UserTaskRate.task_type_id).where(
+                UserTaskRate.is_assigned.is_(True)
+            )
+        )
+    ).all()
+    return {
+        "status": "success",
+        "data": [{"user_id": user_id, "task_type_id": task_type_id} for user_id, task_type_id in rows],
+    }

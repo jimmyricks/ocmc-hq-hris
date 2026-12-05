@@ -1,10 +1,13 @@
 from datetime import datetime
+from decimal import Decimal
 from sqlalchemy import (
     CheckConstraint,
     DateTime,
+    Boolean,
     ForeignKey,
     ForeignKeyConstraint,
     Index,
+    Numeric,
     String,
     Text,
 )
@@ -33,11 +36,6 @@ class Task(BaseModel):
             ["project.id", "project.workspace_id"],
             name="fk_task_project_workspace",
         ),
-        ForeignKeyConstraint(
-            ["task_type_id", "workspace_id"],
-            ["task_type.id", "task_type.workspace_id"],
-            name="fk_task_task_type_workspace",
-        ),
         Index("ix_task_workspace_id", "workspace_id"),
     )
     
@@ -58,3 +56,14 @@ class Task(BaseModel):
     artist_portal_kind: Mapped[str | None] = mapped_column(String(30), nullable=True)
     public_summary: Mapped[str | None] = mapped_column(String(2000), nullable=True)
     integration_kind: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    pay_amount: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
+    approved_by: Mapped[str | None] = mapped_column(
+        String(50), ForeignKey("core_users.id"), nullable=True
+    )
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    payroll_period_id: Mapped[str | None] = mapped_column(
+        String(50), ForeignKey("payroll_period.id"), nullable=True, index=True
+    )
+    payslip_id: Mapped[str | None] = mapped_column(
+        String(50), ForeignKey("payslips.id"), nullable=True, index=True
+    )

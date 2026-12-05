@@ -12,7 +12,7 @@ take at each step. Only system administrators can change them.
 
 ## What the standard task flow looks like
 
-The usual path is **Draft → Pending → For Approval → Approved → Done**.
+The usual path is **Draft → Pending → For Approval → Approved → Closed**. Approved tasks are eligible for pay. A task moves to Closed when its payslip is approved.
 During review, a supervisor can request changes, sending the task to **Needs
 Revision** so the employee can submit an updated version. A supervisor can
 also reject a submission and return it to Pending.

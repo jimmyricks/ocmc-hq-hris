@@ -8,14 +8,12 @@ import pytest_asyncio
 
 @pytest_asyncio.fixture(autouse=True)
 async def _create_tables(db_engine):
-    """Create and drop tables for every test so the function-scoped SQLite DB is clean."""
+    """Create tables for every test; non-SQLite databases are truncated by db_engine."""
     from app.core.database import Base
 
     async with db_engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     yield
-    async with db_engine.begin() as conn:
-        await conn.run_sync(Base.metadata.drop_all)
 
 
 @pytest.mark.asyncio

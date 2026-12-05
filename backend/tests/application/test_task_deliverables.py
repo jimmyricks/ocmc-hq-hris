@@ -1,3 +1,4 @@
+from app.modules.payroll.models import UserTaskRate
 """Deliverable workflow tests: task-type submission modes, the task's single
 current link, project-member visibility, and member-safe task summaries.
 """
@@ -43,7 +44,6 @@ def _unique(prefix: str) -> str:
 @pytest_asyncio.fixture(autouse=True)
 async def _init_db(db_engine, monkeypatch):
     async with db_engine.begin() as conn:
-        await conn.run_sync(Base.metadata.drop_all)
         await conn.run_sync(Base.metadata.create_all)
 
     monkeypatch.setattr(
@@ -57,8 +57,6 @@ async def _init_db(db_engine, monkeypatch):
         AsyncMock(side_effect=lambda *a, **k: f"TEST-{uuid4().hex[:10]}"),
     )
     yield
-    async with db_engine.begin() as conn:
-        await conn.run_sync(Base.metadata.drop_all)
 
 
 def _actor(user: User):
@@ -109,10 +107,8 @@ async def _setup(db_session, submission_mode="link"):
     )
     task_type = TaskType(
         id=_unique("task-type"),
-        workspace_id=workspace.id,
         name=_unique("Type"),
         unit="per_task",
-        unit_rate=Decimal("10.00"),
         requires_approval=True,
         submission_mode=submission_mode,
     )
@@ -126,6 +122,9 @@ async def _setup(db_session, submission_mode="link"):
             is_active=True,
         )
     )
+    await db_session.flush()
+
+    db_session.add(UserTaskRate(id=_unique("rate"), task_type_id=task_type.id, user_id=worker.id, rate=Decimal("10.00")))
     await db_session.flush()
 
     task = await ProjectTaskService.create_task(

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 import pytest
 import pytest_asyncio
 from unittest.mock import AsyncMock
@@ -9,7 +11,7 @@ from unittest.mock import AsyncMock
 
 @pytest_asyncio.fixture(autouse=True)
 async def _create_tables(db_engine):
-    """Create and drop tables for every test so the function-scoped SQLite DB is clean."""
+    """Create tables for every test; non-SQLite databases are truncated by db_engine."""
     from app.core.database import Base
 
     async with db_engine.begin() as conn:
@@ -20,8 +22,6 @@ async def _create_tables(db_engine):
     async with async_sessionmaker(db_engine, expire_on_commit=False)() as session:
         await WorkspaceService.seed_defaults(session)
     yield
-    async with db_engine.begin() as conn:
-        await conn.run_sync(Base.metadata.drop_all)
 
 
 @pytest_asyncio.fixture
@@ -179,7 +179,6 @@ async def test_task_type_generic_crud(superuser_client, record_id_factory):
         json={
             "data": {
                 "name": name,
-                "unit_rate": 100.0,
                 "unit": "per_task",
                 "requires_approval": True,
             },
@@ -217,7 +216,6 @@ async def test_create_task_via_project_tasks_endpoint(
         json={
             "data": {
                 "name": task_type_name,
-                "unit_rate": 75.0,
                 "unit": "per_hour",
                 "requires_approval": True,
             },
@@ -231,7 +229,7 @@ async def test_create_task_via_project_tasks_endpoint(
         json={
             "project_id": project_id,
             "task_type_id": task_type_id,
-            "workspace_id": "workspace-bahandi",
+            "workspace_id": project_resp.json()["data"]["workspace_id"],
             "title": title,
             "description": "A test task",
             "priority": "high",
@@ -286,13 +284,13 @@ async def test_assign_task_and_list_assignments(
         json={
             "data": {
                 "name": f"TaskType-{record_id_factory('tt')}",
-                "unit_rate": 50.0,
                 "unit": "per_task",
                 "requires_approval": True,
             },
         },
     )
     task_type_id = task_type_resp.json()["data"]["id"]
+    await superuser_client.post("/api/payroll/rates", json={"task_type_id": task_type_id, "user_id": admin_id, "rate": "100.00"})
 
     task_resp = await superuser_client.post(
         "/api/project-tasks/tasks",
@@ -353,7 +351,6 @@ async def test_task_status_update(
         json={
             "data": {
                 "name": f"TaskType-{record_id_factory('tt')}",
-                "unit_rate": 50.0,
                 "unit": "per_task",
             },
         },
@@ -414,7 +411,6 @@ async def test_task_list_filters_by_project(superuser_client, admin_id, record_i
         json={
             "data": {
                 "name": f"TaskType-{record_id_factory('tt')}",
-                "unit_rate": 1.0,
                 "unit": "per_unit",
             },
         },
@@ -497,7 +493,6 @@ async def test_task_category_and_link(superuser_client, admin_id, record_id_fact
         json={
             "data": {
                 "name": f"TaskType-{record_id_factory('tt')}",
-                "unit_rate": 10.0,
                 "unit": "per_task",
             },
         },
@@ -711,18 +706,6 @@ async def test_workspace_admin_assigns_scoped_memberships_and_maps_legacy_projec
     )
     assert home_membership.status_code == 200
     assert additional_membership.status_code == 200
-
-    mapping = await superuser_client.post(
-        "/api/workspaces/map-legacy",
-        json={
-            "entity": "project",
-            "record_id": legacy_project.id,
-            "workspace_id": "workspace-bahandi",
-        },
-    )
-    assert mapping.status_code == 200
-    await db_session.refresh(legacy_project)
-    assert legacy_project.workspace_id == "workspace-bahandi"
 
     context_response = await superuser_client.get(
         "/api/workspaces/context", headers={"X-Workspace-ID": ""}
@@ -948,10 +931,8 @@ async def test_project_member_candidates_support_cross_workspace_users(
     )
     task_type = TaskType(
         id=f"task-type-{uuid4().hex[:12]}",
-        workspace_id=project.workspace_id,
         name="Cross-workspace assignment",
         unit="per_task",
-        unit_rate=50,
         requires_approval=True,
     )
     task = Task(
@@ -962,7 +943,12 @@ async def test_project_member_candidates_support_cross_workspace_users(
         title="Assigned to workspace-free user",
         status="pending",
     )
-    db_session.add_all([task_type, task])
+    db_session.add(task_type)
+    await db_session.flush()
+    db_session.add(task)
+    await db_session.flush()
+    from app.modules.payroll.models import UserTaskRate
+    db_session.add(UserTaskRate(id=f"rate-{uuid4().hex[:12]}", task_type_id=task_type.id, user_id=regular_member.id, rate=Decimal("100.00")))
     await db_session.flush()
 
     from app.api.app import project_tasks as project_tasks_api

@@ -42,7 +42,7 @@
       "label": "Default Period End Day",
       "field_type": "int",
       "required": true,
-      "default": 14
+      "default": 15
     },
     {
       "name": "auto_approve_threshold",
@@ -67,6 +67,41 @@
       "required": true,
       "default": true,
       "in_list_view": true
+    },
+    {
+      "name": "shift_start",
+      "label": "Shift Start",
+      "field_type": "string",
+      "required": true,
+      "default": "09:00"
+    },
+    {
+      "name": "shift_end",
+      "label": "Shift End",
+      "field_type": "string",
+      "required": true,
+      "default": "18:00"
+    },
+    {
+      "name": "grace_minutes",
+      "label": "Grace Minutes",
+      "field_type": "int",
+      "required": true,
+      "default": 0
+    },
+    {
+      "name": "overtime_multiplier",
+      "label": "Overtime Multiplier",
+      "field_type": "float",
+      "required": true,
+      "default": 1.25
+    },
+    {
+      "name": "work_week",
+      "label": "Working Weekdays",
+      "field_type": "string",
+      "required": true,
+      "default": "0,1,2,3,4,5"
     }
   ],
   "rbac": {

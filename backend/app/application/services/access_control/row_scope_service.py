@@ -56,6 +56,8 @@ class RowScopeService:
         """Add row-scope WHERE clauses to a query."""
         if entity in {"user_task_rate", "payroll_line_item"}:
             return query.where(False)
+        if entity == "task_type":
+            query = query.where(model.superseded_by.is_(None))
         if is_system_admin_entity(entity) and not self._is_system_admin(
             role_names, is_superuser
         ):
@@ -182,7 +184,6 @@ class RowScopeService:
             "task_submission",
             "task_approval",
             "task_link",
-            "task_type",
             "planner_event",
             "schedule_series",
             "schedule_occurrence",
@@ -515,7 +516,6 @@ class RowScopeService:
             raise ForbiddenError("Payroll line items are managed by payroll generation")
         tenant_root_entities = {
             "project",
-            "task_type",
             "planner_event",
             "schedule_series",
             "workspace_resource",
@@ -584,8 +584,8 @@ class RowScopeService:
                     "Only supervisors in the project's workspace can create tasks"
                 )
             task_type = await self.db.get(TaskType, data.get("task_type_id"))
-            if not task_type or task_type.workspace_id != project.workspace_id:
-                raise BadRequestError("Task type must belong to the project's workspace")
+            if not task_type:
+                raise BadRequestError("Task type must exist")
             if data.get("workspace_id") not in (None, project.workspace_id):
                 raise BadRequestError("Task workspace is derived from its project")
             data["workspace_id"] = project.workspace_id
@@ -748,7 +748,6 @@ class RowScopeService:
                 raise ForbiddenError("Workspace ownership cannot be changed directly")
         if entity in {
             "project",
-            "task_type",
             "planner_event",
             "schedule_series",
             "workspace_resource",
@@ -780,8 +779,8 @@ class RowScopeService:
                 raise BadRequestError("Task workspace must match its project")
             task_type_id = data.get("task_type_id", record.task_type_id)
             task_type = await self.db.get(TaskType, task_type_id) if task_type_id else None
-            if not task_type or task_type.workspace_id != project.workspace_id:
-                raise BadRequestError("Task type must belong to the project's workspace")
+            if not task_type:
+                raise BadRequestError("Task type must exist")
         elif entity == "project_member":
             project = await self.db.get(Project, record.project_id)
             member_id = data.get("user_id", record.user_id)

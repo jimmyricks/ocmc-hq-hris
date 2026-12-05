@@ -30,6 +30,19 @@ You can override that connection string with:
 
 - `TEST_DATABASE_URL`
 
+The suite resets data on that database, so it must be disposable. Its database
+name must end in `_test` (SQLite is always allowed); otherwise the DB-backed
+fixtures fail instead of touching it. Before each test, every table in the app
+metadata is truncated, so committed rows never leak between tests. The schema
+must already exist, so bootstrap a blank test database first:
+
+```bash
+cd backend
+DATABASE_URL=postgresql+asyncpg://backend_user:backend_pass@localhost:5433/backend_test \
+DATABASE_URL_SYNC=postgresql://backend_user:backend_pass@localhost:5433/backend_test \
+python -m scripts.prepare_database
+```
+
 The backend imports metadata and models dynamically during fixture bootstrap, so the application code must be importable from the backend root.
 
 ## Running the Suite

@@ -1,8 +1,6 @@
 <script lang="ts">
   import DataTableEmptyState from "$lib/components/data-table-empty-state.svelte";
   import DataTableFrame from "$lib/components/data-table-frame.svelte";
-  import { Avatar, AvatarFallback } from "$lib/components/ui/avatar/index.js";
-  import { Skeleton } from "$lib/components/ui/skeleton/index.js";
   import Pagination from "$lib/components/pagination.svelte";
   import type { Task, TaskSummary, TaskType } from "$lib/task-manager/types.js";
   import {
@@ -54,10 +52,10 @@
 
 <div class="flex flex-col gap-3">
   <DataTableFrame caption="Project Tasks" class="task-table-scroll">
-    <table class="table table-zebra min-w-max task-table">
+    <table class="table min-w-max task-table">
       <caption class="sr-only">Project Tasks for the Current Filter</caption>
       <thead class="text-sm font-semibold leading-normal">
-        <tr>
+        <tr class="h-14">
           <th scope="col"><div class="flex items-center">Task</div></th>
           <th scope="col"><div class="flex items-center">Type</div></th>
           <th scope="col"><div class="flex items-center">Assignee</div></th>
@@ -70,33 +68,44 @@
           </th>
         </tr>
       </thead>
-      <tbody class="text-base leading-normal">
+      <tbody class="text-sm leading-normal">
         {#if loading}
           {#each Array.from({ length: 5 }) as _, rowIndex (rowIndex)}
             <tr>
               <td class="task-title-cell">
                 <div class="task-desktop-title">
-                  <Skeleton class="h-4 w-full max-w-32" />
+                  <div
+                    class="skeleton h-4 w-full max-w-32"
+                    aria-hidden="true"
+                  ></div>
                 </div>
                 <div class="task-mobile-summary hidden items-center gap-3">
-                  <div class="flex min-w-0 flex-1 flex-col gap-2 text-base">
+                  <div class="flex min-w-0 flex-1 flex-col gap-2 text-sm">
                     <div class="flex min-w-0 flex-nowrap items-baseline gap-1">
-                      <Skeleton class="h-4 w-12" />
-                      <Skeleton class="h-4 w-2/3" />
-                      <Skeleton class="h-5 w-12" />
+                      <div class="skeleton h-4 w-12" aria-hidden="true"></div>
+                      <div class="skeleton h-4 w-2/3" aria-hidden="true"></div>
+                      <div class="skeleton h-5 w-12" aria-hidden="true"></div>
                     </div>
                     <div
                       class="task-mobile-secondary flex items-center gap-3 border"
                     >
-                      <Skeleton class="h-4 w-24" />
-                      <Skeleton class="h-5 w-16" />
+                      <div class="skeleton h-4 w-24" aria-hidden="true"></div>
+                      <div class="skeleton h-5 w-16" aria-hidden="true"></div>
                     </div>
                   </div>
-                  <Skeleton class="size-10 shrink-0 rounded-full" />
+                  <div
+                    class="skeleton size-8 shrink-0 rounded-full"
+                    aria-hidden="true"
+                  ></div>
                 </div>
               </td>
               {#each Array.from({ length: 7 }) as _, columnIndex (columnIndex)}
-                <td><Skeleton class="h-4 w-full max-w-32" /></td>
+                <td>
+                  <div
+                    class="skeleton h-4 w-full max-w-32"
+                    aria-hidden="true"
+                  ></div>
+                </td>
               {/each}
             </tr>
           {/each}
@@ -133,31 +142,37 @@
             >
               <td class="task-title-cell">
                 <div class="task-desktop-title">
-                  <span class="block truncate font-medium">{task.title}</span>
+                  <span class="block truncate font-medium text-sm">
+                    {task.title}
+                  </span>
                   {#if task.task_key}
-                    <span class="font-mono text-base text-base-content/60">
+                    <span class="font-mono text-sm text-base-content/60">
                       {task.task_key}
                     </span>
                   {/if}
                 </div>
                 <div class="task-mobile-summary hidden items-center gap-3">
-                  <div class="flex min-w-0 flex-1 flex-col gap-2 text-base">
+                  <div
+                    class="avatar avatar-placeholder shrink-0"
+                    aria-hidden="true"
+                  >
+                    <div
+                      class="w-8 rounded-full bg-primary/10 text-xs font-semibold text-primary"
+                    >
+                      <span>
+                        {summary?.assignee_name
+                          ? initials(summary.assignee_name)
+                          : "—"}
+                      </span>
+                    </div>
+                  </div>
+                  <div class="flex min-w-0 flex-1 flex-col gap-2 text-sm">
                     <div class="flex min-w-0 flex-nowrap items-baseline gap-1">
-                      <span
-                        class="task-mobile-type shrink-0 font-light text-base uppercase"
-                        >[{taskTypeName}]</span
-                      >
                       <span
                         class="task-mobile-title min-w-0 break-words font-medium"
                       >
                         {task.title}
                       </span>
-                      <div
-                        class={`badge badge-sm badge-soft text-base ${priority.badgeClass} shrink-0`}
-                      >
-                        <span class="sr-only">Priority: </span>
-                        {priority.label}
-                      </div>
                     </div>
                     <div class="task-mobile-secondary flex items-center gap-3">
                       {#if due?.isOverdue}
@@ -176,20 +191,13 @@
                         </span>
                       {/if}
                       <div
-                        class={`badge badge-sm badge-soft text-base ${badge.badgeClass} task-mobile-status shrink-0 gap-1`}
+                        class={`badge badge-sm badge-soft text-sm ${badge.badgeClass} task-mobile-status shrink-0 gap-1`}
                       >
                         <span class="sr-only">Status: </span>
                         {badge.label}
                       </div>
                     </div>
                   </div>
-                  <Avatar class="size-10" aria-hidden="true">
-                    <AvatarFallback>
-                      {summary?.assignee_name
-                        ? initials(summary.assignee_name)
-                        : "—"}
-                    </AvatarFallback>
-                  </Avatar>
                 </div>
               </td>
               <td>
@@ -198,11 +206,13 @@
               <td>
                 {#if summary?.assignee_name}
                   <div class="flex min-w-0 items-center gap-2">
-                    <Avatar aria-hidden="true">
-                      <AvatarFallback>
-                        {initials(summary.assignee_name)}
-                      </AvatarFallback>
-                    </Avatar>
+                    <div class="avatar avatar-placeholder" aria-hidden="true">
+                      <div
+                        class="w-7 rounded-full bg-primary/10 text-xs font-semibold text-primary"
+                      >
+                        <span>{initials(summary.assignee_name)}</span>
+                      </div>
+                    </div>
                     <span class="min-w-0 truncate">
                       {summary.assignee_name}
                     </span>
@@ -212,12 +222,16 @@
                 {/if}
               </td>
               <td>
-                <div class={`badge badge-soft text-base ${priority.badgeClass}`}>
+                <div
+                  class={`badge badge-sm badge-soft text-sm ${priority.badgeClass}`}
+                >
                   {priority.label}
                 </div>
               </td>
               <td>
-                <div class={`badge badge-soft text-base ${badge.badgeClass}`}>
+                <div
+                  class={`badge badge-sm badge-soft text-sm ${badge.badgeClass}`}
+                >
                   {badge.label}
                 </div>
               </td>
@@ -237,7 +251,7 @@
                 {#if deliverableUrl}
                   <button
                     type="button"
-                    class="btn btn-sm btn-soft gap-2"
+                    class="inline-flex items-center gap-2"
                     aria-label={`Open ${linkCount} link for ${task.title} in a new tab`}
                     onclick={(event) => {
                       event.stopPropagation();
@@ -248,7 +262,11 @@
                       );
                     }}
                   >
-                    <div class="badge badge-sm rounded-full text-base">{linkCount}</div>
+                    <div
+                      class="badge badge-sm badge-error rounded-full text-sm font-bold text-white"
+                    >
+                      {linkCount}
+                    </div>
                     <ExternalLinkIcon class="size-4" aria-hidden="true" />
                   </button>
                 {:else if summary?.has_deliverable}

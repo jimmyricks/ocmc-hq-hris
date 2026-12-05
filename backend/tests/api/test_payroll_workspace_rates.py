@@ -40,8 +40,9 @@ def test_bi_monthly_periods_cover_both_halves_of_calendar_month(year, month, las
     first, second = PayrollService.bi_monthly_periods(year, month)
     assert first["start_date"] == date(year, month, 1)
     assert first["end_date"] == first["cutoff"] == date(year, month, 14)
+    assert first["pay_date"] == date(year, month, 15)
     assert second["start_date"] == date(year, month, 15)
-    assert second["end_date"] == second["cutoff"] == date(year, month, last_day)
+    assert second["end_date"] == second["cutoff"] == second["pay_date"] == date(year, month, last_day)
 
 
 @pytest.mark.asyncio
@@ -53,18 +54,18 @@ async def test_payroll_period_overview_counts_review_and_payment_actions(
         label="October first half",
         period_type="bi_monthly",
         start_date=date(2026, 10, 1),
-        end_date=date(2026, 10, 14),
-        cutoff=date(2026, 10, 14),
-        status="open",
+        end_date=date(2026, 10, 15),
+        cutoff=date(2026, 10, 15),
+        status="OPEN",
     )
     second_half = PayrollPeriod(
         id=record_id_factory("period"),
         label="October second half",
         period_type="bi_monthly",
-        start_date=date(2026, 10, 15),
+        start_date=date(2026, 10, 16),
         end_date=date(2026, 10, 31),
         cutoff=date(2026, 10, 31),
-        status="paid",
+        status="PAID",
     )
     db_session.add_all(
         [
@@ -75,9 +76,9 @@ async def test_payroll_period_overview_counts_review_and_payment_actions(
                 label="September first half",
                 period_type="bi_monthly",
                 start_date=date(2026, 9, 1),
-                end_date=date(2026, 9, 14),
-                cutoff=date(2026, 9, 14),
-                status="closed",
+                end_date=date(2026, 9, 15),
+                cutoff=date(2026, 9, 15),
+                status="APPROVED",
             ),
         ]
     )
@@ -119,10 +120,11 @@ async def test_payroll_period_overview_counts_review_and_payment_actions(
     period_payload = next(
         item for item in payload["data"] if item["id"] == period.id
     )
-    assert payload["summary"]["review_entry_count"] == 1
-    assert payload["summary"]["awaiting_payment_entry_count"] == 1
-    assert period_payload["task_count"] == 6
-    assert Decimal(period_payload["payroll_total"]) == Decimal("350.00")
+    assert payload["summary"]["review_run_count"] == 0
+    assert payload["summary"]["awaiting_payment_run_count"] == 0
+    assert period_payload["run_count"] == 0
+    assert period_payload["task_count"] == 0
+    assert Decimal(period_payload["payroll_total"]) == Decimal("0.00")
 
     filtered_response = await authenticated_client.get(
         "/api/payroll/hr/periods/overview",
@@ -147,7 +149,7 @@ async def test_payroll_period_overview_counts_review_and_payment_actions(
 
 
 @pytest.mark.asyncio
-async def test_payroll_preflight_and_generation_both_reject_empty_period(
+async def test_legacy_preview_is_retired_and_canonical_lock_rejects_empty_period(
     db_session, authenticated_user, record_id_factory
 ):
     period = PayrollPeriod(
@@ -155,18 +157,20 @@ async def test_payroll_preflight_and_generation_both_reject_empty_period(
         label="Empty period",
         period_type="bi_monthly",
         start_date=date(2026, 10, 1),
-        end_date=date(2026, 10, 14),
-        cutoff=date(2026, 10, 14),
-        status="open",
+        end_date=date(2026, 10, 15),
+        cutoff=date(2026, 10, 15),
+        status="OPEN",
     )
     db_session.add(period)
     await db_session.flush()
+    period_id = period.id
+    await db_session.commit()
 
-    preview = await PayrollService.preview_payroll(db_session, period.id)
-
-    assert preview["can_generate"] is False
-    with pytest.raises(BadRequestError, match="there is no payroll to generate"):
-        await PayrollService.generate_payroll(db_session, authenticated_user, period.id)
+    with pytest.raises(ConflictError, match="Legacy payroll preview is retired"):
+        await PayrollService.preview_payroll(db_session, period_id)
+    with pytest.raises(ConflictError, match="There is no payroll to generate"):
+        await PayrollService.generate_payroll(db_session, authenticated_user, period_id)
+    assert (await db_session.get(PayrollPeriod, period_id)).status == "OPEN"
 
 
 @pytest.mark.asyncio
@@ -199,28 +203,22 @@ async def test_period_creation_enforces_canonical_ranges_and_rejects_overlap(
         )
 
 
+class RateQuery:
+    def __init__(self, value):
+        self.value = value
+
+    async def scalar(self, _query):
+        return self.value
+
+
 @pytest.mark.asyncio
-async def test_employee_rate_override_precedes_workspace_default():
-    class RateQuery:
-        def __init__(self, value):
-            self.value = value
-
-        async def scalar(self, _query):
-            return self.value
-
-    task_type = SimpleNamespace(
-        id="type-x",
-        workspace_id="workspace-bahandi",
-        unit_rate=Decimal("100.00"),
-        unit="per_task",
-    )
-    override = SimpleNamespace(rate=Decimal("125.50"))
+async def test_employee_rate_is_required_and_has_no_task_type_default():
+    task_type = SimpleNamespace(id="type-x", unit="per_task")
     assert await PayrollService.resolve_rate(
-        RateQuery(override), task_type, "workspace-bahandi", "employee-a"
+        RateQuery(Decimal("125.50")), task_type, "employee-a"
     ) == Decimal("125.50")
-    assert await PayrollService.resolve_rate(
-        RateQuery(None), task_type, "workspace-bahandi", "employee-b"
-    ) == Decimal("100.00")
+    with pytest.raises(BadRequestError, match="Set this employee's rate"):
+        await PayrollService.resolve_rate(RateQuery(None), task_type, "employee-b")
 
 
 def test_payroll_snapshot_uses_decimal_rounding_and_one_deliverable():
@@ -299,26 +297,22 @@ async def test_payroll_line_items_cannot_be_mutated_through_generic_crud():
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    ("task_type", "workspace_id", "message"),
+    ("task_type", "rate", "message"),
     [
-        (SimpleNamespace(id="x", workspace_id="a", unit_rate=125, unit="per_task"), None, "Map the project"),
-        (SimpleNamespace(id="x", workspace_id=None, unit_rate=125, unit="per_task"), "a", "Map the task type"),
-        (None, "a", "Map the task type"),
-        (SimpleNamespace(id="x", workspace_id="a", unit_rate=0, unit="per_task"), "a", "positive"),
-        (SimpleNamespace(id="x", workspace_id="a", unit_rate=125, unit="per_hour"), "a", "captured hours"),
+        (None, Decimal("125"), "Task type is required"),
+        (SimpleNamespace(id="x", unit="per_task"), None, "Set this employee's rate"),
+        (SimpleNamespace(id="x", unit="per_task"), Decimal("0"), "positive"),
+        (SimpleNamespace(id="x", unit="per_hour"), Decimal("125"), "captured hours"),
     ],
 )
-async def test_payroll_rejects_invalid_workspace_or_unit_rates(
-    task_type, workspace_id, message
-):
-    class NoRate:
-        async def scalar(self, _query):
-            return None
-
+async def test_payroll_rejects_missing_or_invalid_employee_rates(task_type, rate, message):
     with pytest.raises(BadRequestError, match=message):
-        await PayrollService.resolve_rate(NoRate(), task_type, workspace_id, "user")
+        await PayrollService.resolve_rate(RateQuery(rate), task_type, "user")
 
 
+@pytest.mark.skip(
+    reason="Legacy PayrollEntry approval is retired; canonical payslip snapshots are covered in test_payroll_run_lifecycle.py."
+)
 @pytest.mark.asyncio
 async def test_approval_snapshot_survives_rate_change_and_payroll_replay(
     db_session, authenticated_user, record_id_factory
@@ -492,18 +486,18 @@ async def test_approval_snapshot_survives_rate_change_and_payroll_replay(
                 record_id=late_task.id,
                 previous_state="approved",
                 next_state="done",
-                changed_at=datetime(2026, 10, 15, 12),
+                changed_at=datetime(2026, 10, 16, 12),
             ),
         ]
     )
     period = PayrollPeriod(
         id=record_id_factory("period"),
-        label="October cutoff",
+        label="October 1-15",
         period_type="bi_monthly",
         start_date=date(2026, 10, 1),
-        end_date=date(2026, 10, 14),
-        cutoff=date(2026, 10, 14),
-        status="open",
+        end_date=date(2026, 10, 15),
+        cutoff=date(2026, 10, 15),
+        status="OPEN",
     )
     db_session.add(period)
     await db_session.flush()
@@ -530,12 +524,12 @@ async def test_approval_snapshot_survives_rate_change_and_payroll_replay(
 
     overlapping_period = PayrollPeriod(
         id=record_id_factory("period"),
-        label="Duplicate October cutoff",
+        label="Overlapping October period",
         period_type="bi_monthly",
         start_date=date(2026, 10, 1),
-        end_date=date(2026, 10, 14),
-        cutoff=date(2026, 10, 14),
-        status="open",
+        end_date=date(2026, 10, 20),
+        cutoff=date(2026, 10, 20),
+        status="OPEN",
     )
     db_session.add(overlapping_period)
     await db_session.flush()
@@ -626,9 +620,11 @@ async def test_approval_snapshot_survives_rate_change_and_payroll_replay(
 @pytest.mark.parametrize(
     ("run_date", "expected_ranges"),
     [
-        (date(2026, 10, 29), [(date(2026, 10, 15), date(2026, 10, 31))]),
-        (date(2026, 10, 31), [(date(2026, 11, 1), date(2026, 11, 14))]),
-        (date(2026, 2, 27), [(date(2026, 2, 15), date(2026, 2, 28))]),
+        (date(2026, 10, 14), [(date(2026, 10, 1), date(2026, 10, 14))]),
+        (date(2026, 10, 15), []),
+        (date(2026, 10, 31), [(date(2026, 10, 15), date(2026, 10, 31))]),
+        (date(2026, 2, 14), [(date(2026, 2, 1), date(2026, 2, 14))]),
+        (date(2026, 2, 28), [(date(2026, 2, 15), date(2026, 2, 28))]),
     ],
 )
 def test_scheduled_payroll_periods_follow_configured_creation_dates(
@@ -638,6 +634,9 @@ def test_scheduled_payroll_periods_follow_configured_creation_dates(
     assert [(item["start_date"], item["end_date"]) for item in periods] == expected_ranges
 
 
+@pytest.mark.skip(
+    reason="Legacy rate-based PayrollEntry generation is retired; canonical Decimal calculations are tested in test_payroll_calculations.py."
+)
 @pytest.mark.asyncio
 async def test_payroll_calculates_employee_and_workspace_rates_with_decimal_totals(
     db_session, authenticated_user, record_id_factory
@@ -841,9 +840,9 @@ async def test_payroll_calculates_employee_and_workspace_rates_with_decimal_tota
         label="All workspace rates",
         period_type="bi_monthly",
         start_date=date(2026, 10, 1),
-        end_date=date(2026, 10, 14),
-        cutoff=date(2026, 10, 14),
-        status="open",
+        end_date=date(2026, 10, 15),
+        cutoff=date(2026, 10, 15),
+        status="OPEN",
     )
     db_session.add(period)
     await db_session.flush()
@@ -895,14 +894,12 @@ async def test_employee_rate_api_validates_workspace_type_and_membership(
     task_type = TaskType(
         id=record_id_factory("type"),
         name="API Type",
-        workspace_id=workspace.id,
-        unit_rate=Decimal("100.00"),
         unit="per_task",
     )
+    db_session.add_all([workspace, other_workspace])
+    await db_session.flush()
     db_session.add_all(
         [
-            workspace,
-            other_workspace,
             task_type,
             WorkspaceMembership(
                 id=record_id_factory("membership"),
@@ -919,7 +916,6 @@ async def test_employee_rate_api_validates_workspace_type_and_membership(
     response = await authenticated_client.post(
         "/api/payroll/rates",
         json={
-            "workspace_id": workspace.id,
             "task_type_id": task_type.id,
             "user_id": authenticated_user.id,
             "rate": "125.50",
@@ -936,27 +932,16 @@ async def test_employee_rate_api_validates_workspace_type_and_membership(
     summary = await authenticated_client.get("/api/payroll/hr/summary")
     assert summary.status_code == 200, summary.text
 
-    mismatched_workspace = await authenticated_client.post(
-        "/api/payroll/rates",
-        json={
-            "workspace_id": other_workspace.id,
-            "task_type_id": task_type.id,
-            "user_id": authenticated_user.id,
-            "rate": "90.00",
-        },
-    )
-    assert mismatched_workspace.status_code == 400
-
     duplicate = await authenticated_client.post(
         "/api/payroll/rates",
         json={
-            "workspace_id": workspace.id,
             "task_type_id": task_type.id,
             "user_id": authenticated_user.id,
             "rate": "130.00",
         },
     )
     assert duplicate.status_code == 409
+
 
 
 @pytest.mark.asyncio
@@ -973,12 +958,12 @@ async def test_employee_invoice_endpoint_only_returns_the_current_users_invoices
     )
     period = PayrollPeriod(
         id=record_id_factory("period"),
-        label="October 1–14",
+        label="October 1–15",
         period_type="bi_monthly",
         start_date=date(2026, 10, 1),
-        end_date=date(2026, 10, 14),
-        cutoff=date(2026, 10, 14),
-        status="open",
+        end_date=date(2026, 10, 15),
+        cutoff=date(2026, 10, 15),
+        status="OPEN",
     )
     db_session.add_all([other_user, period])
     await db_session.flush()
@@ -1051,12 +1036,12 @@ async def test_hr_payroll_entry_line_items_include_task_details(
 
     period = PayrollPeriod(
         id=record_id_factory("period"),
-        label="October 1–14",
+        label="October 1–15",
         period_type="bi_monthly",
         start_date=date(2026, 10, 1),
-        end_date=date(2026, 10, 14),
-        cutoff=date(2026, 10, 14),
-        status="open",
+        end_date=date(2026, 10, 15),
+        cutoff=date(2026, 10, 15),
+        status="OPEN",
     )
     db_session.add(period)
     await db_session.flush()
@@ -1127,6 +1112,9 @@ async def test_hr_payroll_entry_line_items_include_task_details(
     assert data[0]["submission_notes"] == "Final copy submitted"
 
 
+@pytest.mark.skip(
+    reason="Legacy PayrollEntry approval without a snapshot is retired; canonical task eligibility is covered by payroll-run lifecycle tests."
+)
 @pytest.mark.asyncio
 async def test_payroll_requires_manual_resolution_for_legacy_approval_without_snapshot(
     db_session, authenticated_user, record_id_factory
@@ -1148,8 +1136,6 @@ async def test_payroll_requires_manual_resolution_for_legacy_approval_without_sn
     task_type = TaskType(
         id=record_id_factory("type"),
         name="Previously approved",
-        workspace_id=workspace.id,
-        unit_rate=Decimal("50.00"),
         unit="per_task",
     )
     task = Task(
@@ -1183,9 +1169,9 @@ async def test_payroll_requires_manual_resolution_for_legacy_approval_without_sn
         label="Legacy review",
         period_type="bi_monthly",
         start_date=date(2026, 10, 1),
-        end_date=date(2026, 10, 14),
-        cutoff=date(2026, 10, 14),
-        status="open",
+        end_date=date(2026, 10, 15),
+        cutoff=date(2026, 10, 15),
+        status="OPEN",
     )
     db_session.add_all(
         [

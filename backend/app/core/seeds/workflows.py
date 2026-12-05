@@ -25,7 +25,7 @@ DEFAULT_TASK_STATES: list[tuple[str, str, int, int]] = [
     ("For Approval", "warning", 560, 80),
     ("Approved", "success", 840, 80),
     ("Needs Revision", "error", 560, 280),
-    ("Done", "success", 1120, 80),
+    ("Closed", "success", 1120, 80),
 ]
 
 DEFAULT_TASK_TRANSITIONS: list[tuple[str, str, str, list[str]]] = [
@@ -40,7 +40,6 @@ DEFAULT_TASK_TRANSITIONS: list[tuple[str, str, str, list[str]]] = [
     ),
     ("for_approval", "reject", "pending", ["workspace:supervisor"]),
     ("needs_revision", "submit_for_review", "for_approval", ["workspace:member"]),
-    ("approved", "complete", "done", ["workspace:supervisor"]),
 ]
 
 

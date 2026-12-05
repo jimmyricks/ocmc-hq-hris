@@ -21,7 +21,6 @@
   } from "$lib/task-manager/types.js";
   import { isProjectManager } from "$lib/auth";
   import { useAppState } from "$lib/app-state.svelte.js";
-  import { OFFICIAL_CURRENCY } from "$lib/constants.js";
   import {
     PRIORITY_META,
     stateBadge,
@@ -40,7 +39,6 @@
   import SubmitWorkDialog from "$lib/components/task-manager/submit-work-dialog.svelte";
   import TaskCommentsTab from "$lib/components/task-manager/task-comments-tab.svelte";
   import { Textarea } from "$lib/components/ui/textarea/index.js";
-  import { Skeleton } from "$lib/components/ui/skeleton/index.js";
   import { cn } from "$lib/utils.js";
 
   import PlayIcon from "@lucide/svelte/icons/play";
@@ -190,11 +188,10 @@
       stateValue === "submitted",
   );
   let isClosed = $derived(
-    stateValue === "closed" ||
-      stateValue === "done" ||
-      stateValue === "cancelled",
+    stateValue === "closed" || stateValue === "cancelled",
   );
-  let fieldsLocked = $derived(isForReview || isClosed);
+  let isPayrollLocked = $derived(Boolean(task?.payroll_period_id));
+  let fieldsLocked = $derived(isForReview || isClosed || isPayrollLocked);
   let taskTypeLocked = $derived(isClosed || stateValue === "approved");
   let submissionMode = $derived(
     taskTypes.find((tt) => tt.id === (draft.task_type_id || task?.task_type_id))
@@ -340,10 +337,33 @@
     return u ? u.full_name || u.email : id;
   }
 
+  let eligibility = $state<Array<{ user_id: string; task_type_id: string }>>([]);
+  void taskApi
+    .getEligibility()
+    .then((rows) => (eligibility = rows))
+    .catch(() => {});
+
+  function isEligible(userId: string, taskTypeId: string) {
+    return eligibility.some(
+      (row) => row.user_id === userId && row.task_type_id === taskTypeId,
+    );
+  }
+
+  const assignableTaskTypes = $derived(
+    selectedAssigneeId
+      ? taskTypes.filter((tt) => isEligible(selectedAssigneeId, tt.id))
+      : taskTypes,
+  );
+
   function searchAssignableUsers(search: string) {
     const projectId = draft.project_id || project?.id;
     if (!projectId) return Promise.resolve([]);
-    return userApi.lookup({ search, projectId, pageSize: 5 });
+    const taskTypeId = draft.task_type_id || task?.task_type_id;
+    return userApi
+      .lookup({ search, projectId, pageSize: 5 })
+      .then((found) =>
+        taskTypeId ? found.filter((user) => isEligible(user.id, taskTypeId)) : found,
+      );
   }
 
   function selectAssignee(user: User) {
@@ -553,8 +573,8 @@
       <Dialog.Title>Loading task...</Dialog.Title>
     </Dialog.Header>
     <div class="space-y-4 py-2">
-      <Skeleton class="h-8 w-2/3" />
-      <Skeleton class="h-64 w-full" />
+      <div class="skeleton h-8 w-2/3" aria-hidden="true"></div>
+      <div class="skeleton h-64 w-full" aria-hidden="true"></div>
     </div>
   {:else if error}
     <Dialog.Header>
@@ -629,7 +649,7 @@
                           <XIcon class="size-4" />
                         {:else if transition.action_slug === "request_changes" || transition.action_slug === "revise"}
                           <RefreshCwIcon class="size-4" />
-                        {:else if transition.to_state === "done" || transition.to_state === "closed"}
+                        {:else if transition.to_state === "closed"}
                           <LockIcon class="size-4" />
                         {:else}
                           <PlayIcon class="size-4" />
@@ -723,17 +743,9 @@
                   </Select.Trigger>
                   <Select.Content class="p-1">
                     <Select.Group>
-                      {#each taskTypes as tt (tt.id)}
+                      {#each assignableTaskTypes as tt (tt.id)}
                         <Select.Item value={tt.id} label={tt.name}>
                           {tt.name}
-                          {#if tt.unit_rate}
-                            <span class="ml-1 text-xs text-base-content/60">
-                              ({new Intl.NumberFormat("en-PH", {
-                                style: "currency",
-                                currency: OFFICIAL_CURRENCY,
-                              }).format(tt.unit_rate)}/{tt.unit})
-                            </span>
-                          {/if}
                         </Select.Item>
                       {/each}
                     </Select.Group>

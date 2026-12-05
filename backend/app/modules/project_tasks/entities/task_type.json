@@ -17,26 +17,10 @@
       "in_list_view": true
     },
     {
-      "name": "workspace_id",
-      "label": "Workspace",
-      "field_type": "link",
-      "link_entity": "workspace",
-      "required": false,
-      "in_list_view": true
-    },
-    {
       "name": "description",
       "label": "Description",
       "description": "Optional description of this task type",
       "field_type": "text"
-    },
-    {
-      "name": "unit_rate",
-      "label": "Unit Rate",
-      "description": "Rate per unit for this task type",
-      "field_type": "currency",
-      "required": true,
-      "in_list_view": true
     },
     {
       "name": "unit",
@@ -83,7 +67,6 @@
       "description"
     ],
     [
-      "unit_rate",
       "unit"
     ],
     [
@@ -99,9 +82,7 @@
       "*"
     ],
     "ProjectManager": [
-      "read",
-      "create",
-      "update"
+      "read"
     ],
     "Employee": [
       "read"

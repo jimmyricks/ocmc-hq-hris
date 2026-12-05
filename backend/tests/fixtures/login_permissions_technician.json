@@ -1,0 +1,544 @@
+{
+  "allowed_dashboards": [],
+  "branding_settings": {
+    "description": "Asset Management",
+    "logo_url": null,
+    "organization_name": "EAM 2.1"
+  },
+  "feature_flags": {
+    "purchase_order_enabled": false
+  },
+  "permissions": {
+    "planner_event": {
+      "can_create": true,
+      "can_delete": false,
+      "can_export": true,
+      "can_import": false,
+      "can_read": true,
+      "can_select": true,
+      "can_update": true,
+      "in_sidebar": true,
+      "row_scope": [
+        "all"
+      ]
+    },
+    "project": {
+      "can_create": true,
+      "can_delete": false,
+      "can_export": true,
+      "can_import": false,
+      "can_read": true,
+      "can_select": true,
+      "can_update": true,
+      "in_sidebar": true,
+      "row_scope": [
+        "all"
+      ]
+    },
+    "project_member": {
+      "can_create": true,
+      "can_delete": false,
+      "can_export": true,
+      "can_import": false,
+      "can_read": true,
+      "can_select": true,
+      "can_update": true,
+      "in_sidebar": true,
+      "row_scope": [
+        "all"
+      ]
+    },
+    "resource_booking": {
+      "can_create": true,
+      "can_delete": false,
+      "can_export": true,
+      "can_import": false,
+      "can_read": true,
+      "can_select": true,
+      "can_update": true,
+      "in_sidebar": true,
+      "row_scope": [
+        "all"
+      ]
+    },
+    "schedule_occurrence": {
+      "can_create": true,
+      "can_delete": false,
+      "can_export": true,
+      "can_import": false,
+      "can_read": true,
+      "can_select": true,
+      "can_update": true,
+      "in_sidebar": true,
+      "row_scope": [
+        "all"
+      ]
+    },
+    "schedule_series": {
+      "can_create": true,
+      "can_delete": false,
+      "can_export": true,
+      "can_import": false,
+      "can_read": true,
+      "can_select": true,
+      "can_update": true,
+      "in_sidebar": true,
+      "row_scope": [
+        "all"
+      ]
+    },
+    "task": {
+      "can_create": true,
+      "can_delete": false,
+      "can_export": true,
+      "can_import": false,
+      "can_read": true,
+      "can_select": true,
+      "can_update": true,
+      "in_sidebar": true,
+      "row_scope": [
+        "all"
+      ]
+    },
+    "task_approval": {
+      "can_create": true,
+      "can_delete": false,
+      "can_export": true,
+      "can_import": false,
+      "can_read": true,
+      "can_select": true,
+      "can_update": true,
+      "in_sidebar": true,
+      "row_scope": [
+        "all"
+      ]
+    },
+    "task_assignment": {
+      "can_create": true,
+      "can_delete": false,
+      "can_export": true,
+      "can_import": false,
+      "can_read": true,
+      "can_select": true,
+      "can_update": true,
+      "in_sidebar": true,
+      "row_scope": [
+        "all"
+      ]
+    },
+    "task_category": {
+      "can_create": true,
+      "can_delete": false,
+      "can_export": true,
+      "can_import": false,
+      "can_read": true,
+      "can_select": true,
+      "can_update": true,
+      "in_sidebar": true,
+      "row_scope": [
+        "all"
+      ]
+    },
+    "task_link": {
+      "can_create": true,
+      "can_delete": false,
+      "can_export": true,
+      "can_import": false,
+      "can_read": true,
+      "can_select": true,
+      "can_update": true,
+      "in_sidebar": true,
+      "row_scope": [
+        "all"
+      ]
+    },
+    "task_submission": {
+      "can_create": true,
+      "can_delete": false,
+      "can_export": true,
+      "can_import": false,
+      "can_read": true,
+      "can_select": true,
+      "can_update": true,
+      "in_sidebar": true,
+      "row_scope": [
+        "all"
+      ]
+    },
+    "task_type": {
+      "can_create": false,
+      "can_delete": false,
+      "can_export": true,
+      "can_import": false,
+      "can_read": true,
+      "can_select": true,
+      "can_update": false,
+      "in_sidebar": true,
+      "row_scope": [
+        "all"
+      ]
+    },
+    "workspace_resource": {
+      "can_create": true,
+      "can_delete": false,
+      "can_export": true,
+      "can_import": false,
+      "can_read": true,
+      "can_select": true,
+      "can_update": true,
+      "in_sidebar": true,
+      "row_scope": [
+        "all"
+      ]
+    },
+    "workspace_team": {
+      "can_create": true,
+      "can_delete": false,
+      "can_export": true,
+      "can_import": false,
+      "can_read": true,
+      "can_select": true,
+      "can_update": true,
+      "in_sidebar": true,
+      "row_scope": [
+        "all"
+      ]
+    }
+  },
+  "sidebar": {
+    "entities": [
+      {
+        "group": null,
+        "icon": null,
+        "in_sidebar": true,
+        "is_child_table": false,
+        "label": "Workspace Team",
+        "module": "workspaces",
+        "name": "workspace_team",
+        "permissions": {
+          "can_create": true,
+          "can_delete": false,
+          "can_export": true,
+          "can_import": false,
+          "can_read": true,
+          "can_select": true,
+          "can_update": true,
+          "in_sidebar": true,
+          "row_scope": [
+            "all"
+          ]
+        }
+      },
+      {
+        "group": "Projects",
+        "icon": "folder",
+        "in_sidebar": true,
+        "is_child_table": false,
+        "label": "Project",
+        "module": "project_tasks",
+        "name": "project",
+        "permissions": {
+          "can_create": true,
+          "can_delete": false,
+          "can_export": true,
+          "can_import": false,
+          "can_read": true,
+          "can_select": true,
+          "can_update": true,
+          "in_sidebar": true,
+          "row_scope": [
+            "all"
+          ]
+        }
+      },
+      {
+        "group": "Projects",
+        "icon": "clipboard-list",
+        "in_sidebar": true,
+        "is_child_table": false,
+        "label": "Task",
+        "module": "project_tasks",
+        "name": "task",
+        "permissions": {
+          "can_create": true,
+          "can_delete": false,
+          "can_export": true,
+          "can_import": false,
+          "can_read": true,
+          "can_select": true,
+          "can_update": true,
+          "in_sidebar": true,
+          "row_scope": [
+            "all"
+          ]
+        }
+      },
+      {
+        "group": "Projects",
+        "icon": "users",
+        "in_sidebar": true,
+        "is_child_table": true,
+        "label": "Project Member",
+        "module": "project_tasks",
+        "name": "project_member",
+        "permissions": {
+          "can_create": true,
+          "can_delete": false,
+          "can_export": true,
+          "can_import": false,
+          "can_read": true,
+          "can_select": true,
+          "can_update": true,
+          "in_sidebar": true,
+          "row_scope": [
+            "all"
+          ]
+        }
+      },
+      {
+        "group": "Projects",
+        "icon": "check-circle",
+        "in_sidebar": true,
+        "is_child_table": true,
+        "label": "Task Approval",
+        "module": "project_tasks",
+        "name": "task_approval",
+        "permissions": {
+          "can_create": true,
+          "can_delete": false,
+          "can_export": true,
+          "can_import": false,
+          "can_read": true,
+          "can_select": true,
+          "can_update": true,
+          "in_sidebar": true,
+          "row_scope": [
+            "all"
+          ]
+        }
+      },
+      {
+        "group": "Projects",
+        "icon": "user-check",
+        "in_sidebar": true,
+        "is_child_table": true,
+        "label": "Task Assignment",
+        "module": "project_tasks",
+        "name": "task_assignment",
+        "permissions": {
+          "can_create": true,
+          "can_delete": false,
+          "can_export": true,
+          "can_import": false,
+          "can_read": true,
+          "can_select": true,
+          "can_update": true,
+          "in_sidebar": true,
+          "row_scope": [
+            "all"
+          ]
+        }
+      },
+      {
+        "group": "Projects",
+        "icon": "tags",
+        "in_sidebar": true,
+        "is_child_table": false,
+        "label": "Task Category",
+        "module": "project_tasks",
+        "name": "task_category",
+        "permissions": {
+          "can_create": true,
+          "can_delete": false,
+          "can_export": true,
+          "can_import": false,
+          "can_read": true,
+          "can_select": true,
+          "can_update": true,
+          "in_sidebar": true,
+          "row_scope": [
+            "all"
+          ]
+        }
+      },
+      {
+        "group": "Projects",
+        "icon": "link",
+        "in_sidebar": true,
+        "is_child_table": true,
+        "label": "Task Link",
+        "module": "project_tasks",
+        "name": "task_link",
+        "permissions": {
+          "can_create": true,
+          "can_delete": false,
+          "can_export": true,
+          "can_import": false,
+          "can_read": true,
+          "can_select": true,
+          "can_update": true,
+          "in_sidebar": true,
+          "row_scope": [
+            "all"
+          ]
+        }
+      },
+      {
+        "group": "Projects",
+        "icon": "tags",
+        "in_sidebar": true,
+        "is_child_table": false,
+        "label": "Task Type",
+        "module": "project_tasks",
+        "name": "task_type",
+        "permissions": {
+          "can_create": false,
+          "can_delete": false,
+          "can_export": true,
+          "can_import": false,
+          "can_read": true,
+          "can_select": true,
+          "can_update": false,
+          "in_sidebar": true,
+          "row_scope": [
+            "all"
+          ]
+        }
+      },
+      {
+        "group": "Projects",
+        "icon": "send",
+        "in_sidebar": true,
+        "is_child_table": false,
+        "label": "Task Submission",
+        "module": "project_tasks",
+        "name": "task_submission",
+        "permissions": {
+          "can_create": true,
+          "can_delete": false,
+          "can_export": true,
+          "can_import": false,
+          "can_read": true,
+          "can_select": true,
+          "can_update": true,
+          "in_sidebar": true,
+          "row_scope": [
+            "all"
+          ]
+        }
+      }
+    ],
+    "navigation": [
+      {
+        "icon": "i-lucide-folder",
+        "items": [
+          {
+            "entity": "workspace_team",
+            "icon": "i-lucide-folder",
+            "label": "Workspace Team",
+            "to": "/workspace_team",
+            "type": "entity"
+          }
+        ],
+        "key": "workspaces",
+        "label": "Workspaces"
+      },
+      {
+        "icon": "i-lucide-folder",
+        "items": [
+          {
+            "children": [
+              {
+                "entity": "project",
+                "icon": "i-lucide-folder",
+                "label": "Project",
+                "to": "/project"
+              },
+              {
+                "entity": "task",
+                "icon": "i-lucide-clipboard-list",
+                "label": "Task",
+                "to": "/task"
+              },
+              {
+                "entity": "project_member",
+                "icon": "i-lucide-users",
+                "label": "Project Member",
+                "to": "/project_member"
+              },
+              {
+                "entity": "task_approval",
+                "icon": "i-lucide-check-circle",
+                "label": "Task Approval",
+                "to": "/task_approval"
+              },
+              {
+                "entity": "task_assignment",
+                "icon": "i-lucide-user-check",
+                "label": "Task Assignment",
+                "to": "/task_assignment"
+              },
+              {
+                "entity": "task_category",
+                "icon": "i-lucide-tags",
+                "label": "Task Category",
+                "to": "/task_category"
+              },
+              {
+                "entity": "task_link",
+                "icon": "i-lucide-link",
+                "label": "Task Link",
+                "to": "/task_link"
+              },
+              {
+                "entity": "task_type",
+                "icon": "i-lucide-tags",
+                "label": "Task Type",
+                "to": "/task_type"
+              },
+              {
+                "entity": "task_submission",
+                "icon": "i-lucide-send",
+                "label": "Task Submission",
+                "to": "/task_submission"
+              }
+            ],
+            "defaultOpen": true,
+            "icon": "i-lucide-folder",
+            "label": "Projects",
+            "type": "group"
+          }
+        ],
+        "key": "project_tasks",
+        "label": "Project Tasks"
+      }
+    ]
+  },
+  "user": {
+    "email": "snap_technician@example.com",
+    "full_name": "Snapshot Technician",
+    "id": "snap-user-technician",
+    "is_superuser": false,
+    "roles": [
+      "Technician"
+    ],
+    "username": "snap_technician"
+  },
+  "workflow_states": [],
+  "workspace_context": {
+    "active_workspace_id": null,
+    "can_manage": false,
+    "capabilities": {
+      "can_manage_active_workspace": false,
+      "can_manage_payroll": false,
+      "can_view_all_workspaces": false,
+      "can_view_global_schedule": false,
+      "can_view_hr_directory": false,
+      "is_system_admin": false
+    },
+    "home_workspace_id": null,
+    "is_global": false,
+    "manageable_workspaces": [],
+    "workspaces": []
+  }
+}

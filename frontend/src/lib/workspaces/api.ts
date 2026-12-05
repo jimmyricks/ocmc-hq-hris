@@ -20,14 +20,6 @@ export const workspaceApi = {
     });
   },
 
-  async getUnmapped() {
-    const res = await apiJSON("/api/workspaces/unmapped");
-    return res.data as {
-      projects: Array<{ id: string; name: string }>;
-      task_types: Array<{ id: string; name: string; unit_rate: number; unit: string }>;
-    };
-  },
-
   async assignMember(
     workspaceId: string,
     userId: string,
@@ -57,21 +49,6 @@ export const workspaceApi = {
       `/api/workspaces/${workspaceId}/memberships/${membershipId}`,
       { method: "DELETE" },
     );
-  },
-
-  async mapLegacy(
-    entity: "project" | "task_type",
-    recordId: string,
-    workspaceId: string,
-  ): Promise<void> {
-    await apiJSON("/api/workspaces/map-legacy", {
-      method: "POST",
-      body: JSON.stringify({
-        entity,
-        record_id: recordId,
-        workspace_id: workspaceId,
-      }),
-    });
   },
 
   async updateWorkspace(

@@ -9,6 +9,7 @@ from sqlalchemy.orm import selectinload
 
 from app.core.database import async_session_maker
 from app.core.framework.models.auth import Role, User
+from app.core.loader import load_modules
 from app.core.security import get_password_hash
 from app.core.seeds import run_all_seeds
 from app.modules.project_tasks.models import (
@@ -18,6 +19,7 @@ from app.modules.project_tasks.models import (
     TaskAssignment,
     TaskType,
 )
+from app.modules.payroll.models import UserTaskRate
 from app.modules.workspaces.models import Workspace, WorkspaceMembership
 
 TEST_USERS = (
@@ -29,6 +31,7 @@ TEST_USERS = (
 
 
 async def seed_users() -> None:
+    load_modules()
     password = os.environ.get("E2E_TEST_PASSWORD", "test-only-change-me")
     async with async_session_maker() as db:
         await run_all_seeds(db)
@@ -82,14 +85,22 @@ async def seed_users() -> None:
         if task_type is None:
             task_type = TaskType(
                 id="e2e-task-type",
-                workspace_id=workspace.id,
                 name="E2E text task",
                 unit="task",
-                unit_rate=1,
                 requires_approval=True,
                 submission_mode="text",
             )
             db.add(task_type)
+        await db.flush()
+        if await db.get(UserTaskRate, "e2e-task-rate") is None:
+            db.add(
+                UserTaskRate(
+                    id="e2e-task-rate",
+                    task_type_id=task_type.id,
+                    user_id=employee.id,
+                    rate=1,
+                )
+            )
 
         project = await db.get(Project, "e2e-project")
         if project is None:

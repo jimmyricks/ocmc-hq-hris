@@ -10,7 +10,6 @@
   import { useAppState } from "$lib/app-state.svelte.js";
   import type { WorkspaceContext } from "$lib/workspaces/types.js";
 
-  type MappingEntity = "project" | "task_type";
   type AdminUser = {
     id: string;
     full_name: string;
@@ -29,34 +28,17 @@
     name: string;
     resource_type: string;
   };
-  type UnmappedRecord = {
-    id: string;
-    name: string;
-    unit_rate?: number;
-    unit?: string;
-  };
-  type UnmappedRecords = {
-    projects: UnmappedRecord[];
-    task_types: UnmappedRecord[];
-  };
 
   const appState = useAppState();
   let context = $state<WorkspaceContext | null>(null);
   let users = $state<AdminUser[]>([]);
   let members = $state<Membership[]>([]);
   let resources = $state<AdminResource[]>([]);
-  let unmapped = $state<UnmappedRecords>({
-    projects: [],
-    task_types: [],
-  });
   let workspaceId = $state("");
   let workspaceColor = $state("#45aeee");
   let userId = $state("");
-  let mappingEntity = $state<MappingEntity>("project");
-  let mappingRecordId = $state("");
   let loading = $state(true);
   let savingMembership = $state(false);
-  let savingMapping = $state(false);
   let resourceName = $state("");
   let resourceType = $state<"room" | "equipment" | "instructor" | "other">(
     "room",
@@ -66,29 +48,20 @@
   const selectedWorkspace = $derived(
     context?.workspaces.find((workspace) => workspace.id === workspaceId),
   );
-  const mappingRecords = $derived(
-    mappingEntity === "project"
-      ? unmapped.projects
-      : mappingEntity === "task_type"
-        ? unmapped.task_types
-        : [],
-  );
 
   onMount(load);
 
   async function load() {
     loading = true;
     try {
-      const [boot, userData, unmappedData] = await Promise.all([
+      const [boot, userData] = await Promise.all([
         appState.ensureBoot(),
         taskApi.getUsers(),
-        workspaceApi.getUnmapped(),
       ]);
       const workspaceData = boot?.workspace_context;
       if (!workspaceData) throw new Error("Workspace access is unavailable");
       context = workspaceData;
       users = userData as AdminUser[];
-      unmapped = unmappedData;
       workspaceId =
         workspaceData.active_workspace_id ??
         workspaceData.workspaces[0]?.id ??
@@ -176,21 +149,6 @@
       toast.success("Workspace access removed");
     } catch (error: any) {
       toast.error(error.message || "Could not remove workspace access");
-    }
-  }
-
-  async function mapRecord() {
-    if (!workspaceId || !mappingRecordId) return;
-    savingMapping = true;
-    try {
-      await workspaceApi.mapLegacy(mappingEntity, mappingRecordId, workspaceId);
-      mappingRecordId = "";
-      unmapped = await workspaceApi.getUnmapped();
-      toast.success("Legacy record mapped");
-    } catch (error: any) {
-      toast.error(error.message || "Could not map legacy record");
-    } finally {
-      savingMapping = false;
     }
   }
 
@@ -433,76 +391,6 @@
             </div>
           </section>
 
-          <section class="flex flex-col gap-4 rounded-xl border p-4">
-            <div>
-              <h2 class="font-semibold">Map Existing Records</h2>
-              <p class="mt-1 text-xs text-base-content/60">
-                Assign records to a workspace before members can see them.
-              </p>
-            </div>
-            <Field.Field>
-              <Field.Label for="mapping-entity">Record Type</Field.Label>
-              <Select.Root
-                type="single"
-                value={mappingEntity}
-                onValueChange={(value) => {
-                  mappingEntity = (value as MappingEntity) ?? "project";
-                  mappingRecordId = "";
-                }}
-              >
-                <Select.Trigger id="mapping-entity" class="w-full">
-                  <span class="capitalize"
-                    >{mappingEntity.replace("_", " ")}</span
-                  >
-                </Select.Trigger>
-                <Select.Content>
-                  <Select.Group>
-                    <Select.Item value="project" label="Project"
-                      >Project</Select.Item
-                    >
-                    <Select.Item value="task_type" label="Task Type">
-                      Task Type
-                    </Select.Item>
-                  </Select.Group>
-                </Select.Content>
-              </Select.Root>
-            </Field.Field>
-            <Field.Field>
-              <Field.Label for="legacy-record">Unmapped Record</Field.Label>
-              <Select.Root
-                type="single"
-                value={mappingRecordId}
-                onValueChange={(value) => (mappingRecordId = value ?? "")}
-              >
-                <Select.Trigger id="legacy-record" class="w-full">
-                  <span class="truncate">
-                    {mappingRecords.find(
-                      (record) => record.id === mappingRecordId,
-                    )?.name ??
-                      (mappingRecords.length
-                        ? "Select record"
-                        : "No unmapped records")}
-                  </span>
-                </Select.Trigger>
-                <Select.Content>
-                  <Select.Group>
-                    {#each mappingRecords as record (record.id)}
-                      <Select.Item value={record.id} label={record.name}>
-                        {record.name}
-                      </Select.Item>
-                    {/each}
-                  </Select.Group>
-                </Select.Content>
-              </Select.Root>
-            </Field.Field>
-            <button type="button"
-              class="btn btn-primary btn-sm self-start"
-              disabled={!workspaceId || !mappingRecordId || savingMapping}
-              onclick={mapRecord}
-            >
-              {savingMapping ? "Mapping…" : "Map to selected company"}
-            </button>
-          </section>
         </div>
       </Card.Content>
     </Card.Root>

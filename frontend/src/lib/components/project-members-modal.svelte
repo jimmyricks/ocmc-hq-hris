@@ -3,7 +3,6 @@
   import * as Field from "$lib/components/ui/field/index.js";
   import * as Select from "$lib/components/ui/select/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
-  import { Avatar, AvatarFallback } from "$lib/components/ui/avatar/index.js";
   import { Separator } from "$lib/components/ui/separator/index.js";
   import { toast } from "$lib/notifications";
   import { taskApi } from "$lib/task-manager/api.js";
@@ -269,11 +268,11 @@
             {#each members as member (member.id)}
               {@const user = memberUser(member)}
               <div class="flex items-center gap-3 rounded-lg border p-2">
-                <Avatar class="size-8">
-                  <AvatarFallback class="text-xs">
-                    {initials(user?.full_name ?? member.user_id)}
-                  </AvatarFallback>
-                </Avatar>
+                <div class="avatar avatar-placeholder">
+                  <div class="w-8 rounded-full bg-primary/10 text-xs font-semibold text-primary">
+                    <span>{initials(user?.full_name ?? member.user_id)}</span>
+                  </div>
+                </div>
                 <div class="flex-1 min-w-0">
                   <p class="text-sm font-medium truncate">
                     {user?.full_name ?? member.user_id}

@@ -22,7 +22,7 @@ from app.core.framework.models.auth import User
 from app.core.security import CurrentUser, require_authenticated_user
 from app.modules.collaboration_audit.services import AuditLogService
 from app.modules.identity_hr.models import AttendanceCorrectionRequest, AttendanceRecord
-from app.modules.payroll.models import PayrollPeriod
+from app.modules.payroll.models import PayrollPeriod, TimePunch, TimePunchAudit
 from app.modules.workspaces.services import WorkspaceService
 
 router = APIRouter(prefix="/attendance", tags=["attendance"])
@@ -94,7 +94,7 @@ async def _ensure_attendance_period_open(db: AsyncSession, work_date: date) -> N
         )
         .with_for_update()
     )
-    if period and period.status != "open":
+    if period and period.status not in {"open", "OPEN"}:
         raise ConflictError("Attendance cannot be changed after payroll is closed")
 
 
@@ -168,6 +168,18 @@ async def _start(current_user: CurrentUser, db: AsyncSession) -> dict:
     except IntegrityError as exc:
         await db.rollback()
         raise ConflictError("A DTR has already been started for this date") from exc
+    punch = TimePunch(
+        id=str(uuid4()), employee_id=current_user.id, punch_in=now.replace(tzinfo=timezone.utc),
+        punch_out=None, work_date=work_date, source="employee", created_by=current_user.id,
+    )
+    db.add(punch)
+    await db.flush()
+    db.add(TimePunchAudit(
+        id=str(uuid4()), punch_id=punch.id, changed_by=current_user.id,
+        changed_by_role="employee", new_punch_in=punch.punch_in,
+        new_punch_out=None, changed_at=datetime.now(timezone.utc),
+        created_by=current_user.id,
+    ))
     await AuditLogService.log_event(
         db,
         "attendance_record",
@@ -208,6 +220,23 @@ async def _finish(current_user: CurrentUser, db: AsyncSession) -> dict:
     record.status = "pending"
     record.credited_hours = min(elapsed, REGULAR_HOURS_CAP)
     record.last_modified_by = current_user.id
+    punch = await db.scalar(
+        select(TimePunch).where(
+            TimePunch.employee_id == current_user.id,
+            TimePunch.work_date == record.work_date,
+            TimePunch.punch_out.is_(None),
+        ).with_for_update()
+    )
+    if punch:
+        punch.punch_out = now.replace(tzinfo=timezone.utc)
+        punch.last_modified_by = current_user.id
+        db.add(TimePunchAudit(
+            id=str(uuid4()), punch_id=punch.id, changed_by=current_user.id,
+            changed_by_role="employee", old_punch_in=punch.punch_in,
+            old_punch_out=None, new_punch_in=punch.punch_in,
+            new_punch_out=punch.punch_out, changed_at=datetime.now(timezone.utc),
+            created_by=current_user.id,
+        ))
     await AuditLogService.log_event(
         db,
         "attendance_record",
@@ -602,7 +631,7 @@ async def list_employee_period_attendance(
     if not _is_hr(current_user):
         raise ForbiddenError("Only HR or system administrators can review attendance")
     period = await _get_payroll_period(db, payroll_period_id)
-    if period.status != "open":
+    if period.status not in {"open", "OPEN"}:
         raise ConflictError("DTRs cannot be approved after payroll is closed")
     user = await db.get(User, user_id)
     if not user:
@@ -822,7 +851,7 @@ async def approve_employee_period_attendance(
 
 
 @router.post("/time-in")
-@router.post("/regular/time-in", include_in_schema=False)
+@router.post("/regular/time-in", include_in_schema=False, name="regular_time_in")
 async def time_in(
     current_user: CurrentUser = Depends(require_authenticated_user),
     db: AsyncSession = Depends(get_db),
@@ -831,7 +860,7 @@ async def time_in(
 
 
 @router.post("/time-out")
-@router.post("/regular/time-out", include_in_schema=False)
+@router.post("/regular/time-out", include_in_schema=False, name="regular_time_out")
 async def time_out(
     current_user: CurrentUser = Depends(require_authenticated_user),
     db: AsyncSession = Depends(get_db),

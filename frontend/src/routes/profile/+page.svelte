@@ -25,7 +25,7 @@
   const tabs = [
     { id: "profile", label: "Account Details", href: "/profile" },
     { id: "attendance", label: "Attendance", href: "/profile?tab=attendance" },
-    { id: "invoices", label: "My Invoices", href: "/profile?tab=invoices" },
+    { id: "invoices", label: "My Payslips", href: "/profile?tab=invoices" },
   ] as const;
 </script>
 

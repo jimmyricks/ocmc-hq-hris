@@ -12,7 +12,6 @@ let nextId = 1;
 function notify(kind: Notice["kind"], message: string): number {
   const id = nextId++;
   notices.update((items) => [...items, { id, kind, message }]);
-  setTimeout(() => dismiss(id), 4200);
   return id;
 }
 

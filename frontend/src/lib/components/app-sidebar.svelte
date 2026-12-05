@@ -7,7 +7,6 @@
   import { refCache } from "$lib/task-manager/ref-cache.js";
   import type { Project } from "$lib/task-manager/types.js";
   import NavUser from "./nav-user.svelte";
-  import { Skeleton } from "$lib/components/ui/skeleton/index.js";
 
   import LayoutDashboardIcon from "@lucide/svelte/icons/layout-dashboard";
   import CalendarDaysIcon from "@lucide/svelte/icons/calendar-days";
@@ -50,7 +49,7 @@
   ];
   const payrollItems = [
     { title: "Payroll", url: "/payroll", icon: BanknoteIcon },
-    { title: "Task Rates", url: "/payroll/tasks-rates", icon: ListChecksIcon },
+    { title: "Task Types", url: "/task-types", icon: ListChecksIcon },
   ];
   const hrDashboardItem = {
     title: "Dashboard",
@@ -58,7 +57,7 @@
     icon: LayoutDashboardIcon,
   };
   const peopleItems = [
-    { title: "User Directory", url: "/hr/directory", icon: ClipboardListIcon },
+    { title: "Employees", url: "/employees", icon: ClipboardListIcon },
   ];
   const toolsItem = { title: "Tools", url: "/utils", icon: WrenchIcon };
   const assistantItem = { title: "AI Chatbot", url: "/assistant", icon: SparklesIcon };
@@ -127,12 +126,11 @@
       return page.url.pathname === url;
     if (url === "/payroll/invoices")
       return page.url.pathname === "/payroll/invoices";
-    if (url === "/payroll/tasks-rates") return page.url.pathname === url;
+    if (url === "/task-types") return page.url.pathname === url;
     if (url === "/payroll")
       return (
         page.url.pathname === "/payroll" ||
         (page.url.pathname.startsWith("/payroll/") &&
-          !page.url.pathname.startsWith("/payroll/tasks-rates") &&
           !page.url.pathname.startsWith("/payroll/invoices"))
       );
     if (url === "/workflow") {
@@ -293,8 +291,8 @@
           <li class="menu-disabled">
             <span class="sr-only">Loading Projects</span>
             <span class="grid gap-2" aria-hidden="true">
-              <Skeleton class="h-2.5 w-4/5" />
-              <Skeleton class="h-2.5 w-3/5" />
+              <div class="skeleton h-2.5 w-4/5" aria-hidden="true"></div>
+              <div class="skeleton h-2.5 w-3/5" aria-hidden="true"></div>
             </span>
           </li>
         {:else if projects.length === 0}

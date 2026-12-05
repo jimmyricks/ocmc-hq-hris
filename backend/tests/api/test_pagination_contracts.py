@@ -180,9 +180,7 @@ async def test_payroll_task_types_and_rates_paginate_filtered_totals(
         TaskType(
             id=record_id_factory("task-type"),
             name=f"{prefix} type {index}",
-            workspace_id=workspace.id,
             description="Payroll pagination test",
-            unit_rate=100 + index,
             unit="hour",
             requires_approval=True,
         )
@@ -205,7 +203,6 @@ async def test_payroll_task_types_and_rates_paginate_filtered_totals(
     rates = [
         UserTaskRate(
             id=record_id_factory("rate"),
-            workspace_id=workspace.id,
             task_type_id=task_types[index].id,
             user_id=authenticated_user.id,
             rate=120 + index,
@@ -218,7 +215,6 @@ async def test_payroll_task_types_and_rates_paginate_filtered_totals(
     rates_response = await authenticated_client.get(
         "/api/payroll/rates",
         params={
-            "workspace_id": workspace.id,
             "search": authenticated_user.full_name,
             "page": 2,
             "page_size": 2,
@@ -252,7 +248,9 @@ async def test_my_tasks_paginate_assignments_and_statuses(
         workspace_id=workspace.id,
         name=f"{prefix} project",
     )
-    db_session.add_all([workspace, project])
+    db_session.add(workspace)
+    await db_session.flush()
+    db_session.add(project)
     await db_session.flush()
 
     statuses = ["pending", "in_progress", "submitted", "closed", "approved"]
@@ -366,7 +364,9 @@ async def test_my_tasks_filter_by_assignee_id(
         title=f"{prefix} task",
         status="pending",
     )
-    db_session.add_all([workspace, project, target_user, task])
+    db_session.add(workspace)
+    await db_session.flush()
+    db_session.add_all([project, target_user, task])
     await db_session.flush()
     db_session.add(
         TaskAssignment(
@@ -436,7 +436,9 @@ async def test_my_tasks_filter_by_multiple_assignee_ids(
         )
         for index in range(3)
     ]
-    db_session.add_all([workspace, project, *assignees, *tasks])
+    db_session.add(workspace)
+    await db_session.flush()
+    db_session.add_all([project, *assignees, *tasks])
     await db_session.flush()
     db_session.add_all(
         [

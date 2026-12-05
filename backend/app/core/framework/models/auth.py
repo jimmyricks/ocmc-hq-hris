@@ -6,7 +6,17 @@ These are system entities that require DEVELOPER_MODE to edit.
 """
 import uuid
 from datetime import datetime
-from sqlalchemy import String, Boolean, DateTime, ForeignKey, Table, Column
+from decimal import Decimal
+from sqlalchemy import (
+    String,
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Numeric,
+    Integer,
+    Table,
+    Column,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.database import Base
 
@@ -23,7 +33,6 @@ user_roles = Table(
 class User(Base):
     """Core Framework User model - System entity requiring DEVELOPER_MODE to edit."""
     __tablename__ = "core_users"
-
     id: Mapped[str] = mapped_column(
         String(36),
         primary_key=True,
@@ -41,6 +50,15 @@ class User(Base):
     department: Mapped[str] = mapped_column(String(100), nullable=True)
     site: Mapped[str] = mapped_column(String(100), nullable=True)
     employee_id: Mapped[str] = mapped_column(String(36), nullable=True)
+    is_monthly: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    is_task_based: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    base_rate: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
+    rate_divisor: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=313, server_default="313"
+    )
+    hours_per_day: Mapped[Decimal] = mapped_column(
+        Numeric(4, 2), nullable=False, default=8, server_default="8"
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 

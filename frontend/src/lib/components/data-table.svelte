@@ -25,6 +25,7 @@
     onRowClick,
     rowActions,
     rowActionsLabel = "Actions",
+    class: className,
   }: {
     data: TData[];
     columns: {
@@ -44,6 +45,7 @@
     onRowClick?: (row: TData) => void;
     rowActions?: Snippet<[TData]>;
     rowActionsLabel?: string;
+    class?: string;
   } = $props();
 
   const features = tableFeatures({
@@ -120,7 +122,7 @@
   }
 </script>
 
-<DataTableFrame {caption}>
+<DataTableFrame {caption} class={className}>
   <table class="table table-zebra min-w-max data-table-responsive">
     <caption id={captionId} class="sr-only">{caption}</caption>
     <thead>

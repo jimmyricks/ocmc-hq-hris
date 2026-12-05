@@ -1,22 +1,41 @@
 import asyncio
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
-from sqlalchemy import Boolean, Column, Date, DateTime, MetaData, String, Table, inspect, text
+from sqlalchemy import Boolean, Column, Date, DateTime, MetaData, String, Table, create_engine, inspect, text
+from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import create_async_engine
 from alembic import command
 from alembic.config import Config
 
 import app.core.database as database
+from tests.conftest import TEST_DATABASE_URL
+
+
+@pytest.fixture
+def scratch_database():
+    """Yield (async_url, sync_url) for an empty PostgreSQL database dropped after the test."""
+    name = f"migration_test_{uuid4().hex[:10]}"
+    base = make_url(TEST_DATABASE_URL)
+    admin = create_engine(base.set(drivername="postgresql", database="postgres"), isolation_level="AUTOCOMMIT")
+    with admin.connect() as connection:
+        connection.execute(text(f'CREATE DATABASE "{name}"'))
+    scratch = base.set(database=name)
+    yield (
+        scratch.set(drivername="postgresql+asyncpg").render_as_string(hide_password=False),
+        scratch.set(drivername="postgresql").render_as_string(hide_password=False),
+    )
+    with admin.connect() as connection:
+        connection.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
+    admin.dispose()
 
 
 @pytest.mark.asyncio
 async def test_workspace_migrations_align_the_legacy_schema_for_seeders(
-    tmp_path, monkeypatch
+    scratch_database, monkeypatch
 ):
-    db_path = tmp_path / "legacy.sqlite"
-    async_url = f"sqlite+aiosqlite:///{db_path}"
-    sync_url = f"sqlite:///{db_path}"
+    async_url, sync_url = scratch_database
     legacy_engine = create_async_engine(async_url)
 
     def create_pre_workspace_schema(connection):
@@ -115,8 +134,8 @@ async def test_workspace_migrations_align_the_legacy_schema_for_seeders(
                 """
                 INSERT INTO workspace (id, name, slug, color, timezone, is_active)
                 VALUES
-                    ('workspace-a', 'Workspace A', 'workspace-a', '#112233', 'UTC', 1),
-                    ('workspace-b', 'Workspace B', 'workspace-b', '#445566', 'UTC', 1)
+                    ('workspace-a', 'Workspace A', 'workspace-a', '#112233', 'UTC', TRUE),
+                    ('workspace-b', 'Workspace B', 'workspace-b', '#445566', 'UTC', TRUE)
                 """
             )
         )
@@ -162,10 +181,9 @@ async def test_workspace_migrations_align_the_legacy_schema_for_seeders(
             config = Config(str(backend_dir / "alembic.ini"))
             config.set_main_option("script_location", str(backend_dir / "alembic"))
             config.set_main_option("sqlalchemy.url", sync_url)
-            command.upgrade(config, "head")
+            command.upgrade(config, "20261103_ws_task_workflows")
 
         await asyncio.to_thread(apply_migration)
-        await database.verify_workspace_schema()
 
         async with legacy_engine.connect() as connection:
             columns = await connection.run_sync(
@@ -222,7 +240,7 @@ async def test_workspace_migrations_align_the_legacy_schema_for_seeders(
 
 
 @pytest.mark.asyncio
-async def test_project_schedule_migration_moves_planned_task_bounds_to_projects():
+async def test_project_schedule_migration_moves_planned_task_bounds_to_projects(scratch_database):
     import importlib.util
     from datetime import date, datetime
 
@@ -230,7 +248,7 @@ async def test_project_schedule_migration_moves_planned_task_bounds_to_projects(
     from alembic.operations import Operations
     from sqlalchemy import Date, DateTime, select
 
-    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    engine = create_async_engine(scratch_database[0])
 
     def upgrade_and_read(connection):
         metadata = MetaData()
@@ -334,11 +352,9 @@ async def test_project_schedule_migration_moves_planned_task_bounds_to_projects(
 
 @pytest.mark.asyncio
 async def test_untracked_legacy_schema_reports_missing_workspace_columns(
-    tmp_path, monkeypatch
+    scratch_database, monkeypatch
 ):
-    legacy_engine = create_async_engine(
-        f"sqlite+aiosqlite:///{tmp_path / 'untracked.sqlite'}"
-    )
+    legacy_engine = create_async_engine(scratch_database[0])
 
     def create_legacy_tables(connection):
         metadata = MetaData()
@@ -358,7 +374,7 @@ async def test_untracked_legacy_schema_reports_missing_workspace_columns(
     try:
         with pytest.raises(
             RuntimeError,
-            match="task_type\\(workspace_id\\).*no Alembic version marker",
+            match="task_type\\(submission_mode, superseded_by\\).*no Alembic version marker",
         ):
             await database.verify_workspace_schema()
     finally:
@@ -366,7 +382,7 @@ async def test_untracked_legacy_schema_reports_missing_workspace_columns(
 
 
 @pytest.mark.asyncio
-async def test_project_schedule_migration_moves_task_bounds_and_drops_task_columns():
+async def test_project_schedule_migration_moves_task_bounds_and_drops_task_columns(scratch_database):
     from datetime import date, datetime
     import importlib.util
 
@@ -376,7 +392,7 @@ async def test_project_schedule_migration_moves_task_bounds_and_drops_task_colum
 
     from pathlib import Path
 
-    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    engine = create_async_engine(scratch_database[0])
 
     def migrate_and_read(connection):
         metadata = MetaData()

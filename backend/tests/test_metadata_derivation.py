@@ -31,10 +31,10 @@ def test_undeclared_model_columns_are_not_exposed():
 
 
 def test_foreign_key_field_derives_link_type():
-    meta = MetaRegistry.get("task_type")
-    field = next(f for f in meta.fields if f.name == "workspace_id")
+    meta = MetaRegistry.get("task")
+    field = next(f for f in meta.fields if f.name == "task_type_id")
     assert field.field_type == "link"
-    assert field.link_entity == "workspace"
+    assert field.link_entity == "task_type"
 
 
 def test_composite_foreign_keys_do_not_override_scalar_link_targets():
@@ -61,7 +61,7 @@ def test_json_ui_hints_override_derived_type():
         "per_deliverable",
         "per_unit",
     ]
-    assert by_name["unit_rate"].field_type == "currency"
+    assert "unit_rate" not in by_name
 
 
 def test_labels_and_list_view_hints_come_from_json():

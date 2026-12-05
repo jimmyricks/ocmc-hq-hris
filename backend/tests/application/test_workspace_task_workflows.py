@@ -1,3 +1,4 @@
+from decimal import Decimal
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from uuid import uuid4
@@ -8,11 +9,13 @@ from sqlalchemy import select
 
 from app.application.services.documents.naming_service import NamingAppService
 from app.core.database import Base
+from app.core.exceptions import BadRequestError
 from app.core.framework.models.auth import User
 from app.core.framework.models.workflow import Workflow
 from app.core.seeds.workflows import seed_workflows
 from app.infrastructure.database.repositories.naming_repository import NamingRepository
 from app.infrastructure.database.repositories.workflow_repository import WorkflowRepository
+from app.modules.payroll.models import UserTaskRate
 from app.modules.project_tasks.models import (
     Project,
     ProjectMember,
@@ -35,7 +38,6 @@ WORKSPACE_ID = "workspace-oc-music-school"
 @pytest_asyncio.fixture(autouse=True)
 async def workflow_schema(db_engine, monkeypatch):
     async with db_engine.begin() as conn:
-        await conn.run_sync(Base.metadata.drop_all)
         await conn.run_sync(Base.metadata.create_all)
 
     monkeypatch.setattr(
@@ -49,9 +51,6 @@ async def workflow_schema(db_engine, monkeypatch):
         AsyncMock(side_effect=lambda *args, **kwargs: f"TEST-{uuid4().hex[:10]}"),
     )
     yield
-
-    async with db_engine.begin() as conn:
-        await conn.run_sync(Base.metadata.drop_all)
 
 
 @pytest_asyncio.fixture
@@ -123,10 +122,8 @@ async def make_project(db_session, manager: User):
     )
     task_type = TaskType(
         id=f"task-type-{uuid4().hex[:12]}",
-        workspace_id=WORKSPACE_ID,
         name="Deliverable",
         unit="per_task",
-        unit_rate=100,
         requires_approval=True,
         created_by=manager.id,
         last_modified_by=manager.id,
@@ -170,8 +167,9 @@ async def test_default_task_workflow_is_seeded_per_workspace(seeded_workspace, d
         "for_approval",
         "approved",
         "needs_revision",
-        "done",
+        "closed",
     }.issubset(states)
+    assert "done" not in states
 
     second_result = await seed_workflows(db_session)
     assert second_result.created == 0
@@ -276,6 +274,10 @@ async def test_task_lifecycle_uses_workspace_workflow(
     supervisor = await make_user(db_session, "supervisor", "supervisor")
     project, task_type = await make_project(db_session, supervisor)
     await make_project_member(db_session, project, member)
+    db_session.add(
+        UserTaskRate(id=str(uuid4()), task_type_id=task_type.id, user_id=member.id, rate=Decimal("100.00"))
+    )
+    await db_session.flush()
 
     task = await ProjectTaskService.create_task(
         db_session,
@@ -329,9 +331,49 @@ async def test_task_lifecycle_uses_workspace_workflow(
     complete, error = await repository.find_transition(
         "task", task.status, "complete", actor(supervisor), task.id, doc=task
     )
-    assert error is None
-    await _apply_task_workflow_transition(db_session, actor(supervisor), task, complete)
-    assert task.status == "done"
+    assert complete is None
+
+
+@pytest.mark.asyncio
+async def test_approved_pay_keeps_its_snapshot_after_employee_rate_edit(
+    seeded_workspace, db_session
+):
+    member = await make_user(db_session, "member", "member")
+    supervisor = await make_user(db_session, "supervisor", "supervisor")
+    project, task_type = await make_project(db_session, supervisor)
+    await make_project_member(db_session, project, member)
+    rate = UserTaskRate(id=str(uuid4()), task_type_id=task_type.id, user_id=member.id, rate=Decimal("100.00"))
+    db_session.add(rate)
+    await db_session.flush()
+
+    task = await ProjectTaskService.create_task(
+        db_session,
+        actor(supervisor),
+        {"project_id": project.id, "task_type_id": task_type.id, "title": "Snapshot task"},
+    )
+    assignment = await ProjectTaskService.assign_task(
+        db_session, actor(supervisor), task.id, member.id
+    )
+    start, _ = await WorkflowRepository(db_session).find_transition(
+        "task", task.status, "start", actor(member), task.id, doc=task
+    )
+    await _apply_task_workflow_transition(db_session, actor(member), task, start)
+    submission = await TaskSubmissionService.create_submission(
+        db_session,
+        actor(member),
+        {"task_assignment_id": assignment.id, "external_link": "https://example.com/deliverable"},
+    )
+    await TaskApprovalService.create_approval(
+        db_session, actor(supervisor), submission.id, "approved"
+    )
+    assert submission.approved_rate == Decimal("100.00")
+    assert submission.approved_amount == Decimal("100.00")
+
+    rate.rate = Decimal("250.00")
+    await db_session.flush()
+    await db_session.refresh(submission)
+    assert submission.approved_rate == Decimal("100.00")
+    assert submission.approved_amount == Decimal("100.00")
 
 
 @pytest.mark.asyncio
@@ -343,6 +385,9 @@ async def test_cross_workspace_project_members_can_work_and_review(
     supervisor = await make_user(db_session, "supervisor", "supervisor")
     project, task_type = await make_project(db_session, supervisor)
     await make_project_member(db_session, project, worker)
+    db_session.add(
+        UserTaskRate(id=str(uuid4()), task_type_id=task_type.id, user_id=worker.id, rate=Decimal("100.00"))
+    )
     db_session.add(
         ProjectMember(
             id=str(uuid4()),
@@ -390,3 +435,41 @@ async def test_cross_workspace_project_members_can_work_and_review(
     assert approval.decision == "approved"
     await db_session.refresh(task)
     assert task.status == "approved"
+
+
+@pytest.mark.asyncio
+async def test_assignment_requires_an_assigned_rate_for_the_task_type(
+    seeded_workspace, db_session
+):
+    supervisor = await make_user(db_session, "supervisor", "supervisor")
+    project, task_type = await make_project(db_session, supervisor)
+    employee = await make_user(db_session, "member", "member")
+    await make_project_member(db_session, project, employee)
+    task = await ProjectTaskService.create_task(
+        db_session,
+        actor(supervisor),
+        {"project_id": project.id, "task_type_id": task_type.id, "title": "Eligibility task"},
+    )
+    refusal = "not set up for this task type"
+
+    with pytest.raises(BadRequestError, match=refusal):
+        await ProjectTaskService.assign_task(db_session, actor(supervisor), task.id, employee.id)
+
+    rate = UserTaskRate(
+        id=str(uuid4()),
+        task_type_id=task_type.id,
+        user_id=employee.id,
+        rate=Decimal("100.00"),
+        is_assigned=False,
+    )
+    db_session.add(rate)
+    await db_session.flush()
+    with pytest.raises(BadRequestError, match=refusal):
+        await ProjectTaskService.assign_task(db_session, actor(supervisor), task.id, employee.id)
+
+    rate.is_assigned = True
+    await db_session.flush()
+    assignment = await ProjectTaskService.assign_task(
+        db_session, actor(supervisor), task.id, employee.id
+    )
+    assert assignment.is_active is True

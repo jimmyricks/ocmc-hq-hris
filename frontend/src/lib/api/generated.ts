@@ -2275,7 +2275,7 @@ export interface paths {
         };
         /**
          * List My Tasks
-         * @description Return a paginated task page for the signed-in user or a scoped assignee.
+         * @description Return tasks for the signed-in user or one or more scoped assignees.
          */
         get: operations["list_my_tasks_api_project_tasks_my_tasks_get"];
         put?: never;
@@ -2771,7 +2771,7 @@ export interface paths {
         };
         /**
          * List Payroll Task Types
-         * @description List task-rate records for payroll administrators.
+         * @description List the global task type catalog with each type's employee-rate count.
          */
         get: operations["list_payroll_task_types_api_payroll_task_types_get"];
         put?: never;
@@ -2852,6 +2852,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/payroll/hr/periods/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Hr Payroll Periods Overview
+         * @description Return paginated period summaries plus workflow totals for HR.
+         */
+        get: operations["get_hr_payroll_periods_overview_api_payroll_hr_periods_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/payroll/hr/tasks": {
         parameters: {
             query?: never;
@@ -2893,7 +2913,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** List Payroll Periods */
+        get: operations["list_payroll_periods_api_payroll_periods_get"];
         put?: never;
         /** Create Payroll Period */
         post: operations["create_payroll_period_api_payroll_periods_post"];
@@ -2920,6 +2941,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/payroll/periods/{period_id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview Payroll
+         * @deprecated
+         */
+        get: operations["preview_payroll_api_payroll_periods__period_id__preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/payroll/periods/{period_id}/entries": {
         parameters: {
             query?: never;
@@ -2927,7 +2968,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Payroll Period Entries */
+        /**
+         * List Payroll Period Entries
+         * @deprecated
+         */
         get: operations["list_payroll_period_entries_api_payroll_periods__period_id__entries_get"];
         put?: never;
         post?: never;
@@ -2944,8 +2988,32 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Payroll Period Entry */
+        /**
+         * Get Payroll Period Entry
+         * @deprecated
+         */
         get: operations["get_payroll_period_entry_api_payroll_periods__period_id__entries__entry_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payroll/entries/{payroll_entry_id}/line-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Payroll Entry Line Items
+         * @deprecated
+         * @description Return payroll line items with task details for HR review.
+         */
+        get: operations["list_payroll_entry_line_items_api_payroll_entries__payroll_entry_id__line_items_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2971,6 +3039,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/payroll/periods/{period_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve Payroll Period */
+        post: operations["approve_payroll_period_api_payroll_periods__period_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/payroll/my-invoices": {
         parameters: {
             query?: never;
@@ -2978,7 +3063,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List My Payroll Invoices */
+        /**
+         * List My Payroll Invoices
+         * @deprecated
+         */
         get: operations["list_my_payroll_invoices_api_payroll_my_invoices_get"];
         put?: never;
         post?: never;
@@ -2997,8 +3085,31 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Approve Payroll Entry */
+        /**
+         * Approve Payroll Entry
+         * @deprecated
+         */
         post: operations["approve_payroll_entry_api_payroll_entries__payroll_entry_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payroll/entries/{payroll_entry_id}/rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Adjust Payroll Entry Rates
+         * @deprecated
+         */
+        put: operations["adjust_payroll_entry_rates_api_payroll_entries__payroll_entry_id__rates_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3014,8 +3125,352 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Pay Payroll Entry */
+        /**
+         * Pay Payroll Entry
+         * @deprecated
+         */
         post: operations["pay_payroll_entry_api_payroll_entries__payroll_entry_id__pay_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payroll/periods/{payroll_period_id}/employees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Payroll Period Attendance Employees */
+        get: operations["payroll_period_attendance_employees"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payroll/periods/{payroll_period_id}/employees/{user_id}/attendance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Payroll Employee Period Attendance */
+        get: operations["payroll_employee_period_attendance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payroll/periods/{payroll_period_id}/employees/{user_id}/attendance/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Payroll Approve Employee Period Attendance */
+        post: operations["payroll_approve_employee_period_attendance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payroll/attendance/corrections/{correction_id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Payroll Review Attendance Correction */
+        post: operations["payroll_review_attendance_correction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payroll/my-payslips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List My Payslips */
+        get: operations["list_my_payslips_api_payroll_my_payslips_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payroll/periods/{period_id}/lock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lock Period */
+        post: operations["lock_period_api_payroll_periods__period_id__lock_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payroll/periods/{period_id}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Runs */
+        get: operations["list_runs_api_payroll_periods__period_id__runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payroll/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Run */
+        get: operations["get_run_api_payroll_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payroll/runs/{run_id}/dtr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Dtr */
+        get: operations["get_dtr_api_payroll_runs__run_id__dtr_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payroll/runs/{run_id}/dtr/adjustments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Adjustment */
+        post: operations["add_adjustment_api_payroll_runs__run_id__dtr_adjustments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payroll/runs/{run_id}/dtr/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve Dtr */
+        post: operations["approve_dtr_api_payroll_runs__run_id__dtr_approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payroll/runs/{run_id}/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Tasks */
+        get: operations["get_tasks_api_payroll_runs__run_id__tasks_get"];
+        /** Set Tasks */
+        put: operations["set_tasks_api_payroll_runs__run_id__tasks_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payroll/runs/{run_id}/final": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Final */
+        get: operations["get_final_api_payroll_runs__run_id__final_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payroll/runs/{run_id}/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Override */
+        post: operations["add_override_api_payroll_runs__run_id__lines_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payroll/runs/{run_id}/lines/{line_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Override */
+        put: operations["update_override_api_payroll_runs__run_id__lines__line_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payroll/runs/{run_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve Run */
+        post: operations["approve_run_api_payroll_runs__run_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payroll/runs/{run_id}/tasks/carry-over": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Carry Over */
+        post: operations["carry_over_api_payroll_runs__run_id__tasks_carry_over_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payroll/periods/{period_id}/mark-paid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark Paid */
+        post: operations["mark_paid_api_payroll_periods__period_id__mark_paid_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payroll/employees/{employee_id}/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Employee Profile */
+        put: operations["update_employee_profile_api_payroll_employees__employee_id__profile_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payroll/employees/profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Employee Profiles */
+        get: operations["list_employee_profiles_api_payroll_employees_profiles_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3118,6 +3573,57 @@ export interface paths {
         put?: never;
         /** Review Correction */
         post: operations["review_correction_api_attendance_hr_corrections__correction_id__decision_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/attendance/hr/payroll-periods/{payroll_period_id}/employees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Period Attendance Employees */
+        get: operations["list_period_attendance_employees_api_attendance_hr_payroll_periods__payroll_period_id__employees_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/attendance/hr/payroll-periods/{payroll_period_id}/employees/{user_id}/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Employee Period Attendance */
+        get: operations["list_employee_period_attendance_api_attendance_hr_payroll_periods__payroll_period_id__employees__user_id__records_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/attendance/hr/payroll-periods/{payroll_period_id}/employees/{user_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve Employee Period Attendance */
+        post: operations["approve_employee_period_attendance_api_attendance_hr_payroll_periods__payroll_period_id__employees__user_id__approve_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4238,6 +4744,34 @@ export interface components {
             /** Label */
             label?: string | null;
         };
+        /** AdjustPayrollRatesRequest */
+        AdjustPayrollRatesRequest: {
+            /** Changes */
+            changes: components["schemas"]["PayrollRateChange"][];
+            /** Reason */
+            reason: string;
+        };
+        /** AdjustmentIn */
+        AdjustmentIn: {
+            /**
+             * Work Date
+             * Format: date
+             */
+            work_date: string;
+            /**
+             * Adjustment Type
+             * @enum {string}
+             */
+            adjustment_type: "add_minutes" | "deduct_minutes" | "mark_present" | "mark_absent" | "approve_overtime" | "set_punch";
+            /** Minutes */
+            minutes?: number | null;
+            /** Punch In */
+            punch_in?: string | null;
+            /** Punch Out */
+            punch_out?: string | null;
+            /** Reason */
+            reason: string;
+        };
         /** AssignTaskRequest */
         AssignTaskRequest: {
             /** User Id */
@@ -4313,6 +4847,28 @@ export interface components {
             status: "success";
             /** Data */
             data: Record<string, never>;
+        };
+        /** AttendancePeriodApprovalRequest */
+        AttendancePeriodApprovalRequest: {
+            /** Records */
+            records?: components["schemas"]["AttendancePeriodRowAdjustment"][];
+            /** Reason */
+            reason?: string | null;
+        };
+        /** AttendancePeriodRowAdjustment */
+        AttendancePeriodRowAdjustment: {
+            /** Record Id */
+            record_id: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /**
+             * Ended At
+             * Format: date-time
+             */
+            ended_at: string;
         };
         /** Body_boot_info_api_auth_boot_post */
         Body_boot_info_api_auth_boot_post: {
@@ -4471,6 +5027,13 @@ export interface components {
             /** Ids */
             ids: string[];
         };
+        /** CarryOverIn */
+        CarryOverIn: {
+            /** Task Id */
+            task_id: string;
+            /** Reason */
+            reason: string;
+        };
         /** CollectionActionRequest */
         CollectionActionRequest: {
             /** Payload */
@@ -4604,10 +5167,40 @@ export interface components {
             /** Payload */
             payload?: Record<string, never> | null;
         };
+        /** DtrApprovalIn */
+        DtrApprovalIn: {
+            /**
+             * Acknowledge Anomalies
+             * @default false
+             */
+            acknowledge_anomalies: boolean;
+            /** Acknowledgement Reason */
+            acknowledgement_reason?: string | null;
+        };
+        /** EmployeeProfileIn */
+        EmployeeProfileIn: {
+            /**
+             * Employment Type
+             * @enum {string}
+             */
+            employment_type: "full_time" | "part_time";
+            /** Base Rate */
+            base_rate?: number | string | null;
+            /**
+             * Rate Divisor
+             * @default 313
+             */
+            rate_divisor: number;
+            /**
+             * Hours Per Day
+             * @default 8
+             */
+            hours_per_day: number | string;
+            /** Reason */
+            reason: string;
+        };
         /** EmployeeRateRequest */
         EmployeeRateRequest: {
-            /** Workspace Id */
-            workspace_id: string;
             /** Task Type Id */
             task_type_id: string;
             /** User Id */
@@ -4667,6 +5260,29 @@ export interface components {
             /** Title Override */
             title_override?: string | null;
         };
+        /** OverrideIn */
+        OverrideIn: {
+            /**
+             * Line Type
+             * @enum {string}
+             */
+            line_type: "earning" | "deduction";
+            /** Description */
+            description: string;
+            /** Amount */
+            amount: number | string;
+            /** Reason */
+            reason: string;
+        };
+        /** OverrideUpdateIn */
+        OverrideUpdateIn: {
+            /** Description */
+            description: string;
+            /** Amount */
+            amount: number | string;
+            /** Reason */
+            reason: string;
+        };
         /** PasswordUpdate */
         PasswordUpdate: {
             /** Current Password */
@@ -4675,6 +5291,13 @@ export interface components {
             new_password: string;
             /** Confirm Password */
             confirm_password: string;
+        };
+        /** PayrollRateChange */
+        PayrollRateChange: {
+            /** Line Item Id */
+            line_item_id: string;
+            /** Rate */
+            rate: number | string;
         };
         /** PlannerEventCreate */
         PlannerEventCreate: {
@@ -4934,6 +5557,20 @@ export interface components {
         TaskSummariesRequest: {
             /** Task Ids */
             task_ids: string[];
+        };
+        /** TaskToggle */
+        TaskToggle: {
+            /** Task Id */
+            task_id: string;
+            /** Included */
+            included: boolean;
+            /** Reason */
+            reason?: string | null;
+        };
+        /** TasksIn */
+        TasksIn: {
+            /** Tasks */
+            tasks: components["schemas"]["TaskToggle"][];
         };
         /**
          * ThemeUpdate
@@ -6675,6 +7312,8 @@ export interface operations {
             query?: {
                 page?: number;
                 page_size?: number;
+                search?: string | null;
+                is_active?: boolean[] | null;
             };
             header?: {
                 "X-Workspace-ID"?: string | null;
@@ -7550,6 +8189,8 @@ export interface operations {
                 page?: number;
                 page_size?: number;
                 search?: string;
+                role?: string[] | null;
+                is_active?: boolean[] | null;
             };
             header?: {
                 authorization?: string | null;
@@ -7963,6 +8604,7 @@ export interface operations {
             query?: {
                 page?: number;
                 page_size?: number;
+                search?: string | null;
             };
             header?: {
                 authorization?: string | null;
@@ -9646,7 +10288,9 @@ export interface operations {
                 status?: string;
                 project_id?: string | null;
                 assignee_id?: string | null;
+                assignee_ids?: string[] | null;
                 state?: string | null;
+                states?: string[] | null;
                 search?: string | null;
                 page?: number;
                 page_size?: number;
@@ -10816,7 +11460,6 @@ export interface operations {
         parameters: {
             query?: {
                 search?: string | null;
-                workspace_id?: string | null;
                 page?: number;
                 page_size?: number;
             };
@@ -10851,7 +11494,7 @@ export interface operations {
     list_employee_rates_api_payroll_rates_get: {
         parameters: {
             query?: {
-                workspace_id?: string | null;
+                workspace_id?: string[] | null;
                 user_id?: string | null;
                 task_type_id?: string | null;
                 search?: string | null;
@@ -11055,6 +11698,43 @@ export interface operations {
             };
         };
     };
+    get_hr_payroll_periods_overview_api_payroll_hr_periods_overview_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+                status?: string[] | null;
+                period_month?: string | null;
+                search?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_hr_payroll_tasks_api_payroll_hr_tasks_get: {
         parameters: {
             query?: {
@@ -11122,6 +11802,37 @@ export interface operations {
             };
         };
     };
+    list_payroll_periods_api_payroll_periods_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     create_payroll_period_api_payroll_periods_post: {
         parameters: {
             query?: never;
@@ -11158,6 +11869,39 @@ export interface operations {
         };
     };
     get_payroll_period_api_payroll_periods__period_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                period_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_payroll_api_payroll_periods__period_id__preview_get: {
         parameters: {
             query?: never;
             header?: {
@@ -11260,6 +12004,39 @@ export interface operations {
             };
         };
     };
+    list_payroll_entry_line_items_api_payroll_entries__payroll_entry_id__line_items_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                payroll_entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     generate_payroll_api_payroll_periods_generate_post: {
         parameters: {
             query?: never;
@@ -11274,6 +12051,39 @@ export interface operations {
                 "application/json": components["schemas"]["GeneratePayrollRequest"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_payroll_period_api_payroll_periods__period_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                period_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -11362,6 +12172,43 @@ export interface operations {
             };
         };
     };
+    adjust_payroll_entry_rates_api_payroll_entries__payroll_entry_id__rates_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                payroll_entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdjustPayrollRatesRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     pay_payroll_entry_api_payroll_entries__payroll_entry_id__pay_post: {
         parameters: {
             query?: never;
@@ -11371,6 +12218,740 @@ export interface operations {
             path: {
                 payroll_entry_id: string;
             };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    payroll_period_attendance_employees: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                payroll_period_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    payroll_employee_period_attendance: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                payroll_period_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    payroll_approve_employee_period_attendance: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                payroll_period_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttendancePeriodApprovalRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    payroll_review_attendance_correction: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                correction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_my_payslips_api_payroll_my_payslips_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lock_period_api_payroll_periods__period_id__lock_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                period_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_runs_api_payroll_periods__period_id__runs_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                period_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_run_api_payroll_runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_dtr_api_payroll_runs__run_id__dtr_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_adjustment_api_payroll_runs__run_id__dtr_adjustments_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdjustmentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_dtr_api_payroll_runs__run_id__dtr_approve_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DtrApprovalIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_tasks_api_payroll_runs__run_id__tasks_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_tasks_api_payroll_runs__run_id__tasks_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TasksIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_final_api_payroll_runs__run_id__final_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_override_api_payroll_runs__run_id__lines_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OverrideIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_override_api_payroll_runs__run_id__lines__line_id__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                run_id: string;
+                line_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OverrideUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_run_api_payroll_runs__run_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    carry_over_api_payroll_runs__run_id__tasks_carry_over_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CarryOverIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_paid_api_payroll_periods__period_id__mark_paid_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                period_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_employee_profile_api_payroll_employees__employee_id__profile_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                employee_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmployeeProfileIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_employee_profiles_api_payroll_employees_profiles_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
@@ -11573,6 +13154,114 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_period_attendance_employees_api_attendance_hr_payroll_periods__payroll_period_id__employees_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                payroll_period_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_employee_period_attendance_api_attendance_hr_payroll_periods__payroll_period_id__employees__user_id__records_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                payroll_period_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_employee_period_attendance_api_attendance_hr_payroll_periods__payroll_period_id__employees__user_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                payroll_period_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttendancePeriodApprovalRequest"];
             };
         };
         responses: {

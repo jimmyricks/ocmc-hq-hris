@@ -132,7 +132,7 @@
   const LABEL_OVERRIDES: Record<string, string> = {
     assistant: "AI Chatbot",
     utils: "Tools",
-    "tasks-rates": "Tasks & Rates",
+    "task-types": "Task Types",
     "task-type": "Task Types",
     "oc-audit-log": "Audit Logs",
     "task-assignment": "Task Assignments",
@@ -180,16 +180,10 @@
         payrollApi.getPeriod(periodId).then((period) => period.label),
       );
       if (parts[2]) {
-        const entryId = parts[2];
+        const runId = parts[2];
         collect(
-          `/payroll/${periodId}/${entryId}`,
-          Promise.all([
-            payrollApi.getEntryForPeriod(periodId, entryId),
-            refCache.getUsers(),
-          ]).then(([entry, users]) => {
-            const user = users.find((u) => u.id === entry.user_id);
-            return user?.full_name || user?.username || user?.email || null;
-          }),
+          `/payroll/${periodId}/${runId}`,
+          payrollApi.getRun(runId).then((detail) => detail.employee.full_name),
         );
       }
     }

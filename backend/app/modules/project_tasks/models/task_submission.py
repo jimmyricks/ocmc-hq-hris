@@ -1,4 +1,5 @@
 from datetime import datetime
+from decimal import Decimal
 from sqlalchemy import DateTime, ForeignKey, Integer, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 from app.core.base_model import BaseModel
@@ -17,6 +18,6 @@ class TaskSubmission(BaseModel):
     submitted_at: Mapped[datetime] = mapped_column(DateTime, nullable=True, default=None)
     external_link: Mapped[str] = mapped_column(String(255), nullable=True, default=None)
     content: Mapped[str] = mapped_column(Text, nullable=True, default=None)
-    approved_rate: Mapped[float] = mapped_column(Numeric(12, 2), nullable=True, default=None)
-    approved_quantity: Mapped[float] = mapped_column(Numeric(12, 2), nullable=True, default=None)
-    approved_amount: Mapped[float] = mapped_column(Numeric(12, 2), nullable=True, default=None)
+    approved_rate: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=True, default=None)
+    approved_quantity: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=True, default=None)
+    approved_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=True, default=None)

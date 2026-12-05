@@ -10,6 +10,8 @@ from uuid import uuid4
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import text
+from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 
@@ -36,6 +38,17 @@ TEST_DATABASE_URL = os.getenv(
 
 
 @pytest.fixture
+def disposable_test_database():
+    """Refuse to reset tables unless TEST_DATABASE_URL names a disposable database.
+
+    SQLite is always disposable. Other databases must end in `_test`, so the
+    application database is never truncated or dropped by the suite.
+    """
+    if not (TEST_DATABASE_URL.startswith("sqlite") or make_url(TEST_DATABASE_URL).database.endswith("_test")):
+        pytest.fail("TEST_DATABASE_URL must name a disposable database ending in '_test'")
+
+
+@pytest.fixture
 def record_id_factory():
     """Return a helper that generates deterministic-enough unique test identifiers."""
 
@@ -45,20 +58,47 @@ def record_id_factory():
     return factory
 
 
+@pytest.fixture
+def query_counter(db_engine):
+    """Collect every SQL statement executed on the test engine.
+
+    Use ``len(query_counter)`` before and after a request to assert that the
+    number of queries stays constant as row counts grow.
+    """
+    from sqlalchemy import event
+
+    statements: list[str] = []
+
+    def _record(conn, cursor, statement, parameters, context, executemany):
+        statements.append(statement)
+
+    sync_engine = db_engine.sync_engine
+    event.listen(sync_engine, "before_cursor_execute", _record)
+    try:
+        yield statements
+    finally:
+        event.remove(sync_engine, "before_cursor_execute", _record)
+
+
 @pytest_asyncio.fixture
-async def db_engine():
+async def db_engine(disposable_test_database):
     """Create a shared async engine for the test database.
 
     For file/Postgres URLs the schema is expected to already exist (migrated
     by the app); for in-memory SQLite we create it so the suite can run
-    without a local Postgres instance.
+    without a local Postgres instance. Non-SQLite databases are truncated
+    before each test so committed rows never leak between tests.
     """
+    from app.core.database import Base
+
     engine = create_async_engine(TEST_DATABASE_URL, echo=False)
     if TEST_DATABASE_URL.startswith("sqlite") and ":memory:" in TEST_DATABASE_URL:
-        from app.core.database import Base
-
         async with engine.begin() as conn:
             await conn.run_sync(Base.metadata.create_all)
+    elif not TEST_DATABASE_URL.startswith("sqlite"):
+        tables = ", ".join(f'"{table.name}"' for table in Base.metadata.sorted_tables)
+        async with engine.begin() as conn:
+            await conn.execute(text(f"TRUNCATE {tables} CASCADE"))
     try:
         yield engine
     finally:

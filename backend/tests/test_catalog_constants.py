@@ -49,6 +49,9 @@ class _TaskTypeSeedSession:
     async def scalar(self, _statement):
         return None
 
+    async def get(self, _model, _record_id):
+        return None
+
     async def flush(self):
         pass
 

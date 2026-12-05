@@ -12,7 +12,6 @@ export const STATUS_META: Record<
 	submitted: { label: 'Submitted', badgeClass: 'badge-warning', color: 'var(--color-warning)' },
 	needs_revision: { label: 'Needs Revision', badgeClass: 'badge-error', color: 'var(--color-error)' },
 	approved: { label: 'Approved', badgeClass: 'badge-success', color: 'var(--color-success)' },
-	done: { label: 'Done', badgeClass: 'badge-success', color: 'var(--color-success)' },
 	closed: { label: 'Closed', badgeClass: 'badge-success', color: 'var(--color-success)' },
 	cancelled: { label: 'Cancelled', badgeClass: 'badge-secondary', color: 'var(--color-base-content)' },
 };
@@ -30,7 +29,6 @@ export const WORKFLOW_STATE_META: Record<
 	for_approval: { label: 'For Approval', badgeClass: 'badge-warning', color: 'var(--color-warning)' },
 	needs_revision: { label: 'Needs Revision', badgeClass: 'badge-error', color: 'var(--color-error)' },
 	approved: { label: 'Approved', badgeClass: 'badge-success', color: 'var(--color-success)' },
-	done: { label: 'Done', badgeClass: 'badge-success', color: 'var(--color-success)' },
 	closed: { label: 'Closed', badgeClass: 'badge-success', color: 'var(--color-success)' },
 };
 
@@ -84,7 +82,6 @@ export function statusSort(a: TaskStatus, b: TaskStatus): number {
 		'submitted',
 		'needs_revision',
 		'approved',
-		'done',
 		'closed',
 		'cancelled',
 	];

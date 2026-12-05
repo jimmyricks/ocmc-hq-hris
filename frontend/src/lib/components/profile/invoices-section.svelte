@@ -5,16 +5,15 @@
   import { toast } from "$lib/notifications";
   import { OFFICIAL_CURRENCY } from "$lib/constants.js";
   import { payrollApi } from "$lib/payroll/api.js";
-  import type { PayrollInvoice } from "$lib/payroll/types.js";
+  import type { PayrollPayslip } from "$lib/payroll/types.js";
   import Pagination from "$lib/components/pagination.svelte";
   import DataTableEmptyState from "$lib/components/data-table-empty-state.svelte";
 
   import * as Card from "$lib/components/ui/card/index.js";
   import * as Empty from "$lib/components/ui/empty/index.js";
-  import { Skeleton } from "$lib/components/ui/skeleton/index.js";
   import ReceiptTextIcon from "@lucide/svelte/icons/receipt-text";
 
-  let invoices = $state<PayrollInvoice[]>([]);
+  let payslips = $state<PayrollPayslip[]>([]);
   let page = $state(1);
   let pageSize = $state(25);
   let total = $state(0);
@@ -36,23 +35,23 @@
       void goto("/login");
       return;
     }
-    void loadInvoices(page, pageSize);
+    void loadPayslips(page, pageSize);
   });
 
-  async function loadInvoices(currentPage: number, currentPageSize: number) {
+  async function loadPayslips(currentPage: number, currentPageSize: number) {
     loading = true;
     try {
-      const result = await payrollApi.getMyInvoicesPage(
+      const result = await payrollApi.getMyPayslipsPage(
         currentPage,
         currentPageSize,
       );
       if (page === currentPage && pageSize === currentPageSize) {
-        invoices = result.items;
+        payslips = result.items;
         total = result.total;
         page = result.page;
       }
     } catch (error: any) {
-      toast.error(error.message || "Failed to load invoices");
+      toast.error(error.message || "Failed to load payslips");
     } finally {
       if (page === currentPage && pageSize === currentPageSize) loading = false;
     }
@@ -60,42 +59,42 @@
 
   function setPage(targetPage: number) {
     page = targetPage;
-    void loadInvoices(targetPage, pageSize);
+    void loadPayslips(targetPage, pageSize);
   }
 
   function setPageSize(size: number) {
     pageSize = size;
     page = 1;
-    void loadInvoices(1, size);
+    void loadPayslips(1, size);
   }
 </script>
 
-<section class="flex flex-col gap-4" aria-labelledby="invoices-heading">
+<section class="flex flex-col gap-4" aria-labelledby="payslips-heading">
   <header class="flex items-center gap-2.5">
     <ReceiptTextIcon class="size-5 text-primary" aria-hidden="true" />
     <div>
-      <h2 id="invoices-heading" class="text-xl font-semibold tracking-tight">
-        My Invoices
+      <h2 id="payslips-heading" class="text-xl font-semibold tracking-tight">
+        My Payslips
       </h2>
       <p class="mt-1 text-sm text-base-content/60">
-        Approved payroll invoices and task details.
+        Approved payroll snapshots and their earnings and deductions.
       </p>
     </div>
   </header>
 
   {#if loading}
     {#each Array.from({ length: 2 }) as _, index (index)}
-      <Skeleton class="h-48 w-full" />
+      <div class="skeleton h-48 w-full" aria-hidden="true"></div>
     {/each}
-  {:else if invoices.length === 0}
+  {:else if payslips.length === 0}
     <Card.Root>
       <Card.Content class="pt-6">
         <Empty.Root>
           <Empty.Media variant="icon"><ReceiptTextIcon /></Empty.Media>
           <Empty.Header>
-            <Empty.Title>No invoices yet</Empty.Title>
+            <Empty.Title>No payslips yet</Empty.Title>
             <Empty.Description>
-              Invoices appear here after payroll approval.
+              Approved payroll snapshots will appear here.
             </Empty.Description>
           </Empty.Header>
         </Empty.Root>
@@ -103,69 +102,63 @@
     </Card.Root>
   {:else}
     <div class="flex flex-col gap-4">
-      {#each invoices as invoice (invoice.id)}
+      {#each payslips as payslip (payslip.id)}
         <Card.Root>
           <Card.Header>
             <div class="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <Card.Title>{invoice.invoice_number}</Card.Title>
+                <Card.Title>Payslip {payslip.id}</Card.Title>
                 <Card.Description>
-                  {invoice.period_label ?? invoice.payroll_period_id}
-                  · {formatDate(invoice.period_start_date)}–{formatDate(
-                    invoice.period_end_date,
+                  {payslip.period_label}
+                  · {formatDate(payslip.period_start_date)}–{formatDate(
+                    payslip.period_end_date,
                   )}
-                  · Issued {formatDate(invoice.issued_at)}
+                  · Approved {formatDate(payslip.created_at)}
                 </Card.Description>
               </div>
               <div
-                class={`badge badge-soft ${invoice.status === "paid" ? "badge-success" : "badge-secondary"}`}
+                class={`badge badge-soft ${payslip.status === "paid" ? "badge-success" : "badge-secondary"}`}
               >
-                {invoice.status === "paid" ? "Paid" : "Issued"}
+                {payslip.status === "paid" ? "Paid" : "Approved"}
               </div>
             </div>
           </Card.Header>
           <Card.Content>
-            <div class="overflow-x-auto rounded-box border border-base-300">
+            <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+            <div
+              class="overflow-x-auto rounded-box border border-base-300"
+              role="region"
+              aria-label={`Payslip ${payslip.id} earnings and deductions`}
+              tabindex="0"
+            >
               <table class="table table-zebra">
+                <caption class="sr-only">
+                  Earnings and deductions for payslip {payslip.id}
+                </caption>
                 <thead>
                   <tr>
-                    <th>Task</th>
-                    <th>Task Type</th>
-                    <th class="text-right">Rate</th>
-                    <th class="text-right">Qty</th>
-                    <th class="text-right">Amount</th>
+                    <th scope="col">Description</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">Source</th>
+                    <th scope="col" class="text-right">Amount</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {#each invoice.line_items as line (line.id)}
+                  {#each payslip.line_items as line (line.id)}
                     <tr>
-                      <td>
-                        <div class="font-medium">{line.task_title}</div>
-                        {#if line.submission_notes}
-                          <div
-                            class="max-w-72 truncate text-xs text-base-content/60"
-                          >
-                            {line.submission_notes}
-                          </div>
-                        {/if}
-                      </td>
-                      <td>{line.task_type_name ?? "—"}</td>
-                      <td class="text-right tabular-nums">
-                        {formatCurrency(line.rate)}
-                      </td>
-                      <td class="text-right tabular-nums"
-                        >{line.quantity ?? 1}</td
-                      >
+                      <th scope="row" class="font-medium">{line.description}</th>
+                      <td class="capitalize">{line.line_type}</td>
+                      <td class="capitalize">{line.source.replaceAll("_", " ")}</td>
                       <td class="text-right font-medium tabular-nums">
                         {formatCurrency(line.amount)}
                       </td>
                     </tr>
                   {:else}
                     <tr>
-                      <td colspan={5} class="text-center">
+                      <td colspan={4} class="text-center">
                         <DataTableEmptyState
-                          title="No task details available"
-                          description="There are no task lines in this invoice."
+                          title="No line items"
+                          description="This payslip has no earnings or deductions."
                         />
                       </td>
                     </tr>
@@ -176,13 +169,13 @@
             <div
               class="mt-4 flex justify-end gap-8 border-t border-base-300 pt-4"
             >
-              <span class="text-sm text-base-content/60">
-                {invoice.total_tasks}
-                {invoice.total_tasks === 1 ? "task" : "tasks"}
-              </span>
-              <span class="text-lg font-bold tabular-nums">
-                Total {formatCurrency(invoice.total_amount)}
-              </span>
+              <div class="text-right text-sm">
+                <p>Gross {formatCurrency(payslip.gross_pay)}</p>
+                <p>Deductions {formatCurrency(payslip.total_deductions)}</p>
+                <p class="text-lg font-bold tabular-nums">
+                  Net {formatCurrency(payslip.net_pay)}
+                </p>
+              </div>
             </div>
           </Card.Content>
         </Card.Root>

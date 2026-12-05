@@ -7,7 +7,6 @@
   import { OFFICIAL_CURRENCY } from "$lib/constants.js";
   import * as Card from "$lib/components/ui/card/index.js";
   import * as Stats from "$lib/components/ui/stat/index.js";
-  import { Skeleton } from "$lib/components/ui/skeleton/index.js";
   import { Spinner } from "$lib/components/ui/spinner/index.js";
   import { payrollApi } from "$lib/payroll/api.js";
   import type {
@@ -39,9 +38,11 @@
   let peopleCount = $state<number | null>(null);
 
   const periodStatusTones: Record<PayrollPeriod["status"], string> = {
-    open: "badge-warning",
-    closed: "badge-secondary",
-    paid: "badge-success",
+    OPEN: "badge-warning",
+    LOCKED: "badge-warning",
+    IN_REVIEW: "badge-warning",
+    APPROVED: "badge-secondary",
+    PAID: "badge-success",
   };
 
   const stats = $derived([
@@ -53,8 +54,8 @@
       tone: "text-primary",
     },
     {
-      label: "Entries to review",
-      value: payrollOverview?.review_entry_count ?? null,
+      label: "Payroll runs to review",
+      value: payrollOverview?.review_run_count ?? null,
       note: "Draft or under review",
       icon: CheckSquare2Icon,
       tone: "text-secondary",
@@ -242,15 +243,15 @@
         <Card.Content class="space-y-5">
           <dl class="grid gap-3 rounded-box bg-base-200/50 p-4 sm:grid-cols-2">
             <div>
-              <dt class="text-sm text-base-content/60">Entries to review</dt>
+              <dt class="text-sm text-base-content/60">Payroll runs to review</dt>
               <dd class="mt-1 text-xl font-semibold tabular-nums">
-                {loading ? "—" : (payrollOverview?.review_entry_count ?? 0)}
+                {loading ? "—" : (payrollOverview?.review_run_count ?? 0)}
               </dd>
             </div>
             <div>
-              <dt class="text-sm text-base-content/60">Approved payments to record</dt>
+              <dt class="text-sm text-base-content/60">Approved runs to pay</dt>
               <dd class="mt-1 text-xl font-semibold tabular-nums">
-                {loading ? "—" : (payrollOverview?.awaiting_payment_entry_count ?? 0)}
+                {loading ? "—" : (payrollOverview?.awaiting_payment_run_count ?? 0)}
               </dd>
             </div>
             <div>
@@ -263,12 +264,12 @@
             </div>
             <div>
               <dt class="text-sm text-base-content/60">
-                Invoice value (all statuses)
+                Payslip value (all statuses)
               </dt>
               <dd class="mt-1 text-xl font-semibold tabular-nums">
                 {loading || !payrollSummary
                   ? "—"
-                  : formatCurrency(payrollSummary.invoice_total)}
+                  : formatCurrency(payrollSummary.payslip_total)}
               </dd>
             </div>
           </dl>
@@ -281,7 +282,7 @@
             {#if loading}
               <div class="space-y-3">
                 {#each Array.from({ length: 3 }) as _, index (index)}
-                  <Skeleton class="h-14 w-full" />
+                  <div class="skeleton h-14 w-full" aria-hidden="true"></div>
                 {/each}
               </div>
             {:else if recentPeriods.length === 0}
@@ -373,14 +374,14 @@
                 {loading ? "—" : (peopleCount ?? 0)}
               </p>
               <p class="mt-1 text-sm text-base-content/60">
-                People listed in the HR directory
+                People and their pay settings
               </p>
             </div>
             <a
-              href="/hr/directory"
+              href="/employees"
               class="btn btn-soft btn-sm w-full justify-between"
             >
-              Open directory
+              Open employees
               <ArrowUpRightIcon class="size-4" aria-hidden="true" />
             </a>
           </Card.Content>
