@@ -125,3 +125,15 @@ task_type/Technician / Viewer: JSON=<absent> seed=grants(read)
 - **1.3 login payload:** the admin permission branch and the sidebar still read `MetaRegistry` for display metadata (label, group, icon, module ordering). `api/system/meta.py` drives `/api/meta` for the whole frontend. Removing this requires a code entity catalog, which is a separate task. Admin payloads are unchanged.
 - **Hardcoded admin list:** `app/application/services/access_control/rbac_service.py` has its own `SYSTEM_ADMIN_ENTITIES` set. It should derive from the access map or move there.
 - **1.4 readonly, 1.5 auth-by-default, 1.6 role tests, 1.7 identity migration:** not started.
+
+## Update: auth-by-default audit (1.5, partial)
+
+- **Runtime audit** (`tests/api/test_anonymous_route_access.py`): every non-public route is called anonymously. Before this step, 63 of 290 routes did not return 401 or 403: 4 returned 200, 36 returned 422 (body validated before auth), 20 returned 500, 2 returned 503, and 1 returned 404.
+- **Fixed in this step:** `DELETE` attachments (system and entity), `GET` entity prefill, and `GET /api/meta/modules`. Each now depends on `require_authenticated_user`. The modules endpoint is protected, not public, because the frontend uses it only after login.
+- **Ratchet:** `tests/fixtures/anonymous_route_known_open.json` lists the 59 remaining non-rejecting routes. The test fails if a route not in the list starts accepting anonymous requests. Shrink the list as routes are fixed. The public allowlist is in the test file.
+- **Why the list isn't empty yet:**
+  - Attachment `view` and `download` routes take a `token` query parameter (for `<img>` and download links), so they need token-query auth, not a header-only dependency.
+  - Integration routes under `/api/integrations/bahandi/v1/` may use API keys, not user tokens. Their auth needs to be confirmed before they are protected.
+  - Handlers that return an `ActionResponse` with HTTP 200 on a permission failure (`permission denied` in the body) are still present. Those should raise 403 instead.
+  - Several handlers crash on anonymous calls (500), and one raises `AttributeError: 'Depends' object has no attribute '_is_workspace_entity'` on a workflow route.
+- **Not yet done in 1.5:** the router-level default that rejects anonymous requests for every route, and the explicit `require_permission(resource, action)` dependency.
