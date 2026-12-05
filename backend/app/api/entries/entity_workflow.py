@@ -10,6 +10,7 @@ from sqlalchemy import select
 
 from app.core.database import get_db
 from app.core.security import get_current_user_from_token, CurrentUser
+from app.core.security import require_authenticated_user
 from app.core.serialization import record_to_dict
 from app.core.framework.models.workflow_state import generate_slug
 from app.meta.registry import MetaRegistry
@@ -66,6 +67,7 @@ async def get_workflow_progress(
     rbac: RBACAppService = Depends(get_rbac_service),
     row_scope_service: RowScopeService = Depends(get_row_scope_service),
     workflow_progress_service: WorkflowProgressService = Depends(get_workflow_progress_service),
+    _user=Depends(require_authenticated_user),
 ):
     user = await get_current_user_from_token(authorization, db)
     has_permission = await rbac.check_permission(

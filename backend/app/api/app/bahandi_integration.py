@@ -67,9 +67,7 @@ async def run_press_outbox(
 
 def _require_worker_token(worker_token: str | None) -> None:
     expected = settings.BAHANDI_INTEGRATION_WORKER_TOKEN
-    if not expected:
-        raise HTTPException(status_code=503, detail="Integration worker is not configured")
-    if not worker_token or not hmac.compare_digest(worker_token, expected):
+    if not expected or not worker_token or not hmac.compare_digest(worker_token, expected):
         raise HTTPException(status_code=401, detail="Invalid worker credentials")
 
 

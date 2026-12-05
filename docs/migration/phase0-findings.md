@@ -137,3 +137,12 @@ task_type/Technician / Viewer: JSON=<absent> seed=grants(read)
   - Handlers that return an `ActionResponse` with HTTP 200 on a permission failure (`permission denied` in the body) are still present. Those should raise 403 instead.
   - Several handlers crash on anonymous calls (500), and one raises `AttributeError: 'Depends' object has no attribute '_is_workspace_entity'` on a workflow route.
 - **Not yet done in 1.5:** the router-level default that rejects anonymous requests for every route, and the explicit `require_permission(resource, action)` dependency.
+
+## Update: token-query and integration decisions applied
+
+- **Removed the `?token=` query path** from the attachment `view` and `download` routes (system and entity). Routes accept only the `Authorization` header. Nothing in the frontend used it.
+- **Attachment routes now require authentication:** list, upload, view, and download (system and entity) depend on `require_authenticated_user`. Before this, several returned an error body with HTTP 200 for anonymous callers.
+- **Workflow progress** (`GET /api/entity/{entity}/{record_id}/workflow-progress`) now depends on `require_authenticated_user`. Its anonymous result depended on database state, which is what the ratchet caught.
+- **Press-outbox worker:** an unconfigured `BAHANDI_INTEGRATION_WORKER_TOKEN` now returns `401` instead of `503`, so the response doesn't reveal the worker's configuration.
+- **Bahandi feed** (per-artist bearer credential) left as is. It already returns `401` to anonymous callers, and the design is deferred to the separate artist-portal integration.
+- **Ratchet fixture** regenerated: 48 routes remain on the known-open list, all of them non-attachment and non-integration.

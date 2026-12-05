@@ -22,7 +22,7 @@ import os
 from pathlib import Path
 from typing import Optional
 
-from fastapi import APIRouter, Depends, File, Form, Header, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Header, UploadFile
 from fastapi.responses import FileResponse
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -162,6 +162,7 @@ async def list_attachments(
     db: AsyncSession = Depends(get_db),
     rbac: RBACAppService = Depends(get_rbac_service),
     row_scope: RowScopeService = Depends(get_row_scope_service),
+    _user=Depends(require_authenticated_user),
 ):
     """List all attachments for the given entity record."""
     meta = MetaRegistry.get(entity)
@@ -208,6 +209,7 @@ async def upload_attachment(
     storage: StorageBackend = Depends(get_storage),
     rbac: RBACAppService = Depends(get_rbac_service),
     row_scope: RowScopeService = Depends(get_row_scope_service),
+    _user=Depends(require_authenticated_user),
 ):
     """Upload a file attachment to the given entity record."""
     meta = MetaRegistry.get(entity)
@@ -312,13 +314,12 @@ async def download_attachment(
     record_id: str,
     attachment_id: str,
     authorization: Optional[str] = Header(None),
-    token: Optional[str] = Query(None),
     db: AsyncSession = Depends(get_db),
     rbac: RBACAppService = Depends(get_rbac_service),
+    _user=Depends(require_authenticated_user),
 ):
     """Download a specific attachment as a file."""
-    auth_header = authorization or (f"Bearer {token}" if token else None)
-    result = await _resolve_attachment(entity, record_id, attachment_id, auth_header, db, rbac)
+    result = await _resolve_attachment(entity, record_id, attachment_id, authorization, db, rbac)
     if isinstance(result, ActionResponse):
         return result
 
@@ -336,13 +337,12 @@ async def view_attachment(
     record_id: str,
     attachment_id: str,
     authorization: Optional[str] = Header(None),
-    token: Optional[str] = Query(None),
     db: AsyncSession = Depends(get_db),
     rbac: RBACAppService = Depends(get_rbac_service),
+    _user=Depends(require_authenticated_user),
 ):
     """Serve a specific attachment inline (for browser/canvas rendering)."""
-    auth_header = authorization or (f"Bearer {token}" if token else None)
-    result = await _resolve_attachment(entity, record_id, attachment_id, auth_header, db, rbac)
+    result = await _resolve_attachment(entity, record_id, attachment_id, authorization, db, rbac)
     if isinstance(result, ActionResponse):
         return result
 
