@@ -252,7 +252,6 @@ async def test_hr_payroll_uses_dedicated_global_paths_not_generic_line_items():
     scope = RowScopeService(
         db=None,
         rbac_service=RBAC(),
-        meta_registry=None,
         workflow_repo=None,
     )
     query = await scope.apply_scope_to_query(
@@ -278,7 +277,6 @@ async def test_payroll_line_items_cannot_be_mutated_through_generic_crud():
     scope = RowScopeService(
         db=None,
         rbac_service=RBAC(),
-        meta_registry=None,
         workflow_repo=None,
     )
     user = SimpleNamespace(id="hr-user", roles=["HR"], is_superuser=False)

@@ -9,6 +9,19 @@
     "purchase_order_enabled": false
   },
   "permissions": {
+    "oc_comment": {
+      "can_create": true,
+      "can_delete": false,
+      "can_export": true,
+      "can_import": false,
+      "can_read": true,
+      "can_select": true,
+      "can_update": true,
+      "in_sidebar": false,
+      "row_scope": [
+        "all"
+      ]
+    },
     "planner_event": {
       "can_create": true,
       "can_delete": false,
@@ -37,7 +50,7 @@
     },
     "project_member": {
       "can_create": true,
-      "can_delete": false,
+      "can_delete": true,
       "can_export": true,
       "can_import": false,
       "can_read": true,
@@ -141,7 +154,7 @@
     },
     "task_link": {
       "can_create": true,
-      "can_delete": false,
+      "can_delete": true,
       "can_export": true,
       "can_import": false,
       "can_read": true,
@@ -283,7 +296,7 @@
         "name": "project_member",
         "permissions": {
           "can_create": true,
-          "can_delete": false,
+          "can_delete": true,
           "can_export": true,
           "can_import": false,
           "can_read": true,
@@ -371,7 +384,7 @@
         "name": "task_link",
         "permissions": {
           "can_create": true,
-          "can_delete": false,
+          "can_delete": true,
           "can_export": true,
           "can_import": false,
           "can_read": true,

@@ -1,205 +1,63 @@
 """
 Seed: Entity Permissions
 ========================
-Creates the default role-entity permission matrix.
-Idempotent — skips existing role+entity combinations.
-
-SystemManager  → full CRUD + admin entities + in_sidebar
-Technician     → CRUD on operational entities (no admin), in_sidebar
-Viewer         → read-only on operational entities, in_sidebar
-HR             → payroll operations + read-only ledger, no operational entities
+Projects the code-defined access map (app.core.permissions.ROLE_ACCESS) into
+the EntityPermission table. Idempotent. Rows for managed roles that are no
+longer in the map are removed; roles created outside the map are left alone.
 """
-from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.seeds import SeedResult
 from app.core.constants.permissions import ROW_SCOPE_ALL
-from app.core.framework.models.auth import Role, EntityPermission
-
-# All entities that appear in the sidebar for operational modules.
-# In the barebones backend no operational modules are installed; add entities
-# here when business modules are reintroduced.
-OPERATIONAL_ENTITIES: list[str] = [
-    "project",
-    "project_member",
-    "task_type",
-    "task_category",
-    "task",
-    "task_assignment",
-    "task_submission",
-    "task_approval",
-    "task_link",
-    "planner_event",
-    "schedule_series",
-    "schedule_occurrence",
-    "workspace_resource",
-    "workspace_team",
-    "resource_booking",
-]
-
-# Entities only SystemManager can access
-ADMIN_ENTITIES = [
-    "user",
-    "role",
-    "entity_permission",
-    "audit_log",
-    "oc_audit_log",
-    "error_log",
-    "api_key",
-    "user_session",
-    "model",
-    "model_definition",
-    "entity_definition",
-    "workflow",
-    "workflow_state",
-    "workflow_action",
-    "workflow_state_link",
-    "workflow_transition",
-    "module_order",
-    "entity_order",
-    "user_task_rate",
-]
-
-# Payroll entities — access is governed by per-role grants matching each
-# entity's declared "rbac" block: admins get full control, HR gets payroll
-# operations and read-only ledger access, other roles get nothing.
-PAYROLL_ENTITIES = [
-    "payroll_period",
-    "payroll_settings",
-    "payroll_entry",
-    "payroll_line_item",
-    "invoice",
-    "ledger",
-]
-
-_FULL = dict(
-    can_read=True, can_create=True, can_update=True, can_delete=True,
-    can_select=True, can_export=True, can_import=True, in_sidebar=True,
-    row_scope=ROW_SCOPE_ALL,
-)
-_CRUD = dict(
-    can_read=True, can_create=True, can_update=True, can_delete=False,
-    can_select=True, can_export=True, can_import=False, in_sidebar=True,
-    row_scope=ROW_SCOPE_ALL,
-)
-_READ = dict(
-    can_read=True, can_create=False, can_update=False, can_delete=False,
-    can_select=True, can_export=True, can_import=False, in_sidebar=True,
-    row_scope=ROW_SCOPE_ALL,
-)
-_NONE = dict(
-    can_read=False, can_create=False, can_update=False, can_delete=False,
-    can_select=False, can_export=False, can_import=False, in_sidebar=False,
-    row_scope=ROW_SCOPE_ALL,
-)
-_PAYROLL_OPS = dict(
-    can_read=True, can_create=True, can_update=True, can_delete=False,
-    can_select=True, can_export=True, can_import=False, in_sidebar=True,
-    row_scope=ROW_SCOPE_ALL,
-)
+from app.core.framework.models.auth import EntityPermission, Role
+from app.core.permissions import ROLE_ACCESS
+from app.core.seeds import SeedResult
 
 
 async def seed_entity_permissions(db: AsyncSession) -> SeedResult:
-    """Create default entity permissions per role. Skips existing role+entity combos."""
     result = SeedResult(entity="EntityPermission")
 
-    roles_result = await db.execute(select(Role))
-    roles = {r.name: r for r in roles_result.scalars().all()}
+    roles = {role.name: role for role in (await db.scalars(select(Role))).all()}
+    existing = {
+        (perm.role_id, perm.entity_name): perm
+        for perm in (await db.scalars(select(EntityPermission))).all()
+    }
+    managed_role_ids = {roles[name].id for name in ROLE_ACCESS if name in roles}
+    desired: set[tuple[str, str]] = set()
 
-    non_admin_role_ids = [
-        role.id
-        for role in roles.values()
-        if role.name not in {"SystemManager", "Administrator"}
-    ]
-    if non_admin_role_ids:
-        legacy_admin_grants = await db.scalars(
-            select(EntityPermission).where(
-                EntityPermission.role_id.in_(non_admin_role_ids),
-                EntityPermission.entity_name.in_(ADMIN_ENTITIES),
-            )
-        )
-        for permission in legacy_admin_grants:
-            for field, value in _NONE.items():
-                setattr(permission, field, value)
-    hr_role = roles.get("HR")
-    if hr_role:
-        # HR has no operational visibility; revoke grants left by older seeds.
-        hr_operational_grants = await db.scalars(
-            select(EntityPermission).where(
-                EntityPermission.role_id == hr_role.id,
-                EntityPermission.entity_name.in_(OPERATIONAL_ENTITIES),
-            )
-        )
-        for permission in hr_operational_grants:
-            for field, value in _NONE.items():
-                setattr(permission, field, value)
-
-    permission_matrix = []
-
-    # System admins: full access to all (operational + admin)
-    for system_admin_name in ("SystemManager", "Administrator"):
-        system_admin = roles.get(system_admin_name)
-        if not system_admin:
+    for role_name, entities in ROLE_ACCESS.items():
+        role = roles.get(role_name)
+        if role is None:
             continue
-        for entity in OPERATIONAL_ENTITIES + ADMIN_ENTITIES + PAYROLL_ENTITIES:
-            permission_matrix.append((system_admin, entity, _FULL))
-
-    # Workspace supervisors: operational CRUD, no system administration.
-    for supervisor_name in ("ProjectManager", "Technician"):
-        supervisor = roles.get(supervisor_name)
-        if not supervisor:
-            continue
-        for entity in OPERATIONAL_ENTITIES:
-            permission_matrix.append((supervisor, entity, _READ if entity == "task_type" else _CRUD))
-
-    # Workspace employees can read operational records and submit assigned work.
-    employee = roles.get("Employee")
-    if employee:
-        for entity in OPERATIONAL_ENTITIES:
-            permission_matrix.append(
-                (
-                    employee,
-                    entity,
-                    {
-                        **_READ,
-                        "can_create": entity == "task_submission",
-                        "in_sidebar": entity
-                        in {"project", "task", "task_submission"},
-                    },
-                )
+        for entity_name, access in entities.items():
+            key = (role.id, entity_name)
+            desired.add(key)
+            values = dict(
+                can_read=access.read,
+                can_select=access.read,
+                can_export=access.read,
+                can_create=access.create,
+                can_update=access.update,
+                can_delete=access.delete,
+                can_import=access.import_,
+                in_sidebar=access.in_sidebar,
+                row_scope=ROW_SCOPE_ALL,
             )
+            perm = existing.get(key)
+            if perm is None:
+                db.add(EntityPermission(role_id=role.id, entity_name=entity_name, **values))
+                result.created += 1
+            elif any(getattr(perm, field) != value for field, value in values.items()):
+                for field, value in values.items():
+                    setattr(perm, field, value)
+                result.updated += 1
+            else:
+                result.skipped += 1
 
-    viewer = roles.get("Viewer")
-    if viewer:
-        for entity in OPERATIONAL_ENTITIES:
-            permission_matrix.append((viewer, entity, _READ))
-
-    # HR: payroll operations as declared in each entity's "rbac" block
-    # (read/create/update on payroll records, read-only on the ledger).
-    if hr_role:
-        for entity in PAYROLL_ENTITIES:
-            perms = _READ if entity == "ledger" else _PAYROLL_OPS
-            permission_matrix.append((hr_role, entity, perms))
-
-    for role, entity_name, perms in permission_matrix:
-        existing = await db.execute(
-            select(EntityPermission)
-            .where(EntityPermission.role_id == role.id)
-            .where(EntityPermission.entity_name == entity_name)
-        )
-        existing_permission = existing.scalar_one_or_none()
-        if existing_permission:
-            if role.name in {"SystemManager", "Administrator"}:
-                for field, value in perms.items():
-                    setattr(existing_permission, field, value)
-            elif entity_name in ADMIN_ENTITIES:
-                for field, value in _NONE.items():
-                    setattr(existing_permission, field, value)
-            result.skipped += 1
-            continue
-
-        db.add(EntityPermission(role_id=role.id, entity_name=entity_name, **perms))
-        result.created += 1
+    for key, perm in existing.items():
+        if key[0] in managed_role_ids and key not in desired:
+            await db.delete(perm)
+            result.updated += 1
 
     await db.commit()
     return result

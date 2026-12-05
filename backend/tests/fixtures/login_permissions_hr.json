@@ -86,6 +86,19 @@
       "row_scope": [
         "all"
       ]
+    },
+    "user_task_rate": {
+      "can_create": false,
+      "can_delete": false,
+      "can_export": true,
+      "can_import": false,
+      "can_read": true,
+      "can_select": true,
+      "can_update": false,
+      "in_sidebar": false,
+      "row_scope": [
+        "all"
+      ]
     }
   },
   "sidebar": {

@@ -145,13 +145,10 @@ def get_row_scope_service(
     auth_repo: AuthRepository = Depends(get_auth_repo),
     workflow_repo: WorkflowRepository = Depends(get_workflow_repo),
 ) -> RowScopeService:
-    from app.meta.registry import MetaRegistry
-
     rbac = RBACAppService(auth_repo)
     return RowScopeService(
         db=db,
         rbac_service=rbac,
-        meta_registry=MetaRegistry,
         workflow_repo=workflow_repo,
         requested_workspace_id=request.headers.get("X-Workspace-ID"),
     )

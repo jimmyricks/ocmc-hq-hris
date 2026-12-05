@@ -26,6 +26,13 @@ class RowScopeConfigError(ValueError):
     """Raised when the configured owner field cannot be resolved on the model."""
 
 
+DEFAULT_OWNER_FIELD = "created_by"
+
+
+def _owner_field(model) -> str:
+    return getattr(model, "__owner_field__", DEFAULT_OWNER_FIELD)
+
+
 class RowScopeService:
     """Apply row-scope filters to queries and single-record access checks."""
 
@@ -33,13 +40,11 @@ class RowScopeService:
         self,
         db,
         rbac_service,
-        meta_registry,
         workflow_repo,
         requested_workspace_id: str | None = None,
     ):
         self.db = db
         self.rbac = rbac_service
-        self.meta_registry = meta_registry
         self.workflow_repo = workflow_repo
         self.requested_workspace_id = requested_workspace_id
 
@@ -73,7 +78,7 @@ class RowScopeService:
         if ROW_SCOPE_ALL in scopes:
             return query
 
-        owner_field = self.meta_registry.get_owner_field(entity)
+        owner_field = _owner_field(model)
         owner_col = getattr(model, owner_field, None)
         if owner_col is None and (
             ROW_SCOPE_OWNER_ONLY in scopes or ROW_SCOPE_OWNER_OR_ASSIGNED in scopes
@@ -155,7 +160,7 @@ class RowScopeService:
         if ROW_SCOPE_ALL in scopes:
             return True
 
-        owner_field = self.meta_registry.get_owner_field(entity)
+        owner_field = _owner_field(type(record))
         owner_value = getattr(record, owner_field, None)
 
         if owner_value == user_id:

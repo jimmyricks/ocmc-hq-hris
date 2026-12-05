@@ -88,7 +88,7 @@
       ]
     },
     "task": {
-      "can_create": false,
+      "can_create": true,
       "can_delete": false,
       "can_export": true,
       "can_import": false,
@@ -238,7 +238,7 @@
         "module": "project_tasks",
         "name": "task",
         "permissions": {
-          "can_create": false,
+          "can_create": true,
           "can_delete": false,
           "can_export": true,
           "can_import": false,

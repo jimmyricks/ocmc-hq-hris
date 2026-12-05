@@ -179,11 +179,6 @@ async def test_workspace_query_scope_requires_relevant_project_or_active_assignm
         async def get_row_scope(self, role_ids, entity):
             return ["all"]
 
-    class MetaRegistry:
-        @staticmethod
-        def get_owner_field(entity):
-            return "created_by"
-
     class WorkflowRepository:
         async def get_workflow(self, entity):
             return None
@@ -263,7 +258,7 @@ async def test_workspace_query_scope_requires_relevant_project_or_active_assignm
         )
         await db.commit()
 
-        scope = RowScopeService(db, RBAC(), MetaRegistry(), WorkflowRepository())
+        scope = RowScopeService(db, RBAC(), WorkflowRepository())
         projects_query = await scope.apply_scope_to_query(
             select(Project),
             Project,
@@ -312,11 +307,6 @@ async def test_supervisor_scope_stays_in_assigned_workspace_despite_cross_projec
     class RBAC:
         async def get_row_scope(self, role_ids, entity):
             return ["all"]
-
-    class MetaRegistry:
-        @staticmethod
-        def get_owner_field(entity):
-            return "created_by"
 
     class WorkflowRepository:
         async def get_workflow(self, entity):
@@ -399,7 +389,7 @@ async def test_supervisor_scope_stays_in_assigned_workspace_despite_cross_projec
         )
         await db.commit()
 
-        scope = RowScopeService(db, RBAC(), MetaRegistry(), WorkflowRepository())
+        scope = RowScopeService(db, RBAC(), WorkflowRepository())
         for user, expected_project, expected_task in (
             (supervisor_a, "supervisor-project-a", "supervisor-task-a"),
             (supervisor_b, "supervisor-project-b", "supervisor-task-b"),
@@ -432,7 +422,6 @@ async def test_supervisor_scope_stays_in_assigned_workspace_despite_cross_projec
         spoofed_scope = RowScopeService(
             db,
             RBAC(),
-            MetaRegistry(),
             WorkflowRepository(),
             requested_workspace_id="workspace-bahandi",
         )
@@ -643,17 +632,14 @@ async def test_seeded_persona_permissions_remove_legacy_system_grants():
                 EntityPermission.entity_name == "user",
             )
         )
-        assert hr_permission is not None
-        assert not hr_permission.can_read
-        assert not hr_permission.can_create
+        assert hr_permission is None or not (hr_permission.can_read or hr_permission.can_create)
         hr_task_permission = await db.scalar(
             select(EntityPermission).where(
                 EntityPermission.role_id == hr.id,
                 EntityPermission.entity_name == "task",
             )
         )
-        assert hr_task_permission is not None
-        assert not hr_task_permission.can_read
+        assert hr_task_permission is None or not hr_task_permission.can_read
 
         employee = await db.scalar(select(Role).where(Role.name == "Employee"))
         admin = await db.scalar(select(Role).where(Role.name == "Administrator"))
