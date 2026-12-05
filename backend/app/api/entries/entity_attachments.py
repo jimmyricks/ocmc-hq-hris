@@ -14,6 +14,7 @@ URL layout (served under /api/entity/):
 from typing import Optional
 
 from fastapi import APIRouter, Depends, File, Form, Header, Query, UploadFile
+from app.core.security import require_authenticated_user
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
@@ -136,6 +137,7 @@ async def delete_attachment(
     db: AsyncSession = Depends(get_db),
     storage: StorageBackend = Depends(get_storage),
     rbac: RBACAppService = Depends(get_rbac_service),
+    _user=Depends(require_authenticated_user),
 ):
     """Delete an attachment.  Delegates to system/attachments."""
     return await _delete(

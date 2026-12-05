@@ -4,7 +4,7 @@ from sqlalchemy import select
 from typing import Any, Optional
 from app.meta.registry import MetaRegistry
 from app.core.database import get_db
-from app.core.security import get_current_user_from_token, CurrentUser
+from app.core.security import get_current_user_from_token, CurrentUser, require_authenticated_user
 from app.core.framework.models.auth import EntityPermission
 from app.core.framework.models.ordering import ModuleOrder, EntityOrder
 from app.core.constants.permissions import ROW_SCOPE_ALL, PERMISSION_FLAGS, merge_scope
@@ -57,7 +57,9 @@ def _aggregate_permissions(perms: list[EntityPermission]) -> dict[str, dict[str,
 
 
 @router.get("/modules", name="get_modules")
-async def get_modules():
+async def get_modules(
+    _user=Depends(require_authenticated_user),
+):
     """Get all module metadata with labels and icons."""
     return {
         "status": "success",

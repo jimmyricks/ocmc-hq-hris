@@ -30,7 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.framework.models.infrastructure import Attachment
-from app.core.security import get_current_user_from_token
+from app.core.security import get_current_user_from_token, require_authenticated_user
 from app.infrastructure.storage import StorageBackend, get_storage
 from app.meta.registry import MetaRegistry
 from app.schemas.base import ActionResponse
@@ -364,6 +364,7 @@ async def delete_attachment(
     db: AsyncSession = Depends(get_db),
     storage: StorageBackend = Depends(get_storage),
     rbac: RBACAppService = Depends(get_rbac_service),
+    _user=Depends(require_authenticated_user),
 ):
     """Delete a specific attachment (file + DB record)."""
     meta = MetaRegistry.get(entity)
