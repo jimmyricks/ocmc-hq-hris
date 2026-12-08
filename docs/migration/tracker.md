@@ -71,7 +71,7 @@ Random order: seeds 4444 and 5555 both pass.
 
 - Clean worktree: `../repo-phase2`, branch `migration/phase-2-clean`, cut from `0c57f6d`. The earlier shared tree at `oc_hq` still holds another session's uncommitted edits and was not used.
 - Test database for this worktree: `oc_hq_phase2_wt_test` (migrated to `b3e9a1c7d2f4`). `TEST_DATABASE_URL` must point here while working in this worktree.
-- Local runtime file: `backend/uploads/settings/branding.json` is git-ignored. The committed login snapshot records the organization name `EAM 2.1` from this file. Without it, `test_login_payload_snapshot_per_role` fails with `Backend Platform`. Copy the file into a fresh worktree; do not change the snapshot. Finding: the snapshot depends on a local file, which is a test isolation bug to fix later.
+- Branding isolation (fixed): the login snapshot test writes its own `branding.json` into a per-test directory, so it no longer reads the git-ignored `uploads/settings/branding.json`. Snapshot fixtures unchanged.
 - Behavior change: unknown approval decision returns 422, not 400 (the decision is an enum). Frontend search: the only approve call sends `approved`, `rejected`, or `needs_revision`, and no code checks for 400.
 - Full suite on this worktree: 579 passed, 7 skipped with random seeds 1111 and 2222. An earlier auto-seeded run (595240436) failed only on the branding file above.
 

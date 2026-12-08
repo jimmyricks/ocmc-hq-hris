@@ -19,6 +19,7 @@ from sqlalchemy import select
 from tests.conftest import TEST_DATABASE_URL, truncate_all
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
+from app.core.config import settings
 from app.core.database import Base, get_db
 from app.core.framework.models.auth import EntityPermission, Role, User
 from app.core.security import hash_password
@@ -42,6 +43,22 @@ def _compare_or_write(path: Path, data) -> None:
         return
     assert path.exists(), f"missing snapshot {path}; run with UPDATE_SNAPSHOTS=1"
     assert path.read_text() == text, f"snapshot drift in {path.name}"
+
+
+@pytest.fixture(autouse=True)
+def isolated_branding(tmp_path, monkeypatch):
+    """Keep the login payload independent of the developer's uploads/settings/branding.json.
+
+    The snapshots record the organization name below. The file is written into a per-test
+    directory, so the test does not read or depend on any local runtime file.
+    """
+    settings_dir = tmp_path / "settings"
+    settings_dir.mkdir()
+    (settings_dir / "branding.json").write_text(
+        json.dumps({"organization_name": "EAM 2.1", "description": "", "logo_url": None}),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(settings, "UPLOAD_DIR", str(tmp_path))
 
 
 @pytest_asyncio.fixture
