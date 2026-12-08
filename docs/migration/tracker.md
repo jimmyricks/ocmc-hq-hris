@@ -60,6 +60,13 @@ Random order: seeds 4444 and 5555 both pass.
 
 **Not verified:** a browser smoke test of login, reload, refresh, and logout.
 
+## Phase 2: project_tasks (branch `migration/phase-2`)
+
+- Item 0 (tracker record): done in `7f9d7cc`.
+- Item 1 (inventory): `docs/migration/project-tasks-json-inventory.md` checked mechanically: every field in `modules/project_tasks/catalog.py` (nine entities, 67 fields) is listed. No changes needed.
+- Item 2 (schemas): **blocked**. My rewrite of `modules/project_tasks/schemas.py` (XBase/Create/Update/Read/ListItem for eight entities plus task_type) was overwritten at 19:16 by an uncommitted edit to the same file, and `api/app/project_tasks.py` is also modified. Neither change is mine in this session. Not reverted. Needs a decision: continue on top of that work, or pause the edits.
+- Known mismatch for item 2: catalog default for `task.status` is `pending`; the model and tests use `draft`. Schemas must use `draft` (the decision recorded in Phase 0).
+
 ## Open, in order
 
 1. **1.7 Explicit identity routes. DONE (see Phase 1 above).**
