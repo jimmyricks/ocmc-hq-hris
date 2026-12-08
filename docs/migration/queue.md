@@ -60,9 +60,9 @@ Each C item is one vertical slice: backend files, router include, dependency wir
 
 ## Item D: docs
 
-- [ ] D1. Replace the "Frappe-like" rule in `docs/DEVIN.md` with the short convention.
-- [ ] D2. Update `docs/erd/ERD.md`. Fix the broken link in `backend/app/application/docs/README.md`.
-- [ ] D3. Remove the removed features from layer READMEs: print (`app/api/README.md`, `app/infrastructure/README.md`, `app/domain/README.md`), and attachments, favorites, import/export, and timeline wherever they are described.
+- [x] D1. Replace the "Frappe-like" rule in `docs/DEVIN.md` with the short convention.
+- [x] D2. Update `docs/erd/ERD.md`. Fix the broken link in `backend/app/application/docs/README.md`.
+- [x] D3. Remove the removed features from layer READMEs: print (`app/api/README.md`, `app/infrastructure/README.md`, `app/domain/README.md`), and attachments, favorites, import/export, and timeline wherever they are described.
 
 ## FINAL STEP
 

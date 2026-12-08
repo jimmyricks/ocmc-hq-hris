@@ -1,11 +1,16 @@
 ---
 date_created: 2026-07-14
-date_modified: 2026-07-15
+date_modified: 2026-12-08
 title: Entity-Relationship Diagram v3
 description: Module entities for the OC HQ project management + HRIS system
 ---
 
 # Entity-Relationship Diagram — v3
+
+> Updated 2026-12-08 for the explicit-module schema: the legacy `PayrollEntry` /
+> `PayrollLineItem` / `invoice` tables were dropped and replaced by the payroll
+> run model below. The generic entity/metadata layer no longer exists; every
+> module owns explicit SQLAlchemy models.
 
 ## Changes from v2
 
@@ -22,7 +27,7 @@ description: Module entities for the OC HQ project management + HRIS system
 
 Two kinds of entities show up below:
 
-- **Header entity** — has its own identity, its own status/lifecycle, and is queried/listed on its own (e.g. `Task`, `TaskSubmission`, `PayrollEntry`).
+- **Header entity** — has its own identity, its own status/lifecycle, and is queried/listed on its own (e.g. `Task`, `TaskSubmission`, `PayrollRun`).
 - **Detail entity** — belongs to exactly one header, has no lifecycle of its own, is always created/edited/deleted alongside its parent, and is rendered as a nested grid on the parent's page rather than its own list. Detail entities carry an `idx` field for display order.
 
 This is different from the **generic/polymorphic** entities (`Comment`, `Ledger`, `AuditLog`, `Notification`), which reference _many different kinds_ of headers via `reference_entity` + `reference_id`. They render nested in the UI too, but structurally they aren't owned by one fixed parent, so they aren't "detail entities" in the strict sense.
@@ -31,7 +36,7 @@ This is different from the **generic/polymorphic** entities (`Comment`, `Ledger`
 | ---------------- | ----------------- | --------------------------------------------------------------------------------------------------------------- |
 | `Task`           | `TaskAssignment`  | An assignment is just the history log of who a task was given to and when — no independent workflow.            |
 | `TaskSubmission` | `TaskApproval`    | An approval is a single review decision on one submission — nothing references it from outside that submission. |
-| `PayrollEntry`   | `PayrollLineItem` | A line item is just one paid submission's amount inside an entry — classic invoice/line pattern.                |
+| `PayrollRun`     | `PayslipLine`, `PayrollRunLine`, `PayrollRunTask` | Payslip and run lines are only meaningful inside their run; run tasks record per-task inclusion decisions. |
 
 ---
 
@@ -124,8 +129,13 @@ erDiagram
 | title                         | varchar   |                                                                              |
 | description                   | text      |                                                                              |
 | priority                      | enum      | low, medium, high, urgent                                                    |
-| status                        | enum      | pending, in_progress, submitted, needs_revision, approved, closed, cancelled |
+| status                        | varchar   | workflow-managed: draft, pending, in_progress, submitted, needs_revision, approved, closed, cancelled, done, rejected |
 | due_date                      | timestamp |                                                                              |
+| workspace_id                  | varchar   | FK to Workspace (must belong to the task's project)                          |
+| category_id                   | varchar   | FK to TaskCategory                                                           |
+| pay_amount                    | decimal   | fixed task pay recorded at approval                                          |
+| approved_by / approved_at     | varchar/timestamp | FK to User                                                              |
+| payroll_period_id / payslip_id| varchar   | FK to PayrollPeriod / Payslip — set when the task enters payroll            |
 | created_by / last_modified_by | varchar   | FK to User                                                                   |
 | created_at / updated_at       | timestamp |                                                                              |
 
@@ -236,78 +246,156 @@ erDiagram
 
 ## Module: Payroll
 
+Payroll covers semi-monthly periods, per-employee runs, DTR (daily time record)
+punches, and immutable payslip snapshots. See `docs/payroll.md` for the full
+policy. The legacy `PayrollEntry`, `PayrollLineItem`, and `invoice` tables were
+dropped.
+
 ### PayrollPeriod (header)
 
-| Field                 | Type      | Description                 |
-| --------------------- | --------- | --------------------------- |
-| id                    | uuid      | PK                          |
-| label                 | varchar   | e.g. "July 2026 — 1st Half" |
-| period_type           | enum      | bi_monthly                  |
-| start_date / end_date | date      |                             |
-| cutoff                | date      |                             |
-| status                | enum      | open, closed, paid          |
-| is_auto_generated     | boolean   |                             |
-| created_at            | timestamp |                             |
+| Field                 | Type      | Description                                                  |
+| --------------------- | --------- | ------------------------------------------------------------ |
+| id                    | varchar   | PK                                                           |
+| label                 | varchar   | e.g. "July 2026 — 1st Half"                                  |
+| period_type           | varchar   | bi_monthly                                                   |
+| start_date / end_date | date      |                                                              |
+| cutoff / pay_date     | date      |                                                              |
+| status                | varchar   | OPEN, LOCKED, IN_REVIEW, APPROVED, PAID                      |
+| is_auto_generated     | boolean   |                                                              |
+| locked_at / locked_by | timestamp/varchar | Lock snapshot actor                                      |
+| approved_at / approved_by | timestamp/varchar |                                              |
+| paid_at / paid_by     | timestamp/varchar |                                                    |
+| created_at / updated_at | timestamp |                                                        |
 
-### PayrollEntry (header)
+### PayrollRun (header)
 
-| Field             | Type      | Description                         |
-| ----------------- | --------- | ----------------------------------- |
-| id                | uuid      | PK                                  |
-| payroll_period_id | uuid      | FK to PayrollPeriod                 |
-| user_id           | uuid      | FK to User                          |
-| total_tasks       | int       | count of closed tasks in the period |
-| total_amount      | decimal   | computed sum of line items          |
-| status            | enum      | draft, under_review, approved, paid |
-| generated_at      | timestamp |                                     |
-| approved_by       | uuid      | FK to User (hr role)                |
-| approved_at       | timestamp |                                     |
+One run per employee per period. Snapshots the rate inputs at lock time so later
+profile edits cannot change an active review.
 
-### PayrollLineItem (detail of PayrollEntry)
+| Field                    | Type      | Description                                              |
+| ------------------------ | --------- | -------------------------------------------------------- |
+| id                       | varchar   | PK                                                       |
+| payroll_period_id        | varchar   | FK to PayrollPeriod (unique with employee_id)            |
+| employee_id              | varchar   | FK to User                                               |
+| is_monthly / is_task_based | boolean | Employee pay shape                                       |
+| base_rate_snapshot       | decimal   | monthly base rate copied at lock                         |
+| rate_divisor_snapshot    | int       | default 313                                              |
+| hours_per_day_snapshot   | decimal   | default 8                                                |
+| status                   | varchar   | DRAFT, APPROVED                                          |
+| dtr_status               | varchar   | N/A, PENDING, APPROVED                                   |
+| dtr_approved_by / _at    | varchar/timestamp |                                              |
+| anomaly_acknowledged_by / _at / _reason | |                                      |
+| approved_by / approved_at | varchar/timestamp |                                            |
+| created_at / updated_at  | timestamp |                                                          |
+
+### Payslip (header, 1:1 with PayrollRun)
+
+| Field              | Type      | Description                                             |
+| ------------------ | --------- | ------------------------------------------------------- |
+| id                 | varchar   | PK                                                      |
+| payroll_run_id     | varchar   | FK to PayrollRun (unique)                               |
+| employee_id        | varchar   | FK to User                                              |
+| payroll_period_id  | varchar   | FK to PayrollPeriod                                     |
+| snapshot           | jsonb     | rates, DTR summary, adjustments, included task amounts  |
+| gross_pay          | decimal   |                                                         |
+| total_deductions   | decimal   |                                                         |
+| net_pay            | decimal   |                                                         |
+| created_at / updated_at | timestamp |                                                 |
+
+### PayslipLine (detail of Payslip)
+
+| Field           | Type      | Description                                                       |
+| --------------- | --------- | ----------------------------------------------------------------- |
+| id              | varchar   | PK                                                                |
+| payslip_id      | varchar   | FK to Payslip (parent)                                            |
+| line_type       | varchar   | earning, deduction                                                |
+| source          | varchar   | base, absence, late, undertime, overtime, task, override          |
+| description     | varchar   |                                                                   |
+| amount          | decimal   |                                                                   |
+| reference_type / reference_id | varchar | e.g. task id for task-sourced lines                    |
+| created_at      | timestamp |                                                                   |
+
+### PayrollRunLine (detail of PayrollRun)
+
+Same shape as `PayslipLine` plus `override_reason` and `created_by`; holds the
+review-stage lines before payslip approval freezes them into `PayslipLine`s.
+
+### PayrollRunTask (detail of PayrollRun)
 
 | Field              | Type      | Description                                            |
 | ------------------ | --------- | ------------------------------------------------------ |
-| id                 | uuid      | PK                                                     |
-| payroll_entry_id   | uuid      | FK to PayrollEntry (parent)                            |
-| idx                | int       | display order                                          |
-| task_submission_id | uuid      | FK to TaskSubmission (the approved version being paid) |
-| rate               | decimal   | copied from TaskType.unit_rate at payout time          |
-| quantity           | decimal   | usually 1                                              |
-| amount             | decimal   | rate \* quantity                                       |
-| created_at         | timestamp |                                                        |
+| payroll_run_id     | varchar   | FK to PayrollRun (composite PK with task_id)           |
+| task_id            | varchar   | FK to Task (composite PK)                              |
+| included           | boolean   | HR inclusion decision                                  |
+| included_by / included_at / inclusion_reason | |                                          |
+| carried_over_by / carried_over_at / carry_over_reason | |                              |
+
+### Supporting payroll tables
+
+| Table             | Purpose                                                                 |
+| ----------------- | ----------------------------------------------------------------------- |
+| `time_punches`    | DTR clock in/out per employee per work date (one open punch per employee) |
+| `time_punch_audit`| Every punch correction: old/new times, actor, role, reason              |
+| `dtr_adjustments` | HR DTR overrides per period/employee/date with reason                   |
+| `payroll_settings`| Currency, cutoff rule, shift times, grace, overtime multiplier          |
+| `user_task_rate`  | Per-employee override rate for a task type (takes precedence over the task type default) |
 
 ```mermaid
 erDiagram
     PAYROLL_PERIOD {
-        uuid id PK
+        varchar id PK
         varchar label
-        varchar period_type
+        varchar status
         date start_date
         date end_date
-        varchar status
     }
-    PAYROLL_ENTRY {
-        uuid id PK
-        uuid payroll_period_id FK
-        uuid user_id FK
-        decimal total_amount
+    PAYROLL_RUN {
+        varchar id PK
+        varchar payroll_period_id FK
+        varchar employee_id FK
         varchar status
-        uuid approved_by FK
+        varchar dtr_status
     }
-    PAYROLL_LINE_ITEM {
-        uuid id PK
-        uuid payroll_entry_id FK
-        int idx
-        uuid task_submission_id FK
-        decimal rate
+    PAYSLIP {
+        varchar id PK
+        varchar payroll_run_id FK "unique"
+        varchar payroll_period_id FK
+        jsonb snapshot
+        decimal gross_pay
+        decimal net_pay
+    }
+    PAYSLIP_LINE {
+        varchar id PK
+        varchar payslip_id FK
+        varchar line_type
+        varchar source
         decimal amount
     }
+    PAYROLL_RUN_LINE {
+        varchar id PK
+        varchar payroll_run_id FK
+        varchar line_type
+        decimal amount
+    }
+    PAYROLL_RUN_TASK {
+        varchar payroll_run_id FK
+        varchar task_id FK
+        boolean included
+    }
+    TIME_PUNCH {
+        varchar id PK
+        varchar employee_id FK
+        date work_date
+        timestamp punch_in
+        timestamp punch_out
+    }
 
-    PAYROLL_PERIOD ||--o{ PAYROLL_ENTRY : "includes"
-    PAYROLL_ENTRY ||--|{ PAYROLL_LINE_ITEM : "detail: paid submissions"
+    PAYROLL_PERIOD ||--o{ PAYROLL_RUN : "one run per employee"
+    PAYROLL_RUN ||--|| PAYSLIP : "approved snapshot"
+    PAYSLIP ||--|{ PAYSLIP_LINE : "detail: pay lines"
+    PAYROLL_RUN ||--|{ PAYROLL_RUN_LINE : "detail: review lines"
+    PAYROLL_RUN ||--|{ PAYROLL_RUN_TASK : "detail: task inclusion"
 ```
-
-`PayrollLineItem.task_submission_id` reaches across modules into `TaskSubmission` from the Project & Tasks module — that's the one link tying "work done" to "work paid."
 
 ---
 
@@ -320,7 +408,7 @@ These entities aren't owned by one fixed parent — any header entity above can 
 | Field            | Type      | Description                                   |
 | ---------------- | --------- | --------------------------------------------- |
 | id               | uuid      | PK                                            |
-| reference_entity | varchar   | e.g. "Task", "TaskSubmission", "PayrollEntry" |
+| reference_entity | varchar   | e.g. "Task", "TaskSubmission", "PayrollRun" |
 | reference_id     | uuid      | id of the referenced record                   |
 | comment_by       | uuid      | FK to User                                    |
 | comment_text     | text      |                                               |
@@ -331,7 +419,7 @@ These entities aren't owned by one fixed parent — any header entity above can 
 | Field            | Type      | Description         |
 | ---------------- | --------- | ------------------- |
 | id               | uuid      | PK                  |
-| reference_entity | varchar   | e.g. "PayrollEntry" |
+| reference_entity | varchar   | e.g. "PayrollRun" |
 | reference_id     | uuid      | related record id   |
 | user_id          | uuid      | FK to User (payee)  |
 | amount           | decimal   |                     |
@@ -346,7 +434,7 @@ These entities aren't owned by one fixed parent — any header entity above can 
 | Field            | Type      | Description                            |
 | ---------------- | --------- | -------------------------------------- |
 | id               | uuid      | PK                                     |
-| reference_entity | varchar   | e.g. "Task", "PayrollEntry"            |
+| reference_entity | varchar   | e.g. "Task", "PayrollRun"            |
 | reference_id     | uuid      | record id                              |
 | action           | enum      | create, update, delete, submit, cancel |
 | old_values       | jsonb     |                                        |
@@ -361,7 +449,7 @@ These entities aren't owned by one fixed parent — any header entity above can 
 | ---------------- | --------- | --------------------------------------------------------------------- |
 | id               | uuid      | PK                                                                    |
 | user_id          | uuid      | FK to User                                                            |
-| reference_entity | varchar   | e.g. "Task", "PayrollEntry"                                           |
+| reference_entity | varchar   | e.g. "Task", "PayrollRun"                                           |
 | reference_id     | uuid      | nullable                                                              |
 | type             | enum      | task_assigned, submission_reviewed, revision_requested, payroll_ready |
 | message          | text      |                                                                       |
@@ -440,14 +528,15 @@ stateDiagram-v2
     needs_revision --> [*]: spawns new TaskSubmission, version + 1, previous_submission_id set
 ```
 
-### PayrollEntry lifecycle
+### PayrollPeriod lifecycle
 
 ```mermaid
 stateDiagram-v2
-    [*] --> draft: auto-generated from closed tasks
-    draft --> under_review: HR opens for review
-    under_review --> approved: HR approves (Ledger credit created)
-    approved --> paid: disbursed
+    [*] --> OPEN: period created
+    OPEN --> LOCKED: cutoff reached / HR locks (snapshots eligible work)
+    LOCKED --> IN_REVIEW: HR opens for review
+    IN_REVIEW --> APPROVED: all runs approved (payslip snapshots immutable)
+    APPROVED --> PAID: disbursement recorded
 ```
 
-Each transition above corresponds to a status change on the relevant header entity (`Task`, `TaskSubmission`, `PayrollEntry`), and every decision point that involves a person (PM approving/rejecting, HR approving) writes a row into that header's detail log (`TaskApproval`) or triggers a side-effect (`Ledger`, `Notification`) — so the workflow state is always reconstructable from the entities themselves, independent of your metadata engine.
+Each transition above corresponds to a status change on the relevant record (`Task`, `TaskSubmission`, `PayrollPeriod`, `PayrollRun`), and every decision point that involves a person writes a row into that record's review log (`TaskApproval`, `PayslipLine`, `PayrollRunTask`) or triggers a side-effect (`Ledger`, `Notification`) — so the workflow state is always reconstructable from the stored rows themselves.

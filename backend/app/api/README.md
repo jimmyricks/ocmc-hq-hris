@@ -4,6 +4,10 @@
 
 The API layer translates HTTP requests into application service calls and application results back into HTTP responses. It knows about FastAPI, Pydantic schemas, and HTTP status codes. It must **not** contain business logic.
 
+There is no generic entity CRUD: every module has explicit routers with typed
+request and response schemas. Routes not listed in `public_routes.py` require a
+signed-in user (enforced in `router.py`).
+
 ---
 
 ## Contents
@@ -12,60 +16,70 @@ The API layer translates HTTP requests into application service calls and applic
 api/
 ├── dependencies.py         # All FastAPI Depends() factories (single source of truth for DI)
 ├── router.py               # Aggregates all route groups
-├── schemas/                # Pydantic request/response models
+├── public_routes.py        # Routes exempt from the authentication default
+├── schemas/                # Shared Pydantic request/response models
 │   ├── base.py             # ActionRequest, ActionResponse, WorkflowRequest, ListResponse
+│   ├── envelope.py         # DataResponse[T], ListPage[T], DataEnvelope
 │   ├── role.py             # RoleCreate, RoleUpdate
-│   └── user.py             # UserCreate, UserUpdate
-├── entries/                # Generic entity CRUD kernel (12 routes — handle all entities)
-│   ├── entity_crud.py      # POST create, PUT update, DELETE, bulk delete
-│   ├── entity_list.py      # GET list (with filters, sort, pagination), GET detail
-│   ├── entity_workflow.py  # POST workflow action, GET workflow progress
-│   ├── entity_actions.py   # POST server action
-│   ├── entity_audit.py     # GET audit trail
-│   ├── entity_print.py     # GET print preview, GET print PDF
-│   ├── entity_options.py   # GET link field options (dropdowns)
-│   ├── entity_prefill.py   # GET auto-fill values for new forms
-│   ├── entity_children.py  # GET child table records, POST bulk save children
-│   ├── entity_tree.py      # GET hierarchical tree
-│   ├── entity_fetch_from.py # GET fetch-from field values
-│   └── entity_attachments.py # POST upload, GET download, DELETE
-├── features/               # Product feature endpoints
-│   ├── search.py           # Global full-text search
-│   ├── comments.py         # Entity comments
-│   ├── favorites.py        # User favorites
-│   ├── tags.py             # Entity tags
-│   ├── timeline.py         # Activity timeline
-│   ├── stock_count.py      # Inventory stock count
-│   ├── diagram.py          # Entity relationship diagrams
-│   ├── reports.py          # Reporting system
-│   ├── operational_dashboard.py  # KPI dashboard
-│   ├── pm_calendar/        # Preventive maintenance calendar
-│   └── notifications/      # Notification inbox
-├── system/                 # Infrastructure / admin endpoints
-│   ├── auth.py             # POST /login, POST /logout
-│   ├── profile.py          # GET /me, PUT /me, POST /change-password
-│   ├── meta.py             # GET accessible entities, POST /meta/reload
-│   ├── workflow.py         # Workflow CRUD (admin)
-│   ├── health.py           # GET /health
-│   ├── version.py          # GET /version
-│   ├── audit_log.py        # GET audit log
-│   ├── attachments.py      # System-level attachment handling
-│   ├── feature_flags.py    # GET feature flag states
-│   ├── import_export.py    # POST import, GET export
-│   ├── setup.py            # POST first-run setup
-│   ├── branding_settings.py # GET/PUT branding
-│   ├── test_scheduler.py   # Manual scheduler triggers (dev/test)
-│   └── admin/
-│       ├── users.py        # User CRUD
-│       ├── roles.py        # Role CRUD
-│       ├── permissions.py  # Permission matrix
-│       ├── api_keys.py     # API key management
-│       ├── sessions.py     # Active session management
-│       └── ordering.py     # Module / entity ordering
-└── services/               # Backward-compat shims (re-exports to features/)
-    ├── email.py
-    └── notifications.py
+│   ├── user.py             # UserCreate, UserUpdate
+│   ├── workflow.py         # Workflow request/response models
+│   ├── notifications.py    # Notification inbox models
+│   ├── comments.py         # Comment models
+│   ├── search.py           # Search models
+│   ├── user_activity.py    # User activity models
+│   └── filter_clause.py    # Shared filter clause model
+├── app/                    # Domain routers — one per module area
+│   ├── project_tasks.py    # Projects, tasks, assignments, submissions, approvals
+│   ├── payroll.py          # Payroll periods, rates, HR views (legacy reads)
+│   ├── payroll_runs.py     # Payroll runs, payslips, DTR approvals
+│   ├── attendance.py       # Attendance records and corrections
+│   ├── departments.py      # Departments
+│   ├── workspaces.py       # Workspaces, teams, memberships
+│   ├── inventory.py        # Inventory items, purchase requests, receipts
+│   ├── planner.py          # Planner events and bookings
+│   ├── audit_ledger.py     # Audit log and ledger reads
+│   ├── utils.py            # Short links, QR codes
+│   └── bahandi_integration.py
+├── features/               # Product feature endpoints (served under /api/features/)
+│   ├── assistant.py        # In-app assistant chat
+│   ├── assistant_tools.py  # Assistant tool implementations
+│   ├── comments.py         # Task comments
+│   ├── search.py           # Global search
+│   ├── tags.py             # Record tags
+│   ├── user_activity.py    # User activity feed
+│   ├── user_settings.py    # Per-user settings
+│   ├── reports/            # Reporting system
+│   ├── reports_registry.py
+│   └── notifications/
+│       └── inbox.py        # Notification inbox
+└── system/                 # Infrastructure / admin endpoints
+    ├── auth.py             # POST /login, POST /logout, token refresh
+    ├── meta.py             # Navigation and permission metadata for the client
+    ├── profile.py          # GET /me, PUT /me, POST /change-password
+    ├── users.py            # User-facing user routes
+    ├── health.py           # GET /health
+    ├── version.py          # GET /version
+    ├── feature_flags.py    # GET feature flag states
+    ├── audit_log.py        # GET audit log
+    ├── branding_settings.py# GET/PUT branding
+    ├── setup.py            # POST first-run setup
+    ├── workflow/           # Workflow engine package
+    │   ├── definitions.py  # Workflow, state, and action CRUD
+    │   ├── instances.py    # State links and layout
+    │   ├── transitions.py  # Transition lookup and CRUD
+    │   ├── tasks.py        # Task-scoped progress and transition routes
+    │   └── common.py       # Shared scope helpers
+    └── admin/
+        ├── users.py        # User CRUD
+        ├── roles.py        # Role CRUD
+        ├── permissions.py  # Permission matrix
+        ├── api_keys.py     # API key management
+        ├── sessions.py     # Active session management
+        └── ordering.py     # Module / entity ordering
 ```
+
+`api/services/` contains only `email.py`, a thin re-export used by older call
+sites. New code imports the real services directly.
 
 ---
 
@@ -75,31 +89,29 @@ This file is the **single wiring point** for the entire application. Every route
 
 ```python
 # api/dependencies.py
-
-async def get_entity_service(
+def get_rbac_service(
     db: AsyncSession = Depends(get_db),
-    current_user: CurrentUser = Depends(get_current_user_from_token),
-) -> EntityService:
-    entity_repo = EntityRepository(db)
-    rbac = RBACAppService(AuthRepository(db), permission_cache)
-    return EntityService(entity_repo, rbac)
+) -> RBACAppService:
+    auth_repo = AuthRepository(db)
+    return RBACAppService(auth_repo)
 ```
 
 **Using a service in a route:**
 
 ```python
-from app.api.dependencies import get_entity_service
-from app.application.services.entity_service import EntityService
+from app.api.dependencies import get_rbac_service
+from app.application.services.access_control.rbac_service import RBACAppService
 
-@router.get("/entity/{entity_name}/{record_id}")
-async def get_detail(
-    entity_name: str,
-    record_id: str,
-    svc: EntityService = Depends(get_entity_service),
+@router.get("/my-endpoint")
+async def my_endpoint(
+    svc: RBACAppService = Depends(get_rbac_service),
     current_user: CurrentUser = Depends(get_current_user_from_token),
 ):
-    return await svc.get_detail(entity_name, record_id, user=current_user)
+    return await svc.check(...)
 ```
+
+Module routers may also build services from `Depends(get_db)` directly when no
+shared factory exists.
 
 ---
 
@@ -107,93 +119,58 @@ async def get_detail(
 
 Routes are grouped by concern and assembled in `router.py`:
 
-| Group     | Prefix          | Description                                    |
-| --------- | --------------- | ---------------------------------------------- |
-| `ENTRY`   | `/api/entity`   | Generic CRUD kernel — handles all entities     |
-| `SYSTEM`  | `/api`          | Auth, meta, workflow, admin, health            |
-| `SERVICE` | `/api`          | Backward-compat shims                          |
-| `APP`     | `/api`          | Cross-domain (dashboard, stock-count, reports) |
-| `FEATURE` | `/api/features` | Product features (search, PM calendar, etc.)   |
+| Group     | Prefix            | Description                                              |
+| --------- | ----------------- | -------------------------------------------------------- |
+| `SYSTEM`  | `/api/*`          | Auth, meta, workflow, admin, health, version             |
+| `SERVICE` | `/api/*`          | Shared service shims (email)                             |
+| `APP`     | `/api/*`          | Domain routers: project_tasks, payroll, inventory, etc.  |
+| `FEATURE` | `/api/features/*` | Product features (search, comments, assistant, reports)  |
 
----
-
-## Generic Entity CRUD Kernel (`entries/`)
-
-The 12 files in `entries/` handle all entity operations generically. The `entity_name` path parameter determines which entity is being operated on — no per-entity route code is needed.
-
-### Key routes
-
-```
-GET  /api/entity/{entity_name}                  → paginated list
-GET  /api/entity/{entity_name}/{record_id}       → single record detail
-POST /api/entity/{entity_name}                   → create
-PUT  /api/entity/{entity_name}/{record_id}       → update
-DELETE /api/entity/{entity_name}/{record_id}     → delete
-POST /api/entity/{entity_name}/{record_id}/workflow → workflow action
-GET  /api/entity/{entity_name}/options           → link field dropdown options
-POST /api/entity/{entity_name}/{record_id}/action → server action
-GET  /api/entity/{entity_name}/{record_id}/print → print preview data
-```
-
----
-
-## Schemas (`schemas/`)
-
-Pydantic models for HTTP request bodies and response shapes. Canonical definitions live here; `app/schemas/` are re-export shims for legacy compatibility.
-
-```python
-from app.api.schemas.base import ActionRequest, WorkflowRequest
-
-class ActionRequest(BaseModel):
-    action: str
-    data: dict = {}
-
-class WorkflowRequest(BaseModel):
-    action: str
-    comment: str | None = None
-```
+After assembly, `_require_authentication_by_default` adds
+`require_authenticated_user` to every route except those in
+`public_routes.py`.
 
 ---
 
 ## Writing a New Route
 
-1. **Create the file** in the appropriate subfolder (`entries/`, `features/`, or `system/`)
-2. **Use `Depends()`** for all services — never instantiate services in route handlers
-3. **Keep route handlers thin** — validate input, call one service method, return the result
-4. **Register the route** in `router.py` in the correct group
+1. **Put the router in the right place** — `app/` for a domain module, `features/` for a cross-cutting feature, `system/` for infrastructure
+2. **Declare request and response models** — use the shared envelopes (`DataResponse[T]`, `ListPage[T]`) from `api/schemas/envelope.py`
+3. **Use `Depends()`** for the DB session and services — never instantiate infrastructure in route handlers
+4. **Keep route handlers thin** — validate input, call one service function, return the schema
+5. **Register the router** in the matching `*_ROUTE_MODULES` list in `router.py`
 
 ```python
-# api/features/my_feature.py
+# api/app/my_module.py
 """
-API Layer: My Feature
+API Layer: My Module
 Clean Architecture Layer: API
-Responsibility: HTTP endpoints for my feature. Delegates to MyFeatureService.
+Responsibility: HTTP endpoints for my module. Delegates to module services.
 """
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.api.schemas.envelope import DataResponse
 from app.core.database import get_db
 from app.core.security import CurrentUser, get_current_user_from_token
+from app.modules.my_module import services, schemas
 
-router = APIRouter(prefix="/my-feature", tags=["my-feature"])
+router = APIRouter(prefix="/my-module", tags=["my-module"])
 
-@router.get("/")
-async def list_my_things(
+@router.get("/items", response_model=DataResponse[list[schemas.ItemRead]])
+async def list_items(
     db: AsyncSession = Depends(get_db),
     current_user: CurrentUser = Depends(get_current_user_from_token),
 ):
-    # Thin handler — delegate to service
-    svc = MyFeatureService(db)
-    return await svc.list_things(user=current_user)
+    return await services.list_items(db, current_user)
 ```
 
 Then in `router.py`:
 
 ```python
-from app.api.features.my_feature import router as my_feature_router
-
 APP_ROUTE_MODULES = [
     ...,
-    ("app.api.features.my_feature", "/api"),
+    "app.api.app.my_module",
 ]
 ```
 
@@ -209,10 +186,10 @@ from app.core.security import CurrentUser, get_current_user_from_token
 @router.post("/my-endpoint")
 async def protected(current_user: CurrentUser = Depends(get_current_user_from_token)):
     if not is_system_admin_user(current_user):
-        raise ForbiddenError("Superadmin only")
+        raise ForbiddenError("Administrator only")
 ```
 
-For admin-only endpoints, use `is_system_admin_user(current_user)`: the Administrator role or a superuser.
+For admin-only endpoints, use `is_system_admin_user(current_user)`: the Administrator role or a superuser. Permission checks use `require_permission` from `app.core.permissions`.
 
 ---
 
@@ -226,3 +203,4 @@ For admin-only endpoints, use `is_system_admin_user(current_user)`: the Administ
 | **Thin handlers**                           | A route handler should be ≤ 10 lines                                              |
 | **Schemas own validation**                  | Use Pydantic models for all request body validation                               |
 | **Error handling via `@handle_api_errors`** | Use the decorator; do not write try/except in handlers                            |
+| **Auth by default**                         | New routes are authenticated unless added to `public_routes.py`                   |

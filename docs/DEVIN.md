@@ -1,6 +1,6 @@
 ---
 date_created: 2026-07-14
-date_modified: 2026-12-07
+date_modified: 2026-12-08
 title: AI Documentation Style Guide
 description: Documentation and architecture rules for AI agents working on the OC HQ project
 ---
@@ -59,11 +59,12 @@ epics/
 
 ## Code Architecture Standards
 
-### Target architecture
+### Architecture
 
-The backend is migrating from a metadata-driven generic layer to explicit code.
-Write new code to this target, even where legacy code still exists. The
-migration plan and tracker are in `docs/migration/` and the plan file.
+The backend is explicit code end to end: SQLAlchemy models, Pydantic v2
+schemas, one router per module, and a typed frontend client per module. The
+generic entity layer (metadata registry, entity JSON, `/api/entity` routes)
+was removed in the 2026-12 migration.
 
 - **Core** (`app/core/`): framework code only. Configuration, database session,
   security, role codes, and the permission map. No domain rules.
@@ -77,18 +78,6 @@ migration plan and tracker are in `docs/migration/` and the plan file.
 - Business rules live in services. Permission and row-scope checks run in
   services or in a shared dependency, never only in the frontend.
 - The frontend calls explicit endpoints. Field lists come from response schemas.
-
-### Legacy (remove in Phase 3)
-
-These exist today and must not grow:
-
-- Entity JSON files under `modules/*/entities/`.
-- `MetaRegistry`, the metadata registry and `schema_cache`.
-- The generic `/api/entity/...` routes and `api/entries/`.
-- `backend/app/forge.py`, which generates metadata and models.
-
-Do not add new behavior that depends on them. When you change a legacy module,
-move the part you touch to the target pattern if the migration plan calls for it.
 
 ### DRY + SOLID
 
@@ -109,7 +98,8 @@ move the part you touch to the target pattern if the migration plan calls for it
 - Direct database access from UI or API layers.
 - Skipping `AuditLog` or `Ledger` for state or financial changes.
 - Mixing framework code with domain logic.
-- Relying on entity JSON or metadata to define behavior in new code.
+- Reintroducing a metadata-driven or generic entity layer. Behavior is
+  explicit: models, schemas, routers, and services per module.
 - Storing tokens or secrets in browser storage, or returning password hashes in any response.
 
 ## Security
@@ -119,13 +109,6 @@ move the part you touch to the target pattern if the migration plan calls for it
 - Every new route is protected by default. Public or self-authenticated routes
   must be listed in `app/api/public_routes.py`.
 - Never log credentials, tokens, or personal data beyond routing metadata.
-
-## Legacy tooling: forge.py
-
-- `backend/app/forge.py` generates metadata files and models for the legacy layer.
-- Do not use it for new modules. Hand-write models, schemas, and migrations for
-  new code.
-- It is removed with the generic layer in Phase 3 of the migration.
 
 ## Maintenance
 

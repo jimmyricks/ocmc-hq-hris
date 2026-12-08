@@ -255,20 +255,11 @@ Workflow state displayed in:
 
 ## Configuration
 
-### Entity Workflow Enablement
+### Workflow Enablement
 
-**Entity JSON:**
-
-```json
-{
-  "workflow": {
-    "enabled": true,
-    "initial_state": "draft",
-    "state_field": "workflow_state",
-    "states": ["draft", "pending_approval", "approved", "rejected"]
-  }
-}
-```
+Workflows are configured per entity in the `core_workflows` table (seeded or
+managed through the workflow admin routes under `api/system/workflow/`). Each
+workflow declares its state field, initial state, and states.
 
 ### Workflow States (Database-Driven)
 
@@ -280,14 +271,13 @@ States managed via admin UI or seeders:
 
 ## Integration Points
 
-### Entity Service Integration
+### Record Creation
 
-Workflow state auto-set on create:
+Callers set the initial workflow state explicitly when creating a record:
 
 ```python
-# In EntityService.create()
-if meta.workflow and meta.workflow.enabled and not data.get("workflow_state"):
-    data["workflow_state"] = meta.workflow.initial_state
+if not data.get("status"):
+    data["status"] = await workflow_service.get_initial_state(...)
 ```
 
 ### Hook System

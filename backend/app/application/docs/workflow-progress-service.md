@@ -335,14 +335,15 @@ guide = {
 
 ### Title Field Resolution
 
+The caller passes the entity's `title_field` name; the service reads it off the
+record and falls back to the record id:
+
 ```python
-def _get_record_title(entity: str, record: Any) -> str:
-    meta = MetaRegistry.get(entity)
-    if meta and getattr(meta, "title_field", None):
-        value = getattr(record, meta.title_field, None)
-        if value:
-            return str(value)
-    return str(record.id or entity)
+def _get_record_title(record: Any, title_field: str) -> str:
+    value = getattr(record, title_field, None)
+    if value is not None and str(value).strip():
+        return str(value)
+    return str(getattr(record, "id", "record"))
 ```
 
 ### Hidden Terminal States

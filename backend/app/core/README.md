@@ -12,7 +12,10 @@ The core layer contains the application's load-bearing infrastructure: settings,
 core/
 ├── config.py           # Pydantic settings, loaded once at startup
 ├── database.py         # SQLAlchemy async engine, session factory, get_db()
-├── security.py         # JWT validation, CurrentUser, get_password_hash()
+├── security.py         # JWT validation, password hashing, CurrentUser, get_password_hash()
+├── permissions.py      # Permission map and effective_permissions()
+├── roles.py            # Role codes
+├── navigation.py       # Sidebar / navigation items
 ├── base_model.py       # BaseModel ORM class (id, created_at, updated_at)
 ├── exceptions.py       # HTTP exception classes (404, 400, 403, 409, 500)
 ├── error_handlers.py   # @handle_api_errors decorator, safe_dict_response()
@@ -22,19 +25,19 @@ core/
 ├── seed.py             # run_seeds() facade
 ├── serialization.py    # record_to_dict() — model → plain dict
 ├── framework/
-│   ├── __init__.py     # Public API: User, Role, Attachment, AuditLog, ErrorLog…
-│   ├── contracts/      # EntityContract, ModuleContract, InitializationContract
-│   ├── entities/       # JSON definitions for core entities
-│   └── models/         # SQLAlchemy models: User, Role, WorkflowState, etc.
+│   ├── __init__.py     # Public API: User, Role, AuditLog, ErrorLog, Workflow…
+│   ├── models/         # SQLAlchemy models: User, Role, WorkflowState, etc.
+│   └── schemas/        # Pydantic schemas for framework entities
 └── seeds/
     ├── __init__.py     # run_all_seeds() — ordered orchestrator
     ├── roles.py        # RoleCode values: administrator, project_manager, hr, employee, technician, viewer
-    ├── permissions.py  # RBAC matrix (30 operational + 6 admin entities)
-    ├── workflow_states.py  # 38 states with Nuxt UI color codes
-    ├── workflow_actions.py # 45+ action verbs (Approve, Reject, Submit…)
-    ├── users.py        # Superadmin creation
+    ├── permissions.py  # RBAC permission matrix
+    ├── workflow_states.py  # Workflow states with Nuxt UI color codes
+    ├── workflow_actions.py # Action verbs (Approve, Reject, Submit…)
     ├── workflows.py    # Entity workflow configurations
-    └── request_activity_types.py
+    ├── task_types.py   # Default task types
+    ├── workspaces.py   # Default workspace
+    └── users.py        # Superadmin creation
 ```
 
 ---
@@ -148,9 +151,9 @@ The `@handle_api_errors` decorator automatically converts domain exceptions to H
 ```python
 from app.core.error_handlers import handle_api_errors
 
-@router.post("/entity/{entity_name}")
+@router.post("/items")
 @handle_api_errors
-async def create_entity(...):
+async def create_item(...):
     # DomainException subclasses become 4xx responses
     # Uncaught exceptions become 500
     ...
@@ -170,28 +173,24 @@ if is_po_enabled():
     ...
 ```
 
-Currently gating: Purchase Order module (`PURCHASE_ORDER_ENABLED=False` hides PO entities from menus and API routes).
+Currently exposed to the client as `purchase_order_enabled` in the boot payload.
 
 ---
 
 ## Framework (`framework/`)
 
-The framework package contains the core entity models that ship with the system. These are protected — they cannot be overwritten by module entity JSON files, and require `DEVELOPER_MODE=1` to modify.
+The framework package contains the core entity models that ship with the system: auth (User, Role, permissions, sessions, API keys), infrastructure logs (ErrorLog, AuditLog, EmailLog, ScheduledJobLog, WorkflowLedger, UserActivity), ordering (ModuleOrder, EntityOrder), user settings, and the workflow engine models (Workflow, WorkflowState, WorkflowAction, WorkflowTransition, WorkflowStateLink). See `framework/__init__.py` for the public API and `MODULE_DEVELOPER_GUIDE.md` for usage.
 
-**Core models exported by `framework/__init__.py`:**
-
-| Model              | Table               | Purpose                        |
-| ------------------ | ------------------- | ------------------------------ |
-| `User`             | `user`              | System users                   |
-| `Role`             | `role`              | RBAC roles                     |
-| `EntityPermission` | `entity_permission` | Role → Entity → Action matrix  |
-| `WorkflowState`    | `workflow_state`    | All possible document states   |
-| `WorkflowAction`   | `workflow_action`   | All possible workflow verbs    |
-| `Workflow`         | `workflow`          | Entity workflow configurations |
-| `AuditLog`         | `audit_log`         | Record of all mutations        |
-| `ErrorLog`         | `error_log`         | Application error log          |
-| `Attachment`       | `attachment`        | File attachments               |
-| `Notification`     | `notification`      | User notification inbox        |
+| Model              | Table                  | Purpose                        |
+| ------------------ | ---------------------- | ------------------------------ |
+| `User`             | `core_users`           | System users                   |
+| `Role`             | `core_roles`           | RBAC roles                     |
+| `EntityPermission` | `core_entity_permissions` | Role → Entity → Action matrix |
+| `WorkflowState`    | `core_workflow_states` | All possible document states   |
+| `WorkflowAction`   | `core_workflow_actions` | All possible workflow verbs   |
+| `Workflow`         | `core_workflows`       | Entity workflow configurations |
+| `AuditLog`         | `core_audit_log`       | Record of all mutations        |
+| `ErrorLog`         | `core_error_log`       | Application error log          |
 
 ---
 
@@ -201,13 +200,13 @@ Seeders populate the database with required reference data. All seeders are **id
 
 Execution order (enforced by `run_all_seeds()`):
 
-1. Roles
-2. Entity permissions
-3. Workflow states
-4. Workflow actions
-5. Users (superadmin)
-6. Workflows
-7. Request activity types
+1. Workspaces
+2. Roles
+3. Entity permissions
+4. Task types
+5. Workflow states
+6. Workflow actions
+7. Workflows (core + inventory)
 
 ```python
 # Seeds run automatically on startup if RUN_SEEDS=True (see main.py)

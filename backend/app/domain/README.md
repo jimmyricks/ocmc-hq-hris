@@ -11,20 +11,19 @@ The domain layer defines the _language_ of the system: what can go wrong (except
 ```
 domain/
 ├── exceptions.py       # Business exception hierarchy
-└── protocols/          # 15 typed Protocol interfaces
+├── constants/
+│   └── field_types.py  # Shared field type constants
+└── protocols/          # Typed Protocol interfaces
     ├── auth_repository.py
     ├── branding_store.py
     ├── cache_protocol.py
     ├── document_service.py
     ├── email_service.py
-    ├── entity_repository.py
     ├── event_bus.py
-    ├── fetch_from_repository.py
     ├── naming_repository.py
-    ├── print_assembler.py
+    ├── permission_repository.py
     ├── rbac_protocol.py
     ├── serializable.py
-    ├── tree.py
     ├── unit_of_work.py
     └── workflow_repository.py
 ```
@@ -39,16 +38,18 @@ All business errors start here. Infrastructure and application layers raise thes
 | ------------------------------------------------ | --------------------------- |
 | `DomainException`                                | Base — never raise directly |
 | `EntityNotFoundError(entity, identifier)`        | Record does not exist       |
+| `DocumentNotFoundError`                          | Document lookup miss        |
 | `ValidationError(message, field_errors)`         | Business rule violation     |
 | `PermissionDeniedError(message, entity, action)` | RBAC check failed           |
 | `DuplicateRecordError(message, details)`         | Unique constraint violated  |
 | `WorkflowError(message, current_state, action)`  | Illegal state transition    |
+| `WorkflowTransitionError`                        | Workflow transition failure |
 
 ```python
-# Raising from an application service or module API
+# Raising from an application service or module service
 from app.domain.exceptions import EntityNotFoundError, WorkflowError
 
-raise EntityNotFoundError("work_order", record_id)
+raise EntityNotFoundError("task", record_id)
 raise WorkflowError("Cannot approve from Closed", current_state="Closed", action="Approve")
 ```
 
@@ -67,17 +68,6 @@ Protocols are pure Python `typing.Protocol` interfaces. They describe what a col
 - Circular imports become impossible
 
 ### Key protocols
-
-#### `EntityRepositoryProtocol` — Generic CRUD
-
-```python
-class EntityRepositoryProtocol(Protocol):
-    async def get_by_id(self, entity: str, record_id: str) -> Any | None: ...
-    async def get_list(self, entity: str, filters: dict, ...) -> tuple[list, int]: ...
-    async def create(self, entity: str, data: dict, user_id: str) -> Any: ...
-    async def update(self, entity: str, record_id: str, data: dict) -> Any: ...
-    async def delete(self, entity: str, record_id: str) -> None: ...
-```
 
 #### `WorkflowRepositoryProtocol` — State Machine
 
@@ -156,12 +146,11 @@ Because protocols are pure Python, application services that depend on them can 
 
 ```python
 from unittest.mock import AsyncMock
-from app.application.services.entity_service import EntityService
 
-async def test_create_entity():
+async def test_module_service():
     mock_repo = AsyncMock()
-    mock_repo.create.return_value = {"id": "WO-001", "name": "Test"}
-    svc = EntityService(repo=mock_repo, rbac=AsyncMock())
-    result = await svc.create("work_order", {"name": "Test"}, user_id="1")
-    assert result["id"] == "WO-001"
+    mock_repo.get_by_id.return_value = {"id": "T-001", "title": "Test"}
+    svc = MyService(repo=mock_repo)
+    result = await svc.get("T-001")
+    assert result["id"] == "T-001"
 ```

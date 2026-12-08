@@ -414,7 +414,6 @@ def test_save_logo_generates_unique_filename():
 - Favicon upload
 - Custom color scheme/theming
 - Email template branding
-- Print/PDF branding
 - Logo cropping/resizing
 - SVG optimization
 

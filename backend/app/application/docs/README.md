@@ -10,25 +10,16 @@
 
 | Feature                           | Description                                                                            | File                                                                 |
 | --------------------------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| **Entity Service**                | Generic CRUD operations for all entities with metadata-driven architecture             | [entity-service.md](entity-service.md)                               |
-| **Auth Service**                  | Authentication orchestration with JWT tokens and password management                   | [auth-service.md](auth-service.md)                                   |
-| **RBAC Service**                  | Role-based access control with permission caching                                      | [rbac-service.md](rbac-service.md)                                   |
+| **RBAC Service**                  | Role-based access control with `effective_permissions()`                               | [rbac-service.md](rbac-service.md)                                   |
 | **Workflow Service**              | Workflow state management and transition orchestration                                 | [workflow-service.md](workflow-service.md)                           |
-| **Workflow Progress Service**     | Hierarchical workflow progress trees with child node visualization                     | [workflow-progress-service.md](workflow-progress-service.md)         |
-| **Metadata Sync Service**         | Frappe-inspired atomic metadata sync with model generation and migrations              | [metadata-sync-service.md](metadata-sync-service.md)                 |
-| **Import/Export Service**         | CSV/Excel import with validation and duplicate detection                               | [import-export-service.md](import-export-service.md)                 |
-| **Display Name Service**          | Dynamic display name resolution with linked record title lookup                        | [display-name-service.md](display-name-service.md)                   |
-| **Tree Service**                  | Hierarchical data management for tree-configured entities                              | [tree-service.md](tree-service.md)                                   |
-| **Fetch From Service**            | Partial field fetching with resolved link titles                                       | [fetch-from-service.md](fetch-from-service.md)                       |
-| **Hooks System**                  | Decorator-based entity lifecycle hook registry                                         | [hooks-system.md](hooks-system.md)                                   |
+| **Workflow Progress Service**     | Hierarchical workflow progress trees                                                   | [workflow-progress-service.md](workflow-progress-service.md)         |
+| **Hooks System**                  | Decorator-based lifecycle hook registry                                                | [hooks-system.md](hooks-system.md)                                   |
 | **Branding Service**              | Organization branding configuration and logo management                                | [branding-service.md](branding-service.md)                           |
-| **Operational Dashboard Service** | Role-based dashboard data aggregation                                                  | [operational-dashboard-service.md](operational-dashboard-service.md) |
-| **Base Entity API**               | Foundation class for per-entity API layers with lifecycle hooks                        | [base-entity-api.md](base-entity-api.md)                             |
-| **Email Notifications**           | Subscription-based email alerts for entity lifecycle events and workflow state changes | [email-notifications.md](email-notifications.md)                     |
+| **Email Notifications**           | Subscription-based email alerts for record and workflow events                         | [email-notifications.md](email-notifications.md)                     |
 
 ## Architecture Overview
 
-The Application layer orchestrates domain operations and coordinates between the Domain and Infrastructure layers. Each feature documented here represents a cohesive business capability with defined APIs, data models, and integration points.
+The Application layer orchestrates domain operations and coordinates between the Domain and Infrastructure layers. Each feature documented here represents a cohesive business capability with defined APIs, data models, and integration points. Most module-specific business logic lives in `app/modules/<module>/services.py`; the services here are cross-module or framework-level.
 
 ## Documentation Standards
 
@@ -53,20 +44,20 @@ Each feature document MUST include:
 
 ### File Locations
 
-- **Backend APIs**: `backend/app/api/routes/`
+- **Backend APIs**: `backend/app/api/`
 - **Application Services**: `backend/app/application/services/`
-- **Core Framework**: `backend/app/core/framework/` — Auth, Workflow, Infrastructure entities
-- **Frontend Pages**: `frontend/app/pages/`
+- **Core Framework**: `backend/app/core/framework/` — Auth, Workflow, infrastructure entities
+- **Frontend Pages**: `frontend/src/routes/`
 - **Domain Logic**: `backend/app/domain/`
 - **Infrastructure**: `backend/app/infrastructure/`
 
 ### Core Framework Quick Reference
 
-| Import Path                                                     | Entities Available      |
-| --------------------------------------------------------------- | ----------------------- |
-| `from app.core.framework import User, Role`                     | Authentication entities |
-| `from app.core.framework import WorkflowState, Workflow`        | Workflow engine         |
-| `from app.core.framework import ErrorLog, AuditLog, Attachment` | Infrastructure logging  |
-| `from app.core.framework import ModuleOrder, EntityOrder`       | Display ordering        |
+| Import Path                                                                  | Entities Available      |
+| ---------------------------------------------------------------------------- | ----------------------- |
+| `from app.core.framework import User, Role`                                  | Authentication entities |
+| `from app.core.framework import WorkflowState, Workflow`                     | Workflow engine         |
+| `from app.core.framework import ErrorLog, AuditLog, EmailLog`                | Infrastructure logging  |
+| `from app.core.framework import ModuleOrder, EntityOrder`                    | Display ordering        |
 
 See [MODULE_DEVELOPER_GUIDE.md](../../core/framework/MODULE_DEVELOPER_GUIDE.md) for complete API reference.
