@@ -11,6 +11,7 @@
   import { useAppState } from "$lib/app-state.svelte.js";
   import {
     PROJECT_TYPE_OPTIONS,
+    projectTypeOf,
     type ProjectType,
   } from "$lib/task-manager/project-types.js";
   import type { Project, User } from "$lib/task-manager/types.js";
@@ -81,7 +82,7 @@
     icon = project?.icon ?? "folder";
     managerId = project?.manager_id ?? "";
     managerError = false;
-    projectType = project?.project_type ?? "general";
+    projectType = projectTypeOf(project?.project_type);
     description = project?.description ?? "";
     teamId = project?.team_id ?? "";
     startDate = project?.start_date?.slice(0, 10) ?? "";

@@ -18,6 +18,17 @@ export const PROJECT_TYPE_OPTIONS = [
 
 export type ProjectType = (typeof PROJECT_TYPE_OPTIONS)[number]['value'];
 
+export function projectTypeOf(value: string | null | undefined): ProjectType {
+	switch (value) {
+		case 'album_ep':
+		case 'event':
+		case 'general':
+			return value;
+		default:
+			return 'general';
+	}
+}
+
 export const PROJECT_TYPE_LABELS = Object.fromEntries(
 	PROJECT_TYPE_OPTIONS.map(({ value, label }) => [value, label]),
 ) as Record<ProjectType, string>;

@@ -49,6 +49,16 @@ class DataResponse(BaseModel, Generic[DataT]):
     data: DataT
 
 
+class ListPage(BaseModel, Generic[DataT]):
+    """Success envelope for paginated list responses."""
+
+    status: str = "success"
+    data: list[DataT]
+    total: int
+    page: int
+    page_size: int
+
+
 def _as_naive_utc(value: Optional[datetime]) -> Optional[datetime]:
     """The DB column is naive UTC: convert offset-aware input, keep naive input as-is."""
     if value is None or value.tzinfo is None:
@@ -100,6 +110,7 @@ class ProjectRead(_Orm):
     description: Optional[str] = None
     project_type: Optional[str] = None
     workspace_id: Optional[str] = None
+    team_id: Optional[str] = None
     manager_id: Optional[str] = None
     status: Optional[str] = None
     start_date: Optional[date] = None
@@ -312,6 +323,7 @@ class TaskSubmissionRead(_Orm):
     status: Optional[str] = None
     submitted_by: Optional[str] = None
     submitted_at: Optional[datetime] = None
+    created_at: Optional[datetime] = None
     external_link: Optional[str] = None
     content: Optional[str] = None
 

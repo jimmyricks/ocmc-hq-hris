@@ -27,7 +27,7 @@
   import ProjectFormModal from "$lib/components/project-form-modal.svelte";
   import ProjectMembersModal from "$lib/components/project-members-modal.svelte";
   import DataTableToolbar from "$lib/components/data-table-toolbar.svelte";
-  import { PROJECT_TYPE_LABELS } from "$lib/task-manager/project-types.js";
+  import { PROJECT_TYPE_LABELS, projectTypeOf } from "$lib/task-manager/project-types.js";
 
   import MoreVerticalIcon from "@lucide/svelte/icons/more-vertical";
   import PlusIcon from "@lucide/svelte/icons/plus";
@@ -404,7 +404,7 @@
       </h1>
       {#if projectId !== "all" && projects.some((project) => project.id === projectId)}
         <div class="badge badge-soft badge-primary hidden sm:inline-flex">
-          {PROJECT_TYPE_LABELS[selectedProject.project_type]}
+          {PROJECT_TYPE_LABELS[projectTypeOf(selectedProject.project_type)]}
         </div>
       {/if}
     </div>

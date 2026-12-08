@@ -270,7 +270,7 @@
               <div class="flex items-center gap-3 rounded-lg border p-2">
                 <div class="avatar avatar-placeholder">
                   <div class="w-8 rounded-full bg-primary/10 text-xs font-semibold text-primary">
-                    <span>{initials(user?.full_name ?? member.user_id)}</span>
+                    <span>{initials(user?.full_name ?? member.user_id ?? "")}</span>
                   </div>
                 </div>
                 <div class="flex-1 min-w-0">

@@ -5426,6 +5426,28 @@ export interface components {
             status: "success" | "error";
             data?: components["schemas"]["WorkspaceTeamRead"] | null;
         };
+        /** DataResponse[ProjectMemberListItem] */
+        DataResponse_ProjectMemberListItem_: {
+            /**
+             * Status
+             * @default success
+             */
+            status: string;
+            /** Message */
+            message?: string | null;
+            data: components["schemas"]["ProjectMemberListItem"];
+        };
+        /** DataResponse[ProjectRead] */
+        DataResponse_ProjectRead_: {
+            /**
+             * Status
+             * @default success
+             */
+            status: string;
+            /** Message */
+            message?: string | null;
+            data: components["schemas"]["ProjectRead"];
+        };
         /** DataResponse[TaskApprovalRead] */
         DataResponse_TaskApprovalRead_: {
             /**
@@ -5447,6 +5469,17 @@ export interface components {
             /** Message */
             message?: string | null;
             data: components["schemas"]["TaskAssignmentRead"];
+        };
+        /** DataResponse[TaskCategoryListItem] */
+        DataResponse_TaskCategoryListItem_: {
+            /**
+             * Status
+             * @default success
+             */
+            status: string;
+            /** Message */
+            message?: string | null;
+            data: components["schemas"]["TaskCategoryListItem"];
         };
         /** DataResponse[TaskRead] */
         DataResponse_TaskRead_: {
@@ -5480,6 +5513,17 @@ export interface components {
             /** Message */
             message?: string | null;
             data: components["schemas"]["TaskSummaryRead"];
+        };
+        /** DataResponse[TaskTypeListItem] */
+        DataResponse_TaskTypeListItem_: {
+            /**
+             * Status
+             * @default success
+             */
+            status: string;
+            /** Message */
+            message?: string | null;
+            data: components["schemas"]["TaskTypeListItem"];
         };
         /** DirectoryUserRead */
         DirectoryUserRead: {
@@ -5560,6 +5604,54 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** ListPage[ProjectMemberListItem] */
+        ListPage_ProjectMemberListItem_: {
+            /**
+             * Status
+             * @default success
+             */
+            status: string;
+            /** Data */
+            data: components["schemas"]["ProjectMemberListItem"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+        };
+        /** ListPage[TaskCategoryListItem] */
+        ListPage_TaskCategoryListItem_: {
+            /**
+             * Status
+             * @default success
+             */
+            status: string;
+            /** Data */
+            data: components["schemas"]["TaskCategoryListItem"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+        };
+        /** ListPage[TaskTypeListItem] */
+        ListPage_TaskTypeListItem_: {
+            /**
+             * Status
+             * @default success
+             */
+            status: string;
+            /** Data */
+            data: components["schemas"]["TaskTypeListItem"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
         };
         /** MembershipRequest */
         MembershipRequest: {
@@ -5799,12 +5891,59 @@ export interface components {
              */
             role: "manager" | "member";
         };
+        /**
+         * ProjectMemberListItem
+         * @description Row shape for member lists. Same fields as ProjectMemberRead.
+         */
+        ProjectMemberListItem: {
+            /** Id */
+            id: string;
+            /** Project Id */
+            project_id?: string | null;
+            /** User Id */
+            user_id?: string | null;
+            /** Role */
+            role?: string | null;
+            /** Joined At */
+            joined_at?: string | null;
+            /** Is Active */
+            is_active?: boolean | null;
+        };
         /** ProjectMemberUpdate */
         ProjectMemberUpdate: {
             /** Role */
             role?: ("manager" | "member") | null;
             /** Is Active */
             is_active?: boolean | null;
+        };
+        /** ProjectRead */
+        ProjectRead: {
+            /** Id */
+            id: string;
+            /** Name */
+            name?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Project Type */
+            project_type?: string | null;
+            /** Workspace Id */
+            workspace_id?: string | null;
+            /** Team Id */
+            team_id?: string | null;
+            /** Manager Id */
+            manager_id?: string | null;
+            /** Status */
+            status?: string | null;
+            /** Start Date */
+            start_date?: string | null;
+            /** End Date */
+            end_date?: string | null;
+            /** Is Continuous */
+            is_continuous?: boolean | null;
+            /** Color */
+            color?: string | null;
+            /** Icon */
+            icon?: string | null;
         };
         /**
          * QueryOptionsRequest
@@ -6144,6 +6283,20 @@ export interface components {
             /** Icon */
             icon?: string | null;
         };
+        /**
+         * TaskCategoryListItem
+         * @description Row shape for category lists. Same fields as TaskCategoryRead.
+         */
+        TaskCategoryListItem: {
+            /** Id */
+            id: string;
+            /** Name */
+            name?: string | null;
+            /** Color */
+            color?: string | null;
+            /** Icon */
+            icon?: string | null;
+        };
         /** TaskCategoryUpdate */
         TaskCategoryUpdate: {
             /** Name */
@@ -6356,6 +6509,8 @@ export interface components {
             submitted_by?: string | null;
             /** Submitted At */
             submitted_at?: string | null;
+            /** Created At */
+            created_at?: string | null;
             /** External Link */
             external_link?: string | null;
             /** Content */
@@ -6411,6 +6566,24 @@ export interface components {
              * @enum {string}
              */
             submission_mode: "link" | "text";
+        };
+        /**
+         * TaskTypeListItem
+         * @description Row shape for task type lists. Same fields as TaskTypeRead.
+         */
+        TaskTypeListItem: {
+            /** Id */
+            id: string;
+            /** Name */
+            name?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Unit */
+            unit?: string | null;
+            /** Requires Approval */
+            requires_approval?: boolean | null;
+            /** Submission Mode */
+            submission_mode?: string | null;
         };
         /** TaskTypeUpdate */
         TaskTypeUpdate: {
@@ -11612,7 +11785,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataResponse_ProjectRead_"];
                 };
             };
             /** @description Validation Error */
@@ -11958,7 +12131,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ListPage_TaskTypeListItem_"];
                 };
             };
             /** @description Validation Error */
@@ -11993,7 +12166,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataResponse_TaskTypeListItem_"];
                 };
             };
             /** @description Validation Error */
@@ -12030,7 +12203,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataResponse_TaskTypeListItem_"];
                 };
             };
             /** @description Validation Error */
@@ -12064,7 +12237,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ListPage_TaskCategoryListItem_"];
                 };
             };
             /** @description Validation Error */
@@ -12099,7 +12272,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataResponse_TaskCategoryListItem_"];
                 };
             };
             /** @description Validation Error */
@@ -12136,7 +12309,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataResponse_TaskCategoryListItem_"];
                 };
             };
             /** @description Validation Error */
@@ -12172,7 +12345,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ListPage_ProjectMemberListItem_"];
                 };
             };
             /** @description Validation Error */
@@ -12209,7 +12382,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataResponse_ProjectMemberListItem_"];
                 };
             };
             /** @description Validation Error */
@@ -12246,7 +12419,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataResponse_ProjectMemberListItem_"];
                 };
             };
             /** @description Validation Error */

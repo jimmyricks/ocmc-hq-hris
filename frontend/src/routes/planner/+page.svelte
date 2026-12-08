@@ -1188,7 +1188,7 @@
                 >No Project</Select.Item
               >
               {#each projects as project (project.id)}
-                <Select.Item value={project.id} label={project.name}>
+                <Select.Item value={project.id} label={project.name ?? ""}>
                   {project.name}
                 </Select.Item>
               {/each}

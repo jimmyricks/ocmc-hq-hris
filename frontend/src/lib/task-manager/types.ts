@@ -59,15 +59,6 @@ export interface WorkflowProgress {
 	};
 }
 
-export interface ProjectMember {
-	id: string;
-	project_id: string;
-	user_id: string;
-	role?: string;
-	is_active?: boolean;
-	created_at?: string;
-	updated_at?: string;
-}
 
 export interface UserWorkspaceMembership {
 	workspace_id: string;
@@ -76,23 +67,6 @@ export interface UserWorkspaceMembership {
 	is_home?: boolean;
 }
 
-export interface Project {
-	id: string;
-	name: string;
-	project_type: ProjectType;
-	workspace_id?: string;
-	team_id?: string | null;
-	description?: string;
-	color?: string;
-	icon?: string;
-	manager_id: string;
-	status?: ProjectStatus;
-	start_date?: string;
-	end_date?: string;
-	is_continuous?: boolean;
-	created_at?: string;
-	updated_at?: string;
-}
 
 export interface User {
 	id: string;
@@ -114,82 +88,18 @@ export interface User {
 
 export type SubmissionMode = 'link' | 'text';
 
-export interface TaskType {
-	id: string;
-	name: string;
-	description?: string;
-	unit: string;
-	requires_approval?: boolean;
-	submission_mode?: SubmissionMode;
-	created_at?: string;
-	updated_at?: string;
-}
-
-export interface TaskCategory {
-	id: string;
-	name: string;
-	color?: string;
-	icon?: string;
-	created_at?: string;
-	updated_at?: string;
-}
 
 
-export interface TaskAssignment {
-	id: string;
-	task_id: string;
-	idx?: number;
-	user_id: string;
-	assigned_by?: string;
-	assigned_at?: string;
-	unassigned_at?: string;
-	is_active?: boolean;
-	status?: string;
-	created_at?: string;
-	updated_at?: string;
-}
 
-export interface TaskLink {
-	id: string;
-	task_id: string;
-	url: string;
-	label?: string;
-	created_at?: string;
-	updated_at?: string;
-}
+
 
 export type SubmissionStatus = 'draft' | 'submitted' | 'under_review' | 'needs_revision' | 'approved' | 'rejected';
 
-export interface TaskSubmission {
-	id: string;
-	task_assignment_id: string;
-	version?: number;
-	previous_submission_id?: string;
-	notes?: string;
-	status: SubmissionStatus;
-	submitted_by?: string;
-	submitted_at?: string;
-	external_link?: string;
-	content?: string;
-	created_at?: string;
-	updated_at?: string;
-}
 
 // Member-safe current deliverable: latest submission link or text, else the task's link.
 
 // Member-safe per-task summary returned by the deliverable endpoint.
 
-export interface TaskApproval {
-	id: string;
-	task_submission_id: string;
-	idx?: number;
-	approver_id?: string;
-	decision: ApprovalDecision;
-	remarks?: string;
-	decided_at?: string;
-	created_at?: string;
-	updated_at?: string;
-}
 
 export interface Comment {
 	id: string;
@@ -204,7 +114,15 @@ export interface Comment {
 	updated_at?: string;
 }
 
-// Task records come from the generated API types.
+// Record types come from the generated API types.
+export type Project = components['schemas']['ProjectRead'];
+export type ProjectMember = components['schemas']['ProjectMemberListItem'];
+export type TaskType = components['schemas']['TaskTypeListItem'];
+export type TaskCategory = components['schemas']['TaskCategoryListItem'];
+export type TaskAssignment = components['schemas']['TaskAssignmentRead'];
+export type TaskLink = components['schemas']['TaskLinkRead'];
+export type TaskSubmission = components['schemas']['TaskSubmissionRead'];
+export type TaskApproval = components['schemas']['TaskApprovalRead'];
 export type Task = components['schemas']['TaskListItem'];
 export type TaskDeliverable = components['schemas']['TaskDeliverable'];
 export type TaskSummary = components['schemas']['TaskSummaryRead'];

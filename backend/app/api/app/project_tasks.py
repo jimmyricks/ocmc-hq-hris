@@ -31,6 +31,7 @@ from app.application.email_notifications.task_assignment import (
 )
 from app.modules.project_tasks.schemas import (
     DataResponse,
+    ListPage,
     ProjectCreate,
     ProjectRead,
     TaskApprovalCreate,
@@ -475,7 +476,7 @@ async def list_tasks(
     }
 
 
-@router.post("/projects", status_code=201)
+@router.post("/projects", status_code=201, response_model=DataResponse[ProjectRead])
 async def create_project(
     payload: ProjectCreate,
     current_user: CurrentUser = Depends(require_permission("project", "create")),
@@ -1015,7 +1016,7 @@ async def _scoped_rows(db, row_scope_service, current_user, model, entity, page,
     return rows, total or 0
 
 
-@router.get("/task-types")
+@router.get("/task-types", response_model=ListPage[TaskTypeListItem])
 async def list_task_types(
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=200),
@@ -1027,7 +1028,7 @@ async def list_task_types(
     return _scoped_list_envelope(rows, total, page, page_size, TaskTypeListItem)
 
 
-@router.post("/task-types", status_code=201)
+@router.post("/task-types", status_code=201, response_model=DataResponse[TaskTypeListItem])
 async def create_task_type(
     payload: TaskTypeCreate,
     current_user: CurrentUser = Depends(require_permission("task_type", "create")),
@@ -1040,7 +1041,7 @@ async def create_task_type(
     return {"status": "success", "data": TaskTypeListItem.model_validate(record).model_dump(mode="json")}
 
 
-@router.patch("/task-types/{task_type_id}")
+@router.patch("/task-types/{task_type_id}", response_model=DataResponse[TaskTypeListItem])
 async def update_task_type(
     task_type_id: str,
     payload: TaskTypeUpdate,
@@ -1057,7 +1058,7 @@ async def update_task_type(
     return {"status": "success", "data": TaskTypeListItem.model_validate(record).model_dump(mode="json")}
 
 
-@router.get("/task-categories")
+@router.get("/task-categories", response_model=ListPage[TaskCategoryListItem])
 async def list_task_categories(
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=200),
@@ -1069,7 +1070,7 @@ async def list_task_categories(
     return _scoped_list_envelope(rows, total, page, page_size, TaskCategoryListItem)
 
 
-@router.post("/task-categories", status_code=201)
+@router.post("/task-categories", status_code=201, response_model=DataResponse[TaskCategoryListItem])
 async def create_task_category(
     payload: TaskCategoryCreate,
     current_user: CurrentUser = Depends(require_permission("task_category", "create")),
@@ -1082,7 +1083,7 @@ async def create_task_category(
     return {"status": "success", "data": TaskCategoryListItem.model_validate(record).model_dump(mode="json")}
 
 
-@router.patch("/task-categories/{category_id}")
+@router.patch("/task-categories/{category_id}", response_model=DataResponse[TaskCategoryListItem])
 async def update_task_category(
     category_id: str,
     payload: TaskCategoryUpdate,
@@ -1099,7 +1100,7 @@ async def update_task_category(
     return {"status": "success", "data": TaskCategoryListItem.model_validate(record).model_dump(mode="json")}
 
 
-@router.get("/projects/{project_id}/members")
+@router.get("/projects/{project_id}/members", response_model=ListPage[ProjectMemberListItem])
 async def list_project_members(
     project_id: str,
     page: int = Query(1, ge=1),
@@ -1115,7 +1116,7 @@ async def list_project_members(
     return _scoped_list_envelope(rows, total, page, page_size, ProjectMemberListItem)
 
 
-@router.post("/projects/{project_id}/members", status_code=201)
+@router.post("/projects/{project_id}/members", status_code=201, response_model=DataResponse[ProjectMemberListItem])
 async def add_project_member(
     project_id: str,
     payload: ProjectMemberCreate,
@@ -1132,7 +1133,7 @@ async def add_project_member(
     return {"status": "success", "data": ProjectMemberListItem.model_validate(record).model_dump(mode="json")}
 
 
-@router.patch("/project-members/{member_id}")
+@router.patch("/project-members/{member_id}", response_model=DataResponse[ProjectMemberListItem])
 async def update_project_member(
     member_id: str,
     payload: ProjectMemberUpdate,

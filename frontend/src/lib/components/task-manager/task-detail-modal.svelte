@@ -741,7 +741,7 @@
                   <Select.Content class="p-1">
                     <Select.Group>
                       {#each assignableTaskTypes as tt (tt.id)}
-                        <Select.Item value={tt.id} label={tt.name}>
+                        <Select.Item value={tt.id} label={tt.name ?? ""}>
                           {tt.name}
                         </Select.Item>
                       {/each}
