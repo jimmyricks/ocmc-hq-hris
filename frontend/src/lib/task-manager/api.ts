@@ -13,6 +13,8 @@ import {
 } from '$lib/api/index.js';
 import { invalidateQueryKey } from '$lib/api/query-keys.js';
 
+export type TaskPageResult = PaginatedResult<Task> & { summaries: Record<string, TaskSummary> };
+
 export const taskApi = {
 	async getCurrentUser(): Promise<User> {
 		const res = await apiJSON('/api/profile');
@@ -49,11 +51,9 @@ export const taskApi = {
 	},
 
 	async getTasksForProject(projectId: string | null): Promise<Task[]> {
-		if (!projectId || projectId === 'all') {
-			const res = await listEntity('task', 1, 100);
-			return (res.data ?? []) as Task[];
-		}
-		const res = await listFiltered('task', [{ field: 'project_id', op: 'eq', value: projectId }], 1, 100);
+		const params = new URLSearchParams({ page_size: '100' });
+		if (projectId && projectId !== 'all') params.set('project_id', projectId);
+		const res = await apiJSON(`/api/project-tasks/tasks?${params}`);
 		return (res.data ?? []) as Task[];
 	},
 
@@ -63,28 +63,13 @@ export const taskApi = {
 		pageSize = 25,
 		search = '',
 		statusFilters: string[] = [],
-	): Promise<PaginatedResult<Task>> {
-		const filters: EntityFilter[] = projectId === 'all'
-			? []
-			: [{ field: 'project_id', op: 'eq', value: projectId }];
-		const statusesByFilter: Record<string, string[]> = {
-			draft_assigned: ['pending', 'draft', 'draft_assigned'],
-			in_progress: ['in_progress'],
-			for_review: ['submitted', 'for_review'],
-			needs_revision: ['needs_revision'],
-			approved: ['approved'],
-			closed: ['closed', 'approved', 'cancelled'],
-		};
-		const statuses = [...new Set(statusFilters.flatMap((filter) => statusesByFilter[filter] ?? []))];
-		if (statuses?.length) {
-			filters.push({ field: 'status', op: 'in', value: statuses });
-		}
-		return listFilteredPage<Task>('task', filters, page, pageSize, {
-			filterField: search.trim() ? 'title' : undefined,
-			filterValue: search.trim() || undefined,
-			sortField: 'updated_at',
-			sortOrder: 'desc',
-		});
+	): Promise<TaskPageResult> {
+		const params = new URLSearchParams({ page: String(page), page_size: String(pageSize) });
+		if (projectId && projectId !== 'all') params.set('project_id', projectId);
+		for (const state of statusFilters) params.append('states', state);
+		if (search.trim()) params.set('search', search.trim());
+		const res = await apiJSON(`/api/project-tasks/tasks?${params}`);
+		return { ...toPaginatedResult<Task>(res, page, pageSize), summaries: res.summaries ?? {} };
 	},
 
 	async getAssignedTasksPage(options: {
@@ -95,7 +80,7 @@ export const taskApi = {
 		search?: string;
 		page?: number;
 		pageSize?: number;
-	}): Promise<PaginatedResult<Task>> {
+	}): Promise<TaskPageResult> {
 		const params = new URLSearchParams({
 			status: 'all',
 			page: String(options.page ?? 1),
@@ -116,25 +101,31 @@ export const taskApi = {
 		}
 		if (options.search?.trim()) params.set('search', options.search.trim());
 		const res = await apiJSON(`/api/project-tasks/my-tasks?${params}`);
-		return toPaginatedResult<Task>(res, options.page ?? 1, options.pageSize ?? 25);
+		return { ...toPaginatedResult<Task>(res, options.page ?? 1, options.pageSize ?? 25), summaries: res.summaries ?? {} };
 	},
 
 	async getTask(id: string): Promise<Task | undefined> {
-		const res = await getEntityRecord('task', id);
+		const res = await apiJSON(`/api/project-tasks/tasks/${id}`);
 		return res.data as Task | undefined;
 	},
 
 	async updateTask(updated: Task): Promise<Task> {
-		const res = await saveEntity('task', updated, updated.id);
+		const fields = {
+			title: updated.title,
+			description: updated.description,
+			priority: updated.priority,
+			due_date: updated.due_date,
+			category_id: updated.category_id
+		};
+		const body = Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
+		const res = await apiJSON(`/api/project-tasks/tasks/${updated.id}`, {
+			method: 'PATCH',
+			body: JSON.stringify(body)
+		});
 		invalidateQueryKey(['tasks']);
 		return res.data as Task;
 	},
 
-	async addTask(task: Omit<Task, 'id'>): Promise<Task> {
-		const res = await saveEntity('task', task);
-		invalidateQueryKey(['tasks']);
-		return res.data as Task;
-	},
 
 	// Dedicated endpoint: generates task key + audit log, sets workflow_state.
 	async createTask(payload: {
@@ -264,15 +255,6 @@ export const taskApi = {
 		return res.data as TaskSubmission;
 	},
 
-	// Member-safe batch summary: active assignee + current deliverable per task.
-	async getTaskSummaries(taskIds: string[]): Promise<Record<string, TaskSummary>> {
-		if (!taskIds.length) return {};
-		const res = await apiJSON('/api/project-tasks/tasks/summaries', {
-			method: 'POST',
-			body: JSON.stringify({ task_ids: taskIds }),
-		});
-		return (res.data ?? {}) as Record<string, TaskSummary>;
-	},
 
 	async getTaskDeliverable(taskId: string): Promise<TaskSummary | undefined> {
 		const res = await apiJSON(`/api/project-tasks/tasks/${taskId}/deliverable`);
@@ -334,11 +316,3 @@ export const taskApi = {
 };
 
 // No-op helpers kept for backwards compatibility while the UI is migrated.
-export function _setCurrentUserRole(_role: string) {
-	// auth state is now managed by the backend session/JWT
-}
-
-export async function _getAllTasks(): Promise<Task[]> {
-	const res = await listEntity('task', 1, 100);
-	return (res.data ?? []) as Task[];
-}

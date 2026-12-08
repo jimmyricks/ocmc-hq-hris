@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { dev } from "$app/environment";
   import { env } from "$env/dynamic/public";
-  import { getToken } from "$lib/auth";
+  import { getToken, hasSessionHint } from "$lib/auth";
   import { useAppState } from "$lib/app-state.svelte.js";
   import * as Card from "$lib/components/ui/card/index.js";
   import LoginForm from "$lib/components/login-form.svelte";
@@ -49,11 +49,10 @@
       employees: ["Lorenz", "Jhason"],
     },
   ] as const;
-  const quickLoginGroups: QuickLoginGroup[] = [
+  const quickLoginGroups: QuickLoginGroup[] = !dev ? [] : [
     {
       label: "Administration",
       accounts: [
-        { label: "Administrator", username: "admin", password: "admin" },
         {
           label: "Analyn",
           username: "hr.admin",

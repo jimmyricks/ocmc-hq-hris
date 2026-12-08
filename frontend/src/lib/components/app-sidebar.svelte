@@ -74,13 +74,13 @@
   const workspaceContext = $derived(appState.workspaceContext);
   const user = $derived(appState.user);
   const canManageProjects = $derived(workspaceContext?.can_manage ?? false);
-  const isHRAdmin = $derived(Boolean(user?.roles?.includes("HR")));
+  const isHRAdmin = $derived(Boolean(user?.roles?.includes("hr")));
   const isSystemAdmin = $derived(
     workspaceContext?.capabilities?.is_system_admin ??
       Boolean(
         user?.is_superuser ||
           user?.roles?.some((role) =>
-            ["Administrator", "SystemManager"].includes(role),
+            ["administrator"].includes(role),
           ),
       ),
   );

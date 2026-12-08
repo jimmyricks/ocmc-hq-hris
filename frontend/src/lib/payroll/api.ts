@@ -163,11 +163,8 @@ export const payrollApi = {
 	},
 
 	async getPeriodsPage(page = 1, pageSize = 50): Promise<PaginatedResult<PayrollPeriod>> {
-		const res = await listFilteredPage<PayrollPeriod>('payroll_period', [], page, pageSize, {
-			sortField: 'start_date',
-			sortOrder: 'desc',
-		});
-		return res;
+		const res = await apiJSON(`/api/payroll/periods?page=${page}&page_size=${pageSize}`);
+		return toPaginatedResult<PayrollPeriod>(res, page, pageSize);
 	},
 
 	async getPeriod(periodId: string): Promise<PayrollPeriod> {
@@ -287,15 +284,12 @@ export const payrollApi = {
 	},
 
 	async getSettings(): Promise<PayrollSettings | null> {
-		const res = await listEntity('payroll_settings', 1, 10);
-		return (res.data?.[0] as PayrollSettings) ?? null;
+		const res = await apiJSON('/api/payroll/settings');
+		return (res.data as PayrollSettings | null) ?? null;
 	},
 
 	async saveSettings(data: Partial<PayrollSettings>, id?: string): Promise<PayrollSettings> {
-		const body = JSON.stringify({ data });
-		const res = id
-			? await apiJSON(`/api/entity/payroll_settings/${id}`, { method: 'PUT', body })
-			: await apiJSON('/api/entity/payroll_settings', { method: 'POST', body });
+		const res = await apiJSON('/api/payroll/settings', { method: 'PUT', body: JSON.stringify(data) });
 		invalidateQueryKey(['payroll']);
 		return res.data as PayrollSettings;
 	},

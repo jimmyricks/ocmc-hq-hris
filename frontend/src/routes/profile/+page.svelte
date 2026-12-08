@@ -1,6 +1,7 @@
 <script lang="ts">
   import { page } from "$app/state";
   import { useAppState } from "$lib/app-state.svelte.js";
+  import { roleLabel } from "$lib/auth";
   import AttendanceSection from "$lib/components/profile/attendance-section.svelte";
   import InvoicesSection from "$lib/components/profile/invoices-section.svelte";
   import UserRoundIcon from "@lucide/svelte/icons/user-round";
@@ -108,7 +109,7 @@
         <div class="px-6 py-5">
           <dt class="text-sm font-medium text-base-content/60">Access Roles</dt>
           <dd class="mt-1 text-base">
-            {user?.roles?.length ? user.roles.join(", ") : "Standard account"}
+            {user?.roles?.length ? user.roles.map(roleLabel).join(", ") : "Standard account"}
           </dd>
         </div>
       </dl>

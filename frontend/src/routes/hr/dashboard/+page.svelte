@@ -148,7 +148,7 @@
       await goto("/login");
       return;
     }
-    if (!boot.user.roles.includes("HR")) {
+    if (!boot.user.roles.includes("hr")) {
       await goto("/dashboard");
       return;
     }

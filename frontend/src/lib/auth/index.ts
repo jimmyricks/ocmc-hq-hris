@@ -15,85 +15,69 @@ export interface User {
 
 export interface AuthState {
 	token: string | null;
-	refreshToken: string | null;
 	user: User | null;
 }
 
-function loadToken(): string | null {
-	if (!browser) return null;
-	return localStorage.getItem('token');
+// The access token lives only in memory. The refresh token is an httponly
+// cookie that JavaScript cannot read. The hint below is a non-secret flag that
+// tells the app a session may exist, so a reload can restore it.
+const SESSION_HINT_KEY = 'session_active';
+const LEGACY_TOKEN_KEYS = ['token', 'refresh_token', 'user'];
+
+const ROLE_LABELS: Record<string, string> = {
+	administrator: 'Administrator',
+	project_manager: 'Project Manager',
+	hr: 'HR',
+	employee: 'Employee',
+	technician: 'Technician',
+	viewer: 'Viewer'
+};
+
+if (browser) {
+	for (const key of LEGACY_TOKEN_KEYS) localStorage.removeItem(key);
 }
 
-function loadRefreshToken(): string | null {
-	if (!browser) return null;
-	return localStorage.getItem('refresh_token');
-}
+export const auth = writable<AuthState>({ token: null, user: null });
 
-function loadUser(): User | null {
-	if (!browser) return null;
-	try {
-		const raw = localStorage.getItem('user');
-		return raw ? (JSON.parse(raw) as User) : null;
-	} catch {
-		return null;
-	}
-}
-
-export const auth = writable<AuthState>({
-	token: loadToken(),
-	refreshToken: loadRefreshToken(),
-	user: loadUser()
-});
-
-export function setAuth(token: string, user: User, refreshToken?: string) {
+export function setAuth(token: string, user: User) {
 	clearActiveWorkspaceId();
-	if (browser) {
-		localStorage.setItem('token', token);
-		localStorage.setItem('user', JSON.stringify(user));
-		if (refreshToken) localStorage.setItem('refresh_token', refreshToken);
-	}
-	auth.set({ token, refreshToken: refreshToken ?? null, user });
+	if (browser) localStorage.setItem(SESSION_HINT_KEY, '1');
+	auth.set({ token, user });
 }
 
 export function setToken(token: string) {
-	if (browser) localStorage.setItem('token', token);
 	auth.update((s) => ({ ...s, token }));
 }
 
 export function setUser(user: User) {
-	if (browser) localStorage.setItem('user', JSON.stringify(user));
 	auth.update((s) => ({ ...s, user }));
 }
 
 export function clearAuth() {
 	clearActiveWorkspaceId();
 	clearQueryCache();
-	if (browser) {
-		localStorage.removeItem('token');
-		localStorage.removeItem('refresh_token');
-		localStorage.removeItem('user');
-	}
-	auth.set({ token: null, refreshToken: null, user: null });
+	if (browser) localStorage.removeItem(SESSION_HINT_KEY);
+	auth.set({ token: null, user: null });
 }
 
 export function getToken(): string | null {
-	if (browser) return localStorage.getItem('token');
 	return get(auth).token;
 }
 
-export function getRefreshToken(): string | null {
-	if (browser) return localStorage.getItem('refresh_token');
-	return get(auth).refreshToken;
+export function hasSessionHint(): boolean {
+	return browser && localStorage.getItem(SESSION_HINT_KEY) === '1';
 }
 
 export function getUser(): User | null {
-	if (browser) return loadUser();
 	return get(auth).user;
+}
+
+export function roleLabel(code: string): string {
+	return ROLE_LABELS[code] ?? code;
 }
 
 export function isProjectManager(user: User | null): boolean {
 	if (!user) return false;
 	if (user.is_superuser) return true;
-	const managerRoles = ['ProjectManager', 'SystemManager', 'Administrator'];
-	return user.roles.some((role) => managerRoles.includes(role));
+	return user.roles.some((role) => role === 'administrator' || role === 'project_manager');
 }

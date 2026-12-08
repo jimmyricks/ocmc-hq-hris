@@ -1,4 +1,4 @@
-import { getToken, getRefreshToken, setToken, clearAuth } from '$lib/auth';
+import { getToken, hasSessionHint, setToken, clearAuth } from '$lib/auth';
 import { browser } from '$app/environment';
 import { getActiveWorkspaceId } from '$lib/workspaces/context';
 
@@ -17,17 +17,9 @@ async function refreshAccessToken(): Promise<string | null> {
 	if (refreshPromise) return refreshPromise;
 
 	refreshPromise = (async () => {
-		const refreshToken = getRefreshToken();
-		// The backend also reads the refresh token from an httponly cookie, so
-		// sending the body is a fallback for cross-origin / non-cookie setups.
-		const body: Record<string, string> = {};
-		if (refreshToken) body.refresh_token = refreshToken;
-
 		try {
 			const res = await fetch(`${API_BASE}/api/auth/refresh`, {
 				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify(body),
 				credentials: 'include'
 			});
 			if (!res.ok) return null;
@@ -44,6 +36,15 @@ async function refreshAccessToken(): Promise<string | null> {
 
 	return refreshPromise;
 }
+
+export async function restoreSession(): Promise<boolean> {
+	if (!browser || !hasSessionHint()) return false;
+	if (await refreshAccessToken()) return true;
+	clearAuth();
+	return false;
+}
+
+const AUTH_ENDPOINTS_WITHOUT_REFRESH = ['/api/auth/login', '/api/auth/refresh', '/api/auth/logout'];
 
 function redirectToLogin() {
 	if (browser && !location.pathname.startsWith('/login')) {
@@ -156,7 +157,12 @@ export async function apiFetch(path: string, options: ApiRequestOptions = {}): P
 	// 401 → try to refresh the access token once, then retry the original
 	// request. Only attempt refresh for authenticated requests (skipAuth=false)
 	// and never recurse into the refresh endpoint itself.
-	if (res.status === 401 && browser && !skipAuth && !path.startsWith('/api/auth/refresh')) {
+	if (
+		res.status === 401 &&
+		browser &&
+		!skipAuth &&
+		!AUTH_ENDPOINTS_WITHOUT_REFRESH.some((endpoint) => path.startsWith(endpoint))
+	) {
 		const newToken = await refreshAccessToken();
 		if (newToken) {
 			return doFetch();

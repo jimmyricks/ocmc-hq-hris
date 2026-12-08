@@ -85,10 +85,7 @@
             appliedSearch,
             statusFilters,
           );
-      const summaries = await taskApi
-        .getTaskSummaries(result.items.map((task) => task.id))
-        .catch(() => ({}));
-      return { result, summaries };
+      return { result, summaries: result.summaries };
     },
     enabled: browser && Boolean(appState.user?.id),
   }));

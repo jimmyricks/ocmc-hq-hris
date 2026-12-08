@@ -4,7 +4,7 @@ Date: 2026-12-06. Source plan: `~/.devin/plans/plan-95ad3d573d4bed91.md`.
 
 ## Baseline (before any change)
 
-- Test command: `TEST_DATABASE_URL=sqlite+aiosqlite:////tmp/baseline_test.db .venv/bin/python -m pytest -q`
+- Test command (Postgres only, from 2026-12-07): `TEST_DATABASE_URL=postgresql+asyncpg://localhost:5432/oc_hq_test .venv/bin/python -m pytest -q`
 - Result: **20 failed, 297 passed, 7 skipped**. The suite was already red before this migration.
 - Failure groups:
   - Payroll and planner tests hit SQLite unique constraints (`payroll_period.start_date, end_date`, `core_roles.name`). These look like shared-state leakage in the SQLite test database.
