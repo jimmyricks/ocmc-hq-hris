@@ -9,7 +9,7 @@ description: Status of the move from the metadata-driven entity layer to explici
 
 Source of truth for migration status. The phase plan itself lives outside the repo; this file records what is actually done.
 
-## Resume point (worktree `../repo-phase2`, branch `migration/phase-2-clean`)
+## Resume point (`oc_hq`, branch `main`)
 
 Resume with: "Resume the migration per docs/migration/RULES.md and docs/migration/tracker.md."
 
@@ -24,7 +24,8 @@ Next exact step: finish queue A4.
 - TODO: `lib/api/project-tasks.ts` on `apiClient` and `unwrap`; move the nine task calls off `taskApi` in one commit; run `pnpm run gen:api`.
 - Then A5 (task types from generated components).
 
-Blocking: the live `oc_hq` tree (branch `migration/phase-2`, uncommitted edits by another session) fails `start.sh`: its router imports `TaskSummariesRequest`, which its schemas no longer define. Not touched here. Finish or revert that tree before running `start.sh` from it; this worktree runs clean.
+Blocking: none. The shared-tree attempt is preserved in history (`220da08`); `main` at `66b45ae` merged the phase 2 work and passes import, `alembic check`, `svelte-check`, and `start.sh` boot. Pre-merge tag: `pre-migration-main`.
+Note: the `TEST_DATABASE_URL` for checks is `oc_hq_test`. `oc_hq`'s `.env` points at the live database; do not run migrations there without confirmation.
 Decisions so far: `docs/migration/decisions.md`.
 
 Branch: `migration/phase-2`, cut from `main` at `647c2f6` (Phase 1 merged).
