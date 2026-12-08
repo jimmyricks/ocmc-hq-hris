@@ -24,7 +24,7 @@ from sqlalchemy.orm import selectinload
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.framework.models.auth import User, UserSession
-from app.core.roles import RoleCode
+from app.core.permissions import is_superuser_role
 
 ALGORITHM = "HS256"
 ISSUER = "oc-hq"
@@ -210,7 +210,7 @@ def build_current_user(user: User, session_id: Optional[str] = None) -> CurrentU
         roles=role_codes,
         role_ids=[role.id for role in user.roles],
         employee_id=user.employee_id,
-        is_superuser=user.is_superuser or RoleCode.ADMINISTRATOR in role_codes,
+        is_superuser=is_superuser_role(role_codes, user.is_superuser),
         session_id=session_id,
     )
 
@@ -252,7 +252,7 @@ async def require_authenticated_user(
 
 
 def is_system_admin_user(current_user: CurrentUser) -> bool:
-    return current_user.is_superuser or RoleCode.ADMINISTRATOR in current_user.roles
+    return is_superuser_role(current_user.roles, current_user.is_superuser)
 
 
 async def require_system_admin_user(
