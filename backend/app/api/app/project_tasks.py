@@ -8,11 +8,13 @@ entity CRUD kernel; this module exposes the task-specific workflow helpers.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any
+from typing import Any, TypeVar
 from uuid import uuid4
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, Query
-from sqlalchemy import func, select
+from pydantic import BaseModel
+from sqlalchemy import JSON, func, select
+from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_db, get_rbac_service, get_row_scope_service, require_permission
@@ -394,21 +396,23 @@ async def list_my_tasks(
     )
     rows = await _task_page_rows(db, query, page, page_size)
     summaries = await _build_task_summaries(
-        db, [task.id for task, _ in rows], {task.id: url for task, url in rows}
+        db, [task.id for task, _ in rows], {task.id: _latest_link_url(links) for task, links in rows}
     )
     return {
         "status": "success",
-        "data": [_task_list_item(task, summaries[task.id]) for task, _ in rows],
+        "data": [_task_list_item(task, summaries[task.id], links) for task, links in rows],
         "total": total or 0,
         "page": page,
         "page_size": page_size,
     }
 
 
-def _task_list_item(task: Task, summary: dict[str, Any]) -> TaskListItem:
-    """One table row: the task plus its active assignee and current deliverable."""
-    return TaskListItem(
-        **TaskRead.model_validate(task).model_dump(),
+def _task_list_item(task: Task, summary: dict[str, Any], links: list[dict[str, Any]] | None) -> TaskListItem:
+    """One table row: the task plus its links, active assignee, and current deliverable."""
+    return _task_model(
+        TaskListItem,
+        task,
+        links=links or [],
         assignee_user_id=summary["assignee_user_id"],
         assignee_name=summary["assignee_name"],
         deliverable=TaskDeliverable(
@@ -455,11 +459,11 @@ async def list_tasks(
     total = await db.scalar(select(func.count()).select_from(query.order_by(None).subquery()))
     rows = await _task_page_rows(db, query, page, page_size)
     summaries = await _build_task_summaries(
-        db, [task.id for task, _ in rows], {task.id: url for task, url in rows}
+        db, [task.id for task, _ in rows], {task.id: _latest_link_url(links) for task, links in rows}
     )
     return {
         "status": "success",
-        "data": [_task_list_item(task, summaries[task.id]) for task, _ in rows],
+        "data": [_task_list_item(task, summaries[task.id], links) for task, links in rows],
         "total": total or 0,
         "page": page,
         "page_size": page_size,
@@ -509,8 +513,8 @@ async def get_task(
     """One task the caller can see under row scope."""
     if task_id not in await _visible_task_ids(db, row_scope_service, current_user, [task_id]):
         raise NotFoundError("Task", task_id)
-    task = await db.get(Task, task_id)
-    return {"status": "success", "data": TaskRead.model_validate(task).model_dump(mode="json")}
+    task, links = await _task_with_links(db, task_id)
+    return {"status": "success", "data": _task_model(TaskRead, task, links=links).model_dump(mode="json")}
 
 
 @router.patch("/tasks/{task_id}")
@@ -530,11 +534,12 @@ async def update_task(
     changes = payload.model_dump(exclude_unset=True)
     if changes.get("category_id") and not await db.get(TaskCategory, changes["category_id"]):
         raise BadRequestError("Task category must exist")
-    task = await ProjectTaskService.update_task(db, current_user, task, changes)
+    await ProjectTaskService.update_task(db, current_user, task, changes)
+    task, links = await _task_with_links(db, task_id)
     return {
         "status": "success",
         "message": "Task updated",
-        "data": TaskRead.model_validate(task).model_dump(mode="json"),
+        "data": _task_model(TaskRead, task, links=links).model_dump(mode="json"),
     }
 
 
@@ -564,7 +569,7 @@ async def create_task(
     return ActionResponse(
         status="success",
         message="Task created",
-        data=record_to_dict(record),
+        data=_task_model(TaskRead, record, links=[]).model_dump(mode="json"),
     )
 
 
@@ -706,27 +711,48 @@ async def _visible_task_ids(
     return [row[0] for row in rows.all()]
 
 
-def _fallback_link_url():
-    """The task's most recently updated link, joined into the list query."""
+ModelT = TypeVar("ModelT", bound=BaseModel)
+
+
+def _task_model(model: type[ModelT], task: Task, **joined: Any) -> ModelT:
+    """Build a response model from the task's columns and derived properties, plus joined data."""
+    fields = {name: getattr(task, name) for name in model.model_fields if hasattr(task, name)}
+    return model.model_validate(fields | joined)
+
+
+def _task_links_json():
+    """All links of a task as one JSON array, newest first, joined into the query that returns the task."""
+    link = func.json_build_object(
+        "id", TaskLink.id, "task_id", TaskLink.task_id, "url", TaskLink.url, "label", TaskLink.label
+    )
     return (
-        select(TaskLink.url)
+        select(func.json_agg(aggregate_order_by(link, TaskLink.updated_at.desc()), type_=JSON))
         .where(TaskLink.task_id == Task.id)
-        .order_by(TaskLink.updated_at.desc())
-        .limit(1)
         .correlate(Task)
         .scalar_subquery()
+        .label("links")
     )
 
 
-async def _task_page_rows(db: AsyncSession, query, page: int, page_size: int) -> list[tuple[Task, str | None]]:
-    """One page of tasks with each task's fallback link url, in a single query."""
+def _latest_link_url(links: list[dict[str, Any]] | None) -> str | None:
+    """The most recently updated link: the deliverable fallback when no submission has a link."""
+    return links[0]["url"] if links else None
+
+
+async def _task_with_links(db: AsyncSession, task_id: str) -> tuple[Task, list[dict[str, Any]]]:
+    task, links = (await db.execute(select(Task, _task_links_json()).where(Task.id == task_id))).one()
+    return task, links or []
+
+
+async def _task_page_rows(db: AsyncSession, query, page: int, page_size: int) -> list[tuple[Task, list[dict[str, Any]] | None]]:
+    """One page of tasks with each task's links, in a single query."""
     result = await db.execute(
-        query.add_columns(_fallback_link_url().label("fallback_url"))
+        query.add_columns(_task_links_json())
         .order_by(Task.updated_at.desc())
         .offset((page - 1) * page_size)
         .limit(page_size)
     )
-    return [(task, fallback_url) for task, fallback_url in result.all()]
+    return [(task, links) for task, links in result.all()]
 
 
 async def _build_task_summaries(
@@ -862,8 +888,8 @@ async def get_task_deliverable(
     ):
         raise ForbiddenError("You don't have permission to view this task")
 
-    fallback_url = await db.scalar(select(_fallback_link_url()).where(Task.id == task_id))
-    summaries = await _build_task_summaries(db, [task_id], {task_id: fallback_url})
+    links = await db.scalar(select(_task_links_json()).where(Task.id == task_id))
+    summaries = await _build_task_summaries(db, [task_id], {task_id: _latest_link_url(links)})
     return ActionResponse(
         status="success",
         message="Task deliverable retrieved",

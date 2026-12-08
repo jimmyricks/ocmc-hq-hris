@@ -142,11 +142,6 @@
                   <span class="block truncate font-medium text-sm">
                     {task.title}
                   </span>
-                  {#if task.task_key}
-                    <span class="font-mono text-sm text-base-content/60">
-                      {task.task_key}
-                    </span>
-                  {/if}
                 </div>
                 <div class="task-mobile-summary hidden items-center gap-3">
                   <div

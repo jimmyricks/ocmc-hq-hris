@@ -391,9 +391,6 @@
                         <span class="truncate"
                           >{projectName(task.project_id)}</span
                         >
-                        {#if task.task_key}
-                          <span class="font-mono text-xs">{task.task_key}</span>
-                        {/if}
                       </span>
                     </span>
                     <div class="hidden shrink-0 text-right sm:block">

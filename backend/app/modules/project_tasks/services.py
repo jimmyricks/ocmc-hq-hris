@@ -50,11 +50,6 @@ def _id_or_uuid(generated_id: str | None) -> str:
     return generated_id or str(uuid4())
 
 
-def _task_label(task: Task) -> str:
-    """Return the task key if present, otherwise the task id."""
-    return getattr(task, "task_key", None) or task.id
-
-
 async def _find_task_transition(
     db: AsyncSession,
     user: Any,
@@ -140,20 +135,6 @@ class ProjectTaskService:
         return record
 
     @staticmethod
-    async def finalize_task(record: Task, db: AsyncSession) -> Task:
-        """Generate the human-readable task key once the record id is known."""
-        if getattr(record, "task_key", None) or not hasattr(Task, "task_key"):
-            return record
-
-        project = await db.get(Project, record.project_id)
-        if not project:
-            return record
-
-        naming_repo = NamingRepository(db)
-        prefix = getattr(project, "code", None) or project.id
-        record.task_key = await naming_repo.get_next_id(prefix, 3)
-        return record
-
     @staticmethod
     async def create_task(db: AsyncSession, user: Any, data: dict[str, Any]) -> Task:
         """Create a task, generate its key, and write an audit log."""
@@ -185,7 +166,6 @@ class ProjectTaskService:
         data["last_modified_by"] = user.id
 
         record = await EntityRepository(db).create("task", data)
-        await ProjectTaskService.finalize_task(record, db)
         await AuditLogService.log_event(
             db,
             entity="task",
@@ -257,7 +237,7 @@ class ProjectTaskService:
             reference_entity="task",
             reference_id=record.task_id,
             type="task_assigned",
-            message=f"You have been assigned to task {_task_label(task)}: {task.title}",
+            message=f"You have been assigned to task {task.id}: {task.title}",
             actor_id=user.id,
         )
 
@@ -555,7 +535,7 @@ class TaskSubmissionService:
                 reference_entity="task_submission",
                 reference_id=record.id,
                 type="submission_reviewed",
-                message=f"New submission (v{version}) for task {_task_label(task)}: {task.title}",
+                message=f"New submission (v{version}) for task {task.id}: {task.title}",
                 actor_id=user.id,
             )
 
@@ -781,7 +761,7 @@ class TaskApprovalService:
                 user_id=assignment.user_id,
                 amount=applied_amount,
                 entry_type="credit",
-                description=f"Credit for approved submission {submission.id} on task {_task_label(task)}",
+                description=f"Credit for approved submission {submission.id} on task {task.id}",
                 period=datetime.utcnow().date(),
                 created_by=user.id,
             )
@@ -833,7 +813,7 @@ class TaskApprovalService:
     def _notification_message(
         decision: str, task: Task, submission: TaskSubmission, remarks: str | None
     ) -> str:
-        base = f"Your submission for task {_task_label(task)}: {task.title} was {decision}."
+        base = f"Your submission for task {task.id}: {task.title} was {decision}."
         if remarks:
             return f"{base} Remarks: {remarks}"
         return base

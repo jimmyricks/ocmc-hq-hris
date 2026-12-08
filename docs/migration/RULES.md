@@ -25,6 +25,13 @@ Staging: stage by file name only. Never `git add -A`. `backend/.venv` and `.env`
 11. **Final reply** is at most 3 lines. Do not summarize unless the queue is empty.
 12. **Hard stops** (the only reasons to stop and wait): data loss outside disposable dev data, or anything that would change how stored payroll amounts are computed in a way `payroll_baseline.json` cannot reconcile.
 13. **DONE gate.** Create `docs/migration/DONE` only when every FINAL STEP exit check passes, containing the exit-check output. Never create it earlier.
+14. **BLOCKER PROTOCOL.** A blocker is never a reason to stop or to ask the user. Resolve it with this procedure and log it in `docs/migration/decisions.md` in one line (blocker, options considered, choice, why).
+    a. Establish the real requirement from the code: grep the frontend and backend for every use of the field, route, or behavior in question. What the UI and existing behavior actually need is the requirement; the wording of a rule is not.
+    b. If a rule conflicts with a real requirement, narrow the rule to the smallest form that satisfies both (for example, "never writable by clients" instead of "never in responses"). Do not break the requirement, and do not abandon the rule's purpose.
+    c. When two rules conflict, the higher one wins. Precedence: (1) stored payroll and payslip data is never modified, and payroll computation matches `payroll_baseline.json`; (2) security: least privilege, server-controlled fields never client-writable, `require_permission` by default; (3) existing UI and API behavior is preserved unless logged as intended; (4) long-term convention in `docs/DEVIN.md`; (5) speed and effort.
+    d. Choose the option that is best long-term, not a shim. If two options are equal, choose the one with the smaller response surface and the stronger typing. Implement it fully in the same session.
+    e. If a tool or environment fails (package manager, DB, generator, import cycle), diagnose the cause, try at least three different fixes, and pick the proper one. Do not skip the step. pnpm is the package manager, and the DB is the worktree's dev database.
+    f. Only stop for the rule 12 hard stops. "I need a decision from you" is not a valid stop; make the decision using this protocol.
 
 ## Work order
 
