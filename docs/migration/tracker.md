@@ -9,6 +9,7 @@ description: Status of the move from the metadata-driven entity layer to explici
 
 Source of truth for migration status. The phase plan itself lives outside the repo; this file records what is actually done.
 
+Branch: `migration/phase-1` (27+ commits ahead of `main`; `main` has none of them).
 Last full suite run: 453 passed, 7 skipped (PostgreSQL `oc_hq_test`).
 
 ## Done
@@ -18,28 +19,33 @@ Last full suite run: 453 passed, 7 skipped (PostgreSQL `oc_hq_test`).
 | Phase 0 guardrails: snapshots, inventory, query fixture, baseline | earlier | See `phase0-findings.md`, `project-tasks-baseline.md` |
 | 1.1 Permissions in code (`core/permissions.py`) | earlier | Seed parity gate not run as an exact check |
 | 1.2 Owner field as model attribute | earlier | |
-| 1.3 Login permissions and permission path free of `MetaRegistry` | `7357792` | Admin and custom roles covered; grep check returns nothing |
-| A Single permission source | `6d7619a` | `effective_permissions()` used by route checks and login payload. HR snapshot: `user_task_rate` removed (old route check always denied it) |
-| 0 Shared superuser definition | `b10db04` | `is_superuser_role()` used by `is_system_admin_user` and `CurrentUser` |
-| B Hybrid roles | `c53d0b9` | Built-in roles read-only in admin API (403). Custom roles editable and reach payload and route checks |
-| C Catalog coverage test | `30adc0e` | Ten code-map resources added to the catalog (planner, api_key, framework). Test enforces coverage |
+| 1.3 Login permissions and permission path free of `MetaRegistry` | `7357792` | Grep check returns nothing |
+| A Single permission source (`effective_permissions()`) | `6d7619a` | Route checks and login payload both call it. HR snapshot: `user_task_rate` removed (old route check always denied it) |
+| 0 Shared superuser definition (`is_superuser_role()`) | `b10db04` | |
+| B Hybrid roles | `c53d0b9` | Built-in roles read-only in admin API (403); Administrator keeps its error envelope. Custom roles editable |
+| C Catalog coverage test | `30adc0e` | Ten code-map resources added to the catalog, hidden from the sidebar |
+| 1.3b Navigation config (`core/navigation.py`) | `c907b38` | `/api/meta` and login sidebar read it, filtered by effective permissions |
 | 1.4 Read-only fields dropped on generic writes | `1cee1bb` | |
 | 1.5 Default-deny route guard | earlier | Allowlist in `api/public_routes.py` |
-| 1.3b Navigation config (`core/navigation.py`) filtered by effective permissions | this commit | `/api/meta` and login sidebar read it. Admin matrix still reads the catalog until item 6 |
-| 1.6 Role tests for remaining auth endpoints | this commit | Refresh, validate, boot, logout, and admin password change per role; password change revokes the target session |
+| 1.6 Role tests for remaining auth endpoints | `2834b98` | Refresh, validate, boot, logout per role; only admins change passwords; admin password change revokes the session |
+| Snapshot flake investigation | `fcbcc50` | Not reproduced in 30 isolated runs or two random-order runs. Deterministic reads and byte-identical sign-in test added |
+| Identity setup in project-task and workspace tests use DB | `db59630` | |
+| Generic routes unregistered for `user`, `role`, `workspace` | `97527ae` | `EXPLICIT_ENTITIES` in `core/permissions.py`, enforced in `api/router.py` |
 | Six job and log entity definitions removed | `418f709` | |
 | Project_tasks definitions moved into code (`modules/project_tasks/catalog.py`) | `e78e24a` | Still read by the old registry |
+| Project create route (`POST /api/project-tasks/projects`) | `5839042`, `f023b62` | Role matrix covers it |
 
 ## Open, in order
 
-1. **1.7 Explicit identity routes. BLOCKED (2026-12-08).** Findings:
-   - Explicit user and role routes already exist (`/api/admin/users`, `/api/admin/roles`). The frontend calls no generic `user`, `role`, `employee`, or `workspace` route.
-   - `user.json` and `role.json` cannot be removed yet. The registry still serves 37 modules (documents, search, timeline, favorites, attendance, email, import/export). They go only when the registry is removed in Phase 3.
-   - Employee has no registry entity and no explicit route. Decision needed: is there an employee model to migrate, or is it a field on user?
-2. **Phase 2 finish.** Project_tasks: task types, categories, members, submissions, and links still on generic routes. Frontend `client.ts` and generated types (`openapi-fetch`, `openapi-typescript` are installed). Remove `task.json` once the roughly 20 test files using the generic `task` route move to fixtures. Replace the "Frappe-like" rule in `docs/DEVIN.md`.
+1. **1.7 Explicit identity routes. IN PROGRESS.**
+   - Done: generic routes unregistered for user, role, workspace. Explicit routes exist: `/api/admin/users`, `/api/admin/roles`, `/api/workspaces/...`.
+   - Employee: no model, table, or route exists in code, the baseline migration, or the live database. Payroll `employee_id` references `core_users.id`. Employees are treated as user fields.
+   - `user.json` and `role.json` stay until the registry is removed (Phase 3). The registry still serves 37 modules.
+   - Open: (a) typed Pydantic schemas (Base, Create, Update, Read, ListItem) for user, role, and workspace. The admin user and role routes still take `dict` bodies and validate by hand. (b) Role tests for every explicit identity endpoint, including row-scope cases. (c) Frontend: user and role calls live in `src/lib/users` and `src/lib/workspaces`, not `src/lib/api`, and should move there. No generic calls remain.
+2. **Phase 2 finish.** Project_tasks: task types, categories, members, submissions, and links still on generic routes. Project and task setup in `test_project_task_api_20260723.py` (47 generic calls) waits for those explicit routes. Frontend `client.ts` and generated types (`openapi-fetch` and `openapi-typescript` installed). Remove `task.json` once the test files that use the generic `task` route move to fixtures. Replace the "Frappe-like" rule in `docs/DEVIN.md`.
 3. **Roadmap modules, one at a time.** Remaining identity pieces, collaboration_audit, utils and assistant, procurement and inventory, payroll last.
-4. **Remove generated-copy mechanism.** Delete `core/entity_catalog.py` and its generator once `/api/meta` and the admin matrix read the explicit navigation and permission sources. Must happen before the generic layer is deleted.
-5. **Phase 3.** Remove `api/entries/` (generic routes), `app/entities/`, `app/meta/registry.py`, `schema_cache.py`, `.schema_cache/`. Keep one explicit audit-log endpoint.
+4. **Remove generated-copy mechanism.** Delete `core/entity_catalog.py`. The admin permission matrix still reads it; move it to `core/navigation.py` and the permission map first.
+5. **Phase 3.** Remove `api/entries/` (generic routes), `app/entities/`, `app/meta/registry.py`, `schema_cache.py`, `.schema_cache/`. Keep one explicit audit-log endpoint. Delete `user.json` and `role.json` here.
 6. **Phase 4 docs.** `docs/erd/ERD.md`; broken link in `backend/app/application/docs/README.md`.
 
 ## Open decisions and known issues
@@ -49,6 +55,5 @@ Last full suite run: 453 passed, 7 skipped (PostgreSQL `oc_hq_test`).
 - **Live `oc_hq` database.** Migrated to `b3e9a1c7d2f4`. Backup at `backend/backups/oc_hq_pre_migration_2026-12-07.dump`.
 - **Login roles changed to codes.** The `roles` field now sends role codes (for example `administrator`), not display names. The plan's rule 6 says the payload shape must not change. Needs an explicit yes or a revert.
 - **Browser auth smoke test not run.** Login, reload, refresh, and logout have only been checked by types, build, and backend tests.
-- **Snapshot flake (investigated).** `test_login_payload_snapshot_per_role` failed once in a full run after the catalog change. Not reproduced in 30 isolated runs, or in two random-order full runs. Fixed the unordered reads it could depend on (role list in the test, custom-role permission rows) and added a byte-identical sign-in test. Recurrence would be new evidence.
-- **Git branch.** Commits are on `migration/phase-1`, 27 ahead of `main`. `main` has none of them. An earlier status message said `main`; that was wrong. Decide whether to merge, or to keep the branch.
+- **Branch.** Commits are on `migration/phase-1`, not `main`. Decide whether to merge, or to keep the branch.
 - **Original plan file.** `~/.devin/plans/plan-95ad3d573d4bed91.md` still exists outside the repo. Superseded by this file. Deleting it needs confirmation.
