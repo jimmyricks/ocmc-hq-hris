@@ -20,7 +20,7 @@ Checks on the latest code: `import app.main` OK, `alembic check` clean, `pnpm ru
 
 Next exact step: finish queue A4 and start A5. On `main`:
 - DONE: `d0c790c` typed `DataResponse[T]` envelopes on task routes and `lib/api/project-tasks.ts`; `7b7cc31` invalidation in the typed mutations.
-- OPEN: move the task callers onto `lib/api/project-tasks.ts`. The generated types are nullable, so the callers need explicit null handling first (about 30 errors). The caller changes are saved at `~/oc_hq-a4-callers.patch`; re-apply the patch and fix the types per component, not with casts.
+- OPEN: move the task callers onto `lib/api/project-tasks.ts`. Apply `~/oc_hq-a4-callers.patch` (exclude `project-tasks.ts`), then fix the 33 nullable-type errors in `~/oc_hq-a4-errors.log` per component (decision logged). The caller changes are saved at `~/oc_hq-a4-callers.patch`; re-apply the patch and fix the types per component, not with casts.
 - OPEN: `deleteTask` needs an explicit `DELETE /tasks/{id}` route first (decisions.md).
 - Then A5 (task types from generated components).
 
