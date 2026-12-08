@@ -34,8 +34,9 @@ from app.api.system.meta import (
     get_meta_list_for_user,
 )
 from app.core.constants.permissions import PERMISSION_FLAGS, ROW_SCOPE_ALL
-from app.core.permissions import ROLE_ACCESS, effective_permissions
-from app.core.framework.models.auth import EntityPermission
+from app.application.services.access_control.rbac_service import load_effective_permissions
+from app.core.permissions import ROLE_ACCESS
+from app.infrastructure.database.repositories.auth_repository import AuthRepository
 from app.core.roles import RoleCode
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -199,12 +200,9 @@ async def _permission_map_for_user(
             for entity_name, access in ROLE_ACCESS[RoleCode.ADMINISTRATOR].items()
         }
 
-    custom_ids = [rid for rid, code in zip(current_user.role_ids, current_user.roles) if code not in ROLE_ACCESS]
-    custom_rows = []
-    if custom_ids:
-        result = await db.execute(select(EntityPermission).where(EntityPermission.role_id.in_(custom_ids)))
-        custom_rows = result.scalars().all()
-    return effective_permissions(current_user.roles, custom_rows, is_superuser=current_user.is_superuser)
+    return await load_effective_permissions(
+        AuthRepository(db), current_user.roles, current_user.role_ids, current_user.is_superuser
+    )
 
 
 async def _build_boot_payload(

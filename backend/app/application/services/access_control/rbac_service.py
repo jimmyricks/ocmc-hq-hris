@@ -195,3 +195,10 @@ class RBACAppService:
             return [ROW_SCOPE_OWNER_ONLY]
 
         return entity_perms.row_scope or [ROW_SCOPE_ALL]
+
+
+async def load_effective_permissions(auth_repo, roles, role_ids, is_superuser: bool = False) -> dict[str, dict]:
+    """Effective permissions for a user: the single loader used by route checks, login, and navigation."""
+    custom_ids = [rid for rid, code in zip(role_ids, roles) if code not in ROLE_ACCESS]
+    custom_rows = list(await auth_repo.get_permissions_for_user_roles(custom_ids)) if custom_ids else []
+    return effective_permissions(roles, custom_rows, is_superuser=is_superuser)
