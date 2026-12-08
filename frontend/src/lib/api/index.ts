@@ -331,7 +331,6 @@ function normalizeEntity(entity: string): string {
 		"task-assignments": "task_assignment",
 		"task-submissions": "task_submission",
 		"task-approvals": "task_approval",
-		departments: "department",
 		comments: "oc_comment",
 		ledgers: "ledger",
 		notifications: "notification",

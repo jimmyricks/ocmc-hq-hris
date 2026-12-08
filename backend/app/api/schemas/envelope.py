@@ -20,6 +20,24 @@ class DataEnvelope(BaseModel, Generic[T]):
     data: Optional[T] = None
 
 
+class DataResponse(BaseModel, Generic[T]):
+    """Success envelope for single-record responses."""
+
+    status: str = "success"
+    message: Optional[str] = None
+    data: T
+
+
+class ListPage(BaseModel, Generic[T]):
+    """Success envelope for paginated list responses."""
+
+    status: str = "success"
+    data: list[T]
+    total: int
+    page: int
+    page_size: int
+
+
 class PagedEnvelope(BaseModel, Generic[T]):
     """Envelope for list routes whose paging fields are returned only when paging is requested."""
 

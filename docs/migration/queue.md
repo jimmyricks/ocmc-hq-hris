@@ -21,7 +21,7 @@ Each item must finish and commit in one session. Per item: run `import app.main`
 
 ## Item B: remaining modules (one per item, in this order)
 
-- [ ] B1. identity_hr: rest of the module (schemas, router, services, `lib/api/<module>.ts`). Unregister its generic routes and delete its entity JSON once unread.
+- [x] B1. identity_hr: rest of the module (departments explicit; attendance already explicit) (schemas, router, services, `lib/api/<module>.ts`). Unregister its generic routes and delete its entity JSON once unread.
 - [ ] B2. workspaces: same steps as B1.
 - [ ] B3. collaboration_audit: same steps. Keep one small explicit audit-log endpoint.
 - [ ] B4. utils and assistant: same steps.

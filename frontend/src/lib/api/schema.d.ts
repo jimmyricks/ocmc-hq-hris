@@ -2758,6 +2758,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/departments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Departments */
+        get: operations["list_departments_api_departments_get"];
+        put?: never;
+        /** Create Department */
+        post: operations["create_department_api_departments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/departments/{department_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Department */
+        patch: operations["update_department_api_departments__department_id__patch"];
+        trace?: never;
+    };
     "/api/planner/events/{event_id}": {
         parameters: {
             query?: never;
@@ -5426,6 +5461,17 @@ export interface components {
             status: "success" | "error";
             data?: components["schemas"]["WorkspaceTeamRead"] | null;
         };
+        /** DataResponse[DepartmentListItem] */
+        DataResponse_DepartmentListItem_: {
+            /**
+             * Status
+             * @default success
+             */
+            status: string;
+            /** Message */
+            message?: string | null;
+            data: components["schemas"]["DepartmentListItem"];
+        };
         /** DataResponse[ProjectMemberListItem] */
         DataResponse_ProjectMemberListItem_: {
             /**
@@ -5525,6 +5571,32 @@ export interface components {
             message?: string | null;
             data: components["schemas"]["TaskTypeListItem"];
         };
+        /** DepartmentCreate */
+        DepartmentCreate: {
+            /** Name */
+            name: string;
+            /** Head User Id */
+            head_user_id?: string | null;
+        };
+        /**
+         * DepartmentListItem
+         * @description Row shape for department lists. Same fields as DepartmentRead.
+         */
+        DepartmentListItem: {
+            /** Id */
+            id: string;
+            /** Name */
+            name?: string | null;
+            /** Head User Id */
+            head_user_id?: string | null;
+        };
+        /** DepartmentUpdate */
+        DepartmentUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Head User Id */
+            head_user_id?: string | null;
+        };
         /** DirectoryUserRead */
         DirectoryUserRead: {
             /** Id */
@@ -5604,6 +5676,22 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** ListPage[DepartmentListItem] */
+        ListPage_DepartmentListItem_: {
+            /**
+             * Status
+             * @default success
+             */
+            status: string;
+            /** Data */
+            data: components["schemas"]["DepartmentListItem"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
         };
         /** ListPage[ProjectMemberListItem] */
         ListPage_ProjectMemberListItem_: {
@@ -12913,6 +13001,112 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiEnvelope_NoneType_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_departments_api_departments_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListPage_DepartmentListItem_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_department_api_departments_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DepartmentCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataResponse_DepartmentListItem_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_department_api_departments__department_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                department_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DepartmentUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataResponse_DepartmentListItem_"];
                 };
             };
             /** @description Validation Error */

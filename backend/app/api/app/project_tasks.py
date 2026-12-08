@@ -30,8 +30,6 @@ from app.application.email_notifications.task_assignment import (
     send_task_assignment_email,
 )
 from app.modules.project_tasks.schemas import (
-    DataResponse,
-    ListPage,
     ProjectCreate,
     ProjectRead,
     TaskApprovalCreate,
@@ -77,6 +75,7 @@ from app.modules.project_tasks.models import (
 )
 from app.modules.workspaces.models import Workspace, WorkspaceMembership
 from app.modules.workspaces.services import WorkspaceService
+from app.api.schemas.envelope import DataResponse, ListPage
 from app.schemas.base import ActionResponse
 
 router = APIRouter(prefix="/project-tasks", tags=["project-tasks"])

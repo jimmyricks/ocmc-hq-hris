@@ -102,6 +102,7 @@ APP_ROUTE_MODULES = [
     "app.api.app.audit_ledger",
     "app.api.app.project_tasks",
     "app.api.app.workspaces",
+    "app.api.app.departments",
     "app.api.app.planner",
     "app.api.app.payroll",
     "app.api.app.attendance",

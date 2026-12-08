@@ -15,7 +15,7 @@ no XUpdate: their changes go through explicit action endpoints, not generic edit
 from __future__ import annotations
 
 from datetime import date, datetime, timezone
-from typing import Annotated, Generic, Literal, Optional, TypeVar
+from typing import Annotated, Literal, Optional
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
@@ -36,27 +36,6 @@ SubmissionMode = Literal["link", "text"]
 
 class _Orm(BaseModel):
     model_config = ConfigDict(from_attributes=True)
-
-
-DataT = TypeVar("DataT")
-
-
-class DataResponse(BaseModel, Generic[DataT]):
-    """Success envelope for single-record responses."""
-
-    status: str = "success"
-    message: Optional[str] = None
-    data: DataT
-
-
-class ListPage(BaseModel, Generic[DataT]):
-    """Success envelope for paginated list responses."""
-
-    status: str = "success"
-    data: list[DataT]
-    total: int
-    page: int
-    page_size: int
 
 
 def _as_naive_utc(value: Optional[datetime]) -> Optional[datetime]:
