@@ -9,7 +9,7 @@ description: Status of the move from the metadata-driven entity layer to explici
 
 Source of truth for migration status. The phase plan itself lives outside the repo; this file records what is actually done.
 
-Last full suite run: 418 passed, 7 skipped (PostgreSQL `oc_hq_test`).
+Last full suite run: 443 passed, 7 skipped (PostgreSQL `oc_hq_test`).
 
 ## Done
 
@@ -26,18 +26,18 @@ Last full suite run: 418 passed, 7 skipped (PostgreSQL `oc_hq_test`).
 | 1.4 Read-only fields dropped on generic writes | `1cee1bb` | |
 | 1.5 Default-deny route guard | earlier | Allowlist in `api/public_routes.py` |
 | 1.3b Navigation config (`core/navigation.py`) filtered by effective permissions | this commit | `/api/meta` and login sidebar read it. Admin matrix still reads the catalog until item 6 |
+| 1.6 Role tests for remaining auth endpoints | this commit | Refresh, validate, boot, logout, and admin password change per role; password change revokes the target session |
 | Six job and log entity definitions removed | `418f709` | |
 | Project_tasks definitions moved into code (`modules/project_tasks/catalog.py`) | `e78e24a` | Still read by the old registry |
 
 ## Open, in order
 
-1. **1.6 Role tests, remaining auth endpoints.** Token refresh, logout, password change, and session revocation need allowed and denied cases per role. Covered so far: sign-in, session identity, admin user list, task and payroll-settings access, project create, built-in edits.
-2. **1.7 Explicit identity routes.** Users, roles, employees, and workspaces. Generic `user` and `role` routes and their JSON removed once nothing reads them. Admin user and role routes already exist.
-3. **Phase 2 finish.** Project_tasks: task types, categories, members, submissions, and links still on generic routes. Frontend `client.ts` and generated types (`openapi-fetch`, `openapi-typescript` are installed). Remove `task.json` once the roughly 20 test files using the generic `task` route move to fixtures. Replace the "Frappe-like" rule in `docs/DEVIN.md`.
-4. **Roadmap modules, one at a time.** Remaining identity pieces, collaboration_audit, utils and assistant, procurement and inventory, payroll last.
-5. **Remove generated-copy mechanism.** Delete `core/entity_catalog.py` and its generator once `/api/meta` and the admin matrix read the explicit navigation and permission sources. Must happen before the generic layer is deleted.
-6. **Phase 3.** Remove `api/entries/` (generic routes), `app/entities/`, `app/meta/registry.py`, `schema_cache.py`, `.schema_cache/`. Keep one explicit audit-log endpoint.
-7. **Phase 4 docs.** `docs/erd/ERD.md`; broken link in `backend/app/application/docs/README.md`.
+1. **1.7 Explicit identity routes.** Users, roles, employees, and workspaces. Generic `user` and `role` routes and their JSON removed once nothing reads them. Admin user and role routes already exist.
+2. **Phase 2 finish.** Project_tasks: task types, categories, members, submissions, and links still on generic routes. Frontend `client.ts` and generated types (`openapi-fetch`, `openapi-typescript` are installed). Remove `task.json` once the roughly 20 test files using the generic `task` route move to fixtures. Replace the "Frappe-like" rule in `docs/DEVIN.md`.
+3. **Roadmap modules, one at a time.** Remaining identity pieces, collaboration_audit, utils and assistant, procurement and inventory, payroll last.
+4. **Remove generated-copy mechanism.** Delete `core/entity_catalog.py` and its generator once `/api/meta` and the admin matrix read the explicit navigation and permission sources. Must happen before the generic layer is deleted.
+5. **Phase 3.** Remove `api/entries/` (generic routes), `app/entities/`, `app/meta/registry.py`, `schema_cache.py`, `.schema_cache/`. Keep one explicit audit-log endpoint.
+6. **Phase 4 docs.** `docs/erd/ERD.md`; broken link in `backend/app/application/docs/README.md`.
 
 ## Open decisions and known issues
 
