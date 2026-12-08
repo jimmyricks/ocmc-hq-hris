@@ -1,6 +1,6 @@
 ---
 date_created: 2026-12-07
-date_modified: 2026-12-07
+date_modified: 2026-12-08
 title: Agent Instructions
 description: Project rules for AI agents: commands, testing, auth, backend, frontend, git
 ---
@@ -32,6 +32,7 @@ Run everything from the stated directory. The backend uses its own virtualenv at
 | --- | --- |
 | Run both servers | `./start.sh` (backend on 8005, frontend on 5173) |
 | Backend tests | `cd backend && TEST_DATABASE_URL=postgresql+asyncpg://localhost:5432/oc_hq_test .venv/bin/python -m pytest -q` |
+| Install test tools | `cd backend && .venv/bin/python -m pip install -r requirements-dev.txt` (includes pytest-randomly; tests run in random order) |
 | Apply migrations to a scratch DB | `cd backend && DATABASE_URL=postgresql+asyncpg://localhost:5432/<name>_test .venv/bin/alembic upgrade head` |
 | Regenerate permission snapshots | `UPDATE_SNAPSHOTS=1 ...pytest tests/api/test_permission_snapshots.py`, then review the diff |
 | Frontend type check | `cd frontend && npm run check` |
