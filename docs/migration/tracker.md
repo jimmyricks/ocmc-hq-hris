@@ -15,6 +15,14 @@ Resume with: "Resume the migration per docs/migration/RULES.md and docs/migratio
 
 Queue: `docs/migration/queue.md` (checked items are done). Decisions: `docs/migration/decisions.md`.
 
+CURRENT STATE (C run, latest first):
+- DONE on `main`: C-i `e2ff60b` (notifications), C-h `51bb246` (workflow package; generic workflow route deleted), C-g `1a9ea8b` (workflow services take models and names), C-f `f1fc5d0` (task-scoped progress and transition routes; task modal on `lib/api/workflow.ts`), C-e `40d6f43` (timeline), C-d `68ed324` (print), C-c `ccd8c53` (import/export), C-b `39196dd` (favorites; `core_favorite` dropped), C-a `cb8e3c8` (attachments; `core_attachment` dropped). Revisions: `e5b9c3a8d1f0`, `f2a8d4c1e7b5`. Live `oc_hq` is at `f2a8d4c1e7b5`. Dumps are in `backend/backups/` (git-ignored).
+- NEXT EXACT STEP: C-j (search). Survey done: `api/features/search.py` (`GET /api/features/search`) walks `MetaRegistry` and filters rows client-side (its own comment says "temporary"). No frontend caller. Next: pick the explicitly searchable entities (decision to log: projects by name, tasks by title, with row scope and `read` permission), write `app/modules/.../search` service and a typed router under `app/api/features/search.py`, and delete the `MetaRegistry` use there. No frontend files to move.
+- Then, in order: C-k (user activity), C-l (comments), C-m (generic layer, one commit per directory), C-n (assistant tools), D, FINAL.
+- Known breakage that is expected until FINAL: `tests/application/test_workflow_repository_reuse.py` imports `_workflow_state_field` from the deleted `entity_workflow.py`. Tests are not run until FINAL (rule 3).
+- Not verified at runtime: signed-in task transitions and progress reads, signed-in notification subscribe and unsubscribe. Only 401 probes and import checks were run for those routes.
+- Finding (from code, not reproduced): the generic task transition path resolved `workflow_state`, a read-only property on `Task`. The explicit task route passes `status`. Logged in decisions.md.
+
 Commits this run: `efd29b5` RULES, `cab2a21` list rows (A0), `2926d97` tracker, `2e858bd` queue and DONE gate, `ef3c2dc` server-derived previous submission (A1), `57d6af8` decisions, `5ece71d` submission route gate (A2), `0c03b3d` link fallback joined in the list query (A3).
 Checks on the latest code: `import app.main` OK, `alembic check` clean, `pnpm run check` 0 errors. Full suite NOT run (rule 3).
 
