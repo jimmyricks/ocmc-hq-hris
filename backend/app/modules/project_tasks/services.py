@@ -413,7 +413,7 @@ class TaskSubmissionService:
         Real-world rules:
         - Only the assigned user (or a superuser) can submit.
         - The assignment must be active and the task not already closed.
-        - The version is auto-incremented; a ``previous_submission_id`` creates a revision chain.
+        - The version is auto-incremented. The previous submission is the assignment's latest one, derived here and never taken from the client.
         - Submitting moves the task to ``for_review`` and notifies the project manager.
         """
         assignment_id = data.get("task_assignment_id")
@@ -457,14 +457,13 @@ class TaskSubmissionService:
             if not project_membership:
                 raise ForbiddenError("You must be an active project member to submit")
 
-        previous_submission_id = data.get("previous_submission_id")
-        previous_submission = None
-        if previous_submission_id:
-            previous_submission = await db.get(TaskSubmission, previous_submission_id)
-            if not previous_submission:
-                raise NotFoundError("Previous Submission", previous_submission_id)
-            if previous_submission.task_assignment_id != assignment_id:
-                raise BadRequestError("Previous submission belongs to a different assignment")
+        previous_submission = await db.scalar(
+            select(TaskSubmission)
+            .where(TaskSubmission.task_assignment_id == assignment_id)
+            .order_by(TaskSubmission.version.desc())
+            .limit(1)
+        )
+        previous_submission_id = previous_submission.id if previous_submission else None
 
         submission_mode = getattr(task_type, "submission_mode", None) or "link"
         if task.integration_kind == "press_release" and submission_mode != "text":
@@ -491,8 +490,6 @@ class TaskSubmissionService:
             data["content"] = None
 
         version = await TaskSubmissionService.next_submission_version(db, assignment_id)
-        if previous_submission:
-            version = max(version, previous_submission.version + 1)
 
         meta = MetaRegistry.get("task_submission")
         naming_service = NamingAppService(NamingRepository(db))

@@ -499,16 +499,12 @@
     if (!myAssignment) return;
     submitting = true;
     try {
-      const latestRevision = submissions.find(
-        (s) => s.status === "needs_revision",
-      );
       await taskApi.submitWork({
         task_assignment_id: myAssignment.id,
         notes: notes || undefined,
         external_link:
           submissionMode === "text" ? undefined : externalLink || undefined,
         content: submissionMode === "text" ? content || undefined : undefined,
-        previous_submission_id: latestRevision?.id,
       });
       submitOpen = false;
       toast.success("Work submitted for review");

@@ -245,7 +245,6 @@ export const taskApi = {
 		notes?: string;
 		external_link?: string;
 		content?: string;
-		previous_submission_id?: string;
 	}): Promise<TaskSubmission> {
 		const res = await apiJSON('/api/project-tasks/submissions', {
 			method: 'POST',

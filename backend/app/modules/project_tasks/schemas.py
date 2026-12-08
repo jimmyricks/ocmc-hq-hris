@@ -271,6 +271,7 @@ class TaskSubmissionCreate(TaskSubmissionBase):
     model_config = ConfigDict(extra="forbid")
 
     task_assignment_id: str
+    # previous_submission_id is derived on the server; clients do not send it.
 
 
 class TaskSubmissionRead(_Orm):
