@@ -140,7 +140,9 @@ async def test_approval_rejects_an_unknown_decision(superuser_client, admin_id, 
         json={"decision": "maybe"},
     )
 
-    assert response.status_code == 400
+    # Changed on purpose: the decision is a typed enum (ApprovalDecision), so an unknown value is a
+    # request validation error (422), not a 400. The frontend sends only the three enum values.
+    assert response.status_code == 422
 
 
 @pytest.mark.asyncio
