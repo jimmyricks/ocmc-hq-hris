@@ -72,7 +72,7 @@ class RowScopeService:
         is_superuser: bool,
     ):
         """Add row-scope WHERE clauses to a query."""
-        if entity in {"user_task_rate", "payroll_line_item"}:
+        if entity in {"user_task_rate"}:
             return query.where(False)
         if entity == "task_type":
             query = query.where(model.superseded_by.is_(None))
@@ -142,7 +142,7 @@ class RowScopeService:
         is_superuser: bool,
     ) -> bool:
         """Check if a single record is visible to the user under row scope."""
-        if entity in {"user_task_rate", "payroll_line_item"}:
+        if entity in {"user_task_rate"}:
             return False
         if is_system_admin_entity(entity) and not self._is_system_admin(
             role_names, is_superuser
@@ -216,7 +216,7 @@ class RowScopeService:
         role_names: list[str],
         is_superuser: bool,
     ) -> bool:
-        if entity in {"user_task_rate", "payroll_line_item"}:
+        if entity in {"user_task_rate"}:
             return False
         if is_system_admin_entity(entity):
             return self._is_system_admin(role_names, is_superuser)
@@ -539,8 +539,6 @@ class RowScopeService:
             raise ForbiddenError(
                 "Employee rates must be managed through the payroll rates API"
             )
-        if entity == "payroll_line_item":
-            raise ForbiddenError("Payroll line items are managed by payroll generation")
         tenant_root_entities = {
             "project",
             "planner_event",
@@ -738,8 +736,6 @@ class RowScopeService:
             return
         if entity in {"task_assignment", "task_submission", "task_approval"}:
             raise ForbiddenError("Use the task workflow endpoint for this record")
-        if entity == "payroll_line_item":
-            raise ForbiddenError("Payroll line items are managed by payroll generation")
 
         from app.core.framework.models.auth import User
         from app.modules.project_tasks.models import (

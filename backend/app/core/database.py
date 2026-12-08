@@ -71,7 +71,6 @@ async def verify_workspace_schema() -> None:
         "task": {"workspace_id"},
         "task_type": {"submission_mode", "superseded_by"},
         "task_submission": {"content"},
-        "payroll_line_item": {"workspace_id", "adjustment_reason"},
         "core_users": {"is_monthly", "is_task_based", "base_rate", "rate_divisor", "hours_per_day"},
         "payroll_period": {"pay_date", "locked_at", "approved_at", "paid_at"},
         "payroll_settings": {

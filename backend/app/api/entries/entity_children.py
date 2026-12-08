@@ -14,7 +14,6 @@ from app.core.database import get_db
 from app.api.dependencies import get_db, get_current_user_from_token
 from app.core.security import CurrentUser
 from app.api.entries.validation_helpers import extract_field_label_from_error
-from app.api.entries.payroll_write_guard import ensure_payroll_history_is_read_only
 from app.core.serialization import record_to_dict
 from app.core.exceptions import ForbiddenError, NotFoundError
 from app.core.sanitization import sanitize_dict
@@ -168,8 +167,6 @@ async def bulk_save_child_records(
     parent_meta = MetaRegistry.get(entity)
     if not parent_meta:
         raise NotFoundError("Entity", entity)
-    ensure_payroll_history_is_read_only(entity)
-    ensure_payroll_history_is_read_only(child_entity)
 
     child_meta = MetaRegistry.get(child_entity)
     if not child_meta:

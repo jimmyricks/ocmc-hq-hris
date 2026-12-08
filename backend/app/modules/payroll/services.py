@@ -105,12 +105,6 @@ class PayrollService:
         return record
 
     @staticmethod
-    async def preview_payroll(db: AsyncSession, payroll_period_id: str) -> dict[str, Any]:
-        raise ConflictError(
-            "Legacy payroll preview is retired. Lock the period to create payroll runs."
-        )
-
-    @staticmethod
     async def generate_payroll(
         db: AsyncSession, user: Any, payroll_period_id: str
     ) -> list[PayrollRun]:
@@ -120,26 +114,6 @@ class PayrollService:
         return await PayrollCoreService.lock_period(db, payroll_period_id, user.id)
 
     @staticmethod
-    async def adjust_payroll_entry_rates(
-        db: AsyncSession,
-        user: Any,
-        payroll_entry_id: str,
-        changes: list[dict[str, Any]],
-        reason: str,
-    ) -> None:
-        raise ConflictError(
-            "Legacy payroll entries are read-only; use payroll-run adjustments."
-        )
-
-    @staticmethod
-    async def approve_payroll_entry(
-        db: AsyncSession, user: Any, payroll_entry_id: str
-    ) -> None:
-        raise ConflictError(
-            "Legacy payroll entries are read-only; approve the canonical payroll period."
-        )
-
-    @staticmethod
     async def approve_payroll_period(
         db: AsyncSession, user: Any, payroll_period_id: str
     ) -> PayrollPeriod:
@@ -147,14 +121,6 @@ class PayrollService:
         from app.modules.payroll.core_service import PayrollCoreService
 
         return await PayrollCoreService.approve_period(db, payroll_period_id, user.id)
-
-    @staticmethod
-    async def pay_payroll_entry(
-        db: AsyncSession, user: Any, payroll_entry_id: str
-    ) -> None:
-        raise ConflictError(
-            "Legacy payroll entries are read-only; record payment on the payroll period."
-        )
 
     @staticmethod
     async def resolve_rate(

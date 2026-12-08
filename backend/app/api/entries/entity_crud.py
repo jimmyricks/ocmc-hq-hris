@@ -52,7 +52,6 @@ from app.infrastructure.database.repositories.entity_repository import (
 )
 from app.core.sanitization import sanitize_dict
 from app.api.entries.entity_children import BulkChildRequest, bulk_save_children
-from app.api.entries.payroll_write_guard import ensure_payroll_history_is_read_only
 
 
 class CreateEntityRequest(BaseModel):
@@ -262,7 +261,6 @@ async def _create_entity(
 ) -> JSONResponse:
     """Create a single entity record (plus optional nested children) atomically."""
     meta, user, api, model, ctx, entity_label = await _resolve_entity(entity, authorization, db)
-    ensure_payroll_history_is_read_only(entity)
     if entity == "payroll_period":
         return _err(409, "Create payroll periods through the payroll workflow API")
 
@@ -413,7 +411,6 @@ async def _update_entity(
 ) -> JSONResponse:
     """Update a single entity record (plus optional nested children) atomically."""
     meta, user, api, model, ctx, entity_label = await _resolve_entity(entity, authorization, db)
-    ensure_payroll_history_is_read_only(entity)
 
     has_permission = await rbac.check_permission(
         user_id=user.id,
@@ -582,7 +579,6 @@ async def collection_action(
     meta = MetaRegistry.get(entity)
     if not meta:
         raise NotFoundError("Entity", entity)
-    ensure_payroll_history_is_read_only(entity)
 
     user = await get_current_user_from_token(authorization, db)
     if not await rbac.check_permission(
@@ -625,7 +621,6 @@ async def delete_entity(
     meta = MetaRegistry.get(entity)
     if not meta:
         raise NotFoundError("Entity", entity)
-    ensure_payroll_history_is_read_only(entity)
 
     user = await get_current_user_from_token(authorization, db)
     if not await rbac.check_permission(
@@ -728,7 +723,6 @@ async def bulk_delete_entity(
     meta = MetaRegistry.get(entity)
     if not meta:
         raise NotFoundError("Entity", entity)
-    ensure_payroll_history_is_read_only(entity)
 
     user = await get_current_user_from_token(authorization, db)
     if not await rbac.check_permission(

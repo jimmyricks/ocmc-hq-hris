@@ -19,7 +19,6 @@ from app.modules.collaboration_audit.services import AuditLogService
 from app.modules.payroll.calculations import calculate_payroll
 from app.modules.payroll.models import (
     DtrAdjustment,
-    PayrollEntry,
     PayrollPeriod,
     PayrollRun,
     PayrollRunLine,
@@ -81,15 +80,6 @@ class PayrollCoreService:
             raise ConflictError(f"Payroll period cannot be locked from {period.status}")
         if not period.start_date or not period.end_date:
             raise ConflictError("Payroll period has an invalid date range")
-        legacy_entries = await db.scalar(
-            select(func.count()).select_from(PayrollEntry).where(
-                PayrollEntry.payroll_period_id == period.id
-            )
-        )
-        if legacy_entries:
-            raise ConflictError(
-                "Legacy payroll entries exist for this period; reconcile them before creating payroll runs"
-            )
 
         now = datetime.now(timezone.utc)
         local_tz = ZoneInfo(settings.PAYROLL_TIMEZONE)

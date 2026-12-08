@@ -41,8 +41,6 @@ ROLE_ACCESS: dict[RoleCode, dict[str, Access]] = {
         "notification": Access(True, True, True, True, False, False),
         "oc_audit_log": Access(True, False, False, False, True, True),
         "oc_comment": Access(True, True, True, True, False, False),
-        "payroll_entry": Access(True, True, True, False, True, True),
-        "payroll_line_item": Access(True, True, True, False, True, True),
         "payroll_period": Access(True, True, True, False, True, True),
         "payroll_settings": Access(True, True, True, False, True, True),
         "planner_event": FULL,
@@ -146,8 +144,6 @@ ROLE_ACCESS: dict[RoleCode, dict[str, Access]] = {
     RoleCode.HR: {
         "invoice": CRUD,
         "ledger": READ,
-        "payroll_entry": CRUD,
-        "payroll_line_item": CRUD,
         "payroll_period": CRUD,
         "payroll_settings": CRUD,
         "user_task_rate": READ_HIDDEN,
