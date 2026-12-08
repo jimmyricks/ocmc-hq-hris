@@ -15,8 +15,9 @@ Each item must finish and commit in one session. Per item: run `import app.main`
 - [x] A1. Submissions: remove `previous_submission_id` from the client schema; derive it server-side from the latest submission on the assignment.
 - [x] A2. (Submission route gated; assign and approve documented as membership-authorized, see decisions.md.) Assign, submit, approve routes: add the `require_permission` gate on each. Keep row-level checks in services. Read the permission matrix first; log any change in decisions.md.
 - [x] A3. Link fallback joined in the list query (decision logged; no title field added): join `TaskLink` in the task list query instead of the separate batched query in `_build_task_summaries`.
-- [ ] A4. `lib/api/project-tasks.ts` on `apiClient`. Move the task calls out of `task-manager/api.ts`.
-- [ ] A5. Replace hand-written task types in `task-manager/types.ts` with `components["schemas"]` types. No `any` casts.
+- [x] A4. `lib/api/project-tasks.ts` on `apiClient`; task calls moved out of `task-manager/api.ts` (`dead169`). `deleteTask` is A4b.
+- [ ] A4b. Explicit `DELETE /api/project-tasks/tasks/{id}` (service check for payroll lock and audit, `require_permission`), then move `deleteTask` off the generic entity helper.
+- [ ] A5. Replace hand-written types in `task-manager/types.ts` with `components["schemas"]` types. Task and TaskSummary are generated already (`dead169`); Project, TaskAssignment, TaskSubmission, TaskApproval, TaskCategory, TaskType, ProjectMember, and TaskLink remain. No `any` casts.
 
 ## Item B: remaining modules (one per item, in this order)
 
