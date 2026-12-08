@@ -18,10 +18,10 @@ Queue: `docs/migration/queue.md` (checked items are done). Decisions: `docs/migr
 Commits this run: `efd29b5` RULES, `cab2a21` list rows (A0), `2926d97` tracker, `2e858bd` queue and DONE gate, `ef3c2dc` server-derived previous submission (A1), `57d6af8` decisions, `5ece71d` submission route gate (A2), `0c03b3d` link fallback joined in the list query (A3).
 Checks on the latest code: `import app.main` OK, `alembic check` clean, `pnpm run check` 0 errors. Full suite NOT run (rule 3).
 
-Next exact step: finish queue A4.
-- DONE in `1e066d9`: TaskRead shape (links with titles, workflow_state, payroll_locked, no pay fields, task_key removed). Decisions logged.
-- TODO: add response models (envelopes with the same status/message/data shape) to get, create, update, assign, submit, approve. Their handlers still return untyped dicts.
-- TODO: `lib/api/project-tasks.ts` on `apiClient` and `unwrap`; move the nine task calls off `taskApi` in one commit; run `pnpm run gen:api`.
+Next exact step: finish queue A4 and start A5. On `main`:
+- DONE: `d0c790c` typed `DataResponse[T]` envelopes on task routes and `lib/api/project-tasks.ts`; `7b7cc31` invalidation in the typed mutations.
+- OPEN: move the task callers onto `lib/api/project-tasks.ts`. The generated types are nullable, so the callers need explicit null handling first (about 30 errors). The caller changes are saved at `~/oc_hq-a4-callers.patch`; re-apply the patch and fix the types per component, not with casts.
+- OPEN: `deleteTask` needs an explicit `DELETE /tasks/{id}` route first (decisions.md).
 - Then A5 (task types from generated components).
 
 Blocking: none. The shared-tree attempt is preserved in history (`220da08`); `main` at `66b45ae` merged the phase 2 work and passes import, `alembic check`, `svelte-check`, and `start.sh` boot. Pre-merge tag: `pre-migration-main`.
