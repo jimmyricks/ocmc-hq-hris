@@ -161,7 +161,6 @@ __all__ = [
     "ScheduledJobLog",
     "WorkflowLedger",
     "Comment",
-    "Favorite",
     "Tag",
     "RecordTag",
     "UserActivity",
@@ -188,25 +187,6 @@ class Comment(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False
     )
-
-
-class Favorite(Base):
-    """User-pinned record."""
-    __tablename__ = "core_favorite"
-    __table_args__ = (
-        UniqueConstraint("user_id", "entity_name", "record_id", name="uq_core_favorite_user_entity_record"),
-    )
-
-    id: Mapped[str] = mapped_column(
-        String(36), primary_key=True, default=lambda: str(uuid.uuid4())
-    )
-    user_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("core_users.id", ondelete="CASCADE"), nullable=False, index=True
-    )
-    entity_name: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
-    record_id: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
-    label: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
 
 
 class Tag(Base):

@@ -114,7 +114,6 @@ FEATURE_ROUTE_MODULES = [
     "app.api.features.assistant",
     "app.api.features.search",
     "app.api.features.comments",
-    "app.api.features.favorites",
     "app.api.features.tags",
     "app.api.features.timeline",
     "app.api.features.user_activity",
