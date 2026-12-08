@@ -9,8 +9,8 @@ description: Status of the move from the metadata-driven entity layer to explici
 
 Source of truth for migration status. The phase plan itself lives outside the repo; this file records what is actually done.
 
-Branch: `migration/phase-1` (27+ commits ahead of `main`; `main` has none of them).
-Last full suite run: 527 passed, 7 skipped (default command, random order) (PostgreSQL `oc_hq_test`).
+Branch: `migration/phase-2`, cut from `main` at `647c2f6` (Phase 1 merged).
+Last full suite run: 527 passed, 7 skipped (random order, PostgreSQL `oc_hq_test`) at the start of Phase 2.
 
 ## Done
 
@@ -35,7 +35,7 @@ Last full suite run: 527 passed, 7 skipped (default command, random order) (Post
 | Project_tasks definitions moved into code (`modules/project_tasks/catalog.py`) | `e78e24a` | Still read by the old registry |
 | Project create route (`POST /api/project-tasks/projects`) | `5839042`, `f023b62` | Role matrix covers it |
 
-## Phase 1: CLOSED (2026-12-08)
+## Phase 1: CLOSED (2026-12-08, merge commit `647c2f6` on `main`)
 
 Exit checks, run literally:
 
@@ -54,7 +54,9 @@ Exit checks, run literally:
 
 Random order: seeds 4444 and 5555 both pass.
 
-**Open deviation from the plan (not part of the exit checks):** rule 6 says not to change the login permissions payload shape. The `roles` field sends role codes instead of display names. This needs an explicit decision: keep codes, or revert.
+**Deliberate deviation from plan rule 6:** the login `roles` field sends built-in role codes (for example `administrator`) instead of display names. Codes only: the field never carries database ids or permission internals.
+
+**Unexplained flake:** `test_seeded_permission_matrix_snapshot` failed intermittently in an earlier random-order run. It was not reproduced afterward. If it recurs, save the `pytest-randomly` seed from the run output and report it before continuing.
 
 **Not verified:** a browser smoke test of login, reload, refresh, and logout.
 
