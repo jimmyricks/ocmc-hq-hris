@@ -32,7 +32,12 @@ Last full suite run: 443 passed, 7 skipped (PostgreSQL `oc_hq_test`).
 
 ## Open, in order
 
-1. **1.7 Explicit identity routes.** Users, roles, employees, and workspaces. Generic `user` and `role` routes and their JSON removed once nothing reads them. Admin user and role routes already exist.
+1. **1.7 Explicit identity routes. BLOCKED (2026-12-08).** Findings:
+   - Explicit user and role routes already exist (`/api/admin/users`, `/api/admin/roles`). The frontend calls no generic `user`, `role`, `employee`, or `workspace` route.
+   - `user.json` and `role.json` cannot be removed yet. The registry still serves 37 modules (documents, search, timeline, favorites, attendance, email, import/export). They go only when the registry is removed in Phase 3.
+   - Employee has no registry entity and no explicit route. Decision needed: is there an employee model to migrate, or is it a field on user?
+   - Two test files still call generic routes for setup: `tests/api/test_project_task_api_20260723.py` (user, workspace) and `tests/api/test_workspaces.py` (user, role, workspace). Rewrite them to DB fixtures.
+   - Next step: rewrite those two test files to fixtures, then resolve the employee question.
 2. **Phase 2 finish.** Project_tasks: task types, categories, members, submissions, and links still on generic routes. Frontend `client.ts` and generated types (`openapi-fetch`, `openapi-typescript` are installed). Remove `task.json` once the roughly 20 test files using the generic `task` route move to fixtures. Replace the "Frappe-like" rule in `docs/DEVIN.md`.
 3. **Roadmap modules, one at a time.** Remaining identity pieces, collaboration_audit, utils and assistant, procurement and inventory, payroll last.
 4. **Remove generated-copy mechanism.** Delete `core/entity_catalog.py` and its generator once `/api/meta` and the admin matrix read the explicit navigation and permission sources. Must happen before the generic layer is deleted.
@@ -47,5 +52,5 @@ Last full suite run: 443 passed, 7 skipped (PostgreSQL `oc_hq_test`).
 - **Login roles changed to codes.** The `roles` field now sends role codes (for example `administrator`), not display names. The plan's rule 6 says the payload shape must not change. Needs an explicit yes or a revert.
 - **Browser auth smoke test not run.** Login, reload, refresh, and logout have only been checked by types, build, and backend tests.
 - **Unexplained single failure.** `test_login_payload_snapshot_per_role` failed once in a full run after the catalog change. It did not reproduce on re-run, and the fixtures match the committed versions. Watch for recurrence.
-- **Git process.** Work is committed on `main`, one commit per item, not one branch per phase as the plan asks.
+- **Git branch.** Commits are on `migration/phase-1`, 27 ahead of `main`. `main` has none of them. An earlier status message said `main`; that was wrong. Decide whether to merge, or to keep the branch.
 - **Original plan file.** `~/.devin/plans/plan-95ad3d573d4bed91.md` still exists outside the repo. Superseded by this file. Deleting it needs confirmation.
