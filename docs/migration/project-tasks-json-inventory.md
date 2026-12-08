@@ -1,3 +1,10 @@
+---
+date_created: 2026-12-06
+date_modified: 2026-12-08
+title: project_tasks inventory
+description: Hidden behaviors in the project_tasks entity declarations and their re-implement or drop decisions
+---
+
 # project_tasks entity JSON inventory (plan 0.4)
 
 Each hidden behavior in the `project_tasks` entity JSON files, and the decision for the explicit-module migration.
