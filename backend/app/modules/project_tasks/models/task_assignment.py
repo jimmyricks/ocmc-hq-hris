@@ -1,5 +1,6 @@
 from datetime import datetime
 from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String
+from sqlalchemy import Index
 from sqlalchemy.orm import Mapped, mapped_column
 from app.core.base_model import BaseModel
 
@@ -7,6 +8,7 @@ from app.core.base_model import BaseModel
 class TaskAssignment(BaseModel):
     """Task Assignment entity model."""
     __tablename__ = "task_assignment"
+    __table_args__ = (Index("ix_task_assignment_user_id", "user_id"),)
     
     task_id: Mapped[str] = mapped_column(String(50), ForeignKey("task.id"), nullable=True, default=None)
     idx: Mapped[int] = mapped_column(Integer, nullable=True, default=0)

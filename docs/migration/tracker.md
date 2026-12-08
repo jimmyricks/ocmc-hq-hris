@@ -82,6 +82,13 @@ Random order: seeds 4444 and 5555 both pass.
 - Tests: `tests/api/test_task_list_endpoint.py` (shape, 5 vs 50 constant query count, employee sees only assigned tasks, project manager sees own projects only).
 - Full suite: 583 passed, 7 skipped (random seed 72971593).
 
+## Phase 2 items 4 and 6 (fast-track run)
+
+- Item 4 partly done (`e66bd2a`): explicit routes for task types, task categories, project members, and task links. Role tests for these routes are not written (no new suites in this run). Link titles are still a separate batched query.
+- Item 6 done: indexes `c2a7f4e9d1b3` (task project, status, due date; task assignment user). Query count 13 for 5 and 50 tasks. See `project-tasks-perf.md`.
+- Full suite: 583 passed, 7 skipped (random seed 954544095).
+- **Not done:** items 5, 7, and 8. Item 5 needs about 47 generic calls in `test_project_task_api_20260723.py` rewritten; several of those tests check the generic routes themselves, so the rewrite changes what they assert. Item 7 (frontend client, summaries removal, types) and item 8 (generic route cleanup, JSON deletion check, DEVIN.md) are not started.
+
 ## Open, in order
 
 1. **1.7 Explicit identity routes. DONE (see Phase 1 above).**
