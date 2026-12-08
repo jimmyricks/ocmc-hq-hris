@@ -20,6 +20,8 @@ from app.core.exceptions import ForbiddenError
 from app.core.security import require_authenticated_user, CurrentUser
 from app.core.serialization import record_to_dict
 from app.infrastructure.database.repositories.entity_repository import get_entity_model
+from app.api.schemas.envelope import DataResponse, ItemsPage
+from app.modules.collaboration_audit.schemas import AuditLogRead, LedgerRead
 from app.schemas.base import ActionResponse
 
 router = APIRouter(prefix="/audit-ledger", tags=["audit-ledger"])
@@ -52,7 +54,7 @@ async def _check_read_permission(
         raise ForbiddenError(f"You don't have permission to read {entity}")
 
 
-@router.get("/audit-logs")
+@router.get("/audit-logs", response_model=DataResponse[ItemsPage[AuditLogRead]])
 async def list_audit_logs(
     current_user: CurrentUser = Depends(require_authenticated_user),
     db: AsyncSession = Depends(get_db),
@@ -89,15 +91,14 @@ async def list_audit_logs(
         await db.execute(q.offset((page - 1) * page_size).limit(page_size))
     ).scalars().all()
 
-    return ActionResponse(
-        status="success",
+    return DataResponse[ItemsPage[AuditLogRead]](
         message="Audit logs retrieved",
-        data={
-            "total": total,
-            "page": page,
-            "page_size": page_size,
-            "items": [_parse_json_values(record_to_dict(r)) for r in records],
-        },
+        data=ItemsPage[AuditLogRead](
+            total=total,
+            page=page,
+            page_size=page_size,
+            items=[AuditLogRead.model_validate(_parse_json_values(record_to_dict(r))) for r in records],
+        ),
     )
 
 
@@ -149,7 +150,7 @@ async def audit_log_report(
     )
 
 
-@router.get("/ledger")
+@router.get("/ledger", response_model=DataResponse[ItemsPage[LedgerRead]])
 async def list_ledger(
     current_user: CurrentUser = Depends(require_authenticated_user),
     db: AsyncSession = Depends(get_db),
@@ -183,15 +184,14 @@ async def list_ledger(
         await db.execute(q.offset((page - 1) * page_size).limit(page_size))
     ).scalars().all()
 
-    return ActionResponse(
-        status="success",
+    return DataResponse[ItemsPage[LedgerRead]](
         message="Ledger entries retrieved",
-        data={
-            "total": total,
-            "page": page,
-            "page_size": page_size,
-            "items": [record_to_dict(r) for r in records],
-        },
+        data=ItemsPage[LedgerRead](
+            total=total,
+            page=page,
+            page_size=page_size,
+            items=[LedgerRead.model_validate(record_to_dict(r)) for r in records],
+        ),
     )
 
 

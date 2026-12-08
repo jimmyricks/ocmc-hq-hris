@@ -5186,6 +5186,33 @@ export interface components {
              */
             ended_at: string;
         };
+        /** AuditLogRead */
+        AuditLogRead: {
+            /** Id */
+            id: string;
+            /** Reference Entity */
+            reference_entity?: string | null;
+            /** Reference Id */
+            reference_id?: string | null;
+            /** Action */
+            action?: string | null;
+            /** Old Values */
+            old_values?: unknown | null;
+            /** New Values */
+            new_values?: unknown | null;
+            /** Actor Id */
+            actor_id?: string | null;
+            /** Ip Address */
+            ip_address?: string | null;
+            /** Timestamp */
+            timestamp?: string | null;
+            /** Created By */
+            created_by?: string | null;
+            /** Created At */
+            created_at?: string | null;
+            /** Updated At */
+            updated_at?: string | null;
+        };
         /** Body_boot_info_api_auth_boot_post */
         Body_boot_info_api_auth_boot_post: {
             /** Grant Type */
@@ -5512,6 +5539,28 @@ export interface components {
             message?: string | null;
             data: components["schemas"]["DepartmentListItem"];
         };
+        /** DataResponse[ItemsPage[AuditLogRead]] */
+        DataResponse_ItemsPage_AuditLogRead__: {
+            /**
+             * Status
+             * @default success
+             */
+            status: string;
+            /** Message */
+            message?: string | null;
+            data: components["schemas"]["ItemsPage_AuditLogRead_"];
+        };
+        /** DataResponse[ItemsPage[LedgerRead]] */
+        DataResponse_ItemsPage_LedgerRead__: {
+            /**
+             * Status
+             * @default success
+             */
+            status: string;
+            /** Message */
+            message?: string | null;
+            data: components["schemas"]["ItemsPage_LedgerRead_"];
+        };
         /** DataResponse[ProjectMemberListItem] */
         DataResponse_ProjectMemberListItem_: {
             /**
@@ -5728,6 +5777,51 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** ItemsPage[AuditLogRead] */
+        ItemsPage_AuditLogRead_: {
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Items */
+            items: components["schemas"]["AuditLogRead"][];
+        };
+        /** ItemsPage[LedgerRead] */
+        ItemsPage_LedgerRead_: {
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Items */
+            items: components["schemas"]["LedgerRead"][];
+        };
+        /** LedgerRead */
+        LedgerRead: {
+            /** Id */
+            id: string;
+            /** Reference Entity */
+            reference_entity?: string | null;
+            /** Reference Id */
+            reference_id?: string | null;
+            /** User Id */
+            user_id?: string | null;
+            /** Amount */
+            amount?: number | null;
+            /** Entry Type */
+            entry_type?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Period */
+            period?: string | null;
+            /** Created At */
+            created_at?: string | null;
+            /** Updated At */
+            updated_at?: string | null;
         };
         /** ListPage[DepartmentListItem] */
         ListPage_DepartmentListItem_: {
@@ -11781,7 +11875,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataResponse_ItemsPage_AuditLogRead__"];
                 };
             };
             /** @description Validation Error */
@@ -11855,7 +11949,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataResponse_ItemsPage_LedgerRead__"];
                 };
             };
             /** @description Validation Error */

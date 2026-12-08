@@ -38,6 +38,15 @@ class ListPage(BaseModel, Generic[T]):
     page_size: int
 
 
+class ItemsPage(BaseModel, Generic[T]):
+    """Paged items for list routes that return the total in the body."""
+
+    total: int
+    page: int
+    page_size: int
+    items: list[T]
+
+
 class PagedEnvelope(BaseModel, Generic[T]):
     """Envelope for list routes whose paging fields are returned only when paging is requested."""
 
