@@ -19,6 +19,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.database import Base
+from app.core.roles import role_code_from_name
 
 
 # Association table for User-Role many-to-many relationship
@@ -61,6 +62,9 @@ class User(Base):
     )
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    failed_login_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    password_changed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     roles: Mapped[list["Role"]] = relationship(
         "Role",
@@ -78,7 +82,13 @@ class Role(Base):
         primary_key=True,
         default=lambda: str(uuid.uuid4()),
     )
-    name: Mapped[str] = mapped_column(String(100), unique=True, nullable=True)  # TEMP: required disabled
+    code: Mapped[str] = mapped_column(
+        String(50),
+        unique=True,
+        nullable=False,
+        default=lambda ctx: role_code_from_name(ctx.get_current_parameters()["name"]),
+    )
+    name: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
     description: Mapped[str] = mapped_column(String(500), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
@@ -131,7 +141,7 @@ class UserSession(Base):
     user_id: Mapped[str] = mapped_column(
         String(36), ForeignKey("core_users.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    jti: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
+    refresh_jti: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
     ip_address: Mapped[str] = mapped_column(String(45), nullable=True)
     user_agent: Mapped[str] = mapped_column(String(500), nullable=True)
     is_revoked: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)

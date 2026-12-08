@@ -93,7 +93,7 @@ async def get_meta_list_for_user(
             "data": []
         }
 
-    # If user is SystemManager, return all entities
+    # System administrators see all entities
     if is_system_admin_user(user):
         entity_list = [
             {
@@ -224,7 +224,7 @@ async def reload_meta(
     changes still require a process restart, same as before).
     """
     user: CurrentUser = await get_current_user_from_token(authorization, db)
-    if not (user.is_superuser or "SystemManager" in (user.roles or [])):
+    if not is_system_admin_user(user):
         raise HTTPException(status_code=403, detail="Superuser access required")
 
     from app.entities import reload_all_entities

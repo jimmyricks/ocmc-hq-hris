@@ -50,6 +50,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
+from app.core.roles import RoleCode
 from app.core.constants.permissions import (
     ROW_SCOPE_ALL,
     ROW_SCOPE_OWNER_ONLY,
@@ -208,11 +209,11 @@ class RBACAppService:
         return result
 
     async def _has_system_admin_role(self, role_ids: list[str]) -> bool:
-        role_lookup = getattr(self.auth_repo, "get_role_names", None)
+        role_lookup = getattr(self.auth_repo, "get_role_codes", None)
         if role_lookup is None:
             return False
-        role_names = await role_lookup(role_ids)
-        return bool({"SystemManager", "Administrator"}.intersection(role_names))
+        role_codes = await role_lookup(role_ids)
+        return RoleCode.ADMINISTRATOR in role_codes
 
     async def get_row_scope(self, role_ids: list[str], entity_name: str) -> list[str]:
         """Return the combined row scope filters for an entity across all roles.

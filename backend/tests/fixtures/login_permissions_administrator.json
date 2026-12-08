@@ -1,7 +1,7 @@
 {
   "allowed_dashboards": [],
   "branding_settings": {
-    "description": "Asset Management",
+    "description": "",
     "logo_url": null,
     "organization_name": "EAM 2.1"
   },
@@ -704,6 +704,182 @@
         }
       },
       {
+        "group": "HR",
+        "icon": "building",
+        "in_sidebar": true,
+        "is_child_table": false,
+        "label": "Department",
+        "module": "identity_hr",
+        "name": "department",
+        "permissions": {
+          "can_create": true,
+          "can_delete": true,
+          "can_export": true,
+          "can_import": true,
+          "can_read": true,
+          "can_select": true,
+          "can_update": true,
+          "in_sidebar": true,
+          "row_scope": [
+            "all"
+          ]
+        }
+      },
+      {
+        "group": "Audit",
+        "icon": "book-open",
+        "in_sidebar": true,
+        "is_child_table": false,
+        "label": "Ledger",
+        "module": "collaboration_audit",
+        "name": "ledger",
+        "permissions": {
+          "can_create": true,
+          "can_delete": true,
+          "can_export": true,
+          "can_import": true,
+          "can_read": true,
+          "can_select": true,
+          "can_update": true,
+          "in_sidebar": true,
+          "row_scope": [
+            "all"
+          ]
+        }
+      },
+      {
+        "group": "Collaboration",
+        "icon": "bell",
+        "in_sidebar": true,
+        "is_child_table": false,
+        "label": "Notification",
+        "module": "collaboration_audit",
+        "name": "notification",
+        "permissions": {
+          "can_create": true,
+          "can_delete": true,
+          "can_export": true,
+          "can_import": true,
+          "can_read": true,
+          "can_select": true,
+          "can_update": true,
+          "in_sidebar": true,
+          "row_scope": [
+            "all"
+          ]
+        }
+      },
+      {
+        "group": "Audit",
+        "icon": "clipboard-list",
+        "in_sidebar": true,
+        "is_child_table": false,
+        "label": "Audit Log",
+        "module": "collaboration_audit",
+        "name": "oc_audit_log",
+        "permissions": {
+          "can_create": true,
+          "can_delete": true,
+          "can_export": true,
+          "can_import": true,
+          "can_read": true,
+          "can_select": true,
+          "can_update": true,
+          "in_sidebar": true,
+          "row_scope": [
+            "all"
+          ]
+        }
+      },
+      {
+        "group": "Collaboration",
+        "icon": "message-square",
+        "in_sidebar": true,
+        "is_child_table": false,
+        "label": "Comment",
+        "module": "collaboration_audit",
+        "name": "oc_comment",
+        "permissions": {
+          "can_create": true,
+          "can_delete": true,
+          "can_export": true,
+          "can_import": true,
+          "can_read": true,
+          "can_select": true,
+          "can_update": true,
+          "in_sidebar": true,
+          "row_scope": [
+            "all"
+          ]
+        }
+      },
+      {
+        "group": "Payroll",
+        "icon": "receipt",
+        "in_sidebar": true,
+        "is_child_table": false,
+        "label": "Invoice",
+        "module": "payroll",
+        "name": "invoice",
+        "permissions": {
+          "can_create": true,
+          "can_delete": true,
+          "can_export": true,
+          "can_import": true,
+          "can_read": true,
+          "can_select": true,
+          "can_update": true,
+          "in_sidebar": true,
+          "row_scope": [
+            "all"
+          ]
+        }
+      },
+      {
+        "group": "Payroll",
+        "icon": "wallet",
+        "in_sidebar": true,
+        "is_child_table": false,
+        "label": "Payroll Entry",
+        "module": "payroll",
+        "name": "payroll_entry",
+        "permissions": {
+          "can_create": true,
+          "can_delete": true,
+          "can_export": true,
+          "can_import": true,
+          "can_read": true,
+          "can_select": true,
+          "can_update": true,
+          "in_sidebar": true,
+          "row_scope": [
+            "all"
+          ]
+        }
+      },
+      {
+        "group": "Payroll",
+        "icon": "calendar",
+        "in_sidebar": true,
+        "is_child_table": false,
+        "label": "Payroll Period",
+        "module": "payroll",
+        "name": "payroll_period",
+        "permissions": {
+          "can_create": true,
+          "can_delete": true,
+          "can_export": true,
+          "can_import": true,
+          "can_read": true,
+          "can_select": true,
+          "can_update": true,
+          "in_sidebar": true,
+          "row_scope": [
+            "all"
+          ]
+        }
+      },
+      {
         "group": "Projects",
         "icon": "folder",
         "in_sidebar": true,
@@ -812,182 +988,6 @@
             "all"
           ]
         }
-      },
-      {
-        "group": "Collaboration",
-        "icon": "message-square",
-        "in_sidebar": true,
-        "is_child_table": false,
-        "label": "Comment",
-        "module": "collaboration_audit",
-        "name": "oc_comment",
-        "permissions": {
-          "can_create": true,
-          "can_delete": true,
-          "can_export": true,
-          "can_import": true,
-          "can_read": true,
-          "can_select": true,
-          "can_update": true,
-          "in_sidebar": true,
-          "row_scope": [
-            "all"
-          ]
-        }
-      },
-      {
-        "group": "Collaboration",
-        "icon": "bell",
-        "in_sidebar": true,
-        "is_child_table": false,
-        "label": "Notification",
-        "module": "collaboration_audit",
-        "name": "notification",
-        "permissions": {
-          "can_create": true,
-          "can_delete": true,
-          "can_export": true,
-          "can_import": true,
-          "can_read": true,
-          "can_select": true,
-          "can_update": true,
-          "in_sidebar": true,
-          "row_scope": [
-            "all"
-          ]
-        }
-      },
-      {
-        "group": "Audit",
-        "icon": "clipboard-list",
-        "in_sidebar": true,
-        "is_child_table": false,
-        "label": "Audit Log",
-        "module": "collaboration_audit",
-        "name": "oc_audit_log",
-        "permissions": {
-          "can_create": true,
-          "can_delete": true,
-          "can_export": true,
-          "can_import": true,
-          "can_read": true,
-          "can_select": true,
-          "can_update": true,
-          "in_sidebar": true,
-          "row_scope": [
-            "all"
-          ]
-        }
-      },
-      {
-        "group": "Audit",
-        "icon": "book-open",
-        "in_sidebar": true,
-        "is_child_table": false,
-        "label": "Ledger",
-        "module": "collaboration_audit",
-        "name": "ledger",
-        "permissions": {
-          "can_create": true,
-          "can_delete": true,
-          "can_export": true,
-          "can_import": true,
-          "can_read": true,
-          "can_select": true,
-          "can_update": true,
-          "in_sidebar": true,
-          "row_scope": [
-            "all"
-          ]
-        }
-      },
-      {
-        "group": "Payroll",
-        "icon": "wallet",
-        "in_sidebar": true,
-        "is_child_table": false,
-        "label": "Payroll Entry",
-        "module": "payroll",
-        "name": "payroll_entry",
-        "permissions": {
-          "can_create": true,
-          "can_delete": true,
-          "can_export": true,
-          "can_import": true,
-          "can_read": true,
-          "can_select": true,
-          "can_update": true,
-          "in_sidebar": true,
-          "row_scope": [
-            "all"
-          ]
-        }
-      },
-      {
-        "group": "Payroll",
-        "icon": "receipt",
-        "in_sidebar": true,
-        "is_child_table": false,
-        "label": "Invoice",
-        "module": "payroll",
-        "name": "invoice",
-        "permissions": {
-          "can_create": true,
-          "can_delete": true,
-          "can_export": true,
-          "can_import": true,
-          "can_read": true,
-          "can_select": true,
-          "can_update": true,
-          "in_sidebar": true,
-          "row_scope": [
-            "all"
-          ]
-        }
-      },
-      {
-        "group": "Payroll",
-        "icon": "calendar",
-        "in_sidebar": true,
-        "is_child_table": false,
-        "label": "Payroll Period",
-        "module": "payroll",
-        "name": "payroll_period",
-        "permissions": {
-          "can_create": true,
-          "can_delete": true,
-          "can_export": true,
-          "can_import": true,
-          "can_read": true,
-          "can_select": true,
-          "can_update": true,
-          "in_sidebar": true,
-          "row_scope": [
-            "all"
-          ]
-        }
-      },
-      {
-        "group": "HR",
-        "icon": "building",
-        "in_sidebar": true,
-        "is_child_table": false,
-        "label": "Department",
-        "module": "identity_hr",
-        "name": "department",
-        "permissions": {
-          "can_create": true,
-          "can_delete": true,
-          "can_export": true,
-          "can_import": true,
-          "can_read": true,
-          "can_select": true,
-          "can_update": true,
-          "in_sidebar": true,
-          "row_scope": [
-            "all"
-          ]
-        }
       }
     ],
     "navigation": [
@@ -1056,6 +1056,107 @@
           {
             "children": [
               {
+                "entity": "department",
+                "icon": "i-lucide-building",
+                "label": "Department",
+                "to": "/department"
+              }
+            ],
+            "defaultOpen": true,
+            "icon": "i-lucide-folder",
+            "label": "HR",
+            "type": "group"
+          }
+        ],
+        "key": "identity_hr",
+        "label": "Identity Hr"
+      },
+      {
+        "icon": "i-lucide-folder",
+        "items": [
+          {
+            "children": [
+              {
+                "entity": "ledger",
+                "icon": "i-lucide-book-open",
+                "label": "Ledger",
+                "to": "/ledger"
+              },
+              {
+                "entity": "oc_audit_log",
+                "icon": "i-lucide-clipboard-list",
+                "label": "Audit Log",
+                "to": "/oc_audit_log"
+              }
+            ],
+            "defaultOpen": true,
+            "icon": "i-lucide-folder",
+            "label": "Audit",
+            "type": "group"
+          },
+          {
+            "children": [
+              {
+                "entity": "notification",
+                "icon": "i-lucide-bell",
+                "label": "Notification",
+                "to": "/notification"
+              },
+              {
+                "entity": "oc_comment",
+                "icon": "i-lucide-message-square",
+                "label": "Comment",
+                "to": "/oc_comment"
+              }
+            ],
+            "defaultOpen": true,
+            "icon": "i-lucide-folder",
+            "label": "Collaboration",
+            "type": "group"
+          }
+        ],
+        "key": "collaboration_audit",
+        "label": "Collaboration Audit"
+      },
+      {
+        "icon": "i-lucide-folder",
+        "items": [
+          {
+            "children": [
+              {
+                "entity": "invoice",
+                "icon": "i-lucide-receipt",
+                "label": "Invoice",
+                "to": "/invoice"
+              },
+              {
+                "entity": "payroll_entry",
+                "icon": "i-lucide-wallet",
+                "label": "Payroll Entry",
+                "to": "/payroll_entry"
+              },
+              {
+                "entity": "payroll_period",
+                "icon": "i-lucide-calendar",
+                "label": "Payroll Period",
+                "to": "/payroll_period"
+              }
+            ],
+            "defaultOpen": true,
+            "icon": "i-lucide-folder",
+            "label": "Payroll",
+            "type": "group"
+          }
+        ],
+        "key": "payroll",
+        "label": "Payroll"
+      },
+      {
+        "icon": "i-lucide-folder",
+        "items": [
+          {
+            "children": [
+              {
                 "entity": "project",
                 "icon": "i-lucide-folder",
                 "label": "Project",
@@ -1094,107 +1195,6 @@
         ],
         "key": "project_tasks",
         "label": "Project Tasks"
-      },
-      {
-        "icon": "i-lucide-folder",
-        "items": [
-          {
-            "children": [
-              {
-                "entity": "oc_comment",
-                "icon": "i-lucide-message-square",
-                "label": "Comment",
-                "to": "/oc_comment"
-              },
-              {
-                "entity": "notification",
-                "icon": "i-lucide-bell",
-                "label": "Notification",
-                "to": "/notification"
-              }
-            ],
-            "defaultOpen": true,
-            "icon": "i-lucide-folder",
-            "label": "Collaboration",
-            "type": "group"
-          },
-          {
-            "children": [
-              {
-                "entity": "oc_audit_log",
-                "icon": "i-lucide-clipboard-list",
-                "label": "Audit Log",
-                "to": "/oc_audit_log"
-              },
-              {
-                "entity": "ledger",
-                "icon": "i-lucide-book-open",
-                "label": "Ledger",
-                "to": "/ledger"
-              }
-            ],
-            "defaultOpen": true,
-            "icon": "i-lucide-folder",
-            "label": "Audit",
-            "type": "group"
-          }
-        ],
-        "key": "collaboration_audit",
-        "label": "Collaboration Audit"
-      },
-      {
-        "icon": "i-lucide-folder",
-        "items": [
-          {
-            "children": [
-              {
-                "entity": "payroll_entry",
-                "icon": "i-lucide-wallet",
-                "label": "Payroll Entry",
-                "to": "/payroll_entry"
-              },
-              {
-                "entity": "invoice",
-                "icon": "i-lucide-receipt",
-                "label": "Invoice",
-                "to": "/invoice"
-              },
-              {
-                "entity": "payroll_period",
-                "icon": "i-lucide-calendar",
-                "label": "Payroll Period",
-                "to": "/payroll_period"
-              }
-            ],
-            "defaultOpen": true,
-            "icon": "i-lucide-folder",
-            "label": "Payroll",
-            "type": "group"
-          }
-        ],
-        "key": "payroll",
-        "label": "Payroll"
-      },
-      {
-        "icon": "i-lucide-folder",
-        "items": [
-          {
-            "children": [
-              {
-                "entity": "department",
-                "icon": "i-lucide-building",
-                "label": "Department",
-                "to": "/department"
-              }
-            ],
-            "defaultOpen": true,
-            "icon": "i-lucide-folder",
-            "label": "HR",
-            "type": "group"
-          }
-        ],
-        "key": "identity_hr",
-        "label": "Identity Hr"
       }
     ]
   },
@@ -1204,7 +1204,7 @@
     "id": "snap-user-administrator",
     "is_superuser": false,
     "roles": [
-      "Administrator"
+      "administrator"
     ],
     "username": "snap_administrator"
   },

@@ -10,7 +10,7 @@ from sqlalchemy.orm import selectinload
 from app.core.database import async_session_maker
 from app.core.framework.models.auth import Role, User
 from app.core.loader import load_modules
-from app.core.security import get_password_hash
+from app.core.security import hash_password
 from app.core.seeds import run_all_seeds
 from app.modules.project_tasks.models import (
     Project,
@@ -63,7 +63,7 @@ async def seed_users() -> None:
                     full_name=full_name,
                     first_name=first_name,
                     last_name=last_name,
-                    hashed_password=get_password_hash(password),
+                    hashed_password=hash_password(password),
                     is_active=True,
                     is_superuser=False,
                 )

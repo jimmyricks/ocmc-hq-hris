@@ -17,7 +17,7 @@ from app.core.seeds import SeedResult
 async def seed_entity_permissions(db: AsyncSession) -> SeedResult:
     result = SeedResult(entity="EntityPermission")
 
-    roles = {role.name: role for role in (await db.scalars(select(Role))).all()}
+    roles = {role.code: role for role in (await db.scalars(select(Role))).all()}
     existing = {
         (perm.role_id, perm.entity_name): perm
         for perm in (await db.scalars(select(EntityPermission))).all()

@@ -2,6 +2,7 @@ from uuid import uuid4
 
 import pytest
 from sqlalchemy import func, select
+from tests.conftest import TEST_DATABASE_URL, truncate_all
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.core.database import Base
@@ -25,9 +26,9 @@ from app.modules.workspaces.services import WorkspaceContext, WorkspaceService
 
 @pytest.mark.asyncio
 async def test_workspace_defaults_are_seeded_idempotently():
-    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    engine = create_async_engine(TEST_DATABASE_URL)
     async with engine.begin() as connection:
-        await connection.run_sync(Base.metadata.create_all)
+        await truncate_all(connection)
 
     session_factory = async_sessionmaker(engine, expire_on_commit=False)
     async with session_factory() as db:
@@ -49,9 +50,9 @@ async def test_workspace_defaults_are_seeded_idempotently():
 
 @pytest.mark.asyncio
 async def test_workspace_context_limits_members_and_supervisors():
-    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    engine = create_async_engine(TEST_DATABASE_URL)
     async with engine.begin() as connection:
-        await connection.run_sync(Base.metadata.create_all)
+        await truncate_all(connection)
 
     session_factory = async_sessionmaker(engine, expire_on_commit=False)
     async with session_factory() as db:
@@ -150,12 +151,12 @@ async def test_workspace_context_limits_members_and_supervisors():
             )
 
         admin_context = await WorkspaceService.resolve_context(
-            db, str(uuid4()), ["Administrator"], False
+            db, str(uuid4()), ["administrator"], False
         )
         assert admin_context.is_global is True
         assert (
             await WorkspaceService.resolve_context(
-                db, str(uuid4()), ["HR"], False, "workspace-bahandi"
+                db, str(uuid4()), ["hr"], False, "workspace-bahandi"
             )
         ) == WorkspaceContext((), None)
         assert await WorkspaceService.resolve_context(
@@ -171,9 +172,9 @@ async def test_workspace_context_limits_members_and_supervisors():
 
 @pytest.mark.asyncio
 async def test_workspace_query_scope_requires_relevant_project_or_active_assignment():
-    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    engine = create_async_engine(TEST_DATABASE_URL)
     async with engine.begin() as connection:
-        await connection.run_sync(Base.metadata.create_all)
+        await truncate_all(connection)
 
     class RBAC:
         async def get_row_scope(self, role_ids, entity):
@@ -289,7 +290,7 @@ async def test_workspace_query_scope_requires_relevant_project_or_active_assignm
             "project",
             str(uuid4()),
             [],
-            ["Administrator"],
+            ["administrator"],
             False,
         )
         all_projects = (await db.scalars(admin_query)).all()
@@ -300,9 +301,9 @@ async def test_workspace_query_scope_requires_relevant_project_or_active_assignm
 
 @pytest.mark.asyncio
 async def test_supervisor_scope_stays_in_assigned_workspace_despite_cross_project_links():
-    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    engine = create_async_engine(TEST_DATABASE_URL)
     async with engine.begin() as connection:
-        await connection.run_sync(Base.metadata.create_all)
+        await truncate_all(connection)
 
     class RBAC:
         async def get_row_scope(self, role_ids, entity):
@@ -493,7 +494,7 @@ async def test_boot_workspace_context_matches_workspace_context_endpoint(
         return CurrentUser(
             id=member.id,
             username=member.username,
-            roles=[role.name],
+            roles=[role.code],
             role_ids=[role.id],
         )
 
@@ -548,7 +549,7 @@ async def test_hr_context_is_global_only_for_directory_and_system_admin_entities
         return CurrentUser(
             id="hr-without-membership",
             username="hr-user",
-            roles=["HR"],
+            roles=["hr"],
             role_ids=[],
         )
 
@@ -579,9 +580,9 @@ async def test_hr_context_is_global_only_for_directory_and_system_admin_entities
 
 @pytest.mark.asyncio
 async def test_seeded_persona_permissions_remove_legacy_system_grants():
-    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    engine = create_async_engine(TEST_DATABASE_URL)
     async with engine.begin() as connection:
-        await connection.run_sync(Base.metadata.create_all)
+        await truncate_all(connection)
 
     session_factory = async_sessionmaker(engine, expire_on_commit=False)
     async with session_factory() as db:
@@ -641,8 +642,8 @@ async def test_seeded_persona_permissions_remove_legacy_system_grants():
         )
         assert hr_task_permission is None or not hr_task_permission.can_read
 
-        employee = await db.scalar(select(Role).where(Role.name == "Employee"))
-        admin = await db.scalar(select(Role).where(Role.name == "Administrator"))
+        employee = await db.scalar(select(Role).where(Role.code == "employee"))
+        admin = await db.scalar(select(Role).where(Role.code == "administrator"))
         rbac = RBACAppService(AuthRepository(db))
         assert not await rbac.check_permission(
             user_id="hr-user",

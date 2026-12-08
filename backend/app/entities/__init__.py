@@ -3,14 +3,22 @@ Entity metadata loader for modular system.
 Scans app/modules/{module}/entities for entity JSON files.
 Workflow and RBAC are now database-driven, not loaded from JSON.
 """
+import copy
 import json
 from pathlib import Path
 from typing import Iterator, Optional
+from app.entities.code_declarations import CODE_DECLARATIONS, CODE_ENTITY_NAMES
 from app.meta.registry import MetaRegistry, EntityMeta, FormStateRules, TabConfig, WorkflowMeta, AttachmentConfig, ChildTableMeta, ListViewActionMeta, SectionMeta
 from app.meta.model_introspection import build_table_entity_map, derive_fields
 
 
 def _iter_entity_json_files() -> Iterator[tuple[Path, str]]:
+    for json_path, module_name in _all_entity_json_files():
+        if json_path.stem not in CODE_ENTITY_NAMES:
+            yield json_path, module_name
+
+
+def _all_entity_json_files() -> Iterator[tuple[Path, str]]:
     """Yield ``(json_path, module_name)`` for every entity JSON.
 
     Core framework entities come first (module ``core``), then module
@@ -47,6 +55,7 @@ def _iter_entity_dir(entities_dir: Path, module_name: str) -> Iterator[tuple[Pat
 def _collect_table_entity_map() -> dict[str, str]:
     """First pass: collect ``name``/``table_name`` from every entity JSON."""
     defs = []
+    defs.extend(decl for _, decl, _ in CODE_DECLARATIONS)
     for json_path, _ in _iter_entity_json_files():
         try:
             data = json.loads(json_path.read_text(encoding="utf-8"))
@@ -143,7 +152,15 @@ def load_all_entities():
         )
         entity_count += count
 
-    # 2. Load module entities
+    # 2. Code-owned declarations (replace the matching entity JSON files)
+    for module_name, declaration, source in CODE_DECLARATIONS:
+        entity_meta = load_entity_from_declaration(copy.deepcopy(declaration), source, module_name, table_to_entity)
+        if entity_meta:
+            MetaRegistry.register(entity_meta)
+            entity_count += 1
+            print(f"✅ Loaded entity: {entity_meta.name} (module: {entity_meta.module}, source: code)")
+
+    # 3. Load module entities
     modules_dir = Path(__file__).parent.parent / "modules"
     if modules_dir.exists():
         for module_dir in modules_dir.iterdir():
@@ -209,6 +226,21 @@ def load_entity_from_json(
     module_name: Optional[str] = None,
     table_to_entity: Optional[dict[str, str]] = None,
 ) -> Optional[EntityMeta]:
+    try:
+        with open(json_path, 'r') as f:
+            data = json.load(f)
+    except Exception as e:
+        print(f"Error loading entity from {json_path}: {e}")
+        return None
+    return load_entity_from_declaration(data, json_path, module_name, table_to_entity)
+
+
+def load_entity_from_declaration(
+    data: dict,
+    source: Path | str,
+    module_name: Optional[str] = None,
+    table_to_entity: Optional[dict[str, str]] = None,
+) -> Optional[EntityMeta]:
     """Load entity metadata from JSON file.
 
     The ``fields`` list in JSON is a UI/behaviour declaration: field order,
@@ -218,9 +250,6 @@ def load_entity_from_json(
     with a warning.
     """
     try:
-        with open(json_path, 'r') as f:
-            data = json.load(f)
-
         from app.meta.registry import NamingMeta, ActionMeta
 
         if table_to_entity is None:
@@ -390,7 +419,7 @@ def load_entity_from_json(
             field_layout=field_layout,
         )
     except Exception as e:
-        print(f"Error loading entity from {json_path}: {e}")
+        print(f"Error loading entity from {source}: {e}")
         import traceback
         traceback.print_exc()
         return None

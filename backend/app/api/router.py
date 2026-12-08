@@ -19,7 +19,11 @@ from collections.abc import Sequence
 from enum import Enum
 from typing import cast
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
+from fastapi.routing import APIRoute
+
+from app.api.public_routes import PUBLIC_ROUTES, SELF_AUTHENTICATED_ROUTES
+from app.core.security import require_authenticated_user
 
 # Create master router
 api_router = APIRouter()
@@ -113,6 +117,19 @@ _include_route_modules(SYSTEM_ROUTE_MODULES, tags=["System"])
 _include_route_modules(SERVICE_ROUTE_MODULES, tags=["Services"])
 _include_route_modules(APP_ROUTE_MODULES, tags=["App"])
 _include_route_modules(FEATURE_ROUTE_MODULES, prefix="/features", tags=["Features"])
+
+
+def _require_authentication_by_default(router: APIRouter) -> None:
+    exempt = PUBLIC_ROUTES | SELF_AUTHENTICATED_ROUTES
+    for route in router.routes:
+        if not isinstance(route, APIRoute):
+            continue
+        if all((method, f"/api{route.path}") in exempt for method in route.methods):
+            continue
+        route.dependencies.append(Depends(require_authenticated_user))
+
+
+_require_authentication_by_default(api_router)
 
 # ---------------------------------------------------------------------------
 # Module labels used by the custom OpenAPI post-processor in main.py

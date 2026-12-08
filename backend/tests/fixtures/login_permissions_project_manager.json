@@ -1,7 +1,7 @@
 {
   "allowed_dashboards": [],
   "branding_settings": {
-    "description": "Asset Management",
+    "description": "",
     "logo_url": null,
     "organization_name": "EAM 2.1"
   },
@@ -528,14 +528,14 @@
     ]
   },
   "user": {
-    "email": "snap_projectmanager@example.com",
-    "full_name": "Snapshot ProjectManager",
-    "id": "snap-user-projectmanager",
+    "email": "snap_project manager@example.com",
+    "full_name": "Snapshot Project Manager",
+    "id": "snap-user-project manager",
     "is_superuser": false,
     "roles": [
-      "ProjectManager"
+      "project_manager"
     ],
-    "username": "snap_projectmanager"
+    "username": "snap_project manager"
   },
   "workflow_states": [],
   "workspace_context": {

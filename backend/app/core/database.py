@@ -16,23 +16,13 @@ from app.core.config import settings
 
 slow_query_logger = logging.getLogger("slow_queries")
 
-_is_sqlite = "sqlite" in settings.DATABASE_URL
-
-_pool_kwargs = (
-    {}
-    if _is_sqlite
-    else {
-        "pool_size": settings.DB_POOL_SIZE,
-        "max_overflow": settings.DB_MAX_OVERFLOW,
-        "pool_recycle": settings.DB_POOL_RECYCLE,
-        "pool_pre_ping": True,
-    }
-)
-
 engine = create_async_engine(
     settings.DATABASE_URL,
     echo=settings.DB_ECHO,
-    **_pool_kwargs,
+    pool_size=settings.DB_POOL_SIZE,
+    max_overflow=settings.DB_MAX_OVERFLOW,
+    pool_recycle=settings.DB_POOL_RECYCLE,
+    pool_pre_ping=True,
 )
 
 # ---------------------------------------------------------------------------

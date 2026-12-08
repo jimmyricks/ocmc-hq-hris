@@ -51,7 +51,7 @@ class Task(BaseModel):
     title: Mapped[str] = mapped_column(String(255), nullable=True, default=None)
     description: Mapped[str] = mapped_column(Text, nullable=True, default=None)
     priority: Mapped[str] = mapped_column(String(100), nullable=True, default="medium")
-    status: Mapped[str] = mapped_column(String(100), nullable=True, default="pending")
+    status: Mapped[str] = mapped_column(String(100), nullable=True, default="draft")
     due_date: Mapped[datetime] = mapped_column(DateTime, nullable=True, default=None)
     artist_portal_kind: Mapped[str | None] = mapped_column(String(30), nullable=True)
     public_summary: Mapped[str | None] = mapped_column(String(2000), nullable=True)

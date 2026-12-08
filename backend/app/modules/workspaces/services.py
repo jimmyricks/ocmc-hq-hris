@@ -5,6 +5,7 @@ from uuid import uuid4
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.roles import RoleCode
 from app.core.exceptions import BadRequestError, ForbiddenError, NotFoundError
 from app.core.framework.models.auth import User
 from app.core.serialization import record_to_dict
@@ -39,8 +40,8 @@ WORKSPACE_DEFAULTS = (
     },
 )
 
-ADMIN_ROLES = {"Administrator", "SystemManager"}
-HR_ROLES = {"HR"}
+ADMIN_ROLES = {RoleCode.ADMINISTRATOR}
+HR_ROLES = {RoleCode.HR}
 
 
 @dataclass(frozen=True)

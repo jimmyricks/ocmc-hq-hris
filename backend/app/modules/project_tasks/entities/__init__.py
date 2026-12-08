@@ -133,8 +133,8 @@ class TaskAPI(AuditedEntityAPI):
     """Task business hooks: generate task_key after create and audit."""
 
     async def before_create(self, data: dict[str, Any], ctx: Context) -> dict[str, Any]:
-        if data.get("status") not in (None, "pending"):
-            raise BadRequestError("New tasks must start in the initial pending state")
+        if data.get("status") not in (None, "draft"):
+            raise BadRequestError("New tasks must start in the initial draft state")
         return data
 
     async def validate_update(self, id: str, data: dict[str, Any], ctx: Context):

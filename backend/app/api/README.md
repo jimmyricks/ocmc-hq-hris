@@ -208,11 +208,11 @@ from app.core.security import CurrentUser, get_current_user_from_token
 
 @router.post("/my-endpoint")
 async def protected(current_user: CurrentUser = Depends(get_current_user_from_token)):
-    if not current_user.is_superadmin:
+    if not is_system_admin_user(current_user):
         raise ForbiddenError("Superadmin only")
 ```
 
-For admin-only endpoints, `current_user.role == "SystemManager"` or `current_user.is_superadmin`.
+For admin-only endpoints, use `is_system_admin_user(current_user)`: the Administrator role or a superuser.
 
 ---
 

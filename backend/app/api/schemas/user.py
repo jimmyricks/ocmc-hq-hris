@@ -2,12 +2,14 @@ from typing import Optional, List
 from pydantic import BaseModel, Field, EmailStr, field_validator
 import re
 
+from app.core.config import settings
+
 
 class UserCreate(BaseModel):
     username: str = Field(..., min_length=1, max_length=100, description="Username is required")
     email: EmailStr = Field(..., description="Valid email is required")
     full_name: str = Field(..., min_length=1, max_length=255, description="Full name is required")
-    password: str = Field(..., min_length=6, description="Password must be at least 6 characters")
+    password: str = Field(..., min_length=settings.PASSWORD_MIN_LENGTH, description="Password policy: minimum length")
     first_name: Optional[str] = Field(None, max_length=100)
     last_name: Optional[str] = Field(None, max_length=100)
     contact_number: Optional[str] = Field(None, max_length=50)
@@ -38,8 +40,8 @@ class UserCreate(BaseModel):
     @field_validator('password')
     @classmethod
     def validate_password(cls, v: str) -> str:
-        if not v or len(v) < 6:
-            raise ValueError("Password must be at least 6 characters long")
+        if not v or len(v) < settings.PASSWORD_MIN_LENGTH:
+            raise ValueError(f"Password must be at least {settings.PASSWORD_MIN_LENGTH} characters long")
         return v
 
 
@@ -47,7 +49,7 @@ class UserUpdate(BaseModel):
     username: Optional[str] = Field(None, min_length=1, max_length=100)
     email: Optional[EmailStr] = None
     full_name: Optional[str] = Field(None, min_length=1, max_length=255)
-    password: Optional[str] = Field(None, min_length=6)
+    password: Optional[str] = Field(None, min_length=settings.PASSWORD_MIN_LENGTH)
     first_name: Optional[str] = Field(None, max_length=100)
     last_name: Optional[str] = Field(None, max_length=100)
     contact_number: Optional[str] = Field(None, max_length=50)
@@ -83,6 +85,6 @@ class UserUpdate(BaseModel):
     @classmethod
     def validate_password(cls, v: Optional[str]) -> Optional[str]:
         if v is not None and v != "":
-            if len(v) < 6:
-                raise ValueError("Password must be at least 6 characters long")
+            if len(v) < settings.PASSWORD_MIN_LENGTH:
+                raise ValueError(f"Password must be at least {settings.PASSWORD_MIN_LENGTH} characters long")
         return v

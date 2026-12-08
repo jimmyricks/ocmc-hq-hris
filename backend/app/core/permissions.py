@@ -3,6 +3,8 @@
 
 from dataclasses import dataclass
 
+from app.core.roles import RoleCode
+
 
 @dataclass(frozen=True)
 class Access:
@@ -22,57 +24,8 @@ READ = Access(True, False, False, False, False, True)
 READ_HIDDEN = Access(True, False, False, False, False, False)
 
 
-ROLE_ACCESS: dict[str, dict[str, Access]] = {
-    "SystemManager": {
-        "api_key": FULL,
-        "audit_log": FULL,
-        "department": Access(True, True, True, True, False, False),
-        "entity_definition": FULL,
-        "entity_order": FULL,
-        "entity_permission": FULL,
-        "error_log": FULL,
-        "invoice": FULL,
-        "ledger": Access(True, False, False, False, True, True),
-        "model": FULL,
-        "model_definition": FULL,
-        "module_order": FULL,
-        "notification": Access(True, True, True, True, False, False),
-        "oc_audit_log": Access(True, False, False, False, True, True),
-        "oc_comment": Access(True, True, True, True, False, False),
-        "payroll_entry": FULL,
-        "payroll_line_item": FULL,
-        "payroll_period": FULL,
-        "payroll_settings": FULL,
-        "planner_event": FULL,
-        "project": FULL,
-        "project_member": FULL,
-        "qr_code": Access(True, True, True, True, False, False),
-        "resource_booking": FULL,
-        "role": FULL,
-        "schedule_occurrence": FULL,
-        "schedule_series": FULL,
-        "short_link": Access(True, True, True, True, False, False),
-        "short_link_click": Access(True, True, True, True, False, False),
-        "task": FULL,
-        "task_approval": FULL,
-        "task_assignment": FULL,
-        "task_category": FULL,
-        "task_link": FULL,
-        "task_submission": FULL,
-        "task_type": FULL,
-        "user": FULL,
-        "user_session": FULL,
-        "user_task_rate": Access(True, False, False, False, True, True),
-        "workflow": FULL,
-        "workflow_action": FULL,
-        "workflow_state": FULL,
-        "workflow_state_link": FULL,
-        "workflow_transition": FULL,
-        "workspace": Access(True, True, True, True, False, False),
-        "workspace_resource": FULL,
-        "workspace_team": FULL,
-    },
-    "Administrator": {
+ROLE_ACCESS: dict[RoleCode, dict[str, Access]] = {
+    RoleCode.ADMINISTRATOR: {
         "api_key": FULL,
         "audit_log": FULL,
         "department": Access(True, True, True, False, False, False),
@@ -121,7 +74,7 @@ ROLE_ACCESS: dict[str, dict[str, Access]] = {
         "workspace_resource": FULL,
         "workspace_team": Access(True, False, False, False, True, True),
     },
-    "ProjectManager": {
+    RoleCode.PROJECT_MANAGER: {
         "oc_comment": Access(True, True, True, False, False, False),
         "planner_event": CRUD,
         "project": CRUD,
@@ -139,7 +92,7 @@ ROLE_ACCESS: dict[str, dict[str, Access]] = {
         "workspace_resource": CRUD,
         "workspace_team": CRUD,
     },
-    "Technician": {
+    RoleCode.TECHNICIAN: {
         "planner_event": CRUD,
         "project": CRUD,
         "project_member": CRUD,
@@ -156,7 +109,7 @@ ROLE_ACCESS: dict[str, dict[str, Access]] = {
         "workspace_resource": CRUD,
         "workspace_team": CRUD,
     },
-    "Employee": {
+    RoleCode.EMPLOYEE: {
         "planner_event": READ_HIDDEN,
         "project": READ,
         "project_member": READ_HIDDEN,
@@ -173,7 +126,7 @@ ROLE_ACCESS: dict[str, dict[str, Access]] = {
         "workspace_resource": READ_HIDDEN,
         "workspace_team": READ_HIDDEN,
     },
-    "Viewer": {
+    RoleCode.VIEWER: {
         "planner_event": READ,
         "project": READ,
         "project_member": READ,
@@ -190,7 +143,7 @@ ROLE_ACCESS: dict[str, dict[str, Access]] = {
         "workspace_resource": READ,
         "workspace_team": READ,
     },
-    "HR": {
+    RoleCode.HR: {
         "invoice": CRUD,
         "ledger": READ,
         "payroll_entry": CRUD,

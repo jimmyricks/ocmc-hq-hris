@@ -16,6 +16,7 @@ from app.core.security import (
     is_system_admin_user,
 )
 from app.core.framework.models.auth import User, Role, EntityPermission
+from app.core.roles import RoleCode
 from app.core.constants.permissions import (
     ROW_SCOPE_ALL,
     PERMISSION_FLAGS,
@@ -25,9 +26,9 @@ from app.schemas.base import ActionResponse
 from .common import api_response
 
 
-def _permission_to_dict(perm: EntityPermission | None, is_system_manager: bool = False) -> dict[str, Any]:
+def _permission_to_dict(perm: EntityPermission | None, is_admin_role: bool = False) -> dict[str, Any]:
     """Convert an EntityPermission row (or None) into the canonical per-entity dict."""
-    if is_system_manager:
+    if is_admin_role:
         return {
             "can_read": True,
             "can_create": True,
@@ -199,7 +200,7 @@ async def get_permission_matrix(
     
     matrix = []
     for role in roles:
-        is_system_manager = role.name in {"SystemManager", "Administrator"}
+        is_admin_role = role.code == RoleCode.ADMINISTRATOR
         role_perms = {p.entity_name: p for p in role.permissions}
         row = {
             "role_id": role.id,
@@ -208,7 +209,7 @@ async def get_permission_matrix(
         }
         for entity_name in entity_names:
             perm = role_perms.get(entity_name)
-            row["entities"][entity_name] = _permission_to_dict(perm, is_system_manager)
+            row["entities"][entity_name] = _permission_to_dict(perm, is_admin_role)
         matrix.append(row)
     
     return api_response(
@@ -242,11 +243,11 @@ async def get_role_permissions(
     entities = MetaRegistry.list_all()
     entity_names = [e.name for e in entities]
 
-    is_system_manager = role.name in {"SystemManager", "Administrator"}
+    is_admin_role = role.code == RoleCode.ADMINISTRATOR
     role_perms = {p.entity_name: p for p in role.permissions}
 
     entities = {
-        entity_name: _permission_to_dict(role_perms.get(entity_name), is_system_manager)
+        entity_name: _permission_to_dict(role_perms.get(entity_name), is_admin_role)
         for entity_name in entity_names
     }
 
@@ -289,10 +290,10 @@ async def update_role_permissions(
             message="Role not found"
         )
     
-    if role.name in {"SystemManager", "Administrator"}:
+    if role.code == RoleCode.ADMINISTRATOR:
         return api_response(
             status="error",
-            message="Cannot modify SystemManager permissions"
+            message="The Administrator role is protected"
         )
     
     # Delete existing permissions
@@ -308,10 +309,7 @@ async def update_role_permissions(
     entities = _normalize_entities_input(permissions, all_entities)
 
     for entity_name, perm_data in entities.items():
-        if entity_name in ["user", "role", "entity_permission"] and role.name not in {
-            "SystemManager",
-            "Administrator",
-        }:
+        if entity_name in ["user", "role", "entity_permission"] and role.code != RoleCode.ADMINISTRATOR:
             continue
 
         permission = EntityPermission(

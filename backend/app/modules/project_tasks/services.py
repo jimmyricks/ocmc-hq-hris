@@ -26,6 +26,7 @@ from app.infrastructure.database.repositories.entity_repository import (
 )
 from app.infrastructure.database.repositories.naming_repository import NamingRepository
 from app.meta.registry import MetaRegistry
+from fastapi.encoders import jsonable_encoder
 from app.modules.collaboration_audit.services import AuditLogService, LedgerService, NotificationService
 from app.modules.project_tasks.models import (
     BahandiPressOutbox,
@@ -120,6 +121,25 @@ class ProjectTaskService:
     # Task lifecycle
     # ------------------------------------------------------------------
     @staticmethod
+    async def update_task(db: AsyncSession, user: Any, record: Task, changes: dict[str, Any]) -> Task:
+        old_values = jsonable_encoder({key: getattr(record, key) for key in changes})
+        for key, value in changes.items():
+            setattr(record, key, value)
+        record.last_modified_by = user.id
+        await AuditLogService.log_event(
+            db,
+            entity="task",
+            record_id=record.id,
+            action="update",
+            actor_id=user.id,
+            old_values=old_values,
+            new_values=jsonable_encoder(changes),
+        )
+        await db.commit()
+        await db.refresh(record)
+        return record
+
+    @staticmethod
     async def finalize_task(record: Task, db: AsyncSession) -> Task:
         """Generate the human-readable task key once the record id is known."""
         if getattr(record, "task_key", None) or not hasattr(Task, "task_key"):
@@ -159,7 +179,7 @@ class ProjectTaskService:
         workflow_initial = await WorkflowRepository(db).get_initial_state(
             "task", workspace_id=project.workspace_id
         )
-        data["status"] = workflow_initial or data.get("status") or "pending"
+        data["status"] = workflow_initial or "draft"
         data.setdefault("priority", DEFAULT_TASK_PRIORITY)
         data["created_by"] = user.id
         data["last_modified_by"] = user.id
@@ -225,7 +245,7 @@ class ProjectTaskService:
                 "task", workspace_id=task.workspace_id
             )
         )
-        if old_status == "pending" and not has_configured_workflow:
+        if old_status == "draft" and not has_configured_workflow:
             new_status = "in_progress"
             task.status = new_status
 

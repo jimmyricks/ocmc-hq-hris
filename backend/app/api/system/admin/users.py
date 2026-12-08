@@ -7,6 +7,8 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
+from datetime import datetime
+
 from sqlalchemy.orm import selectinload
 from pydantic import ValidationError
 
@@ -14,8 +16,9 @@ from app.core.database import get_db
 from app.core.security import (
     get_current_user_from_token,
     CurrentUser,
-    get_password_hash,
+    hash_password,
     is_system_admin_user,
+    revoke_user_sessions,
 )
 from app.core.framework.models.auth import User, Role
 from app.schemas.user import UserCreate, UserUpdate
@@ -204,7 +207,7 @@ async def list_users(
                     "employee_id": u.employee_id,
                     "is_active": u.is_active,
                     "is_superuser": u.is_superuser,
-                    "roles": [{"id": r.id, "name": r.name} for r in u.roles],
+                    "roles": [{"id": r.id, "code": r.code, "name": r.name} for r in u.roles],
                 }
                 for u in users
             ],
@@ -253,7 +256,7 @@ async def create_user(
             data={"errors": {"_form": "Username or email already exists"}}
         )
     
-    hashed_password = get_password_hash(validated_data.password)
+    hashed_password = hash_password(validated_data.password)
     
     user = User(
         username=validated_data.username,
@@ -367,7 +370,9 @@ async def update_user(
         user.is_superuser = validated_data.is_superuser
     
     if validated_data.password:
-        user.hashed_password = get_password_hash(validated_data.password)
+        user.hashed_password = hash_password(validated_data.password)
+        user.password_changed_at = datetime.utcnow()
+        await revoke_user_sessions(db, user.id)
     
     if validated_data.role_ids is not None:
         roles_result = await db.execute(select(Role).where(Role.id.in_(validated_data.role_ids)))

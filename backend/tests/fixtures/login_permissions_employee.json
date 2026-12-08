@@ -1,7 +1,7 @@
 {
   "allowed_dashboards": [],
   "branding_settings": {
-    "description": "Asset Management",
+    "description": "",
     "logo_url": null,
     "organization_name": "EAM 2.1"
   },
@@ -316,7 +316,7 @@
     "id": "snap-user-employee",
     "is_superuser": false,
     "roles": [
-      "Employee"
+      "employee"
     ],
     "username": "snap_employee"
   },

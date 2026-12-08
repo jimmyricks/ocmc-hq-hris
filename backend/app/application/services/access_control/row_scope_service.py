@@ -33,6 +33,19 @@ def _owner_field(model) -> str:
     return getattr(model, "__owner_field__", DEFAULT_OWNER_FIELD)
 
 
+WORKSPACE_SUPERVISOR_CREATES = frozenset({
+    "project",
+    "project_member",
+    "task",
+    "task_link",
+    "task_type",
+    "department",
+    "planner_event",
+    "schedule_series",
+    "workspace_resource",
+    "resource_booking",
+})
+
 class RowScopeService:
     """Apply row-scope filters to queries and single-record access checks."""
 
@@ -505,6 +518,15 @@ class RowScopeService:
                     raise BadRequestError(
                         "Schedule occurrence must belong to the selected workspace"
                     )
+
+    async def can_create_as_workspace_supervisor(self, entity: str, data: dict[str, Any], user: Any) -> bool:
+        if entity not in WORKSPACE_SUPERVISOR_CREATES:
+            return False
+        workspace_id = data.get("workspace_id") or self.requested_workspace_id
+        if not workspace_id:
+            return False
+        role = await self._workspace_role(workspace_id, user.id, user.roles, user.is_superuser)
+        return role == "supervisor"
 
     async def prepare_create_data(
         self,

@@ -3,6 +3,7 @@ from datetime import datetime, timedelta
 
 import pytest
 from sqlalchemy import update
+from tests.conftest import TEST_DATABASE_URL, truncate_all
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.application.services import assistant_service as assistant_service_module
@@ -85,9 +86,9 @@ def test_task_update_requires_at_least_one_field():
 
 @pytest.mark.asyncio
 async def test_pending_action_expires():
-    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    engine = create_async_engine(TEST_DATABASE_URL)
     async with engine.begin() as connection:
-        await connection.run_sync(AssistantPendingAction.__table__.create)
+        await truncate_all(connection)
     session_factory = async_sessionmaker(engine, expire_on_commit=False)
 
     async with session_factory() as db:

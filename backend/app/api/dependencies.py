@@ -8,7 +8,8 @@ from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.core.security import get_current_user_from_token
+from app.core.exceptions import ForbiddenError
+from app.core.security import CurrentUser, get_current_user_from_token, require_authenticated_user
 
 # Infrastructure
 from app.infrastructure.database.repositories.entity_repository import EntityRepository
@@ -20,13 +21,10 @@ from app.infrastructure.database.repositories.notification_subscription_reposito
 from app.infrastructure.database.repositories.dashboard_repository import DashboardRepository
 from app.infrastructure.database.repositories.document_repository import DocumentRepository
 from app.infrastructure.database.repositories.user_settings_repository import UserSettingsRepository
-from app.infrastructure.auth.jwt_service import JWTService
-from app.infrastructure.auth.password_service import PasswordService
 from app.application.services.notifications.socketio import socket_manager
 
 # Application services
 from app.application.services.entity_service import EntityService
-from app.application.services.auth.auth_service import AuthService
 from app.application.services.access_control.rbac_service import RBACAppService
 from app.application.services.access_control.row_scope_service import RowScopeService
 from app.application.services.workflows.workflow_service import WorkflowAppService
@@ -88,22 +86,6 @@ def get_naming_repo(db: AsyncSession = Depends(get_db)) -> NamingRepository:
 
 
 # ---------------------------------------------------------------------------
-# Infrastructure service singletons
-# ---------------------------------------------------------------------------
-
-_jwt_service = JWTService()
-_password_service = PasswordService()
-
-
-def get_jwt_service() -> JWTService:
-    return _jwt_service
-
-
-def get_password_service() -> PasswordService:
-    return _password_service
-
-
-# ---------------------------------------------------------------------------
 # Application service factories
 # ---------------------------------------------------------------------------
 
@@ -123,20 +105,31 @@ def get_entity_service(
     )
 
 
-def get_auth_service(
-    auth_repo: AuthRepository = Depends(get_auth_repo),
-) -> AuthService:
-    return AuthService(
-        auth_repo=auth_repo,
-        jwt_service=_jwt_service,
-        password_service=_password_service,
-    )
-
-
 def get_rbac_service(
     auth_repo: AuthRepository = Depends(get_auth_repo),
 ) -> RBACAppService:
     return RBACAppService(auth_repo)
+
+
+def require_permission(entity: str, action: str):
+    """Authenticate the user and require an entity permission. Superusers bypass the matrix."""
+
+    async def _check(
+        current_user: CurrentUser = Depends(require_authenticated_user),
+        rbac: RBACAppService = Depends(get_rbac_service),
+    ) -> CurrentUser:
+        allowed = current_user.is_superuser or await rbac.check_permission(
+            user_id=current_user.id,
+            entity=entity,
+            action=action,
+            role_ids=current_user.role_ids,
+            is_superuser=current_user.is_superuser,
+        )
+        if not allowed:
+            raise ForbiddenError(f"You don't have permission to {action} {entity}")
+        return current_user
+
+    return _check
 
 
 def get_row_scope_service(

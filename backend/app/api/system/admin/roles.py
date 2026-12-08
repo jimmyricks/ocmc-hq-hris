@@ -6,7 +6,7 @@ Role management endpoints.
 from typing import Any
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import selectinload
 from pydantic import ValidationError
 
@@ -17,6 +17,7 @@ from app.core.security import (
     is_system_admin_user,
 )
 from app.core.framework.models.auth import User, Role
+from app.core.roles import RoleCode, role_code_from_name
 from app.schemas.role import RoleCreate, RoleUpdate
 from app.schemas.base import ActionResponse
 from .common import api_response
@@ -131,10 +132,11 @@ async def create_role(
             data={"errors": errors}
         )
     
+    code = role_code_from_name(validated_data.name)
     existing = await db.execute(
-        select(Role).where(Role.name == validated_data.name)
+        select(Role).where(or_(Role.name == validated_data.name, Role.code == code))
     )
-    if existing.scalar_one_or_none():
+    if existing.scalars().first():
         return api_response(
             status="error",
             message="Role name already exists",
@@ -142,6 +144,7 @@ async def create_role(
         )
     
     role = Role(
+        code=code,
         name=validated_data.name,
         description=validated_data.description or "",
         is_active=validated_data.is_active,
@@ -156,6 +159,7 @@ async def create_role(
         message="Role created successfully",
         data={
             "id": role.id,
+            "code": role.code,
             "name": role.name,
             "description": role.description,
             "is_active": role.is_active,
@@ -180,10 +184,10 @@ async def update_role(
     if not role:
         return api_response(status="error", message="Role not found")
     
-    if role.name in {"SystemManager", "Administrator"}:
+    if role.code == RoleCode.ADMINISTRATOR:
         return api_response(
             status="error",
-            message="Cannot modify SystemManager role"
+            message="The Administrator role is protected"
         )
     
     try:
@@ -222,6 +226,7 @@ async def update_role(
         message="Role updated successfully",
         data={
             "id": role.id,
+            "code": role.code,
             "name": role.name,
             "description": role.description,
             "is_active": role.is_active,
@@ -245,16 +250,16 @@ async def delete_role(
     if not role:
         return api_response(status="error", message="Role not found")
     
-    if role.name in {"SystemManager", "Administrator"}:
+    if role.code == RoleCode.ADMINISTRATOR:
         return api_response(
             status="error",
-            message="Cannot delete SystemManager role"
+            message="The Administrator role is protected"
         )
     
     users_with_role = await db.execute(
         select(User).options(selectinload(User.roles)).where(User.roles.any(Role.id == role_id))
     )
-    if users_with_role.scalar_one_or_none():
+    if users_with_role.scalars().first():
         return api_response(
             status="error",
             message="Cannot delete role that is assigned to users"

@@ -75,16 +75,13 @@
     ]
   ],
   "rbac": {
-    "SystemManager": [
+    "administrator": [
       "*"
     ],
-    "Administrator": [
-      "*"
-    ],
-    "ProjectManager": [
+    "project_manager": [
       "read"
     ],
-    "Employee": [
+    "employee": [
       "read"
     ]
   }

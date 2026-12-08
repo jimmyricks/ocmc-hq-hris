@@ -2,19 +2,30 @@
 Authentication routes for login/logout.
 """
 from datetime import datetime, timedelta
+from uuid import uuid4
+
 from fastapi import APIRouter, Depends, HTTPException, status, Header, Response, Request
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, text
 from sqlalchemy.orm import selectinload
-import bcrypt
-from jose import jwt
 
 from app.core.database import get_db
 from app.core.config import settings
 from app.core.framework.models.auth import EntityPermission, User
 from app.core.exceptions import APIException
-from app.core.security import CurrentUser, is_system_admin_user, require_authenticated_user
+from app.core.security import (
+    CurrentUser,
+    build_current_user,
+    hash_password,
+    is_system_admin_user,
+    open_session,
+    require_authenticated_user,
+    revoke_session_by_token,
+    rotate_session,
+    verify_password,
+)
+from app.infrastructure.rate_limit import limiter
 from app.modules.workspaces.services import WorkspaceService
 from app.api.system.meta import (
     MODULE_ICONS,
@@ -168,7 +179,7 @@ def _user_payload(user: User) -> dict:
         "email": user.email,
         "full_name": user.full_name,
         "is_superuser": user.is_superuser,
-        "roles": [r.name for r in user.roles],
+        "roles": [r.code for r in user.roles],
     }
 
 
@@ -203,14 +214,7 @@ async def _build_boot_payload(
     requested_workspace_id: str | None = None,
 ) -> dict:
     """Assemble the permission-scoped shell bootstrap for a user."""
-    current_user = CurrentUser(
-        id=str(user.id),
-        username=user.username,
-        roles=[r.name for r in user.roles],
-        role_ids=[r.id for r in user.roles],
-        employee_id=user.employee_id,
-        is_superuser=user.is_superuser,
-    )
+    current_user = build_current_user(user)
 
     meta_response = await get_meta_list_for_user(db, current_user)
     meta_list = meta_response.get("data", [])
@@ -290,345 +294,207 @@ async def _build_boot_payload(
     }
 
 
-def verify_password(plain_password: str, hashed_password: str) -> bool:
-    """Verify a password against its hash."""
-    return bcrypt.checkpw(plain_password.encode(), hashed_password.encode())
+_DUMMY_PASSWORD_HASH = hash_password(uuid4().hex)
+_REFRESH_COOKIE_PATH = "/api/auth"
 
 
-def create_access_token(data: dict, expires_delta: timedelta = None) -> str:
-    """Create a JWT access token."""
-    to_encode = data.copy()
-    expire = datetime.utcnow() + (expires_delta or timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES))
-    to_encode.update({"exp": expire, "type": "access"})
-    return jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
+def _client_ip(request: Request) -> str | None:
+    return request.client.host if request.client else None
 
 
-def create_refresh_token(data: dict) -> str:
-    """Create a JWT refresh token."""
-    to_encode = data.copy()
-    expire = datetime.utcnow() + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
-    to_encode.update({"exp": expire, "type": "refresh"})
-    return jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
+def _invalid_credentials() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Incorrect username or password",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+
+async def _authenticate(db: AsyncSession, username: str, password: str) -> User:
+    user = await get_user_by_username(db, username)
+    if user is None:
+        verify_password(password, _DUMMY_PASSWORD_HASH)
+        raise _invalid_credentials()
+
+    now = datetime.utcnow()
+    if user.locked_until and user.locked_until > now:
+        retry_after = int((user.locked_until - now).total_seconds()) + 1
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many failed sign-in attempts. Try again later.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+    is_valid, upgraded_hash = verify_password(password, user.hashed_password)
+    if not is_valid:
+        user.failed_login_count += 1
+        if user.failed_login_count >= settings.LOGIN_MAX_FAILED_ATTEMPTS:
+            user.locked_until = now + timedelta(minutes=settings.LOGIN_LOCKOUT_MINUTES)
+            user.failed_login_count = 0
+        await db.commit()
+        raise _invalid_credentials()
+
+    if not user.is_active:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User account is disabled")
+
+    user.failed_login_count = 0
+    user.locked_until = None
+    if upgraded_hash:
+        user.hashed_password = upgraded_hash
+    return user
+
+
+def _set_refresh_cookie(response: Response, refresh_token: str) -> None:
+    response.set_cookie(
+        key=settings.REFRESH_TOKEN_COOKIE_NAME,
+        value=refresh_token,
+        httponly=True,
+        secure=settings.REFRESH_TOKEN_COOKIE_SECURE,
+        samesite=settings.REFRESH_TOKEN_COOKIE_SAMESITE,
+        max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 24 * 60 * 60,
+        path=_REFRESH_COOKIE_PATH,
+    )
+
+
+def _clear_refresh_cookie(response: Response) -> None:
+    response.delete_cookie(
+        key=settings.REFRESH_TOKEN_COOKIE_NAME,
+        path=_REFRESH_COOKIE_PATH,
+        secure=settings.REFRESH_TOKEN_COOKIE_SECURE,
+        httponly=True,
+        samesite=settings.REFRESH_TOKEN_COOKIE_SAMESITE,
+    )
+
+
+def _require_trusted_origin(request: Request) -> None:
+    origin = request.headers.get("origin")
+    if origin and not settings.is_allowed_origin(origin):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Origin not allowed")
+
+
+def _access_token_response(access_token: str) -> dict:
+    return {
+        "access_token": access_token,
+        "token_type": "bearer",
+        "expires_in": settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+    }
+
+
+async def _sign_in(
+    request: Request,
+    response: Response,
+    db: AsyncSession,
+    form_data: OAuth2PasswordRequestForm,
+    workspace_id: str | None,
+) -> dict:
+    user = await _authenticate(db, form_data.username, form_data.password)
+    tokens = await open_session(
+        db,
+        user,
+        ip_address=_client_ip(request),
+        user_agent=request.headers.get("user-agent"),
+    )
+    await db.commit()
+    _set_refresh_cookie(response, tokens.refresh_token)
+    return {
+        **_access_token_response(tokens.access_token),
+        **(await _build_boot_payload(db, user, workspace_id)),
+    }
 
 
 @router.post("/login")
+@limiter.limit(settings.LOGIN_RATE_LIMIT)
 async def login(
+    request: Request,
     response: Response,
     form_data: OAuth2PasswordRequestForm = Depends(),
     db: AsyncSession = Depends(get_db),
     workspace_id: str | None = Header(None, alias="X-Workspace-ID"),
 ):
-    """Authenticate user and return access token."""
-    user = await get_user_by_username(db, form_data.username)
-    
-    if not user or not verify_password(form_data.password, user.hashed_password):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect username or password",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    
-    if not user.is_active:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="User account is disabled",
-        )
-    
-    access_token = create_access_token(
-        data={"sub": user.username, "user_id": user.id}
-    )
-    refresh_token = create_refresh_token(
-        data={"sub": user.username, "user_id": user.id}
-    )
-
-    response.set_cookie(
-        key=settings.REFRESH_TOKEN_COOKIE_NAME,
-        value=refresh_token,
-        httponly=True,
-        secure=settings.REFRESH_TOKEN_COOKIE_SECURE,
-        samesite=settings.REFRESH_TOKEN_COOKIE_SAMESITE,
-        max_age=int(settings.REFRESH_TOKEN_EXPIRE_DAYS * 24 * 60 * 60),
-        path="/",
-    )
-    
-    return {
-        "access_token": access_token,
-        "refresh_token": refresh_token,
-        "token_type": "bearer",
-        **(await _build_boot_payload(db, user, workspace_id)),
-    }
+    """Authenticate, open a server-side session, and return the access token and boot payload."""
+    return await _sign_in(request, response, db, form_data, workspace_id)
 
 
 @router.post("/boot")
+@limiter.limit(settings.LOGIN_RATE_LIMIT)
 async def boot_info(
+    request: Request,
     response: Response,
     form_data: OAuth2PasswordRequestForm = Depends(),
     db: AsyncSession = Depends(get_db),
     workspace_id: str | None = Header(None, alias="X-Workspace-ID"),
 ):
-    """Authenticate user and return the complete permission-scoped shell boot."""
-    user = await get_user_by_username(db, form_data.username)
-
-    if not user or not verify_password(form_data.password, user.hashed_password):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect username or password",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-
-    if not user.is_active:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="User account is disabled",
-        )
-
-    access_token = create_access_token(
-        data={"sub": user.username, "user_id": user.id}
-    )
-    refresh_token = create_refresh_token(
-        data={"sub": user.username, "user_id": user.id}
-    )
-
-    response.set_cookie(
-        key=settings.REFRESH_TOKEN_COOKIE_NAME,
-        value=refresh_token,
-        httponly=True,
-        secure=settings.REFRESH_TOKEN_COOKIE_SECURE,
-        samesite=settings.REFRESH_TOKEN_COOKIE_SAMESITE,
-        max_age=int(settings.REFRESH_TOKEN_EXPIRE_DAYS * 24 * 60 * 60),
-        path="/",
-    )
-
-    return {
-        "access_token": access_token,
-        "refresh_token": refresh_token,
-        "token_type": "bearer",
-        **(await _build_boot_payload(db, user, workspace_id)),
-    }
-
-
-@router.get("/boot")
-async def get_boot_info(
-    current_user: CurrentUser = Depends(require_authenticated_user),
-    db: AsyncSession = Depends(get_db),
-    workspace_id: str | None = Header(None, alias="X-Workspace-ID"),
-):
-    """Return bootstrap data for an existing authenticated session."""
-    user = await get_user_by_id(db, current_user.id)
-    if not user or not user.is_active:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="User not found or inactive",
-        )
-    return await _build_boot_payload(db, user, workspace_id)
+    """Authenticate and return the complete permission-scoped shell boot."""
+    return await _sign_in(request, response, db, form_data, workspace_id)
 
 
 @router.post("/refresh")
 async def refresh_token(
     request: Request,
+    response: Response,
     db: AsyncSession = Depends(get_db),
 ):
-    """Refresh access token using refresh token."""
-    body_refresh_token = None
-    try:
-        body = await request.json()
-        if isinstance(body, dict):
-            body_refresh_token = body.get("refresh_token")
-    except Exception:
-        body_refresh_token = None
+    """Rotate the refresh cookie and issue a new access token."""
+    _require_trusted_origin(request)
+    refresh_token = request.cookies.get(settings.REFRESH_TOKEN_COOKIE_NAME)
+    if not refresh_token:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Missing refresh token")
 
-    cookie_refresh_token = request.cookies.get(settings.REFRESH_TOKEN_COOKIE_NAME)
-    token_to_use = cookie_refresh_token or body_refresh_token
+    _, tokens = await rotate_session(db, refresh_token)
+    await db.commit()
+    _set_refresh_cookie(response, tokens.refresh_token)
+    return _access_token_response(tokens.access_token)
 
-    if not token_to_use:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Missing refresh token",
-        )
 
-    try:
-        payload = jwt.decode(token_to_use, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
-        if payload.get("type") != "refresh":
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid token type",
-            )
-        
-        username = payload.get("sub")
-        if not username:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid token",
-            )
-        
-        result = await db.execute(
-            select(User)
-            .where(User.username == username)
-            .options(selectinload(User.roles))
-        )
-        user = result.scalar_one_or_none()
-        
-        if not user or not user.is_active:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="User not found or inactive",
-            )
-        
-        new_access_token = create_access_token(
-            data={"sub": user.username, "user_id": user.id}
-        )
-        
-        return {
-            "access_token": new_access_token,
-            "token_type": "bearer",
-        }
-    except jwt.ExpiredSignatureError:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Refresh token expired",
-        )
-    except jwt.JWTError:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid refresh token",
-        )
+@router.post("/logout")
+async def logout(
+    request: Request,
+    response: Response,
+    db: AsyncSession = Depends(get_db),
+):
+    """Revoke the session behind the refresh cookie and clear the cookie."""
+    _require_trusted_origin(request)
+    refresh_token = request.cookies.get(settings.REFRESH_TOKEN_COOKIE_NAME)
+    if not refresh_token:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not signed in")
+    await revoke_session_by_token(db, refresh_token)
+    await db.commit()
+    _clear_refresh_cookie(response)
+    return {"status": "success", "message": "Signed out"}
 
 
 @router.get("/validate")
 async def validate_token(
-    authorization: str = Header(None),
+    current_user: CurrentUser = Depends(require_authenticated_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Validate current access token and return user info."""
-    if not authorization or not authorization.startswith("Bearer "):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Missing or invalid authorization header",
-        )
-    
-    token = authorization.replace("Bearer ", "")
-    try:
-        payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
-        username = payload.get("sub")
-        if not username:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid token",
-            )
-        
-        result = await db.execute(
-            select(User)
-            .where(User.username == username)
-            .options(selectinload(User.roles))
-        )
-        user = result.scalar_one_or_none()
-        
-        if not user or not user.is_active:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="User not found or inactive",
-            )
-        
-        return {
-            "status": "success",
-            "user": {
-                "id": user.id,
-                "username": user.username,
-                "email": user.email,
-                "full_name": user.full_name,
-                "is_superuser": user.is_superuser,
-                "roles": [r.name for r in user.roles],
-            },
-        }
-    except jwt.ExpiredSignatureError:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token expired",
-        )
-    except jwt.JWTError:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid token",
-        )
+    """Return the user behind the current access token."""
+    user = await get_user_by_id(db, current_user.id)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
+    return {"status": "success", "user": _user_payload(user)}
+
+
+@router.get("/boot")
+async def boot_session(
+    current_user: CurrentUser = Depends(require_authenticated_user),
+    db: AsyncSession = Depends(get_db),
+    workspace_id: str | None = Header(None, alias="X-Workspace-ID"),
+):
+    """Return the shell boot payload for the authenticated session."""
+    user = await get_user_by_id(db, current_user.id)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
+    return await _build_boot_payload(db, user, workspace_id)
 
 
 @router.get("/me")
 async def auth_me(
-    request: Request,
-    response: Response,
-    authorization: str = Header(None),
+    current_user: CurrentUser = Depends(require_authenticated_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """
-    Single-request auth check for app startup.
-    
-    Accepts either a valid access token (Authorization header) or a refresh
-    token (httponly cookie). Returns user info and, when the access token was
-    expired but a valid refresh cookie existed, issues a new access token in
-    the response so the client can update its store in one round-trip.
-    """
-    user = None
-    new_token = None
-
-    # 1. Try access token first
-    if authorization and authorization.startswith("Bearer "):
-        token = authorization.replace("Bearer ", "")
-        try:
-            payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
-            username = payload.get("sub")
-            if username:
-                result = await db.execute(
-                    select(User)
-                    .where(User.username == username)
-                    .options(selectinload(User.roles))
-                )
-                user = result.scalar_one_or_none()
-                if user and not user.is_active:
-                    user = None
-        except jwt.JWTError:
-            user = None  
-
-    # 2. If access token failed, try refresh cookie
+    """Return the authenticated user."""
+    user = await get_user_by_id(db, current_user.id)
     if user is None:
-        cookie_refresh_token = request.cookies.get(settings.REFRESH_TOKEN_COOKIE_NAME)
-        if cookie_refresh_token:
-            try:
-                payload = jwt.decode(cookie_refresh_token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
-                if payload.get("type") == "refresh":
-                    username = payload.get("sub")
-                    if username:
-                        result = await db.execute(
-                            select(User)
-                            .where(User.username == username)
-                            .options(selectinload(User.roles))
-                        )
-                        user = result.scalar_one_or_none()
-                        if user and not user.is_active:
-                            user = None
-                        elif user:
-                            # Issue new access token
-                            new_token = create_access_token(
-                                data={"sub": user.username, "user_id": user.id}
-                            )
-            except (jwt.ExpiredSignatureError, jwt.JWTError):
-                user = None
-
-    if not user:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Authentication required",
-        )
-
-    user_data = {
-        "id": user.id,
-        "username": user.username,
-        "email": user.email,
-        "full_name": user.full_name,
-        "is_superuser": user.is_superuser,
-        "roles": [r.name for r in user.roles],
-    }
-
-    resp = {"status": "success", "user": user_data}
-    if new_token:
-        resp["new_token"] = new_token
-    return resp
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
+    return {"status": "success", "user": _user_payload(user)}

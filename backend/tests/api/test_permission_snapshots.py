@@ -16,11 +16,12 @@ import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
+from tests.conftest import TEST_DATABASE_URL, truncate_all
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.core.database import Base, get_db
 from app.core.framework.models.auth import EntityPermission, Role, User
-from app.core.security import get_password_hash
+from app.core.security import hash_password
 from app.core.seeds.permissions import seed_entity_permissions
 from app.core.seeds.roles import seed_roles
 
@@ -45,9 +46,9 @@ def _compare_or_write(path: Path, data) -> None:
 
 @pytest_asyncio.fixture
 async def seeded_session(tmp_path):
-    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'snapshot.db'}")
+    engine = create_async_engine(TEST_DATABASE_URL)
     async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
+        await truncate_all(conn)
     session_maker = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
     async with session_maker() as session:
         yield session
@@ -88,7 +89,7 @@ async def test_login_payload_snapshot_per_role(seeded_session: AsyncSession):
             username=f"snap_{role.name.lower()}",
             email=f"snap_{role.name.lower()}@example.com",
             full_name=f"Snapshot {role.name}",
-            hashed_password=get_password_hash("secret123"),
+            hashed_password=hash_password("secret123"),
             is_active=True,
             is_superuser=False,
             roles=[role],
@@ -110,7 +111,7 @@ async def test_login_payload_snapshot_per_role(seeded_session: AsyncSession):
                 assert response.status_code == 200, response.text
                 payload = {k: v for k, v in response.json().items() if k not in TOKEN_KEYS}
                 _compare_or_write(
-                    FIXTURES / f"login_permissions_{role.name.lower()}.json",
+                    FIXTURES / f"login_permissions_{role.code}.json",
                     payload,
                 )
     finally:

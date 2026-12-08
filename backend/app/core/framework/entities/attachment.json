@@ -72,10 +72,7 @@
     }
   ],
   "rbac": {
-    "SystemManager": [
-      "*"
-    ],
-    "Administrator": [
+    "administrator": [
       "read",
       "create",
       "delete"

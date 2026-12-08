@@ -4,6 +4,7 @@ from uuid import uuid4
 
 import pytest
 from sqlalchemy import select
+from tests.conftest import TEST_DATABASE_URL, truncate_all
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.core.database import Base
@@ -27,15 +28,15 @@ from app.modules.inventory.workflows import seed_inventory_workflows
 
 @pytest.mark.asyncio
 async def test_purchase_receipts_only_add_confirmed_partial_quantities():
-    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    engine = create_async_engine(TEST_DATABASE_URL)
     async with engine.begin() as connection:
-        await connection.run_sync(Base.metadata.create_all)
+        await truncate_all(connection)
     session_maker = async_sessionmaker(engine, expire_on_commit=False)
 
     requester_id = str(uuid4())
     admin_id = str(uuid4())
-    requester = CurrentUser(id=requester_id, username="requester", roles=["Employee"])
-    admin = CurrentUser(id=admin_id, username="admin", roles=["Administrator"])
+    requester = CurrentUser(id=requester_id, username="requester", roles=["employee"])
+    admin = CurrentUser(id=admin_id, username="admin", roles=["administrator"])
 
     async with session_maker() as db:
         workspace = Workspace(
@@ -62,7 +63,9 @@ async def test_purchase_receipts_only_add_confirmed_partial_quantities():
             reorder_level=5,
             opening_balance_recorded=False,
         )
-        db.add_all([group, item])
+        db.add(group)
+        await db.flush()
+        db.add(item)
         await db.commit()
         await seed_inventory_workflows(db)
 
@@ -112,14 +115,14 @@ async def test_purchase_receipts_only_add_confirmed_partial_quantities():
 
 @pytest.mark.asyncio
 async def test_request_visibility_opening_balance_once_and_over_receipt_guard():
-    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    engine = create_async_engine(TEST_DATABASE_URL)
     async with engine.begin() as connection:
-        await connection.run_sync(Base.metadata.create_all)
+        await truncate_all(connection)
     session_maker = async_sessionmaker(engine, expire_on_commit=False)
     user_id, other_id, admin_id = str(uuid4()), str(uuid4()), str(uuid4())
-    user = CurrentUser(id=user_id, username="owner", roles=["Employee"])
-    other = CurrentUser(id=other_id, username="other", roles=["Employee"])
-    admin = CurrentUser(id=admin_id, username="admin", roles=["Administrator"])
+    user = CurrentUser(id=user_id, username="owner", roles=["employee"])
+    other = CurrentUser(id=other_id, username="other", roles=["employee"])
+    admin = CurrentUser(id=admin_id, username="admin", roles=["administrator"])
 
     async with session_maker() as db:
         workspace = Workspace(
@@ -142,7 +145,9 @@ async def test_request_visibility_opening_balance_once_and_over_receipt_guard():
             id=str(uuid4()), code="MON-1", name="Monitor", group_id=group.id,
             unit="each", opening_balance_recorded=False,
         )
-        db.add_all([group, item])
+        db.add(group)
+        await db.flush()
+        db.add(item)
         await db.commit()
         await seed_inventory_workflows(db)
         assert await list_items(db, user) == [

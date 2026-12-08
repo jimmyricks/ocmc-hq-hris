@@ -233,14 +233,14 @@ def test_payroll_snapshot_uses_decimal_rounding_and_one_deliverable():
 
 def test_payroll_requires_hr_or_system_admin_for_employee_rates():
     _require_payroll_admin(
-        SimpleNamespace(roles=["HR"], is_superuser=False)
+        SimpleNamespace(roles=["hr"], is_superuser=False)
     )
     _require_payroll_admin(
         SimpleNamespace(roles=[], is_superuser=True)
     )
     with pytest.raises(ForbiddenError):
         _require_payroll_admin(
-            SimpleNamespace(roles=["ProjectManager"], is_superuser=False)
+            SimpleNamespace(roles=["project_manager"], is_superuser=False)
         )
 
 
@@ -260,13 +260,13 @@ async def test_hr_payroll_uses_dedicated_global_paths_not_generic_line_items():
         "payroll_line_item",
         user_id="hr-user",
         role_ids=[],
-        role_names=["HR"],
+        role_names=["hr"],
         is_superuser=False,
     )
 
     assert "WHERE false" in str(query)
-    assert WorkspaceService.is_payroll_admin(["HR"], False)
-    assert not WorkspaceService.is_admin(["HR"], False)
+    assert WorkspaceService.is_payroll_admin(["hr"], False)
+    assert not WorkspaceService.is_admin(["hr"], False)
 
 
 @pytest.mark.asyncio
@@ -279,7 +279,7 @@ async def test_payroll_line_items_cannot_be_mutated_through_generic_crud():
         rbac_service=RBAC(),
         workflow_repo=None,
     )
-    user = SimpleNamespace(id="hr-user", roles=["HR"], is_superuser=False)
+    user = SimpleNamespace(id="hr-user", roles=["hr"], is_superuser=False)
 
     with pytest.raises(ForbiddenError, match="managed by payroll generation"):
         await scope.prepare_create_data("payroll_line_item", {}, user)
@@ -1029,7 +1029,7 @@ async def test_hr_payroll_entry_line_items_include_task_details(
     authenticated_client, db_session, authenticated_user, record_id_factory
 ):
     authenticated_user.is_superuser = False
-    authenticated_user.roles[0].name = "HR"
+    authenticated_user.roles[0].code = "hr"
     await db_session.flush()
 
     period = PayrollPeriod(

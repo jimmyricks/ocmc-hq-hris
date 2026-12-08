@@ -74,9 +74,9 @@ class AuthRepository:
         )
         return list(result.scalars().all())
 
-    async def get_role_names(self, role_ids: List[str]) -> List[str]:
+    async def get_role_codes(self, role_ids: List[str]) -> List[str]:
         result = await self.db.scalars(
-            select(Role.name).where(Role.id.in_(role_ids))
+            select(Role.code).where(Role.id.in_(role_ids))
         )
         return list(result.all())
 

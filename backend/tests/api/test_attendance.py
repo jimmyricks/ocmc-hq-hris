@@ -7,7 +7,7 @@ import pytest_asyncio
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.core.database import Base
-from app.core.security import CurrentUser, get_current_user_from_token, get_password_hash
+from app.core.security import CurrentUser, get_current_user_from_token, hash_password
 from app.core.framework.models.auth import User
 from app.modules.identity_hr.models import AttendanceCorrectionRequest, AttendanceRecord
 from app.modules.payroll.models import PayrollPeriod
@@ -41,7 +41,7 @@ async def test_employee_period_review_groups_dtrs_and_accepts_corrections_atomic
         username=record_id_factory("employee"),
         email=f"{uuid4().hex[:10]}@example.com",
         full_name="Period Review Employee",
-        hashed_password=get_password_hash("secret123"),
+        hashed_password=hash_password("secret123"),
         is_active=True,
         is_superuser=False,
     )
@@ -148,7 +148,7 @@ async def test_employee_period_batch_rejects_invalid_row_without_partial_approva
         username=record_id_factory("employee"),
         email=f"{uuid4().hex[:10]}@example.com",
         full_name="Atomic Review Employee",
-        hashed_password=get_password_hash("secret123"),
+        hashed_password=hash_password("secret123"),
         is_active=True,
         is_superuser=False,
     )
@@ -387,7 +387,7 @@ async def test_employee_history_is_private(
         username=f"other-{uuid4().hex[:8]}",
         email=f"{uuid4().hex[:8]}@example.com",
         full_name="Another employee",
-        hashed_password=get_password_hash("secret123"),
+        hashed_password=hash_password("secret123"),
         is_active=True,
         is_superuser=False,
     )

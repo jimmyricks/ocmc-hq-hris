@@ -1,0 +1,21 @@
+"""Entity declarations for this module, owned by code (replaces the entity JSON)."""
+
+DECLARATIONS = [{'name': 'department',
+  'label': 'Department',
+  'module': 'identity_hr',
+  'table_name': 'department',
+  'title_field': 'name',
+  'in_sidebar': True,
+  'icon': 'building',
+  'group': 'HR',
+  'fields': [{'name': 'name',
+              'label': 'Department Name',
+              'field_type': 'string',
+              'required': True,
+              'in_list_view': True},
+             {'name': 'head_user_id',
+              'label': 'Head of Department',
+              'field_type': 'link',
+              'link_entity': 'user',
+              'in_list_view': True}],
+  'rbac': {'administrator': ['read', 'create', 'update'], 'User': ['read']}}]

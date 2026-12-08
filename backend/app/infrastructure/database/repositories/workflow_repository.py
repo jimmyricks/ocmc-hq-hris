@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.roles import RoleCode
 from app.core.constants.permissions import can_act_on_transition
 from app.core.framework.models.workflow import Workflow
 from app.core.framework.models.workflow_state import WorkflowState, generate_slug
@@ -190,8 +191,7 @@ class WorkflowRepository:
             user
             and (
                 getattr(user, "is_superuser", False)
-                or "SystemManager" in user_roles
-                or "Administrator" in user_roles
+                or RoleCode.ADMINISTRATOR in user_roles
             )
         )
 
@@ -244,8 +244,7 @@ class WorkflowRepository:
             user
             and (
                 getattr(user, "is_superuser", False)
-                or "SystemManager" in user_roles
-                or "Administrator" in user_roles
+                or RoleCode.ADMINISTRATOR in user_roles
             )
         )
 
