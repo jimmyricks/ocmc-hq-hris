@@ -15,9 +15,9 @@ no XUpdate: their changes go through explicit action endpoints, not generic edit
 from __future__ import annotations
 
 from datetime import date, datetime, timezone
-from typing import Literal, Optional
+from typing import Annotated, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 TaskPriority = Literal["low", "medium", "high", "urgent"]
 TaskStatus = Literal[
@@ -36,6 +36,16 @@ SubmissionMode = Literal["link", "text"]
 
 class _Orm(BaseModel):
     model_config = ConfigDict(from_attributes=True)
+
+
+def _as_naive_utc(value: Optional[datetime]) -> Optional[datetime]:
+    """The DB column is naive UTC: convert offset-aware input, keep naive input as-is."""
+    if value is None or value.tzinfo is None:
+        return value
+    return value.astimezone(timezone.utc).replace(tzinfo=None)
+
+
+DueDate = Annotated[Optional[datetime], AfterValidator(_as_naive_utc)]
 
 
 # ---- project ---------------------------------------------------------------
@@ -98,15 +108,8 @@ class TaskBase(BaseModel):
     title: str = Field(..., min_length=1, max_length=255)
     description: Optional[str] = None
     priority: TaskPriority = "medium"
-    due_date: Optional[datetime] = None
+    due_date: DueDate = None
     category_id: Optional[str] = None
-
-    @field_validator("due_date")
-    @classmethod
-    def _due_date_as_naive_utc(cls, value: Optional[datetime]) -> Optional[datetime]:
-        if value is None or value.tzinfo is None:
-            return value
-        return value.astimezone(timezone.utc).replace(tzinfo=None)
 
 
 class TaskCreate(TaskBase):
@@ -124,7 +127,7 @@ class TaskUpdate(BaseModel):
     title: Optional[str] = Field(None, min_length=1, max_length=255)
     description: Optional[str] = None
     priority: Optional[TaskPriority] = None
-    due_date: Optional[datetime] = None
+    due_date: DueDate = None
     category_id: Optional[str] = None
 
 
@@ -389,21 +392,11 @@ class TaskSummaryRead(BaseModel):
     has_deliverable: bool
 
 
-class TaskSummariesRequest(BaseModel):
-    """Body for POST /tasks/summaries. Retired with the list endpoint."""
-
-    model_config = ConfigDict(extra="ignore")
-
-    task_ids: list[str]
-
-
 class TaskListPage(BaseModel):
-    """Response of GET /api/project-tasks/tasks. `summaries` is a legacy key for the current
-    frontend and is removed with POST /tasks/summaries in the frontend item."""
+    """Response of the task list endpoints: one TaskListItem row per task."""
 
     status: str
     data: list[TaskListItem]
-    summaries: dict[str, TaskSummaryRead] = {}
     total: int
     page: int
     page_size: int

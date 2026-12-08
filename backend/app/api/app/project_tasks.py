@@ -47,7 +47,6 @@ from app.modules.project_tasks.schemas import (
     TaskLinkCreate,
     TaskLinkListItem,
     TaskLinkUpdate,
-    TaskSummariesRequest,
     TaskTypeCreate,
     TaskTypeListItem,
     TaskTypeUpdate,
@@ -420,8 +419,7 @@ async def list_my_tasks(
     summaries = await _build_task_summaries(db, [task.id for task in rows])
     return {
         "status": "success",
-        "data": [record_to_dict(task) for task in rows],
-        "summaries": summaries,
+        "data": [_task_list_item(task, summaries[task.id]) for task in rows],
         "total": total or 0,
         "page": page,
         "page_size": page_size,
@@ -455,7 +453,7 @@ async def list_tasks(
     db: AsyncSession = Depends(get_db),
     row_scope_service: RowScopeService = Depends(get_row_scope_service),
 ):
-    """Row-scoped task page with member-safe summaries in the same response."""
+    """Row-scoped task page. Each row carries its assignee and deliverable."""
     query = await row_scope_service.apply_scope_to_query(
         select(Task),
         Task,
@@ -487,7 +485,6 @@ async def list_tasks(
     return {
         "status": "success",
         "data": [_task_list_item(task, summaries[task.id]) for task in rows],
-        "summaries": summaries,
         "total": total or 0,
         "page": page,
         "page_size": page_size,
@@ -835,26 +832,6 @@ async def _build_task_summaries(
                 summary["has_deliverable"] = True
 
     return summaries
-
-
-@router.post("/tasks/summaries")
-async def list_task_summaries(
-    payload: TaskSummariesRequest,
-    current_user: CurrentUser = Depends(require_authenticated_user),
-    db: AsyncSession = Depends(get_db),
-    row_scope_service: RowScopeService = Depends(get_row_scope_service),
-):
-    """Batch, member-safe task summaries: active assignee + current deliverable."""
-    task_ids = list(dict.fromkeys(payload.task_ids))[:200]
-    visible = await _visible_task_ids(
-        db, row_scope_service, current_user, task_ids
-    )
-    summaries = await _build_task_summaries(db, visible)
-    return ActionResponse(
-        status="success",
-        message="Task summaries retrieved",
-        data=summaries,
-    )
 
 
 @router.get("/tasks/{task_id}/deliverable")

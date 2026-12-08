@@ -148,6 +148,9 @@ export interface Task {
 	created_by?: string;
 	due_date?: string;
 	links?: TaskLink[];
+	assignee_user_id?: string | null;
+	assignee_name?: string | null;
+	deliverable?: TaskDeliverable | null;
 	created_at?: string;
 	updated_at?: string;
 }
@@ -192,16 +195,20 @@ export interface TaskSubmission {
 	updated_at?: string;
 }
 
-// Member-safe per-task summary: active assignee + current deliverable.
-export interface TaskSummary {
-	task_id: string;
-	assignee_user_id?: string | null;
-	assignee_name?: string | null;
+// Member-safe current deliverable: latest submission link or text, else the task's link.
+export interface TaskDeliverable {
 	submission_mode: SubmissionMode;
 	deliverable_url?: string | null;
 	deliverable_content?: string | null;
 	deliverable_version?: number | null;
 	has_deliverable: boolean;
+}
+
+// Member-safe per-task summary returned by the deliverable endpoint.
+export interface TaskSummary extends TaskDeliverable {
+	task_id: string;
+	assignee_user_id?: string | null;
+	assignee_name?: string | null;
 }
 
 export interface TaskApproval {

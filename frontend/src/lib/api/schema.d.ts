@@ -2311,7 +2311,7 @@ export interface paths {
         };
         /**
          * List Tasks
-         * @description Row-scoped task page with member-safe summaries in the same response.
+         * @description Row-scoped task page. Each row carries its assignee and deliverable.
          */
         get: operations["list_tasks_api_project_tasks_tasks_get"];
         put?: never;
@@ -2401,26 +2401,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/project-tasks/tasks/summaries": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * List Task Summaries
-         * @description Batch, member-safe task summaries: active assignee + current deliverable.
-         */
-        post: operations["list_task_summaries_api_project_tasks_tasks_summaries_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/project-tasks/tasks/{task_id}/deliverable": {
         parameters: {
             query?: never;
@@ -2493,6 +2473,146 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/project-tasks/task-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Task Types */
+        get: operations["list_task_types_api_project_tasks_task_types_get"];
+        put?: never;
+        /** Create Task Type */
+        post: operations["create_task_type_api_project_tasks_task_types_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/project-tasks/task-types/{task_type_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Task Type */
+        patch: operations["update_task_type_api_project_tasks_task_types__task_type_id__patch"];
+        trace?: never;
+    };
+    "/api/project-tasks/task-categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Task Categories */
+        get: operations["list_task_categories_api_project_tasks_task_categories_get"];
+        put?: never;
+        /** Create Task Category */
+        post: operations["create_task_category_api_project_tasks_task_categories_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/project-tasks/task-categories/{category_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Task Category */
+        patch: operations["update_task_category_api_project_tasks_task_categories__category_id__patch"];
+        trace?: never;
+    };
+    "/api/project-tasks/projects/{project_id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Project Members */
+        get: operations["list_project_members_api_project_tasks_projects__project_id__members_get"];
+        put?: never;
+        /** Add Project Member */
+        post: operations["add_project_member_api_project_tasks_projects__project_id__members_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/project-tasks/project-members/{member_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Project Member */
+        patch: operations["update_project_member_api_project_tasks_project_members__member_id__patch"];
+        trace?: never;
+    };
+    "/api/project-tasks/tasks/{task_id}/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Task Links */
+        get: operations["list_task_links_api_project_tasks_tasks__task_id__links_get"];
+        put?: never;
+        /** Add Task Link */
+        post: operations["add_task_link_api_project_tasks_tasks__task_id__links_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/project-tasks/task-links/{link_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Task Link */
+        patch: operations["update_task_link_api_project_tasks_task_links__link_id__patch"];
         trace?: never;
     };
     "/api/workspaces": {
@@ -4897,11 +5017,6 @@ export interface components {
             message: string;
             data?: components["schemas"]["UserRead"] | null;
         };
-        /** AssignTaskRequest */
-        AssignTaskRequest: {
-            /** User Id */
-            user_id: string;
-        };
         /** AssistantChatRequest */
         AssistantChatRequest: {
             /** Message */
@@ -5191,13 +5306,6 @@ export interface components {
             /** Reason */
             reason: string;
         };
-        /** CreateApprovalRequest */
-        CreateApprovalRequest: {
-            /** Decision */
-            decision: string;
-            /** Remarks */
-            remarks?: string | null;
-        };
         /** CreateEntityRequest */
         CreateEntityRequest: {
             /** Data */
@@ -5228,42 +5336,6 @@ export interface components {
             end_date: string;
             /** Cutoff */
             cutoff?: string | null;
-        };
-        /** CreateSubmissionRequest */
-        CreateSubmissionRequest: {
-            /** Task Assignment Id */
-            task_assignment_id: string;
-            /** Notes */
-            notes?: string | null;
-            /** External Link */
-            external_link?: string | null;
-            /** Content */
-            content?: string | null;
-            /** Previous Submission Id */
-            previous_submission_id?: string | null;
-        };
-        /** CreateTaskRequest */
-        CreateTaskRequest: {
-            /** Project Id */
-            project_id: string;
-            /** Task Type Id */
-            task_type_id: string;
-            /** Title */
-            title: string;
-            /** Description */
-            description?: string | null;
-            /**
-             * Priority
-             * @default medium
-             */
-            priority: string;
-            /** Due Date */
-            due_date?: string | null;
-            /**
-             * Status
-             * @default draft
-             */
-            status: string;
         };
         /** CustomExportRequest */
         CustomExportRequest: {
@@ -5626,26 +5698,18 @@ export interface components {
             /** Is Active */
             is_active?: boolean | null;
         };
-        /** ProjectCreateRequest */
-        ProjectCreateRequest: {
+        /** ProjectCreate */
+        ProjectCreate: {
             /** Name */
             name: string;
-            /** Manager Id */
-            manager_id: string;
+            /** Description */
+            description?: string | null;
             /**
              * Project Type
              * @default general
              * @enum {string}
              */
             project_type: "album_ep" | "event" | "general";
-            /**
-             * Status
-             * @default active
-             * @enum {string}
-             */
-            status: "active" | "archived" | "closed";
-            /** Description */
-            description?: string | null;
             /** Color */
             color?: string | null;
             /** Icon */
@@ -5659,6 +5723,32 @@ export interface components {
              * @default false
              */
             is_continuous: boolean;
+            /** Manager Id */
+            manager_id: string;
+            /**
+             * Status
+             * @default active
+             * @enum {string}
+             */
+            status: "active" | "archived" | "closed";
+        };
+        /** ProjectMemberCreate */
+        ProjectMemberCreate: {
+            /** User Id */
+            user_id: string;
+            /**
+             * Role
+             * @default member
+             * @enum {string}
+             */
+            role: "manager" | "member";
+        };
+        /** ProjectMemberUpdate */
+        ProjectMemberUpdate: {
+            /** Role */
+            role?: ("manager" | "member") | null;
+            /** Is Active */
+            is_active?: boolean | null;
         };
         /**
          * QueryOptionsRequest
@@ -5936,10 +6026,146 @@ export interface components {
              */
             color?: string | null;
         };
-        /** TaskSummariesRequest */
-        TaskSummariesRequest: {
-            /** Task Ids */
-            task_ids: string[];
+        /** TaskApprovalCreate */
+        TaskApprovalCreate: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "approved" | "rejected" | "needs_revision";
+            /** Remarks */
+            remarks?: string | null;
+        };
+        /** TaskAssignmentCreate */
+        TaskAssignmentCreate: {
+            /** User Id */
+            user_id: string;
+        };
+        /** TaskCategoryCreate */
+        TaskCategoryCreate: {
+            /** Name */
+            name: string;
+            /** Color */
+            color?: string | null;
+            /** Icon */
+            icon?: string | null;
+        };
+        /** TaskCategoryUpdate */
+        TaskCategoryUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Color */
+            color?: string | null;
+            /** Icon */
+            icon?: string | null;
+        };
+        /** TaskCreate */
+        TaskCreate: {
+            /** Title */
+            title: string;
+            /** Description */
+            description?: string | null;
+            /**
+             * Priority
+             * @default medium
+             * @enum {string}
+             */
+            priority: "low" | "medium" | "high" | "urgent";
+            /** Due Date */
+            due_date?: string | null;
+            /** Category Id */
+            category_id?: string | null;
+            /** Project Id */
+            project_id: string;
+            /** Task Type Id */
+            task_type_id: string;
+        };
+        /** TaskDeliverable */
+        TaskDeliverable: {
+            /** Submission Mode */
+            submission_mode: string;
+            /** Deliverable Url */
+            deliverable_url?: string | null;
+            /** Deliverable Content */
+            deliverable_content?: string | null;
+            /** Deliverable Version */
+            deliverable_version?: number | null;
+            /** Has Deliverable */
+            has_deliverable: boolean;
+        };
+        /** TaskLinkCreate */
+        TaskLinkCreate: {
+            /** Url */
+            url: string;
+            /** Label */
+            label?: string | null;
+        };
+        /** TaskLinkUpdate */
+        TaskLinkUpdate: {
+            /** Url */
+            url?: string | null;
+            /** Label */
+            label?: string | null;
+        };
+        /**
+         * TaskListItem
+         * @description Row for the task table: the task plus its assignee and deliverable summary.
+         */
+        TaskListItem: {
+            /** Id */
+            id: string;
+            /** Workspace Id */
+            workspace_id?: string | null;
+            /** Project Id */
+            project_id?: string | null;
+            /** Task Type Id */
+            task_type_id?: string | null;
+            /** Category Id */
+            category_id?: string | null;
+            /** Title */
+            title?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Priority */
+            priority?: string | null;
+            /** Status */
+            status?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /** Updated At */
+            updated_at?: string | null;
+            /** Assignee User Id */
+            assignee_user_id?: string | null;
+            /** Assignee Name */
+            assignee_name?: string | null;
+            deliverable?: components["schemas"]["TaskDeliverable"] | null;
+        };
+        /**
+         * TaskListPage
+         * @description Response of the task list endpoints: one TaskListItem row per task.
+         */
+        TaskListPage: {
+            /** Status */
+            status: string;
+            /** Data */
+            data: components["schemas"]["TaskListItem"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+        };
+        /** TaskSubmissionCreate */
+        TaskSubmissionCreate: {
+            /** Notes */
+            notes?: string | null;
+            /** External Link */
+            external_link?: string | null;
+            /** Content */
+            content?: string | null;
+            /** Task Assignment Id */
+            task_assignment_id: string;
         };
         /** TaskToggle */
         TaskToggle: {
@@ -5950,11 +6176,47 @@ export interface components {
             /** Reason */
             reason?: string | null;
         };
+        /** TaskTypeCreate */
+        TaskTypeCreate: {
+            /** Name */
+            name: string;
+            /** Description */
+            description?: string | null;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "per_task" | "per_hour" | "per_deliverable" | "per_unit";
+            /**
+             * Requires Approval
+             * @default true
+             */
+            requires_approval: boolean;
+            /**
+             * Submission Mode
+             * @default link
+             * @enum {string}
+             */
+            submission_mode: "link" | "text";
+        };
+        /** TaskTypeUpdate */
+        TaskTypeUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Unit */
+            unit?: ("per_task" | "per_hour" | "per_deliverable" | "per_unit") | null;
+            /** Requires Approval */
+            requires_approval?: boolean | null;
+            /** Submission Mode */
+            submission_mode?: ("link" | "text") | null;
+        };
         /**
-         * TaskUpdateRequest
-         * @description Editable task fields. Status changes go through the workflow route.
+         * TaskUpdate
+         * @description Editable task fields. Status changes go through the workflow endpoints.
          */
-        TaskUpdateRequest: {
+        TaskUpdate: {
             /** Title */
             title?: string | null;
             /** Description */
@@ -11066,7 +11328,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["TaskListPage"];
                 };
             };
             /** @description Validation Error */
@@ -11092,7 +11354,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CreateTaskRequest"];
+                "application/json": components["schemas"]["TaskCreate"];
             };
         };
         responses: {
@@ -11127,7 +11389,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ProjectCreateRequest"];
+                "application/json": components["schemas"]["ProjectCreate"];
             };
         };
         responses: {
@@ -11197,7 +11459,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["TaskUpdateRequest"];
+                "application/json": components["schemas"]["TaskUpdate"];
             };
         };
         responses: {
@@ -11235,7 +11497,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AssignTaskRequest"];
+                "application/json": components["schemas"]["TaskAssignmentCreate"];
             };
         };
         responses: {
@@ -11274,41 +11536,6 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_task_summaries_api_project_tasks_tasks_summaries_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TaskSummariesRequest"];
-            };
-        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -11374,7 +11601,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CreateSubmissionRequest"];
+                "application/json": components["schemas"]["TaskSubmissionCreate"];
             };
         };
         responses: {
@@ -11412,7 +11639,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CreateApprovalRequest"];
+                "application/json": components["schemas"]["TaskApprovalCreate"];
             };
         };
         responses: {
@@ -11446,6 +11673,438 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_task_types_api_project_tasks_task_types_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_task_type_api_project_tasks_task_types_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskTypeCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_task_type_api_project_tasks_task_types__task_type_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                task_type_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskTypeUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_task_categories_api_project_tasks_task_categories_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_task_category_api_project_tasks_task_categories_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskCategoryCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_task_category_api_project_tasks_task_categories__category_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                category_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskCategoryUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_project_members_api_project_tasks_projects__project_id__members_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_project_member_api_project_tasks_projects__project_id__members_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectMemberCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_project_member_api_project_tasks_project_members__member_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                member_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectMemberUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_task_links_api_project_tasks_tasks__task_id__links_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_task_link_api_project_tasks_tasks__task_id__links_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskLinkCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_task_link_api_project_tasks_task_links__link_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                link_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskLinkUpdate"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

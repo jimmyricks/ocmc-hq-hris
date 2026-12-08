@@ -14,7 +14,7 @@ import {
 } from '$lib/api/index.js';
 import { invalidateQueryKey } from '$lib/api/query-keys.js';
 
-export type TaskPageResult = PaginatedResult<Task> & { summaries: Record<string, TaskSummary> };
+export type TaskPageResult = PaginatedResult<Task>;
 
 export const taskApi = {
 	async getCurrentUser(): Promise<User> {
@@ -69,7 +69,7 @@ export const taskApi = {
 		for (const state of statusFilters) params.append('states', state);
 		if (search.trim()) params.set('search', search.trim());
 		const res = await apiJSON(`/api/project-tasks/tasks?${params}`);
-		return { ...toPaginatedResult<Task>(res, page, pageSize), summaries: res.summaries ?? {} };
+		return toPaginatedResult<Task>(res, page, pageSize);
 	},
 
 	async getAssignedTasksPage(options: {
@@ -101,7 +101,7 @@ export const taskApi = {
 		}
 		if (options.search?.trim()) params.set('search', options.search.trim());
 		const res = await apiJSON(`/api/project-tasks/my-tasks?${params}`);
-		return { ...toPaginatedResult<Task>(res, options.page ?? 1, options.pageSize ?? 25), summaries: res.summaries ?? {} };
+		return toPaginatedResult<Task>(res, options.page ?? 1, options.pageSize ?? 25);
 	},
 
 	async getTask(id: string): Promise<Task | undefined> {

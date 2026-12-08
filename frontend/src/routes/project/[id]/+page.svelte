@@ -14,7 +14,6 @@
     ProjectMember,
     Task,
     TaskCategory,
-    TaskSummary,
     TaskType,
     User,
     WorkflowState,
@@ -41,7 +40,6 @@
   let taskTypes = $state<TaskType[]>([]);
   let taskCategories = $state<TaskCategory[]>([]);
   let tasks = $state<Task[]>([]);
-  let taskSummaries = $state<Record<string, TaskSummary>>({});
   let members = $state<ProjectMember[]>([]);
   let loading = $state(true);
   let searchQuery = $state("");
@@ -85,7 +83,7 @@
             appliedSearch,
             statusFilters,
           );
-      return { result, summaries: result.summaries };
+      return result;
     },
     enabled: browser && Boolean(appState.user?.id),
   }));
@@ -224,16 +222,14 @@
   $effect(() => {
     loading = tasksQuery.isPending || tasksQuery.isFetching;
     if (tasksQuery.data) {
-      const { result, summaries } = tasksQuery.data;
+      const result = tasksQuery.data;
       tasks = result.items;
       tasksTotal = result.total;
       tasksPage = result.page;
-      taskSummaries = summaries;
       appState.rememberTablePage("project-tasks", result.page, projectId);
     } else if (tasksQuery.isError) {
       console.error("Failed to load project tasks:", tasksQuery.error);
       tasks = [];
-      taskSummaries = {};
       tasksTotal = 0;
     }
   });
@@ -623,7 +619,6 @@
       {tasks}
       {loading}
       {taskTypes}
-      summaries={taskSummaries}
       onOpen={openTask}
       page={tasksPage}
       pageSize={tasksPageSize}

@@ -2,7 +2,7 @@
   import DataTableEmptyState from "$lib/components/data-table-empty-state.svelte";
   import DataTableFrame from "$lib/components/data-table-frame.svelte";
   import Pagination from "$lib/components/pagination.svelte";
-  import type { Task, TaskSummary, TaskType } from "$lib/task-manager/types.js";
+  import type { Task, TaskType } from "$lib/task-manager/types.js";
   import {
     formatDueDate,
     initials,
@@ -19,7 +19,6 @@
     tasks: Task[];
     loading: boolean;
     taskTypes: TaskType[];
-    summaries?: Record<string, TaskSummary>;
     onOpen: (task: Task) => void;
     page?: number;
     pageSize?: number;
@@ -32,7 +31,6 @@
     tasks,
     loading,
     taskTypes,
-    summaries = {},
     onOpen,
     page = 1,
     pageSize = 25,
@@ -126,17 +124,16 @@
             })}
             {@const priority = PRIORITY_META[task.priority]}
             {@const due = formatDueDate(task.due_date)}
-            {@const summary = summaries[task.id]}
             {@const taskTypeName =
               taskTypes.find((type) => type.id === task.task_type_id)?.name ??
               "—"}
-            {@const deliverableUrl = summary?.deliverable_url}
+            {@const deliverableUrl = task.deliverable?.deliverable_url}
             {@const linkCount = deliverableUrl ? 1 : 0}
             <tr
               class="task-data-row"
               role="button"
               tabindex="0"
-              aria-label={`Open Task Details: ${task.title}; assigned to ${summary?.assignee_name ?? "Unassigned"}`}
+              aria-label={`Open Task Details: ${task.title}; assigned to ${task.assignee_name ?? "Unassigned"}`}
               onclick={() => onOpen(task)}
               onkeydown={(event) => handleRowKeydown(event, task)}
             >
@@ -160,8 +157,8 @@
                       class="w-8 rounded-full bg-primary/10 text-xs font-semibold text-primary"
                     >
                       <span>
-                        {summary?.assignee_name
-                          ? initials(summary.assignee_name)
+                        {task.assignee_name
+                          ? initials(task.assignee_name)
                           : "—"}
                       </span>
                     </div>
@@ -204,17 +201,17 @@
                 <span class="block truncate">{taskTypeName}</span>
               </td>
               <td>
-                {#if summary?.assignee_name}
+                {#if task.assignee_name}
                   <div class="flex min-w-0 items-center gap-2">
                     <div class="avatar avatar-placeholder" aria-hidden="true">
                       <div
                         class="w-7 rounded-full bg-primary/10 text-xs font-semibold text-primary"
                       >
-                        <span>{initials(summary.assignee_name)}</span>
+                        <span>{initials(task.assignee_name)}</span>
                       </div>
                     </div>
                     <span class="min-w-0 truncate">
-                      {summary.assignee_name}
+                      {task.assignee_name}
                     </span>
                   </div>
                 {:else}
@@ -269,7 +266,7 @@
                     </div>
                     <ExternalLinkIcon class="size-4" aria-hidden="true" />
                   </button>
-                {:else if summary?.has_deliverable}
+                {:else if task.deliverable?.has_deliverable}
                   <span
                     class="inline-flex items-center text-base-content/70"
                     title="Text Deliverable Submitted"
