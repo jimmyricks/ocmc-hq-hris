@@ -41,8 +41,22 @@ Each item must finish and commit in one session. Per item: run `import app.main`
 
 ## Item C: delete the generic layer
 
-- [ ] C1. Delete `api/entries/`, `app/entities/`, `app/meta/registry.py`, `schema_cache.py`, `.schema_cache/`, `entity_catalog.py` (replace with a hand-written resource list in `core/` if still needed), TTLCache and PermissionCache.
-- [ ] C2. Delete the generic frontend entity helpers, `user.json`, `role.json`, and any remaining entity JSON. Move login snapshot and seed code to read only `core/permissions.py`.
+Each C item is one vertical slice: backend files, router include, dependency wiring, model, Alembic revision, generated schema (`npm run gen:api`), and frontend callers. The app must import, `alembic check` must be clean, and `svelte-check` must report 0 errors. Dev data is disposable: check row counts read-only, dump to `backend/backups/`, then drop. One commit per item.
+
+- [ ] C-a. Remove attachments (`api/system/attachments.py`, `api/entries/entity_attachments.py`, `Attachment` model and `core_attachment` table, timeline's attachment events).
+- [ ] C-b. Remove favorites (`api/features/favorites.py`, model and table).
+- [ ] C-c. Remove import/export (`api/system/import_export.py`, `application/services/import_export_service.py`).
+- [ ] C-d. Remove print (`api/entries/entity_print.py`).
+- [ ] C-e. Remove timeline API (`api/features/timeline.py`); leave the CSS class.
+- [ ] C-f. Workflow part 1: add explicit task-scoped workflow routes (progress and transition) to the existing `/api/workflow` router, with typed schemas and `require_permission`; move `task-detail-modal` onto them via `lib/api`. Keep the old generic workflow routes until C-h.
+- [ ] C-g. Workflow part 2: refactor `application/services/workflows/*` to stop using `MetaRegistry` and generic entity lookups; pass models or resource names explicitly.
+- [ ] C-h. Workflow part 3: split `api/system/workflow.py` (1,428 lines) into a package of smaller modules (definitions, instances, transitions, task-scoped routes). Then delete `api/entries/entity_workflow.py` and the generic workflow routes.
+- [ ] C-i. Notifications: explicit models, schemas, router, and service with typed responses. Migrate the 28 frontend files to `lib/api/notifications.ts` in groups of at most 8 files per commit (C-i1, C-i2, C-i3, C-i4).
+- [ ] C-j. Search: explicit router and service; frontend callers.
+- [ ] C-k. User activity: explicit router and service; frontend callers.
+- [ ] C-l. Comments: explicit router and service; task modal callers.
+- [ ] C-m. Delete the generic layer module by module: `api/features`, `api/system` leftovers, `api/entries`, `application/services` that use `EntityRepository`/`EntityService`, `app/entities`, registry, schema cache, generated catalog, caches, generic frontend helpers, and all remaining entity JSON. Keep one explicit audit-log endpoint. One commit per directory (C-m1 `api/entries`, C-m2 `app/entities`, and so on; split further as needed).
+- [ ] C-n. B4a: resolve the assistant tools' imports of the generic CRUD classes with explicit services.
 
 ## Item D: docs
 
