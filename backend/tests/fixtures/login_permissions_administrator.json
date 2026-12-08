@@ -624,28 +624,6 @@
   "sidebar": {
     "entities": [
       {
-        "group": "System",
-        "icon": "clock",
-        "in_sidebar": true,
-        "is_child_table": false,
-        "label": "Scheduled Job Log",
-        "module": "core",
-        "name": "scheduled_job_log",
-        "permissions": {
-          "can_create": true,
-          "can_delete": true,
-          "can_export": true,
-          "can_import": true,
-          "can_read": true,
-          "can_select": true,
-          "can_update": true,
-          "in_sidebar": true,
-          "row_scope": [
-            "all"
-          ]
-        }
-      },
-      {
         "group": "Authentication",
         "icon": "shield",
         "in_sidebar": true,
@@ -691,56 +669,12 @@
       },
       {
         "group": "System",
-        "icon": "mail",
-        "in_sidebar": true,
-        "is_child_table": false,
-        "label": "Email Log",
-        "module": "core",
-        "name": "email_log",
-        "permissions": {
-          "can_create": true,
-          "can_delete": true,
-          "can_export": true,
-          "can_import": true,
-          "can_read": true,
-          "can_select": true,
-          "can_update": true,
-          "in_sidebar": true,
-          "row_scope": [
-            "all"
-          ]
-        }
-      },
-      {
-        "group": "System",
         "icon": "alert-circle",
         "in_sidebar": true,
         "is_child_table": false,
         "label": "Error Log",
         "module": "core",
         "name": "error_log",
-        "permissions": {
-          "can_create": true,
-          "can_delete": true,
-          "can_export": true,
-          "can_import": true,
-          "can_read": true,
-          "can_select": true,
-          "can_update": true,
-          "in_sidebar": true,
-          "row_scope": [
-            "all"
-          ]
-        }
-      },
-      {
-        "group": "System",
-        "icon": "git-branch",
-        "in_sidebar": true,
-        "is_child_table": false,
-        "label": "Workflow Ledger",
-        "module": "core",
-        "name": "workflow_ledger",
         "permissions": {
           "can_create": true,
           "can_delete": true,
@@ -1049,38 +983,6 @@
           {
             "children": [
               {
-                "entity": "scheduled_job_log",
-                "icon": "i-lucide-clock",
-                "label": "Scheduled Job Log",
-                "to": "/scheduled_job_log"
-              },
-              {
-                "entity": "email_log",
-                "icon": "i-lucide-mail",
-                "label": "Email Log",
-                "to": "/email_log"
-              },
-              {
-                "entity": "error_log",
-                "icon": "i-lucide-alert-circle",
-                "label": "Error Log",
-                "to": "/error_log"
-              },
-              {
-                "entity": "workflow_ledger",
-                "icon": "i-lucide-git-branch",
-                "label": "Workflow Ledger",
-                "to": "/workflow_ledger"
-              }
-            ],
-            "defaultOpen": true,
-            "icon": "i-lucide-settings",
-            "label": "System",
-            "type": "group"
-          },
-          {
-            "children": [
-              {
                 "entity": "role",
                 "icon": "i-lucide-shield",
                 "label": "Role",
@@ -1096,6 +998,20 @@
             "defaultOpen": true,
             "icon": "i-lucide-settings",
             "label": "Authentication",
+            "type": "group"
+          },
+          {
+            "children": [
+              {
+                "entity": "error_log",
+                "icon": "i-lucide-alert-circle",
+                "label": "Error Log",
+                "to": "/error_log"
+              }
+            ],
+            "defaultOpen": true,
+            "icon": "i-lucide-settings",
+            "label": "System",
             "type": "group"
           }
         ],
