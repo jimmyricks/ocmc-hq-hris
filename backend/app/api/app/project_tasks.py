@@ -7,6 +7,7 @@ entity CRUD kernel; this module exposes the task-specific workflow helpers.
 """
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 from uuid import uuid4
 
@@ -37,7 +38,19 @@ from app.modules.project_tasks.schemas import (
     TaskListPage,
     TaskRead,
     TaskSubmissionCreate,
+    ProjectMemberCreate,
+    ProjectMemberListItem,
+    ProjectMemberUpdate,
+    TaskCategoryCreate,
+    TaskCategoryListItem,
+    TaskCategoryUpdate,
+    TaskLinkCreate,
+    TaskLinkListItem,
+    TaskLinkUpdate,
     TaskSummariesRequest,
+    TaskTypeCreate,
+    TaskTypeListItem,
+    TaskTypeUpdate,
     TaskUpdate,
 )
 from app.modules.project_tasks.services import (
@@ -994,3 +1007,216 @@ async def list_task_eligibility(
         "status": "success",
         "data": [{"user_id": user_id, "task_type_id": task_type_id} for user_id, task_type_id in rows],
     }
+
+
+def _scoped_list_envelope(rows, total: int, page: int, page_size: int, item_model):
+    return {
+        "status": "success",
+        "data": [item_model.model_validate(row).model_dump(mode="json") for row in rows],
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+    }
+
+
+async def _scoped_rows(db, row_scope_service, current_user, model, entity, page, page_size, *filters):
+    query = await row_scope_service.apply_scope_to_query(
+        select(model), model, entity, current_user.id, current_user.role_ids, current_user.roles, current_user.is_superuser,
+    )
+    for condition in filters:
+        query = query.where(condition)
+    total = await db.scalar(select(func.count()).select_from(query.order_by(None).subquery()))
+    rows = (await db.scalars(query.offset((page - 1) * page_size).limit(page_size))).all()
+    return rows, total or 0
+
+
+@router.get("/task-types")
+async def list_task_types(
+    page: int = Query(1, ge=1),
+    page_size: int = Query(50, ge=1, le=200),
+    current_user: CurrentUser = Depends(require_permission("task_type", "read")),
+    db: AsyncSession = Depends(get_db),
+    row_scope_service: RowScopeService = Depends(get_row_scope_service),
+):
+    rows, total = await _scoped_rows(db, row_scope_service, current_user, TaskType, "task_type", page, page_size)
+    return _scoped_list_envelope(rows, total, page, page_size, TaskTypeListItem)
+
+
+@router.post("/task-types", status_code=201)
+async def create_task_type(
+    payload: TaskTypeCreate,
+    current_user: CurrentUser = Depends(require_permission("task_type", "create")),
+    db: AsyncSession = Depends(get_db),
+):
+    record = TaskType(id=str(uuid4()), **payload.model_dump())
+    db.add(record)
+    await db.commit()
+    await db.refresh(record)
+    return {"status": "success", "data": TaskTypeListItem.model_validate(record).model_dump(mode="json")}
+
+
+@router.patch("/task-types/{task_type_id}")
+async def update_task_type(
+    task_type_id: str,
+    payload: TaskTypeUpdate,
+    current_user: CurrentUser = Depends(require_permission("task_type", "update")),
+    db: AsyncSession = Depends(get_db),
+):
+    record = await db.get(TaskType, task_type_id)
+    if not record:
+        raise NotFoundError("Task type", task_type_id)
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        setattr(record, field, value)
+    await db.commit()
+    await db.refresh(record)
+    return {"status": "success", "data": TaskTypeListItem.model_validate(record).model_dump(mode="json")}
+
+
+@router.get("/task-categories")
+async def list_task_categories(
+    page: int = Query(1, ge=1),
+    page_size: int = Query(50, ge=1, le=200),
+    current_user: CurrentUser = Depends(require_permission("task_category", "read")),
+    db: AsyncSession = Depends(get_db),
+    row_scope_service: RowScopeService = Depends(get_row_scope_service),
+):
+    rows, total = await _scoped_rows(db, row_scope_service, current_user, TaskCategory, "task_category", page, page_size)
+    return _scoped_list_envelope(rows, total, page, page_size, TaskCategoryListItem)
+
+
+@router.post("/task-categories", status_code=201)
+async def create_task_category(
+    payload: TaskCategoryCreate,
+    current_user: CurrentUser = Depends(require_permission("task_category", "create")),
+    db: AsyncSession = Depends(get_db),
+):
+    record = TaskCategory(id=str(uuid4()), **payload.model_dump())
+    db.add(record)
+    await db.commit()
+    await db.refresh(record)
+    return {"status": "success", "data": TaskCategoryListItem.model_validate(record).model_dump(mode="json")}
+
+
+@router.patch("/task-categories/{category_id}")
+async def update_task_category(
+    category_id: str,
+    payload: TaskCategoryUpdate,
+    current_user: CurrentUser = Depends(require_permission("task_category", "update")),
+    db: AsyncSession = Depends(get_db),
+):
+    record = await db.get(TaskCategory, category_id)
+    if not record:
+        raise NotFoundError("Task category", category_id)
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        setattr(record, field, value)
+    await db.commit()
+    await db.refresh(record)
+    return {"status": "success", "data": TaskCategoryListItem.model_validate(record).model_dump(mode="json")}
+
+
+@router.get("/projects/{project_id}/members")
+async def list_project_members(
+    project_id: str,
+    page: int = Query(1, ge=1),
+    page_size: int = Query(50, ge=1, le=200),
+    current_user: CurrentUser = Depends(require_permission("project_member", "read")),
+    db: AsyncSession = Depends(get_db),
+    row_scope_service: RowScopeService = Depends(get_row_scope_service),
+):
+    rows, total = await _scoped_rows(
+        db, row_scope_service, current_user, ProjectMember, "project_member", page, page_size,
+        ProjectMember.project_id == project_id,
+    )
+    return _scoped_list_envelope(rows, total, page, page_size, ProjectMemberListItem)
+
+
+@router.post("/projects/{project_id}/members", status_code=201)
+async def add_project_member(
+    project_id: str,
+    payload: ProjectMemberCreate,
+    current_user: CurrentUser = Depends(require_permission("project_member", "create")),
+    db: AsyncSession = Depends(get_db),
+):
+    project = await db.get(Project, project_id)
+    if not project:
+        raise NotFoundError("Project", project_id)
+    record = ProjectMember(id=str(uuid4()), project_id=project_id, is_active=True, joined_at=datetime.utcnow(), **payload.model_dump())
+    db.add(record)
+    await db.commit()
+    await db.refresh(record)
+    return {"status": "success", "data": ProjectMemberListItem.model_validate(record).model_dump(mode="json")}
+
+
+@router.patch("/project-members/{member_id}")
+async def update_project_member(
+    member_id: str,
+    payload: ProjectMemberUpdate,
+    current_user: CurrentUser = Depends(require_permission("project_member", "update")),
+    db: AsyncSession = Depends(get_db),
+):
+    record = await db.get(ProjectMember, member_id)
+    if not record:
+        raise NotFoundError("Project member", member_id)
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        setattr(record, field, value)
+    await db.commit()
+    await db.refresh(record)
+    return {"status": "success", "data": ProjectMemberListItem.model_validate(record).model_dump(mode="json")}
+
+
+@router.get("/tasks/{task_id}/links")
+async def list_task_links(
+    task_id: str,
+    page: int = Query(1, ge=1),
+    page_size: int = Query(50, ge=1, le=200),
+    current_user: CurrentUser = Depends(require_permission("task_link", "read")),
+    db: AsyncSession = Depends(get_db),
+    row_scope_service: RowScopeService = Depends(get_row_scope_service),
+):
+    visible = await _visible_task_ids(db, row_scope_service, current_user, [task_id])
+    if not visible:
+        raise NotFoundError("Task", task_id)
+    rows, total = await _scoped_rows(
+        db, row_scope_service, current_user, TaskLink, "task_link", page, page_size,
+        TaskLink.task_id == task_id,
+    )
+    return _scoped_list_envelope(rows, total, page, page_size, TaskLinkListItem)
+
+
+@router.post("/tasks/{task_id}/links", status_code=201)
+async def add_task_link(
+    task_id: str,
+    payload: TaskLinkCreate,
+    current_user: CurrentUser = Depends(require_permission("task_link", "create")),
+    db: AsyncSession = Depends(get_db),
+    row_scope_service: RowScopeService = Depends(get_row_scope_service),
+):
+    visible = await _visible_task_ids(db, row_scope_service, current_user, [task_id])
+    if not visible:
+        raise NotFoundError("Task", task_id)
+    record = TaskLink(id=str(uuid4()), task_id=task_id, **payload.model_dump())
+    db.add(record)
+    await db.commit()
+    await db.refresh(record)
+    return {"status": "success", "data": TaskLinkListItem.model_validate(record).model_dump(mode="json")}
+
+
+@router.patch("/task-links/{link_id}")
+async def update_task_link(
+    link_id: str,
+    payload: TaskLinkUpdate,
+    current_user: CurrentUser = Depends(require_permission("task_link", "update")),
+    db: AsyncSession = Depends(get_db),
+    row_scope_service: RowScopeService = Depends(get_row_scope_service),
+):
+    record = await db.get(TaskLink, link_id)
+    if not record:
+        raise NotFoundError("Task link", link_id)
+    visible = await _visible_task_ids(db, row_scope_service, current_user, [record.task_id])
+    if not visible:
+        raise NotFoundError("Task link", link_id)
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        setattr(record, field, value)
+    await db.commit()
+    await db.refresh(record)
+    return {"status": "success", "data": TaskLinkListItem.model_validate(record).model_dump(mode="json")}
