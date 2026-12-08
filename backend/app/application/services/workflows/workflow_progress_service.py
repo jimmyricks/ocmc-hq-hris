@@ -15,39 +15,50 @@ entity-specific branches in _build_node.
 """
 from typing import Any, Optional
 
-from app.meta.registry import MetaRegistry
-
 
 class WorkflowProgressService:
-    def __init__(self, workflow_repo, entity_repo):
+    def __init__(self, workflow_repo):
         self.workflow_repo = workflow_repo
-        self.entity_repo = entity_repo
 
     async def get_progress(
-        self, entity: str, record_id: str, user: Any = None
+        self,
+        entity: str,
+        record: Any,
+        user: Any = None,
+        *,
+        label: str,
+        state_field: Optional[str],
+        title_field: str,
     ) -> dict[str, Any]:
-        record = await self.entity_repo.get_by_id(entity, record_id)
-        if not record:
-            raise ValueError(f"Record '{record_id}' not found for entity '{entity}'")
-
-        node = await self._build_node(entity, record, user)
+        node = await self._build_node(
+            entity, record, user, label=label, state_field=state_field, title_field=title_field
+        )
         return {
             "entity": entity,
-            "record_id": record_id,
+            "record_id": getattr(record, "id", None),
             "title": node.get("title"),
             "summary": node.get("summary"),
             "node": node,
         }
 
-    async def _build_node(self, entity: str, record: Any, user: Any = None) -> dict[str, Any]:
+    async def _build_node(
+        self,
+        entity: str,
+        record: Any,
+        user: Any = None,
+        *,
+        label: str,
+        state_field: Optional[str],
+        title_field: str,
+    ) -> dict[str, Any]:
         record_id = getattr(record, "id", None)
         workflow = await self.workflow_repo.get_workflow(
             entity, workspace_id=getattr(record, "workspace_id", None)
         )
         workflow_def = self._workflow_definition(workflow, entity)
-        title = self._get_record_title(entity, record)
+        title = self._get_record_title(record, title_field)
         current_state = self._normalize_state(
-            self._record_state(entity, record) or workflow_def.get("initial_state")
+            self._record_state(record, state_field) or workflow_def.get("initial_state")
         )
         if workflow:
             current_state = self.workflow_repo.resolve_state_slug(
@@ -87,7 +98,7 @@ class WorkflowProgressService:
         return {
             "entity": entity,
             "record_id": record_id,
-            "label": MetaRegistry.get(entity).label if MetaRegistry.get(entity) else entity.replace("_", " ").title(),
+            "label": label,
             "title": title,
             "current_state": current_state,
             "current_state_label": self._state_label(workflow_def, current_state),
@@ -97,15 +108,9 @@ class WorkflowProgressService:
             "children": [],
         }
 
-    def _record_state(self, entity: str, record: Any) -> Optional[str]:
-        meta = MetaRegistry.get(entity)
-        configured = getattr(getattr(meta, "workflow", None), "state_field", None)
-        for field_name in (configured, "workflow_state", "status"):
-            if field_name and hasattr(record, field_name):
-                value = getattr(record, field_name, None)
-                if value is not None:
-                    return str(value)
-        return None
+    def _record_state(self, record: Any, state_field: Optional[str]) -> Optional[str]:
+        value = getattr(record, state_field, None) if state_field else None
+        return str(value) if value is not None else None
 
     def _workflow_definition(self, workflow: Any, entity: str) -> dict[str, Any]:
         if not workflow:
@@ -149,9 +154,7 @@ class WorkflowProgressService:
             "transitions": transitions,
         }
 
-    def _get_record_title(self, entity: str, record: Any) -> str:
-        meta = MetaRegistry.get(entity)
-        title_field = meta.title_field if meta else "id"
+    def _get_record_title(self, record: Any, title_field: str) -> str:
         title = getattr(record, title_field, None)
         if title is not None and str(title).strip():
             return str(title)

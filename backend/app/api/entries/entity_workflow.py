@@ -70,10 +70,15 @@ async def get_workflow_progress(
         record, entity, user.id, user.role_ids, user.roles, user.is_superuser
     ):
         raise HTTPException(status_code=403, detail="Permission denied")
-    try:
-        data = await workflow_progress_service.get_progress(entity, record_id, user)
-    except ValueError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    meta = MetaRegistry.get(entity)
+    data = await workflow_progress_service.get_progress(
+        entity,
+        record,
+        user,
+        label=meta.label if meta else entity.replace("_", " ").title(),
+        state_field=_workflow_state_field(meta, model),
+        title_field=meta.title_field if meta else "id",
+    )
     return ActionResponse(
         status="success",
         message="Workflow progress retrieved successfully",

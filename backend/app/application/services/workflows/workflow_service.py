@@ -12,9 +12,8 @@ from app.domain.exceptions import WorkflowError, EntityNotFoundError
 class WorkflowAppService:
     """Application-layer workflow orchestration."""
 
-    def __init__(self, workflow_repo, entity_repo):
+    def __init__(self, workflow_repo):
         self.workflow_repo = workflow_repo
-        self.entity_repo = entity_repo
 
     async def get_workflow_meta(
         self, entity: str, workspace_id: Optional[str] = None

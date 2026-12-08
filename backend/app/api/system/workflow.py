@@ -1461,7 +1461,9 @@ async def get_task_workflow_progress(
         task, "task", current_user.id, current_user.role_ids, current_user.roles, current_user.is_superuser
     ):
         raise ForbiddenError("Permission denied")
-    progress = await workflow_progress_service.get_progress("task", task_id, current_user)
+    progress = await workflow_progress_service.get_progress(
+        "task", task, current_user, label="Task", state_field="status", title_field="title"
+    )
     return DataResponse[WorkflowProgressRead](
         message="Workflow progress retrieved successfully",
         data=WorkflowProgressRead.model_validate(progress),

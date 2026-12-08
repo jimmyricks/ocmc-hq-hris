@@ -149,16 +149,14 @@ def get_row_scope_service(
 
 def get_workflow_service(
     workflow_repo: WorkflowRepository = Depends(get_workflow_repo),
-    entity_repo: EntityRepository = Depends(get_entity_repo),
 ) -> WorkflowAppService:
-    return WorkflowAppService(workflow_repo=workflow_repo, entity_repo=entity_repo)
+    return WorkflowAppService(workflow_repo=workflow_repo)
 
 
 def get_workflow_progress_service(
     workflow_repo: WorkflowRepository = Depends(get_workflow_repo),
-    entity_repo: EntityRepository = Depends(get_entity_repo),
 ) -> WorkflowProgressService:
-    return WorkflowProgressService(workflow_repo=workflow_repo, entity_repo=entity_repo)
+    return WorkflowProgressService(workflow_repo=workflow_repo)
 
 
 def get_dashboard_service(
