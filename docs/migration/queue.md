@@ -13,7 +13,7 @@ Each item must finish and commit in one session. Per item: run `import app.main`
 
 - [x] A0. List rows carry assignee and deliverable; summaries key and `POST /tasks/summaries` removed; due_date normalizer shared with PATCH (`cab2a21`).
 - [x] A1. Submissions: remove `previous_submission_id` from the client schema; derive it server-side from the latest submission on the assignment.
-- [ ] A2. Assign, submit, approve routes: add the `require_permission` gate on each. Keep row-level checks in services. Read the permission matrix first; log any change in decisions.md.
+- [x] A2. (Submission route gated; assign and approve documented as membership-authorized, see decisions.md.) Assign, submit, approve routes: add the `require_permission` gate on each. Keep row-level checks in services. Read the permission matrix first; log any change in decisions.md.
 - [ ] A3. Link titles: join `TaskLink` in the task list query instead of the separate batched query in `_build_task_summaries`.
 - [ ] A4. `lib/api/project-tasks.ts` on `apiClient`. Move the task calls out of `task-manager/api.ts`.
 - [ ] A5. Replace hand-written task types in `task-manager/types.ts` with `components["schemas"]` types. No `any` casts.

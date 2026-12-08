@@ -74,23 +74,6 @@ from app.schemas.base import ActionResponse
 router = APIRouter(prefix="/project-tasks", tags=["project-tasks"])
 
 
-async def _check_permission(
-    current_user: CurrentUser,
-    rbac: RBACAppService,
-    entity: str,
-    action: str,
-) -> None:
-    allowed = await rbac.check_permission(
-        user_id=current_user.id,
-        entity=entity,
-        action=action,
-        role_ids=current_user.role_ids,
-        is_superuser=current_user.is_superuser,
-    )
-    if not allowed:
-        raise ForbiddenError(f"You don't have permission to {action} {entity}")
-
-
 async def _check_workspace_supervisor(
     current_user: CurrentUser,
     rbac: RBACAppService,
@@ -882,13 +865,10 @@ async def get_task_deliverable(
 @router.post("/submissions")
 async def create_submission(
     payload: TaskSubmissionCreate,
-    current_user: CurrentUser = Depends(require_authenticated_user),
+    current_user: CurrentUser = Depends(require_permission("task_submission", "create")),
     db: AsyncSession = Depends(get_db),
-    rbac: RBACAppService = Depends(get_rbac_service),
     row_scope_service: RowScopeService = Depends(get_row_scope_service),
 ):
-    await _check_permission(current_user, rbac, "task_submission", "create")
-
     data = payload.model_dump(exclude_unset=True)
     assignment = await db.get(TaskAssignment, payload.task_assignment_id)
     task = await db.get(Task, assignment.task_id) if assignment else None
