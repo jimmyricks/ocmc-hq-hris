@@ -133,3 +133,12 @@ Not present in any `project_tasks` JSON: `fetch_from`, `*_depends_on`, `show_whe
 | `field_layout` | groups `requires_approval`, `submission_mode` | Drop. |
 
 Decision needed: include `task_type` in Phase 2. It's in this module and used by the table (`taskTypes`). See `phase0-findings.md`.
+
+## Update (2026-12-08): source moved to code
+
+- The nine entity JSON files were already removed. Their declarations now live in `backend/app/modules/project_tasks/catalog.py`, which the old registry still reads until Phase 3.
+- Every entity and field in the catalog is covered above. Checked mechanically against `catalog.py`.
+- Two catalog keys were not in the original list:
+  - `description` (field help text): **drop** from the backend. The frontend owns help text.
+  - `rbac`: **done in Phase 1**. Access now comes from `ROLE_ACCESS` in `app/core/permissions.py`.
+- Status of the other behaviors in Phase 2: schemas (item 2) replace `required`, `default`, `options`, `link_entity`, and `readonly`. `in_list_view` is replaced by the explicit `TaskListItem` (item 3). `is_child_table` becomes the explicit child routers (item 4).
