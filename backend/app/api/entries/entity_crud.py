@@ -235,6 +235,12 @@ async def _resolve_entity(entity: str, authorization: Optional[str], db: AsyncSe
 
 # ── Create ────────────────────────────────────────────────────────────────────
 
+def _drop_readonly_fields(meta, data: dict[str, Any]) -> None:
+    for field in meta.fields:
+        if field.readonly:
+            data.pop(field.name, None)
+
+
 def _guard_protected_fields(entity: str, data: dict[str, Any], user: CurrentUser) -> None:
     if entity != "user":
         return
@@ -262,6 +268,7 @@ async def _create_entity(
 
     raw_data = sanitize_dict(data or {})
     _guard_protected_fields(entity, raw_data, user)
+    _drop_readonly_fields(meta, raw_data)
     raw_data = _transform_date_range_fields(meta, raw_data)
     raw_data = await row_scope_service.prepare_create_data(entity, raw_data, user)
 
@@ -435,6 +442,7 @@ async def _update_entity(
 
     raw_data = sanitize_dict(data or {})
     _guard_protected_fields(entity, raw_data, user)
+    _drop_readonly_fields(meta, raw_data)
     raw_data = _transform_date_range_fields(meta, raw_data)
 
     req_errors = _validate_schema(entity, meta, raw_data, "update")
