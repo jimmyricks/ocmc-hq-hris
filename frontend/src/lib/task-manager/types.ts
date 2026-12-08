@@ -75,18 +75,7 @@ export type SubmissionStatus = 'draft' | 'submitted' | 'under_review' | 'needs_r
 // Member-safe per-task summary returned by the deliverable endpoint.
 
 
-export interface Comment {
-	id: string;
-	entity_name: string;
-	record_id: string;
-	parent_id?: string | null;
-	body: string;
-	author_id: string;
-	author_username?: string;
-	is_edited?: boolean;
-	created_at?: string;
-	updated_at?: string;
-}
+export type Comment = components['schemas']['CommentRead'];
 
 // Record types come from the generated API types.
 export type Project = components['schemas']['ProjectRead'];

@@ -1,5 +1,5 @@
 import { lookupUsers } from '$lib/api/users';
-import type { ApprovalDecision, Comment, Project, ProjectMember, Task, TaskAssignment, TaskApproval, TaskCategory, TaskLink, TaskSubmission, TaskSummary, TaskType, User, WorkflowTransition } from './types.js';
+import type { ApprovalDecision, Project, ProjectMember, Task, TaskAssignment, TaskApproval, TaskCategory, TaskLink, TaskSubmission, TaskSummary, TaskType, User, WorkflowTransition } from './types.js';
 import { apiJSON } from '$lib/api/index.js';
 
 export const taskApi = {
@@ -21,32 +21,6 @@ export const taskApi = {
 	async getProjectMemberCandidates(projectId: string): Promise<User[]> {
 		const res = await apiJSON(`/api/project-tasks/projects/${projectId}/member-candidates`);
 		return (res.data ?? []) as User[];
-	},
-
-	// --- Comments (per-task conversation thread) ---
-	async getComments(taskId: string): Promise<Comment[]> {
-		const res = await apiJSON(`/api/features/comments/task/${taskId}`);
-		return (res.data ?? []) as Comment[];
-	},
-
-	async addComment(taskId: string, body: string): Promise<Comment> {
-		const res = await apiJSON(`/api/features/comments/task/${taskId}`, {
-			method: 'POST',
-			body: JSON.stringify({ body }),
-		});
-		return res.data as Comment;
-	},
-
-	async updateComment(taskId: string, commentId: string, body: string): Promise<Comment> {
-		const res = await apiJSON(`/api/features/comments/task/${taskId}/${commentId}`, {
-			method: 'PUT',
-			body: JSON.stringify({ body }),
-		});
-		return res.data as Comment;
-	},
-
-	async deleteComment(taskId: string, commentId: string): Promise<void> {
-		await apiJSON(`/api/features/comments/task/${taskId}/${commentId}`, { method: 'DELETE' });
 	},
 
 	// --- Workflow engine ---

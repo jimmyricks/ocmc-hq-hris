@@ -1,6 +1,6 @@
 <script lang="ts">
   import { toast } from "$lib/notifications";
-  import { taskApi } from "$lib/task-manager/api.js";
+  import { addTaskComment, deleteTaskComment, updateTaskComment } from "$lib/api/comments";
   import type { Comment, User } from "$lib/task-manager/types.js";
   import { timeAgo } from "$lib/task-manager/utils.js";
 
@@ -50,7 +50,7 @@
     if (!commentBody.trim()) return;
     commentSending = true;
     try {
-      const created = await taskApi.addComment(taskId, commentBody.trim());
+      const created = await addTaskComment(taskId, commentBody.trim());
       comments = [...comments, created];
       commentBody = "";
     } catch (err: any) {
@@ -62,7 +62,7 @@
 
   async function deleteComment(commentId: string) {
     try {
-      await taskApi.deleteComment(taskId, commentId);
+      await deleteTaskComment(taskId, commentId);
       comments = comments.filter((comment) => comment.id !== commentId);
     } catch (err: any) {
       toast.error(err.message || "Failed to delete comment");
@@ -82,7 +82,7 @@
   async function saveEditComment(commentId: string) {
     if (!editBody.trim()) return;
     try {
-      const updated = await taskApi.updateComment(
+      const updated = await updateTaskComment(
         taskId,
         commentId,
         editBody.trim(),

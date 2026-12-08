@@ -3976,7 +3976,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/features/comments/{entity}/{record_id}": {
+    "/api/features/comments/task/{task_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -3984,23 +3984,23 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List Comments
-         * @description List all comments for a record (flat + threaded).
+         * List Task Comments
+         * @description List all comments on a task, oldest first.
          */
-        get: operations["list_comments_api_features_comments__entity___record_id__get"];
+        get: operations["list_task_comments_api_features_comments_task__task_id__get"];
         put?: never;
         /**
-         * Add Comment
-         * @description Add a comment to a record.
+         * Add Task Comment
+         * @description Add a comment to a task.
          */
-        post: operations["add_comment_api_features_comments__entity___record_id__post"];
+        post: operations["add_task_comment_api_features_comments_task__task_id__post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/features/comments/{entity}/{record_id}/{comment_id}": {
+    "/api/features/comments/task/{task_id}/{comment_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -4009,16 +4009,16 @@ export interface paths {
         };
         get?: never;
         /**
-         * Edit Comment
-         * @description Edit an existing comment (own comment only).
+         * Edit Task Comment
+         * @description Edit a comment. Only its author may edit it.
          */
-        put: operations["edit_comment_api_features_comments__entity___record_id___comment_id__put"];
+        put: operations["edit_task_comment_api_features_comments_task__task_id___comment_id__put"];
         post?: never;
         /**
-         * Delete Comment
-         * @description Delete a comment (own comment, or admin).
+         * Delete Task Comment
+         * @description Delete a comment. Its author or a system administrator may delete it.
          */
-        delete: operations["delete_comment_api_features_comments__entity___record_id___comment_id__delete"];
+        delete: operations["delete_task_comment_api_features_comments_task__task_id___comment_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4906,15 +4906,62 @@ export interface components {
             /** Payload */
             payload?: Record<string, never> | null;
         };
-        /** CommentCreate */
-        CommentCreate: {
+        /** CommentCreateWrite */
+        CommentCreateWrite: {
             /** Body */
             body: string;
             /** Parent Id */
             parent_id?: string | null;
         };
-        /** CommentUpdate */
-        CommentUpdate: {
+        /** CommentDeletedRead */
+        CommentDeletedRead: {
+            /**
+             * Status
+             * @default success
+             * @constant
+             */
+            status: "success";
+            /** Message */
+            message: string;
+        };
+        /** CommentListRead */
+        CommentListRead: {
+            /**
+             * Status
+             * @default success
+             * @constant
+             */
+            status: "success";
+            /** Data */
+            data: components["schemas"]["CommentRead"][];
+            /** Total */
+            total: number;
+        };
+        /** CommentRead */
+        CommentRead: {
+            /** Id */
+            id: string;
+            /** Entity Name */
+            entity_name: string;
+            /** Record Id */
+            record_id: string;
+            /** Parent Id */
+            parent_id?: string | null;
+            /** Body */
+            body: string;
+            /** Author Id */
+            author_id: string;
+            /** Author Username */
+            author_username: string;
+            /** Is Edited */
+            is_edited: boolean;
+            /** Created At */
+            created_at?: string | null;
+            /** Updated At */
+            updated_at?: string | null;
+        };
+        /** CommentUpdateWrite */
+        CommentUpdateWrite: {
             /** Body */
             body: string;
         };
@@ -5248,6 +5295,17 @@ export interface components {
         DataOnly_list_RunTaskRow__: {
             /** Data */
             data: components["schemas"]["RunTaskRow"][];
+        };
+        /** DataResponse[CommentRead] */
+        DataResponse_CommentRead_: {
+            /**
+             * Status
+             * @default success
+             */
+            status: string;
+            /** Message */
+            message?: string | null;
+            data: components["schemas"]["CommentRead"];
         };
         /** DataResponse[DepartmentListItem] */
         DataResponse_DepartmentListItem_: {
@@ -17537,15 +17595,14 @@ export interface operations {
             };
         };
     };
-    list_comments_api_features_comments__entity___record_id__get: {
+    list_task_comments_api_features_comments_task__task_id__get: {
         parameters: {
             query?: never;
             header?: {
                 authorization?: string | null;
             };
             path: {
-                entity: string;
-                record_id: string;
+                task_id: string;
             };
             cookie?: never;
         };
@@ -17557,7 +17614,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["CommentListRead"];
                 };
             };
             /** @description Validation Error */
@@ -17571,21 +17628,20 @@ export interface operations {
             };
         };
     };
-    add_comment_api_features_comments__entity___record_id__post: {
+    add_task_comment_api_features_comments_task__task_id__post: {
         parameters: {
             query?: never;
             header?: {
                 authorization?: string | null;
             };
             path: {
-                entity: string;
-                record_id: string;
+                task_id: string;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CommentCreate"];
+                "application/json": components["schemas"]["CommentCreateWrite"];
             };
         };
         responses: {
@@ -17595,7 +17651,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataResponse_CommentRead_"];
                 };
             };
             /** @description Validation Error */
@@ -17609,22 +17665,21 @@ export interface operations {
             };
         };
     };
-    edit_comment_api_features_comments__entity___record_id___comment_id__put: {
+    edit_task_comment_api_features_comments_task__task_id___comment_id__put: {
         parameters: {
             query?: never;
             header?: {
                 authorization?: string | null;
             };
             path: {
-                entity: string;
-                record_id: string;
+                task_id: string;
                 comment_id: string;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CommentUpdate"];
+                "application/json": components["schemas"]["CommentUpdateWrite"];
             };
         };
         responses: {
@@ -17634,7 +17689,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataResponse_CommentRead_"];
                 };
             };
             /** @description Validation Error */
@@ -17648,15 +17703,14 @@ export interface operations {
             };
         };
     };
-    delete_comment_api_features_comments__entity___record_id___comment_id__delete: {
+    delete_task_comment_api_features_comments_task__task_id___comment_id__delete: {
         parameters: {
             query?: never;
             header?: {
                 authorization?: string | null;
             };
             path: {
-                entity: string;
-                record_id: string;
+                task_id: string;
                 comment_id: string;
             };
             cookie?: never;
@@ -17669,7 +17723,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["CommentDeletedRead"];
                 };
             };
             /** @description Validation Error */

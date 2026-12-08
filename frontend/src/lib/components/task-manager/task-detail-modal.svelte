@@ -7,6 +7,7 @@
   import { refCache } from "$lib/task-manager/ref-cache.js";
   import { lookupUsers } from "$lib/api/users";
   import { getTaskWorkflowProgress, transitionTask } from "$lib/api/workflow";
+  import { listTaskComments } from "$lib/api/comments";
   import type {
     ApprovalDecision,
     Comment,
@@ -285,7 +286,7 @@
           .listTaskSubmissions(taskId)
           .then((res) => res.data)
           .catch(() => [] as TaskSubmission[]),
-        taskApi.getComments(taskId).catch(() => [] as Comment[]),
+        listTaskComments(taskId).catch(() => [] as Comment[]),
         getTaskWorkflowProgress(taskId)
           .then((res) => res.data)
           .catch(() => null as WorkflowProgress | null),
