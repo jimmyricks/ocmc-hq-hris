@@ -35,32 +35,6 @@
         "all"
       ]
     },
-    "payroll_entry": {
-      "can_create": true,
-      "can_delete": false,
-      "can_export": true,
-      "can_import": false,
-      "can_read": true,
-      "can_select": true,
-      "can_update": true,
-      "in_sidebar": true,
-      "row_scope": [
-        "all"
-      ]
-    },
-    "payroll_line_item": {
-      "can_create": true,
-      "can_delete": false,
-      "can_export": true,
-      "can_import": false,
-      "can_read": true,
-      "can_select": true,
-      "can_update": true,
-      "in_sidebar": true,
-      "row_scope": [
-        "all"
-      ]
-    },
     "payroll_period": {
       "can_create": true,
       "can_delete": false,
@@ -106,72 +80,6 @@
           "can_read": true,
           "can_select": true,
           "can_update": false,
-          "in_sidebar": true,
-          "row_scope": [
-            "all"
-          ]
-        }
-      },
-      {
-        "group": "Payroll",
-        "icon": "receipt",
-        "in_sidebar": true,
-        "is_child_table": false,
-        "label": "Invoice",
-        "module": "payroll",
-        "name": "invoice",
-        "permissions": {
-          "can_create": true,
-          "can_delete": false,
-          "can_export": true,
-          "can_import": false,
-          "can_read": true,
-          "can_select": true,
-          "can_update": true,
-          "in_sidebar": true,
-          "row_scope": [
-            "all"
-          ]
-        }
-      },
-      {
-        "group": "Payroll",
-        "icon": "wallet",
-        "in_sidebar": true,
-        "is_child_table": false,
-        "label": "Payroll Entry",
-        "module": "payroll",
-        "name": "payroll_entry",
-        "permissions": {
-          "can_create": true,
-          "can_delete": false,
-          "can_export": true,
-          "can_import": false,
-          "can_read": true,
-          "can_select": true,
-          "can_update": true,
-          "in_sidebar": true,
-          "row_scope": [
-            "all"
-          ]
-        }
-      },
-      {
-        "group": "Payroll",
-        "icon": "list",
-        "in_sidebar": true,
-        "is_child_table": true,
-        "label": "Payroll Line Item",
-        "module": "payroll",
-        "name": "payroll_line_item",
-        "permissions": {
-          "can_create": true,
-          "can_delete": false,
-          "can_export": true,
-          "can_import": false,
-          "can_read": true,
-          "can_select": true,
-          "can_update": true,
           "in_sidebar": true,
           "row_scope": [
             "all"
@@ -250,24 +158,6 @@
         "items": [
           {
             "children": [
-              {
-                "entity": "invoice",
-                "icon": "i-lucide-receipt",
-                "label": "Invoice",
-                "to": "/invoice"
-              },
-              {
-                "entity": "payroll_entry",
-                "icon": "i-lucide-wallet",
-                "label": "Payroll Entry",
-                "to": "/payroll_entry"
-              },
-              {
-                "entity": "payroll_line_item",
-                "icon": "i-lucide-list",
-                "label": "Payroll Line Item",
-                "to": "/payroll_line_item"
-              },
               {
                 "entity": "payroll_period",
                 "icon": "i-lucide-calendar",

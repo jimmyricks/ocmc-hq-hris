@@ -9,7 +9,7 @@ from app.core.constants import (
     WORKSPACE_ROLES,
 )
 from app.core.seeds.task_types import seed_task_types
-from app.modules.payroll.models import Invoice, PayrollSettings
+from app.modules.payroll.models import PayrollSettings
 from app.modules.project_tasks.models import TaskType
 from app.modules.workspaces.models import Workspace
 
@@ -77,7 +77,6 @@ def test_workspace_catalog_values_are_canonical():
     )
     assert OFFICIAL_CURRENCY == "PHP"
     assert PayrollSettings.__table__.c.currency.default.arg == OFFICIAL_CURRENCY
-    assert Invoice.__table__.c.currency.default.arg == OFFICIAL_CURRENCY
 
 
 def test_task_type_seed_is_idempotent():

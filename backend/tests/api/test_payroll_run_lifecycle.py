@@ -12,7 +12,6 @@ from app.core.framework.models.auth import User
 from app.modules.payroll.core_service import PayrollCoreService
 from app.modules.payroll.services import PayrollService
 from app.modules.payroll.models import (
-    PayrollEntry,
     PayrollPeriod,
     PayrollRun,
     PayrollRunTask,
@@ -111,7 +110,6 @@ async def test_lock_is_idempotent_and_snapshots_full_time_profile(
 
     assert len(first_runs) == 2
     assert {run.id for run in second_runs} == {run.id for run in first_runs}
-    assert await db_session.scalar(select(func.count()).select_from(PayrollEntry)) == 0
     full_time_run = next(run for run in first_runs if run.employee_id == employee.id)
     part_time_run = next(
         run for run in first_runs if run.employee_id == part_time_with_task.id
@@ -333,81 +331,8 @@ async def test_payroll_run_api_enforces_hr_and_finance_permissions(
     assert hr_write.status_code == 404
 
 
-@pytest.mark.asyncio
-async def test_legacy_entry_mutations_are_retired(authenticated_client):
-    """Old entry endpoints cannot create a parallel approval/payment path."""
-    response = await authenticated_client.post(
-        "/api/payroll/entries/missing-entry/approve"
-    )
-    assert response.status_code == 409
-    assert "read-only" in str(response.json()).lower()
-
-    response = await authenticated_client.put(
-        "/api/payroll/entries/missing-entry/rates",
-        json={
-            "changes": [{"line_item_id": "missing-line", "rate": "100.00"}],
-            "reason": "Legacy entry must not mutate",
-        },
-    )
-    assert response.status_code == 409
-
-    response = await authenticated_client.post(
-        "/api/payroll/entries/missing-entry/pay"
-    )
-    assert response.status_code == 409
-    response = await authenticated_client.get(
-        "/api/payroll/periods/missing-period/preview"
-    )
-    assert response.status_code == 409
-
-    for entity in ("payroll_entry", "payroll_line_item", "invoice"):
-        response = await authenticated_client.post(
-            f"/api/entity/{entity}", json={"data": {}}
-        )
-        assert response.status_code == 409
-        response = await authenticated_client.put(
-            f"/api/entity/{entity}/legacy-id", json={"data": {}}
-        )
-        assert response.status_code == 409
-        response = await authenticated_client.delete(
-            f"/api/entity/{entity}/legacy-id"
-        )
-        assert response.status_code == 409
-        response = await authenticated_client.post(
-            f"/api/entity/{entity}/bulk-delete", json={"ids": ["legacy-id"]}
-        )
-        assert response.status_code == 409
-
-    response = await authenticated_client.post(
-        "/api/entity/payroll_entry/actions/generate", json={"payload": {}}
-    )
-    assert response.status_code == 409
-    response = await authenticated_client.post(
-        "/api/entity/payroll_entry/legacy-id/action/approve", json={"payload": {}}
-    )
-    assert response.status_code == 409
-    response = await authenticated_client.post(
-        "/api/entity/payroll_entry/workflow",
-        json={"record_id": "legacy-id", "action": "approve"},
-    )
-    assert response.status_code == 409
-    response = await authenticated_client.post(
-        "/api/entity/payroll_entry/legacy-id/children/payroll_line_item/bulk-save",
-        json={"rows": []},
-    )
-    assert response.status_code == 409
 
 
-@pytest.mark.asyncio
-async def test_legacy_entry_service_mutations_are_read_only():
-    with pytest.raises(ConflictError, match="read-only"):
-        await PayrollService.adjust_payroll_entry_rates(
-            None, None, "entry", [], "retired"
-        )
-    with pytest.raises(ConflictError, match="read-only"):
-        await PayrollService.approve_payroll_entry(None, None, "entry")
-    with pytest.raises(ConflictError, match="read-only"):
-        await PayrollService.pay_payroll_entry(None, None, "entry")
 
 
 @pytest.mark.asyncio
@@ -466,3 +391,12 @@ async def test_employee_payslip_list_is_scoped_to_authenticated_employee(
     assert payload["data"][0]["employee_id"] == authenticated_user.id
     assert payload["data"][0]["period_status"] == "APPROVED"
     assert payload["data"][0]["line_items"][0]["description"] == "Semi-monthly base"
+
+
+@pytest.mark.asyncio
+async def test_legacy_entry_routes_are_removed(authenticated_client):
+    """The retired payroll entry routes and generic payroll entity routes no longer exist."""
+    assert (await authenticated_client.post("/api/payroll/entries/missing-entry/approve")).status_code == 404
+    assert (await authenticated_client.get("/api/payroll/periods/missing-period/preview")).status_code == 404
+    for entity in ("payroll_entry", "payroll_line_item", "invoice"):
+        assert (await authenticated_client.post(f"/api/entity/{entity}", json={"data": {}})).status_code == 404

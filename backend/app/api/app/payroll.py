@@ -865,3 +865,6 @@ async def approve_payroll_period(
         message="Payroll period approved",
         data=record_to_dict(record),
     )
+
+
+router.include_router(payroll_runs_router)

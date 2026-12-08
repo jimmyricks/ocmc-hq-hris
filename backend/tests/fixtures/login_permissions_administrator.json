@@ -204,32 +204,6 @@
         "all"
       ]
     },
-    "payroll_entry": {
-      "can_create": true,
-      "can_delete": true,
-      "can_export": true,
-      "can_import": true,
-      "can_read": true,
-      "can_select": true,
-      "can_update": true,
-      "in_sidebar": true,
-      "row_scope": [
-        "all"
-      ]
-    },
-    "payroll_line_item": {
-      "can_create": true,
-      "can_delete": true,
-      "can_export": true,
-      "can_import": true,
-      "can_read": true,
-      "can_select": true,
-      "can_update": true,
-      "in_sidebar": true,
-      "row_scope": [
-        "all"
-      ]
-    },
     "payroll_period": {
       "can_create": true,
       "can_delete": true,
@@ -801,50 +775,6 @@
       },
       {
         "group": "Payroll",
-        "icon": "receipt",
-        "in_sidebar": true,
-        "is_child_table": false,
-        "label": "Invoice",
-        "module": "payroll",
-        "name": "invoice",
-        "permissions": {
-          "can_create": true,
-          "can_delete": true,
-          "can_export": true,
-          "can_import": true,
-          "can_read": true,
-          "can_select": true,
-          "can_update": true,
-          "in_sidebar": true,
-          "row_scope": [
-            "all"
-          ]
-        }
-      },
-      {
-        "group": "Payroll",
-        "icon": "wallet",
-        "in_sidebar": true,
-        "is_child_table": false,
-        "label": "Payroll Entry",
-        "module": "payroll",
-        "name": "payroll_entry",
-        "permissions": {
-          "can_create": true,
-          "can_delete": true,
-          "can_export": true,
-          "can_import": true,
-          "can_read": true,
-          "can_select": true,
-          "can_update": true,
-          "in_sidebar": true,
-          "row_scope": [
-            "all"
-          ]
-        }
-      },
-      {
-        "group": "Payroll",
         "icon": "calendar",
         "in_sidebar": true,
         "is_child_table": false,
@@ -1091,18 +1021,6 @@
         "items": [
           {
             "children": [
-              {
-                "entity": "invoice",
-                "icon": "i-lucide-receipt",
-                "label": "Invoice",
-                "to": "/invoice"
-              },
-              {
-                "entity": "payroll_entry",
-                "icon": "i-lucide-wallet",
-                "label": "Payroll Entry",
-                "to": "/payroll_entry"
-              },
               {
                 "entity": "payroll_period",
                 "icon": "i-lucide-calendar",

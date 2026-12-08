@@ -2,8 +2,8 @@
 
 These tests exercise the core domain services end-to-end: project managers create
 and assign tasks, users submit work, reviewers approve or reject submissions,
-and audit/ledger records remain immutable. Legacy PayrollEntry tests are retained
-as skipped references; canonical payroll lifecycle coverage lives in API tests.
+and audit/ledger records remain immutable. Legacy PayrollEntry tests were retired with the tables;
+canonical payroll lifecycle coverage lives in API tests.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from app.core.security import hash_password
 from app.infrastructure.database.repositories.entity_repository import EntityRepository
 from app.modules.collaboration_audit.models import Ledger, Notification, OcAuditLog
 
-from app.modules.payroll.models import PayrollEntry, PayrollLineItem, PayrollPeriod, UserTaskRate
+from app.modules.payroll.models import PayrollPeriod, UserTaskRate
 from app.modules.payroll.services import PayrollService
 from app.modules.project_tasks.models import (
     Project,
@@ -422,211 +422,12 @@ async def test_approval_rejected_returns_task_to_in_progress(
     assert ledger.scalar_one_or_none() is None
 
 
-@pytest.mark.skip(reason="Legacy PayrollEntry generation was replaced by PayrollRun locking.")
-@pytest.mark.asyncio
-async def test_payroll_generation_excludes_unapproved_submissions(
-    db_session, pm_user, hr_user, worker_user, assignment, task, task_type, project
-):
-    approved_sub = await TaskSubmissionService.create_submission(
-        db_session, worker_user, {"task_assignment_id": assignment.id, "external_link": "https://example.com/deliverable", "notes": "Approved work"}
-    )
-    await TaskApprovalService.create_approval(db_session, pm_user, approved_sub.id, "approved")
-    _record_task_done(db_session, task)
-
-    # Create a separate task and assignment with a submission that is never approved
-    other_task = await _make_task(db_session, pm_user, project, task_type)
-    other_assignment = await ProjectTaskService.assign_task(
-        db_session, pm_user, other_task.id, worker_user.id
-    )
-    await TaskSubmissionService.create_submission(
-        db_session, worker_user, {"task_assignment_id": other_assignment.id, "external_link": "https://example.com/deliverable", "notes": "Draft"}
-    )
-
-    start_date, end_date = _current_period_range()
-    period = await PayrollService.create_payroll_period(
-        db_session,
-        hr_user,
-        {
-            "period_type": "bi_monthly",
-            "start_date": start_date,
-            "end_date": end_date,
-            "cutoff": end_date,
-        },
-    )
-
-    entries = await PayrollService.generate_payroll(db_session, hr_user, period.id)
-    assert len(entries) == 1
-    entry = entries[0]
-    assert entry.user_id == worker_user.id
-    assert entry.total_tasks == 1
-    assert float(entry.total_amount) == float(task_type.unit_rate)
-
-    line_items = await db_session.execute(
-        select(PayrollLineItem).where(
-            PayrollLineItem.payroll_entry_id == entry.id
-        )
-    )
-    items = line_items.scalars().all()
-    assert len(items) == 1
-    assert float(items[0].amount) == float(task_type.unit_rate)
-    assert float(items[0].quantity) == 1.0
 
 
-@pytest.mark.skip(reason="Legacy invoice/ledger payment was replaced by period-level payroll payment.")
-@pytest.mark.asyncio
-async def test_payroll_payment_creates_ledger_debit_and_updates_status(
-    db_session, pm_user, hr_user, worker_user, assignment, task, task_type
-):
-    approved_sub = await TaskSubmissionService.create_submission(
-        db_session, worker_user, {"task_assignment_id": assignment.id, "external_link": "https://example.com/deliverable", "notes": "Approved"}
-    )
-    await TaskApprovalService.create_approval(db_session, pm_user, approved_sub.id, "approved")
-    _record_task_done(db_session, task)
-
-    start_date, end_date = _current_period_range()
-    period = await PayrollService.create_payroll_period(
-        db_session,
-        hr_user,
-        {
-            "period_type": "bi_monthly",
-            "start_date": start_date,
-            "end_date": end_date,
-            "cutoff": end_date,
-        },
-    )
-
-    entries = await PayrollService.generate_payroll(db_session, hr_user, period.id)
-    entry = entries[0]
-    entry = await PayrollService.approve_payroll_entry(db_session, hr_user, entry.id)
-    from app.modules.payroll.models import Invoice
-
-    assert await db_session.scalar(
-        select(Invoice).where(Invoice.payroll_entry_id == entry.id)
-    ) is None
-    period = await PayrollService.approve_payroll_period(
-        db_session, hr_user, period.id
-    )
-    assert period.status == "closed"
-    invoice = await db_session.scalar(
-        select(Invoice).where(Invoice.payroll_entry_id == entry.id)
-    )
-    assert invoice.status == "issued"
-    assert invoice.total_amount == entry.total_amount
-    entry = await PayrollService.pay_payroll_entry(db_session, hr_user, entry.id)
-
-    assert entry.status == "paid"
-
-    debit = await db_session.execute(
-        select(Ledger).where(
-            Ledger.reference_entity == "payroll_entry",
-            Ledger.reference_id == entry.id,
-            Ledger.entry_type == "debit",
-        )
-    )
-    ledger_entry = debit.scalar_one_or_none()
-    assert ledger_entry is not None
-    assert float(ledger_entry.amount) == float(entry.total_amount)
-    assert ledger_entry.user_id == worker_user.id
-
-    await db_session.refresh(period)
-    assert period.status == "paid"
 
 
-@pytest.mark.skip(reason="Legacy PayrollEntry regeneration is retired.")
-@pytest.mark.asyncio
-async def test_payroll_regeneration_is_blocked_after_entry_approval(
-    db_session, pm_user, hr_user, worker_user, assignment, task
-):
-    submission = await TaskSubmissionService.create_submission(
-        db_session, worker_user, {"task_assignment_id": assignment.id, "external_link": "https://example.com/deliverable", "notes": "Ready"}
-    )
-    await TaskApprovalService.create_approval(
-        db_session, pm_user, submission.id, "approved"
-    )
-    _record_task_done(db_session, task)
-    start_date, end_date = _current_period_range()
-    period = await PayrollService.create_payroll_period(
-        db_session,
-        hr_user,
-        {
-            "start_date": start_date,
-            "end_date": end_date,
-            "cutoff": end_date,
-        },
-    )
-    entry = (await PayrollService.generate_payroll(db_session, hr_user, period.id))[0]
-    await PayrollService.approve_payroll_entry(db_session, hr_user, entry.id)
-
-    with pytest.raises(BadRequestError, match="Cannot regenerate payroll"):
-        await PayrollService.generate_payroll(db_session, hr_user, period.id)
 
 
-@pytest.mark.skip(reason="Legacy per-entry payment is retired; payroll is paid at period level.")
-@pytest.mark.asyncio
-async def test_period_is_paid_only_after_all_employee_entries_are_paid(
-    db_session, pm_user, hr_user, worker_user, assignment, project, task, task_type
-):
-    second_task = await _make_task(db_session, pm_user, project, task_type)
-    db_session.add(
-        WorkspaceMembership(
-            id=_unique("membership"),
-            workspace_id=project.workspace_id,
-            user_id=hr_user.id,
-            membership_role="member",
-            is_home=True,
-            is_active=True,
-        )
-    )
-    db_session.add(
-        ProjectMember(
-            id=_unique("member"),
-            project_id=project.id,
-            user_id=hr_user.id,
-            role="member",
-            is_active=True,
-        )
-    )
-    await db_session.flush()
-    second_assignment = await ProjectTaskService.assign_task(
-        db_session, pm_user, second_task.id, hr_user.id
-    )
-    for assignee, task_assignment, assigned_task in (
-        (worker_user, assignment, task),
-        (hr_user, second_assignment, second_task),
-    ):
-        submission = await TaskSubmissionService.create_submission(
-            db_session,
-            assignee,
-            {"task_assignment_id": task_assignment.id, "external_link": "https://example.com/deliverable", "notes": "Approved work"},
-        )
-        await TaskApprovalService.create_approval(
-            db_session, pm_user, submission.id, "approved"
-        )
-        _record_task_done(db_session, assigned_task)
-
-    start_date, end_date = _current_period_range()
-    period = await PayrollService.create_payroll_period(
-        db_session,
-        hr_user,
-        {
-            "start_date": start_date,
-            "end_date": end_date,
-            "cutoff": end_date,
-        },
-    )
-    entries = await PayrollService.generate_payroll(db_session, hr_user, period.id)
-    assert len(entries) == 2
-
-    for entry in entries:
-        await PayrollService.approve_payroll_entry(db_session, hr_user, entry.id)
-    await PayrollService.approve_payroll_period(db_session, hr_user, period.id)
-    await PayrollService.pay_payroll_entry(db_session, hr_user, entries[0].id)
-    await db_session.refresh(period)
-    assert period.status == "closed"
-
-    await PayrollService.pay_payroll_entry(db_session, hr_user, entries[1].id)
-    await db_session.refresh(period)
-    assert period.status == "paid"
 
 
 @pytest.mark.asyncio
