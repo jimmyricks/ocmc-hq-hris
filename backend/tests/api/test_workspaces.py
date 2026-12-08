@@ -573,7 +573,7 @@ async def test_hr_context_is_global_only_for_directory_and_system_admin_entities
 
         assert (await client.get("/api/admin/users")).status_code == 403
         assert (await client.get("/api/audit-log")).status_code == 403
-        assert (await client.get("/api/entity/user/list")).status_code == 403
+        assert (await client.get("/api/admin/roles")).status_code == 403
     finally:
         fastapi_app.dependency_overrides.pop(get_current_user_from_token, None)
 

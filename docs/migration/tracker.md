@@ -36,8 +36,6 @@ Last full suite run: 449 passed, 7 skipped (default order and random order) (Pos
    - Explicit user and role routes already exist (`/api/admin/users`, `/api/admin/roles`). The frontend calls no generic `user`, `role`, `employee`, or `workspace` route.
    - `user.json` and `role.json` cannot be removed yet. The registry still serves 37 modules (documents, search, timeline, favorites, attendance, email, import/export). They go only when the registry is removed in Phase 3.
    - Employee has no registry entity and no explicit route. Decision needed: is there an employee model to migrate, or is it a field on user?
-   - Two test files still call generic routes for setup: `tests/api/test_project_task_api_20260723.py` (user, workspace) and `tests/api/test_workspaces.py` (user, role, workspace). Rewrite them to DB fixtures.
-   - Next step: rewrite those two test files to fixtures, then resolve the employee question.
 2. **Phase 2 finish.** Project_tasks: task types, categories, members, submissions, and links still on generic routes. Frontend `client.ts` and generated types (`openapi-fetch`, `openapi-typescript` are installed). Remove `task.json` once the roughly 20 test files using the generic `task` route move to fixtures. Replace the "Frappe-like" rule in `docs/DEVIN.md`.
 3. **Roadmap modules, one at a time.** Remaining identity pieces, collaboration_audit, utils and assistant, procurement and inventory, payroll last.
 4. **Remove generated-copy mechanism.** Delete `core/entity_catalog.py` and its generator once `/api/meta` and the admin matrix read the explicit navigation and permission sources. Must happen before the generic layer is deleted.

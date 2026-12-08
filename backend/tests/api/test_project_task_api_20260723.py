@@ -31,15 +31,13 @@ async def admin_id(superuser_client, db_session):
 
     from sqlalchemy import select
 
+    from app.core.framework.models.auth import User
     from app.modules.workspaces.models import WorkspaceMembership
 
-    resp = await superuser_client.get(
-        "/api/entity/user/list?filter_field=username&filter_value=Administrator"
-    )
-    payload = resp.json()
-    assert payload["status"] == "success"
-    assert payload["data"], "Administrator user not found"
-    user_id = payload["data"][0]["id"]
+    from tests.conftest import ADMIN_USERNAME
+
+    user_id = await db_session.scalar(select(User.id).where(User.username == ADMIN_USERNAME))
+    assert user_id, "Administrator user not found"
     membership = await db_session.scalar(
         select(WorkspaceMembership).where(
             WorkspaceMembership.workspace_id == "workspace-oc-music-school",
