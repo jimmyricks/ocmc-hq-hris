@@ -5425,6 +5425,61 @@ export interface components {
             status: "success" | "error";
             data?: components["schemas"]["WorkspaceTeamRead"] | null;
         };
+        /** DataResponse[TaskApprovalRead] */
+        DataResponse_TaskApprovalRead_: {
+            /**
+             * Status
+             * @default success
+             */
+            status: string;
+            /** Message */
+            message?: string | null;
+            data: components["schemas"]["TaskApprovalRead"];
+        };
+        /** DataResponse[TaskAssignmentRead] */
+        DataResponse_TaskAssignmentRead_: {
+            /**
+             * Status
+             * @default success
+             */
+            status: string;
+            /** Message */
+            message?: string | null;
+            data: components["schemas"]["TaskAssignmentRead"];
+        };
+        /** DataResponse[TaskRead] */
+        DataResponse_TaskRead_: {
+            /**
+             * Status
+             * @default success
+             */
+            status: string;
+            /** Message */
+            message?: string | null;
+            data: components["schemas"]["TaskRead"];
+        };
+        /** DataResponse[TaskSubmissionRead] */
+        DataResponse_TaskSubmissionRead_: {
+            /**
+             * Status
+             * @default success
+             */
+            status: string;
+            /** Message */
+            message?: string | null;
+            data: components["schemas"]["TaskSubmissionRead"];
+        };
+        /** DataResponse[TaskSummaryRead] */
+        DataResponse_TaskSummaryRead_: {
+            /**
+             * Status
+             * @default success
+             */
+            status: string;
+            /** Message */
+            message?: string | null;
+            data: components["schemas"]["TaskSummaryRead"];
+        };
         /** DirectoryUserRead */
         DirectoryUserRead: {
             /** Id */
@@ -6036,10 +6091,48 @@ export interface components {
             /** Remarks */
             remarks?: string | null;
         };
+        /** TaskApprovalRead */
+        TaskApprovalRead: {
+            /** Id */
+            id: string;
+            /** Task Submission Id */
+            task_submission_id?: string | null;
+            /** Idx */
+            idx?: number | null;
+            /** Approver Id */
+            approver_id?: string | null;
+            /** Decision */
+            decision?: string | null;
+            /** Remarks */
+            remarks?: string | null;
+            /** Decided At */
+            decided_at?: string | null;
+        };
         /** TaskAssignmentCreate */
         TaskAssignmentCreate: {
             /** User Id */
             user_id: string;
+        };
+        /** TaskAssignmentRead */
+        TaskAssignmentRead: {
+            /** Id */
+            id: string;
+            /** Task Id */
+            task_id?: string | null;
+            /** Idx */
+            idx?: number | null;
+            /** User Id */
+            user_id?: string | null;
+            /** Assigned By */
+            assigned_by?: string | null;
+            /** Assigned At */
+            assigned_at?: string | null;
+            /** Unassigned At */
+            unassigned_at?: string | null;
+            /** Is Active */
+            is_active?: boolean | null;
+            /** Status */
+            status?: string | null;
         };
         /** TaskCategoryCreate */
         TaskCategoryCreate: {
@@ -6185,6 +6278,54 @@ export interface components {
             /** Page Size */
             page_size: number;
         };
+        /**
+         * TaskRead
+         * @description The task as returned to clients. Derived fields are server-computed and read-only.
+         *
+         *     Pay amounts, payslip data, and payroll fields other than the period id never appear here.
+         */
+        TaskRead: {
+            /** Id */
+            id: string;
+            /** Workspace Id */
+            workspace_id?: string | null;
+            /** Project Id */
+            project_id?: string | null;
+            /** Task Type Id */
+            task_type_id?: string | null;
+            /** Category Id */
+            category_id?: string | null;
+            /** Title */
+            title?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Priority */
+            priority?: string | null;
+            /** Status */
+            status?: string | null;
+            /** Workflow State */
+            workflow_state?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /** Payroll Period Id */
+            payroll_period_id?: string | null;
+            /**
+             * Payroll Locked
+             * @default false
+             */
+            payroll_locked: boolean;
+            /**
+             * Links
+             * @default []
+             */
+            links: components["schemas"]["TaskLinkRead"][];
+            /** Created By */
+            created_by?: string | null;
+            /** Created At */
+            created_at?: string | null;
+            /** Updated At */
+            updated_at?: string | null;
+        };
         /** TaskSubmissionCreate */
         TaskSubmissionCreate: {
             /** Notes */
@@ -6195,6 +6336,48 @@ export interface components {
             content?: string | null;
             /** Task Assignment Id */
             task_assignment_id: string;
+        };
+        /** TaskSubmissionRead */
+        TaskSubmissionRead: {
+            /** Id */
+            id: string;
+            /** Task Assignment Id */
+            task_assignment_id?: string | null;
+            /** Version */
+            version?: number | null;
+            /** Previous Submission Id */
+            previous_submission_id?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Status */
+            status?: string | null;
+            /** Submitted By */
+            submitted_by?: string | null;
+            /** Submitted At */
+            submitted_at?: string | null;
+            /** External Link */
+            external_link?: string | null;
+            /** Content */
+            content?: string | null;
+        };
+        /** TaskSummaryRead */
+        TaskSummaryRead: {
+            /** Task Id */
+            task_id: string;
+            /** Assignee User Id */
+            assignee_user_id?: string | null;
+            /** Assignee Name */
+            assignee_name?: string | null;
+            /** Submission Mode */
+            submission_mode: string;
+            /** Deliverable Url */
+            deliverable_url?: string | null;
+            /** Deliverable Content */
+            deliverable_content?: string | null;
+            /** Deliverable Version */
+            deliverable_version?: number | null;
+            /** Has Deliverable */
+            has_deliverable: boolean;
         };
         /** TaskToggle */
         TaskToggle: {
@@ -11320,7 +11503,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["TaskListPage"];
                 };
             };
             /** @description Validation Error */
@@ -11393,7 +11576,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataResponse_TaskRead_"];
                 };
             };
             /** @description Validation Error */
@@ -11461,7 +11644,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataResponse_TaskRead_"];
                 };
             };
             /** @description Validation Error */
@@ -11498,7 +11681,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataResponse_TaskRead_"];
                 };
             };
             /** @description Validation Error */
@@ -11536,7 +11719,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataResponse_TaskAssignmentRead_"];
                 };
             };
             /** @description Validation Error */
@@ -11605,7 +11788,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataResponse_TaskSummaryRead_"];
                 };
             };
             /** @description Validation Error */
@@ -11640,7 +11823,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataResponse_TaskSubmissionRead_"];
                 };
             };
             /** @description Validation Error */
@@ -11678,7 +11861,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataResponse_TaskApprovalRead_"];
                 };
             };
             /** @description Validation Error */

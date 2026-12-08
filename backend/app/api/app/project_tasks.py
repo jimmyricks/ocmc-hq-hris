@@ -30,16 +30,21 @@ from app.application.email_notifications.task_assignment import (
     send_task_assignment_email,
 )
 from app.modules.project_tasks.schemas import (
+    DataResponse,
     ProjectCreate,
     ProjectRead,
     TaskApprovalCreate,
+    TaskApprovalRead,
     TaskAssignmentCreate,
+    TaskAssignmentRead,
     TaskCreate,
     TaskDeliverable,
     TaskListItem,
     TaskListPage,
     TaskRead,
     TaskSubmissionCreate,
+    TaskSubmissionRead,
+    TaskSummaryRead,
     ProjectMemberCreate,
     ProjectMemberListItem,
     ProjectMemberUpdate,
@@ -313,7 +318,7 @@ _MY_TASKS_STATE_STATUSES: dict[str, set[str]] = {
 }
 
 
-@router.get("/my-tasks")
+@router.get("/my-tasks", response_model=TaskListPage)
 async def list_my_tasks(
     status: str = Query("active", pattern="^(active|completed|all)$"),
     project_id: str | None = Query(None),
@@ -503,7 +508,7 @@ async def create_project(
     }
 
 
-@router.get("/tasks/{task_id}")
+@router.get("/tasks/{task_id}", response_model=DataResponse[TaskRead])
 async def get_task(
     task_id: str,
     current_user: CurrentUser = Depends(require_permission("task", "read")),
@@ -514,10 +519,10 @@ async def get_task(
     if task_id not in await _visible_task_ids(db, row_scope_service, current_user, [task_id]):
         raise NotFoundError("Task", task_id)
     task, links = await _task_with_links(db, task_id)
-    return {"status": "success", "data": _task_model(TaskRead, task, links=links).model_dump(mode="json")}
+    return DataResponse[TaskRead](data=_task_model(TaskRead, task, links=links))
 
 
-@router.patch("/tasks/{task_id}")
+@router.patch("/tasks/{task_id}", response_model=DataResponse[TaskRead])
 async def update_task(
     task_id: str,
     payload: TaskUpdate,
@@ -536,14 +541,10 @@ async def update_task(
         raise BadRequestError("Task category must exist")
     await ProjectTaskService.update_task(db, current_user, task, changes)
     task, links = await _task_with_links(db, task_id)
-    return {
-        "status": "success",
-        "message": "Task updated",
-        "data": _task_model(TaskRead, task, links=links).model_dump(mode="json"),
-    }
+    return DataResponse[TaskRead](message="Task updated", data=_task_model(TaskRead, task, links=links))
 
 
-@router.post("/tasks")
+@router.post("/tasks", response_model=DataResponse[TaskRead])
 async def create_task(
     payload: TaskCreate,
     current_user: CurrentUser = Depends(require_authenticated_user),
@@ -566,14 +567,10 @@ async def create_task(
         raise ForbiddenError("Task workspace is derived from its project")
     data["workspace_id"] = project.workspace_id
     record = await ProjectTaskService.create_task(db, current_user, data)
-    return ActionResponse(
-        status="success",
-        message="Task created",
-        data=_task_model(TaskRead, record, links=[]).model_dump(mode="json"),
-    )
+    return DataResponse[TaskRead](message="Task created", data=_task_model(TaskRead, record, links=[]))
 
 
-@router.post("/tasks/{task_id}/assign")
+@router.post("/tasks/{task_id}/assign", response_model=DataResponse[TaskAssignmentRead])
 async def assign_task(
     task_id: str,
     payload: TaskAssignmentCreate,
@@ -604,11 +601,7 @@ async def assign_task(
     background_tasks.add_task(
         send_task_assignment_email, task_id, record.user_id
     )
-    return ActionResponse(
-        status="success",
-        message="Task assigned",
-        data=record_to_dict(record),
-    )
+    return DataResponse[TaskAssignmentRead](message="Task assigned", data=TaskAssignmentRead.model_validate(record))
 
 
 @router.get("/tasks/{task_id}/assignments")
@@ -851,7 +844,7 @@ async def _build_task_summaries(
     return summaries
 
 
-@router.get("/tasks/{task_id}/deliverable")
+@router.get("/tasks/{task_id}/deliverable", response_model=DataResponse[TaskSummaryRead])
 async def get_task_deliverable(
     task_id: str,
     current_user: CurrentUser = Depends(require_authenticated_user),
@@ -890,14 +883,10 @@ async def get_task_deliverable(
 
     links = await db.scalar(select(_task_links_json()).where(Task.id == task_id))
     summaries = await _build_task_summaries(db, [task_id], {task_id: _latest_link_url(links)})
-    return ActionResponse(
-        status="success",
-        message="Task deliverable retrieved",
-        data=summaries[task_id],
-    )
+    return DataResponse[TaskSummaryRead](message="Task deliverable retrieved", data=summaries[task_id])
 
 
-@router.post("/submissions")
+@router.post("/submissions", response_model=DataResponse[TaskSubmissionRead])
 async def create_submission(
     payload: TaskSubmissionCreate,
     current_user: CurrentUser = Depends(require_permission("task_submission", "create")),
@@ -931,14 +920,10 @@ async def create_submission(
     ):
         raise ForbiddenError("You are not a member of this project")
     record = await TaskSubmissionService.create_submission(db, current_user, data)
-    return ActionResponse(
-        status="success",
-        message="Submission created",
-        data=record_to_dict(record),
-    )
+    return DataResponse[TaskSubmissionRead](message="Submission created", data=TaskSubmissionRead.model_validate(record))
 
 
-@router.post("/submissions/{submission_id}/approve")
+@router.post("/submissions/{submission_id}/approve", response_model=DataResponse[TaskApprovalRead])
 async def approve_submission(
     submission_id: str,
     payload: TaskApprovalCreate,
@@ -973,11 +958,7 @@ async def approve_submission(
         payload.decision,
         payload.remarks,
     )
-    return ActionResponse(
-        status="success",
-        message=f"Submission {payload.decision}",
-        data=record_to_dict(record),
-    )
+    return DataResponse[TaskApprovalRead](message=f"Submission {payload.decision}", data=TaskApprovalRead.model_validate(record))
 
 
 @router.get("/eligibility")

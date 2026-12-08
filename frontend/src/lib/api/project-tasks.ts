@@ -1,0 +1,70 @@
+import { apiClient, unwrap } from "./client";
+import type { components } from "./schema";
+
+export type TaskCreateBody = components["schemas"]["TaskCreate"];
+export type TaskUpdateBody = components["schemas"]["TaskUpdate"];
+export type TaskAssignmentCreateBody = components["schemas"]["TaskAssignmentCreate"];
+export type TaskSubmissionCreateBody = components["schemas"]["TaskSubmissionCreate"];
+export type TaskApprovalCreateBody = components["schemas"]["TaskApprovalCreate"];
+
+export type TaskListQuery = {
+  project_id?: string;
+  states?: string[];
+  search?: string;
+  page?: number;
+  page_size?: number;
+};
+
+export type MyTasksQuery = TaskListQuery & {
+  status?: "active" | "completed" | "all";
+  assignee_ids?: string[];
+};
+
+export function listTasks(query: TaskListQuery = {}) {
+  return apiClient.GET("/api/project-tasks/tasks", { params: { query } }).then(unwrap);
+}
+
+export function listMyTasks(query: MyTasksQuery = {}) {
+  return apiClient.GET("/api/project-tasks/my-tasks", { params: { query } }).then(unwrap);
+}
+
+export function getTask(taskId: string) {
+  return apiClient
+    .GET("/api/project-tasks/tasks/{task_id}", { params: { path: { task_id: taskId } } })
+    .then(unwrap);
+}
+
+export function createTask(body: TaskCreateBody) {
+  return apiClient.POST("/api/project-tasks/tasks", { body }).then(unwrap);
+}
+
+export function updateTask(taskId: string, body: TaskUpdateBody) {
+  return apiClient
+    .PATCH("/api/project-tasks/tasks/{task_id}", { params: { path: { task_id: taskId } }, body })
+    .then(unwrap);
+}
+
+export function getTaskDeliverable(taskId: string) {
+  return apiClient
+    .GET("/api/project-tasks/tasks/{task_id}/deliverable", { params: { path: { task_id: taskId } } })
+    .then(unwrap);
+}
+
+export function assignTask(taskId: string, body: TaskAssignmentCreateBody) {
+  return apiClient
+    .POST("/api/project-tasks/tasks/{task_id}/assign", { params: { path: { task_id: taskId } }, body })
+    .then(unwrap);
+}
+
+export function submitWork(body: TaskSubmissionCreateBody) {
+  return apiClient.POST("/api/project-tasks/submissions", { body }).then(unwrap);
+}
+
+export function approveSubmission(submissionId: string, body: TaskApprovalCreateBody) {
+  return apiClient
+    .POST("/api/project-tasks/submissions/{submission_id}/approve", {
+      params: { path: { submission_id: submissionId } },
+      body,
+    })
+    .then(unwrap);
+}
