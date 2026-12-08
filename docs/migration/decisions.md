@@ -11,3 +11,5 @@ description: One line per non-obvious migration decision (what, why). Append-onl
 - 2026-12-08: `POST /api/project-tasks/tasks/summaries` removed. Why: its data is now on each list row; no compatibility route kept.
 - 2026-12-08: `TaskUpdate.due_date` uses the same naive-UTC normalizer as `TaskBase` (`DueDate` in `project_tasks/schemas.py`). Why: PATCH previously stored offset-aware datetimes into a naive `DateTime` column.
 - 2026-12-08: Frontend dependencies are installed with pnpm from `pnpm-lock.yaml`. Why: the repo has no `package-lock.json`, so `npm ci` cannot run.
+- 2026-12-08: `previous_submission_id` is derived server-side as the assignment's latest submission; the client field is removed (422 if sent). Why: clients could chain to a wrong or stale revision; the server knows the chain.
+- 2026-12-08: `assistant_tools.py` imports `AssignTaskRequest`, `CreateApprovalRequest`, `CreateSubmissionRequest`, `CreateTaskRequest` from the project_tasks route module, and those names do not exist. The assistant's task tools are broken at call time. To be fixed in queue item B4 with explicit schemas, not shims.
