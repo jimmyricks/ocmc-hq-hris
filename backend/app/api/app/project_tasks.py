@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from typing import Any
+from uuid import uuid4
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, Query
 from pydantic import BaseModel, ConfigDict, field_validator
@@ -512,6 +513,8 @@ async def create_project(
     if data.get("end_date") and data.get("start_date") and data["end_date"] < data["start_date"]:
         raise BadRequestError("Project end date cannot be before its start date")
     data = await row_scope_service.prepare_create_data("project", data, current_user)
+    data["id"] = str(uuid4())
+    data["created_by"] = current_user.id
     record = await EntityRepository(db).create("project", data)
     await AuditLogService.log_event(
         db,

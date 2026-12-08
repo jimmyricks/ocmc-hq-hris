@@ -14,7 +14,9 @@ from app.core.roles import RoleCode
 from app.core.seeds.permissions import seed_entity_permissions
 from app.core.seeds.roles import seed_roles
 from app.core.security import open_session
+from app.modules.workspaces.models import WorkspaceMembership
 from tests.api.test_project_task_contracts import _assigned_task, _create_tables, admin_id  # noqa: F401
+from tests.api.test_project_task_api_20260723 import _create_tables as _seed_workspaces  # noqa: F401
 
 ROLES = list(RoleCode)
 
@@ -45,9 +47,10 @@ async def _headers_for(db_session, role_code: RoleCode) -> dict[str, str]:
     user.roles.append(role)
     db_session.add(user)
     await db_session.flush()
+    db_session.add(WorkspaceMembership(id=str(uuid4()), workspace_id="workspace-oc-music-school", user_id=user.id, membership_role="supervisor", is_home=True, is_active=True))
     tokens = await open_session(db_session, user)
     await db_session.commit()
-    return {"Authorization": f"Bearer {tokens.access_token}"}
+    return {"Authorization": f"Bearer {tokens.access_token}", "X-Workspace-ID": "workspace-oc-music-school"}
 
 
 @pytest.mark.asyncio
@@ -87,5 +90,22 @@ async def test_payroll_settings_update_follows_the_permission_map(role, seeded, 
 
     if _allowed(role, "payroll_settings", "update"):
         assert response.status_code != 403
+    else:
+        assert response.status_code == 403
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("role", ROLES, ids=lambda r: r.value)
+async def test_project_create_follows_the_permission_map(role, seeded, db_session, client, superuser_client, admin_id):
+    headers = await _headers_for(db_session, role)
+
+    response = await client.post(
+        "/api/project-tasks/projects",
+        json={"name": f"Role project {role.value}", "manager_id": admin_id},
+        headers=headers,
+    )
+
+    if _allowed(role, "project", "create"):
+        assert response.status_code == 201
     else:
         assert response.status_code == 403
