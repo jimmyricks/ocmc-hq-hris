@@ -6,6 +6,7 @@
   import { listAllProjectMembers } from "$lib/api/project-tasks";
   import { refCache } from "$lib/task-manager/ref-cache.js";
   import { lookupUsers } from "$lib/api/users";
+  import { getTaskWorkflowProgress, transitionTask } from "$lib/api/workflow";
   import type {
     ApprovalDecision,
     Comment,
@@ -285,8 +286,8 @@
           .then((res) => res.data)
           .catch(() => [] as TaskSubmission[]),
         taskApi.getComments(taskId).catch(() => [] as Comment[]),
-        taskApi
-          .getWorkflowProgress("task", taskId)
+        getTaskWorkflowProgress(taskId)
+          .then((res) => res.data)
           .catch(() => null as WorkflowProgress | null),
         projectTasks
           .getTaskDeliverable(taskId)
@@ -315,7 +316,6 @@
       workflowProgress = prog;
       workflowActions =
         prog?.node?.next_actions ??
-        prog?.available_transitions ??
         (await taskApi
           .getAvailableWorkflowTransitions("task", taskState(t), taskId)
           .catch(() => [] as WorkflowTransition[]));
@@ -480,10 +480,7 @@
 
     transitionBusy = true;
     try {
-      await taskApi.executeWorkflowTransition("task", {
-        record_id: task.id,
-        action,
-      });
+      await transitionTask(task.id, action);
       toast.success(transition.action_label || "Status updated");
       await load();
       onTaskUpdated?.();

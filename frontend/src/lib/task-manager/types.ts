@@ -25,39 +25,13 @@ export type ApprovalDecision = 'approved' | 'rejected' | 'needs_revision';
 export interface WorkflowTransition {
 	action_slug: string;
 	action_label: string;
-	from_state?: string;
+	from_state?: string | null;
 	to_state: string;
 	to_state_label?: string;
 	allowed_roles?: string[];
 }
 
-export interface WorkflowProgress {
-	entity: string;
-	record_id: string;
-	title?: string;
-	summary?: string;
-	current_state: string | null;
-	available_transitions: WorkflowTransition[];
-	node?: {
-		label?: string;
-		steps: Array<{
-			id: string;
-			label: string;
-			active: boolean;
-			is_final: boolean;
-			status?: WorkflowState;
-		}>;
-		current_state: WorkflowState;
-		current_state_label: string;
-		transitions?: Array<{
-			from_state: WorkflowState;
-			to_state: WorkflowState;
-			action: string;
-			action_label: string;
-		}>;
-		next_actions?: WorkflowTransition[];
-	};
-}
+export type WorkflowProgress = components['schemas']['WorkflowProgressRead'];
 
 
 export interface UserWorkspaceMembership {

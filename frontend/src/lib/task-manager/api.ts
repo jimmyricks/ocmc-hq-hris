@@ -1,5 +1,5 @@
 import { lookupUsers } from '$lib/api/users';
-import type { ApprovalDecision, Comment, Project, ProjectMember, Task, TaskAssignment, TaskApproval, TaskCategory, TaskLink, TaskSubmission, TaskSummary, TaskType, User, WorkflowProgress, WorkflowTransition } from './types.js';
+import type { ApprovalDecision, Comment, Project, ProjectMember, Task, TaskAssignment, TaskApproval, TaskCategory, TaskLink, TaskSubmission, TaskSummary, TaskType, User, WorkflowTransition } from './types.js';
 import { apiJSON } from '$lib/api/index.js';
 
 export const taskApi = {
@@ -50,11 +50,6 @@ export const taskApi = {
 	},
 
 	// --- Workflow engine ---
-	async getWorkflowProgress(entity: string, recordId: string): Promise<WorkflowProgress> {
-		const res = await apiJSON(`/api/entity/${entity}/${recordId}/workflow-progress`);
-		return res.data as WorkflowProgress;
-	},
-
 	async getAvailableWorkflowTransitions(
 		entity: string,
 		state: string,
@@ -71,17 +66,6 @@ export const taskApi = {
 			to_state: transition.to_state ?? transition.to_state_slug ?? '',
 			to_state_label: transition.to_state_label ?? transition.to_state_slug,
 		}));
-	},
-
-	async executeWorkflowTransition(entity: string, payload: {
-		record_id: string;
-		action: string;
-	}): Promise<any> {
-		const res = await apiJSON(`/api/entity/${entity}/workflow`, {
-			method: 'POST',
-			body: JSON.stringify(payload),
-		});
-		return res.data;
 	},
 };
 

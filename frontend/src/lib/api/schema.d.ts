@@ -967,6 +967,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workflow/tasks/{task_id}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Task Workflow Progress */
+        get: operations["get_task_workflow_progress_api_workflow_tasks__task_id__progress_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workflow/tasks/{task_id}/transition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Transition Task */
+        post: operations["transition_task_api_workflow_tasks__task_id__transition_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/meta/user": {
         parameters: {
             query?: never;
@@ -5391,6 +5425,28 @@ export interface components {
             message?: string | null;
             data: components["schemas"]["TaskTypeListItem"];
         };
+        /** DataResponse[WorkflowProgressRead] */
+        DataResponse_WorkflowProgressRead_: {
+            /**
+             * Status
+             * @default success
+             */
+            status: string;
+            /** Message */
+            message?: string | null;
+            data: components["schemas"]["WorkflowProgressRead"];
+        };
+        /** DataResponse[WorkflowTransitionRead] */
+        DataResponse_WorkflowTransitionRead_: {
+            /**
+             * Status
+             * @default success
+             */
+            status: string;
+            /** Message */
+            message?: string | null;
+            data: components["schemas"]["WorkflowTransitionRead"];
+        };
         /** DataResponse[list[ItemGroupRead]] */
         DataResponse_list_ItemGroupRead__: {
             /**
@@ -8154,6 +8210,78 @@ export interface components {
             /** Layout */
             layout: Record<string, never>[];
         };
+        /** WorkflowNextActionRead */
+        WorkflowNextActionRead: {
+            /** Action Slug */
+            action_slug: string;
+            /** Action Label */
+            action_label: string;
+            /** From State */
+            from_state?: string | null;
+            /** To State */
+            to_state: string;
+            /** To State Label */
+            to_state_label: string;
+            /**
+             * Allowed Roles
+             * @default []
+             */
+            allowed_roles: string[];
+            /** Description */
+            description: string;
+            /** Action */
+            action: string;
+            /** Label */
+            label: string;
+            /** Target State */
+            target_state: string;
+            /** Target Label */
+            target_label: string;
+        };
+        /** WorkflowNodeRead */
+        WorkflowNodeRead: {
+            /** Entity */
+            entity: string;
+            /** Record Id */
+            record_id?: string | null;
+            /** Label */
+            label: string;
+            /** Title */
+            title?: string | null;
+            /** Current State */
+            current_state?: string | null;
+            /** Current State Label */
+            current_state_label: string;
+            /**
+             * Next Actions
+             * @default []
+             */
+            next_actions: components["schemas"]["WorkflowNextActionRead"][];
+            /**
+             * Steps
+             * @default []
+             */
+            steps: components["schemas"]["WorkflowStepRead"][];
+            /** Summary */
+            summary?: string | null;
+            /**
+             * Children
+             * @default []
+             */
+            children: Record<string, never>[];
+        };
+        /** WorkflowProgressRead */
+        WorkflowProgressRead: {
+            /** Entity */
+            entity: string;
+            /** Record Id */
+            record_id: string;
+            /** Title */
+            title?: string | null;
+            /** Summary */
+            summary?: string | null;
+            node: components["schemas"]["WorkflowNodeRead"];
+        };
         /** WorkflowRequest */
         WorkflowRequest: {
             /** Action */
@@ -8162,6 +8290,33 @@ export interface components {
             id?: string | null;
             /** Record Id */
             record_id?: string | null;
+        };
+        /** WorkflowStepRead */
+        WorkflowStepRead: {
+            /** Slug */
+            slug: string;
+            /** Label */
+            label: string;
+            /** Is Initial */
+            is_initial: boolean;
+            /** Is Current */
+            is_current: boolean;
+            /** Color */
+            color?: string | null;
+        };
+        /** WorkflowTransitionRead */
+        WorkflowTransitionRead: {
+            /** Record Id */
+            record_id: string;
+            /** From State */
+            from_state?: string | null;
+            /** To State */
+            to_state?: string | null;
+        };
+        /** WorkflowTransitionWrite */
+        WorkflowTransitionWrite: {
+            /** Action */
+            action: string;
         };
         /** WorkflowUpdate */
         WorkflowUpdate: {
@@ -10230,6 +10385,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_task_workflow_progress_api_workflow_tasks__task_id__progress_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataResponse_WorkflowProgressRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    transition_task_api_workflow_tasks__task_id__transition_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowTransitionWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataResponse_WorkflowTransitionRead_"];
                 };
             };
             /** @description Validation Error */
