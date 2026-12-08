@@ -66,7 +66,6 @@ ENTRY_ROUTE_MODULES = [
     "app.api.entries.entity_options",
     "app.api.entries.entity_prefill",
     "app.api.entries.entity_children",
-    "app.api.entries.entity_attachments",
     "app.api.entries.entity_tree",
     "app.api.entries.entity_fetch_from",
 ]
@@ -84,7 +83,6 @@ SYSTEM_ROUTE_MODULES = [
     # New system endpoints
     "app.api.system.health",
     "app.api.system.version",
-    "app.api.system.attachments",
     "app.api.system.feature_flags",
     "app.api.system.audit_log",
 ]

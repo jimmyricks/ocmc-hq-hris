@@ -9,7 +9,7 @@ schemas, and utilities. Import from here for guaranteed stability.
 
 Examples:
     >>> from app.core.framework import User, Role, EntityPermission
-    >>> from app.core.framework import ErrorLog, AuditLog, Attachment
+    >>> from app.core.framework import ErrorLog, AuditLog
     >>> from app.core.framework.schemas import UserCreate, RoleUpdate
 
 Note:
@@ -40,7 +40,6 @@ __all__ = [
     # Infrastructure Entities
     "ErrorLog",
     "AuditLog",
-    "Attachment",
     "EmailLog",
     "NotificationSubscription",
     "ScheduledJobLog",
@@ -135,7 +134,6 @@ def _build_core_model_registry() -> dict[str, object]:
         "entity_permission": EntityPermission,
         "error_log": ErrorLog,
         "audit_log": AuditLog,
-        "attachment": Attachment,
         "email_log": EmailLog,
         "notification_subscription": NotificationSubscription,
         "scheduled_job_log": ScheduledJobLog,
@@ -224,7 +222,6 @@ from app.core.framework.models.auth import (
 from app.core.framework.models.infrastructure import (
     ErrorLog,
     AuditLog,
-    Attachment,
     EmailLog,
     NotificationSubscription,
     ScheduledJobLog,

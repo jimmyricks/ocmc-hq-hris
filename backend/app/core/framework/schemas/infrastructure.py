@@ -67,47 +67,8 @@ class AuditLog(AuditLogInDB):
     pass
 
 
-# Attachment Schemas
-class AttachmentBase(BaseModel):
-    """Base Attachment schema with common fields."""
-    entity_name: str = Field(..., max_length=100)
-    record_id: str = Field(..., max_length=100)
-    file_name: str = Field(..., max_length=255)
-    original_name: str = Field(..., max_length=255)
-    file_path: str = Field(..., max_length=500)
-    file_size: int = Field(default=0, ge=0)
-    mime_type: Optional[str] = Field(None, max_length=100)
-    uploaded_by: Optional[str] = Field(None, max_length=100)
-    description: Optional[str] = None
-
-
-class AttachmentCreate(AttachmentBase):
-    """Schema for creating a new Attachment."""
-    pass
-
-
-class AttachmentUpdate(BaseModel):
-    """Schema for updating an existing Attachment."""
-    description: Optional[str] = None
-
-
-class AttachmentInDB(AttachmentBase):
-    """Schema for Attachment as stored in database."""
-    id: str
-    created_at: datetime
-    
-    class Config:
-        from_attributes = True
-
-
-class Attachment(AttachmentInDB):
-    """Public Attachment schema."""
-    pass
-
-
 # Export all schemas
 __all__ = [
     "ErrorLogBase", "ErrorLogCreate", "ErrorLogInDB", "ErrorLog",
     "AuditLogBase", "AuditLogCreate", "AuditLogInDB", "AuditLog",
-    "AttachmentBase", "AttachmentCreate", "AttachmentUpdate", "AttachmentInDB", "Attachment"
 ]

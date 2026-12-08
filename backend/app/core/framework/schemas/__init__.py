@@ -10,7 +10,6 @@ from .auth import (
 from .infrastructure import (
     ErrorLogBase, ErrorLogCreate, ErrorLogInDB, ErrorLog,
     AuditLogBase, AuditLogCreate, AuditLogInDB, AuditLog,
-    AttachmentBase, AttachmentCreate, AttachmentUpdate, AttachmentInDB, Attachment
 )
 
 __all__ = [
@@ -22,5 +21,4 @@ __all__ = [
     # Infrastructure schemas
     "ErrorLogBase", "ErrorLogCreate", "ErrorLogInDB", "ErrorLog",
     "AuditLogBase", "AuditLogCreate", "AuditLogInDB", "AuditLog",
-    "AttachmentBase", "AttachmentCreate", "AttachmentUpdate", "AttachmentInDB", "Attachment"
 ]

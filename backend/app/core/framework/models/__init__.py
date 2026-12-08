@@ -3,7 +3,6 @@ from .auth import User, Role, EntityPermission, user_roles
 from .infrastructure import (
     ErrorLog,
     AuditLog,
-    Attachment,
     EmailLog,
     NotificationSubscription,
     ScheduledJobLog,
@@ -26,7 +25,6 @@ __all__ = [
     "user_roles",
     "ErrorLog",
     "AuditLog",
-    "Attachment",
     "EmailLog",
     "NotificationSubscription",
     "ScheduledJobLog",

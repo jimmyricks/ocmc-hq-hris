@@ -2,7 +2,7 @@
 Timeline Feature
 ================
 Unified activity feed per entity record, combining audit log, comments,
-workflow transitions, and attachments into a single chronological view.
+workflow transitions into a single chronological view.
 
     GET /timeline/{entity}/{record_id}   — ordered activity feed for a record
 """
@@ -15,7 +15,7 @@ from sqlalchemy import select, or_, and_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.core.framework.models.infrastructure import AuditLog, Comment, Attachment
+from app.core.framework.models.infrastructure import AuditLog, Comment
 from app.core.security import CurrentUser, require_authenticated_user
 from app.meta.registry import MetaRegistry
 from app.application.services.access_control.rbac_service import RBACAppService
@@ -47,18 +47,6 @@ def _comment_event(row: Comment) -> dict:
         "username": row.author_username,
         "is_edited": row.is_edited,
         "parent_id": row.parent_id,
-        "timestamp": row.created_at.isoformat() if row.created_at else None,
-    }
-
-
-def _attachment_event(row: Attachment) -> dict:
-    return {
-        "type": "attachment",
-        "id": row.id,
-        "file_name": row.original_name,
-        "file_size": row.file_size,
-        "mime_type": row.mime_type,
-        "username": row.uploaded_by,
         "timestamp": row.created_at.isoformat() if row.created_at else None,
     }
 
@@ -126,16 +114,6 @@ async def get_timeline(
     )
     for row in comment_res.scalars().all():
         events.append(_comment_event(row))
-
-    # Attachment events
-    attach_res = await db.execute(
-        select(Attachment)
-        .where(Attachment.entity_name == entity, Attachment.record_id == record_id)
-        .order_by(Attachment.created_at.desc())
-        .limit(page_size * 3)
-    )
-    for row in attach_res.scalars().all():
-        events.append(_attachment_event(row))
 
     # Sort all events newest-first
     events.sort(key=lambda e: e.get("timestamp") or "", reverse=True)

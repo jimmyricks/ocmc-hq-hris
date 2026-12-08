@@ -96,18 +96,6 @@
       "link_table": "core_user_roles"
     }
   ],
-  "attachment_config": {
-    "allow_attachments": true,
-    "max_attachments": 1,
-    "max_file_size_mb": 5,
-    "allowed_extensions": [
-      "jpg",
-      "jpeg",
-      "png",
-      "gif",
-      "webp"
-    ]
-  },
   "rbac": {
     "administrator": [
       "read",

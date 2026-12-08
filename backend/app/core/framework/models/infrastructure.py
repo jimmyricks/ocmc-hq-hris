@@ -1,7 +1,7 @@
 """
 Core Framework Infrastructure Models
 ====================================
-ErrorLog, AuditLog, Attachment, EmailLog, NotificationSubscription, 
+ErrorLog, AuditLog, EmailLog, NotificationSubscription, 
 and ScheduledJobLog models for the Core Framework.
 These are system entities that require DEVELOPER_MODE to edit.
 """
@@ -46,27 +46,6 @@ class AuditLog(Base):
     after_snapshot: Mapped[str] = mapped_column(Text, nullable=True)   # JSON string
     changed_fields: Mapped[str] = mapped_column(Text, nullable=True)   # JSON list of field names
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), nullable=False)
-
-
-class Attachment(Base):
-    """Core Framework Attachment model - System entity requiring DEVELOPER_MODE to edit."""
-    __tablename__ = "core_attachment"
-    
-    id: Mapped[str] = mapped_column(
-        String(36),
-        primary_key=True,
-        default=lambda: str(uuid.uuid4()),
-    )
-    entity_name: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
-    record_id: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
-    file_name: Mapped[str] = mapped_column(String(255), nullable=False)
-    original_name: Mapped[str] = mapped_column(String(255), nullable=False)
-    file_path: Mapped[str] = mapped_column(String(500), nullable=False)
-    file_size: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    mime_type: Mapped[str] = mapped_column(String(100), nullable=True)
-    uploaded_by: Mapped[str] = mapped_column(String(100), nullable=True)
-    description: Mapped[str] = mapped_column(Text, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
 
 
 class EmailLog(Base):
@@ -177,7 +156,6 @@ class WorkflowLedger(Base):
 __all__ = [
     "ErrorLog",
     "AuditLog",
-    "Attachment",
     "EmailLog",
     "NotificationSubscription",
     "ScheduledJobLog",

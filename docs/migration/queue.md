@@ -43,7 +43,7 @@ Each item must finish and commit in one session. Per item: run `import app.main`
 
 Each C item is one vertical slice: backend files, router include, dependency wiring, model, Alembic revision, generated schema (`npm run gen:api`), and frontend callers. The app must import, `alembic check` must be clean, and `svelte-check` must report 0 errors. Dev data is disposable: check row counts read-only, dump to `backend/backups/`, then drop. One commit per item.
 
-- [ ] C-a. Remove attachments (`api/system/attachments.py`, `api/entries/entity_attachments.py`, `Attachment` model and `core_attachment` table, timeline's attachment events).
+- [x] C-a. Remove attachments (`api/system/attachments.py`, `api/entries/entity_attachments.py`, `Attachment` model and `core_attachment` table, timeline's attachment events).
 - [ ] C-b. Remove favorites (`api/features/favorites.py`, model and table).
 - [ ] C-c. Remove import/export (`api/system/import_export.py`, `application/services/import_export_service.py`).
 - [ ] C-d. Remove print (`api/entries/entity_print.py`).

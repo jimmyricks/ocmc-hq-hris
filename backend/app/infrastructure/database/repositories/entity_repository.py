@@ -55,7 +55,7 @@ def register_core_models():
     """
     from app.core.framework.models.auth import User, Role, EntityPermission
     from app.core.framework.models.infrastructure import (
-        ErrorLog, AuditLog, Attachment, EmailLog,
+        ErrorLog, AuditLog, EmailLog,
         NotificationSubscription, ScheduledJobLog, UserActivity,
         WorkflowLedger,
     )
@@ -74,7 +74,6 @@ def register_core_models():
         # Infrastructure
         "error_log": ErrorLog,
         "audit_log": AuditLog,
-        "attachment": Attachment,
         "email_log": EmailLog,
         "notification_subscription": NotificationSubscription,
         "scheduled_job_log": ScheduledJobLog,
