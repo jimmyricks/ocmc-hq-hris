@@ -16,6 +16,7 @@ from app.core.security import (
     is_system_admin_user,
 )
 from app.core.framework.models.auth import User, Role, EntityPermission
+from app.core.permissions import BUILTIN_ROLE_MESSAGE, is_builtin_role
 from app.core.roles import RoleCode
 from app.core.constants.permissions import (
     ROW_SCOPE_ALL,
@@ -295,6 +296,8 @@ async def update_role_permissions(
             status="error",
             message="The Administrator role is protected"
         )
+    if is_builtin_role(role.code):
+        raise HTTPException(status_code=403, detail=BUILTIN_ROLE_MESSAGE.format(name=role.name))
     
     # Delete existing permissions
     result = await db.execute(
@@ -351,6 +354,9 @@ async def set_permission(
     db: AsyncSession = Depends(get_db),
 ):
     """Set permission for a role on an entity."""
+    role = await db.get(Role, role_id)
+    if role and is_builtin_role(role.code):
+        raise HTTPException(status_code=403, detail=BUILTIN_ROLE_MESSAGE.format(name=role.name))
     result = await db.execute(
         select(EntityPermission)
         .where(EntityPermission.role_id == role_id)
@@ -419,6 +425,8 @@ async def set_user_permission(
         return ActionResponse(status="error", message="User not found or has no roles")
 
     primary_role = user.roles[0]
+    if is_builtin_role(primary_role.code):
+        raise HTTPException(status_code=403, detail=BUILTIN_ROLE_MESSAGE.format(name=primary_role.name))
 
     result = await db.execute(
         select(EntityPermission)

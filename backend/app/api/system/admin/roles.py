@@ -17,6 +17,7 @@ from app.core.security import (
     is_system_admin_user,
 )
 from app.core.framework.models.auth import User, Role
+from app.core.permissions import BUILTIN_ROLE_MESSAGE, is_builtin_role
 from app.core.roles import RoleCode, role_code_from_name
 from app.schemas.role import RoleCreate, RoleUpdate
 from app.schemas.base import ActionResponse
@@ -190,6 +191,8 @@ async def update_role(
             status="error",
             message="The Administrator role is protected"
         )
+    if is_builtin_role(role.code):
+        raise HTTPException(status_code=403, detail=BUILTIN_ROLE_MESSAGE.format(name=role.name))
     
     try:
         validated_data = RoleUpdate(**role_data)
@@ -256,6 +259,8 @@ async def delete_role(
             status="error",
             message="The Administrator role is protected"
         )
+    if is_builtin_role(role.code):
+        raise HTTPException(status_code=403, detail=BUILTIN_ROLE_MESSAGE.format(name=role.name))
     
     users_with_role = await db.execute(
         select(User).options(selectinload(User.roles)).where(User.roles.any(Role.id == role_id))

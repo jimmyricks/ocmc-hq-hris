@@ -223,3 +223,11 @@ def effective_permissions(role_codes, custom_permissions=(), is_superuser: bool 
     if not is_admin:
         payload = {name: entry for name, entry in payload.items() if not is_system_admin_entity(name)}
     return payload
+
+
+def is_builtin_role(role_code: str | None) -> bool:
+    """Built-in roles are defined in code (ROLE_ACCESS) and are read-only at runtime."""
+    return role_code in ROLE_ACCESS
+
+
+BUILTIN_ROLE_MESSAGE = "Built-in role '{name}' is defined in code and cannot be changed"
