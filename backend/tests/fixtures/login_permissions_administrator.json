@@ -9,33 +9,7 @@
     "purchase_order_enabled": false
   },
   "permissions": {
-    "attachment": {
-      "can_create": true,
-      "can_delete": true,
-      "can_export": true,
-      "can_import": true,
-      "can_read": true,
-      "can_select": true,
-      "can_update": true,
-      "in_sidebar": false,
-      "row_scope": [
-        "all"
-      ]
-    },
-    "audit_log": {
-      "can_create": true,
-      "can_delete": true,
-      "can_export": true,
-      "can_import": true,
-      "can_read": true,
-      "can_select": true,
-      "can_update": true,
-      "in_sidebar": false,
-      "row_scope": [
-        "all"
-      ]
-    },
-    "department": {
+    "api_key": {
       "can_create": true,
       "can_delete": true,
       "can_export": true,
@@ -48,7 +22,33 @@
         "all"
       ]
     },
-    "email_log": {
+    "audit_log": {
+      "can_create": true,
+      "can_delete": true,
+      "can_export": true,
+      "can_import": true,
+      "can_read": true,
+      "can_select": true,
+      "can_update": true,
+      "in_sidebar": true,
+      "row_scope": [
+        "all"
+      ]
+    },
+    "department": {
+      "can_create": true,
+      "can_delete": true,
+      "can_export": true,
+      "can_import": true,
+      "can_read": true,
+      "can_select": true,
+      "can_update": true,
+      "in_sidebar": false,
+      "row_scope": [
+        "all"
+      ]
+    },
+    "entity_definition": {
       "can_create": true,
       "can_delete": true,
       "can_export": true,
@@ -69,7 +69,7 @@
       "can_read": true,
       "can_select": true,
       "can_update": true,
-      "in_sidebar": false,
+      "in_sidebar": true,
       "row_scope": [
         "all"
       ]
@@ -82,7 +82,7 @@
       "can_read": true,
       "can_select": true,
       "can_update": true,
-      "in_sidebar": false,
+      "in_sidebar": true,
       "row_scope": [
         "all"
       ]
@@ -126,20 +126,7 @@
         "all"
       ]
     },
-    "module_order": {
-      "can_create": true,
-      "can_delete": true,
-      "can_export": true,
-      "can_import": true,
-      "can_read": true,
-      "can_select": true,
-      "can_update": true,
-      "in_sidebar": false,
-      "row_scope": [
-        "all"
-      ]
-    },
-    "notification": {
+    "model": {
       "can_create": true,
       "can_delete": true,
       "can_export": true,
@@ -152,7 +139,33 @@
         "all"
       ]
     },
-    "notification_subscription": {
+    "model_definition": {
+      "can_create": true,
+      "can_delete": true,
+      "can_export": true,
+      "can_import": true,
+      "can_read": true,
+      "can_select": true,
+      "can_update": true,
+      "in_sidebar": true,
+      "row_scope": [
+        "all"
+      ]
+    },
+    "module_order": {
+      "can_create": true,
+      "can_delete": true,
+      "can_export": true,
+      "can_import": true,
+      "can_read": true,
+      "can_select": true,
+      "can_update": true,
+      "in_sidebar": true,
+      "row_scope": [
+        "all"
+      ]
+    },
+    "notification": {
       "can_create": true,
       "can_delete": true,
       "can_export": true,
@@ -186,7 +199,7 @@
       "can_read": true,
       "can_select": true,
       "can_update": true,
-      "in_sidebar": true,
+      "in_sidebar": false,
       "row_scope": [
         "all"
       ]
@@ -212,7 +225,7 @@
       "can_read": true,
       "can_select": true,
       "can_update": true,
-      "in_sidebar": false,
+      "in_sidebar": true,
       "row_scope": [
         "all"
       ]
@@ -238,7 +251,20 @@
       "can_read": true,
       "can_select": true,
       "can_update": true,
-      "in_sidebar": false,
+      "in_sidebar": true,
+      "row_scope": [
+        "all"
+      ]
+    },
+    "planner_event": {
+      "can_create": true,
+      "can_delete": true,
+      "can_export": true,
+      "can_import": true,
+      "can_read": true,
+      "can_select": true,
+      "can_update": true,
+      "in_sidebar": true,
       "row_scope": [
         "all"
       ]
@@ -264,7 +290,7 @@
       "can_read": true,
       "can_select": true,
       "can_update": true,
-      "in_sidebar": false,
+      "in_sidebar": true,
       "row_scope": [
         "all"
       ]
@@ -282,6 +308,19 @@
         "all"
       ]
     },
+    "resource_booking": {
+      "can_create": true,
+      "can_delete": true,
+      "can_export": true,
+      "can_import": true,
+      "can_read": true,
+      "can_select": true,
+      "can_update": true,
+      "in_sidebar": true,
+      "row_scope": [
+        "all"
+      ]
+    },
     "role": {
       "can_create": true,
       "can_delete": true,
@@ -295,7 +334,20 @@
         "all"
       ]
     },
-    "scheduled_job_log": {
+    "schedule_occurrence": {
+      "can_create": true,
+      "can_delete": true,
+      "can_export": true,
+      "can_import": true,
+      "can_read": true,
+      "can_select": true,
+      "can_update": true,
+      "in_sidebar": true,
+      "row_scope": [
+        "all"
+      ]
+    },
+    "schedule_series": {
       "can_create": true,
       "can_delete": true,
       "can_export": true,
@@ -355,7 +407,7 @@
       "can_read": true,
       "can_select": true,
       "can_update": true,
-      "in_sidebar": false,
+      "in_sidebar": true,
       "row_scope": [
         "all"
       ]
@@ -368,7 +420,7 @@
       "can_read": true,
       "can_select": true,
       "can_update": true,
-      "in_sidebar": false,
+      "in_sidebar": true,
       "row_scope": [
         "all"
       ]
@@ -394,7 +446,7 @@
       "can_read": true,
       "can_select": true,
       "can_update": true,
-      "in_sidebar": false,
+      "in_sidebar": true,
       "row_scope": [
         "all"
       ]
@@ -438,7 +490,7 @@
         "all"
       ]
     },
-    "user_activity": {
+    "user_session": {
       "can_create": true,
       "can_delete": true,
       "can_export": true,
@@ -446,7 +498,7 @@
       "can_read": true,
       "can_select": true,
       "can_update": true,
-      "in_sidebar": false,
+      "in_sidebar": true,
       "row_scope": [
         "all"
       ]
@@ -459,7 +511,7 @@
       "can_read": true,
       "can_select": true,
       "can_update": true,
-      "in_sidebar": false,
+      "in_sidebar": true,
       "row_scope": [
         "all"
       ]
@@ -472,25 +524,12 @@
       "can_read": true,
       "can_select": true,
       "can_update": true,
-      "in_sidebar": false,
+      "in_sidebar": true,
       "row_scope": [
         "all"
       ]
     },
     "workflow_action": {
-      "can_create": true,
-      "can_delete": true,
-      "can_export": true,
-      "can_import": true,
-      "can_read": true,
-      "can_select": true,
-      "can_update": true,
-      "in_sidebar": false,
-      "row_scope": [
-        "all"
-      ]
-    },
-    "workflow_ledger": {
       "can_create": true,
       "can_delete": true,
       "can_export": true,
@@ -511,7 +550,7 @@
       "can_read": true,
       "can_select": true,
       "can_update": true,
-      "in_sidebar": false,
+      "in_sidebar": true,
       "row_scope": [
         "all"
       ]
@@ -524,7 +563,7 @@
       "can_read": true,
       "can_select": true,
       "can_update": true,
-      "in_sidebar": false,
+      "in_sidebar": true,
       "row_scope": [
         "all"
       ]
@@ -537,7 +576,7 @@
       "can_read": true,
       "can_select": true,
       "can_update": true,
-      "in_sidebar": false,
+      "in_sidebar": true,
       "row_scope": [
         "all"
       ]
@@ -555,6 +594,19 @@
         "all"
       ]
     },
+    "workspace_resource": {
+      "can_create": true,
+      "can_delete": true,
+      "can_export": true,
+      "can_import": true,
+      "can_read": true,
+      "can_select": true,
+      "can_update": true,
+      "in_sidebar": true,
+      "row_scope": [
+        "all"
+      ]
+    },
     "workspace_team": {
       "can_create": true,
       "can_delete": true,
@@ -563,7 +615,7 @@
       "can_read": true,
       "can_select": true,
       "can_update": true,
-      "in_sidebar": false,
+      "in_sidebar": true,
       "row_scope": [
         "all"
       ]

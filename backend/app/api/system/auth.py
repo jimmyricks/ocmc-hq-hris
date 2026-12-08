@@ -35,7 +35,8 @@ from app.api.system.meta import (
     get_meta_list_for_user,
 )
 from app.core.constants.permissions import PERMISSION_FLAGS, ROW_SCOPE_ALL
-from app.meta.registry import MetaRegistry
+from app.core.permissions import ROLE_ACCESS
+from app.core.roles import RoleCode
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -189,13 +190,14 @@ async def _permission_map_for_user(
 ) -> dict[str, dict]:
     """Return every entity permission needed by the authenticated shell."""
     if is_system_admin_user(current_user):
-        permissions = {}
-        for entity in MetaRegistry.list_all():
-            entity_permissions = {flag: True for flag in PERMISSION_FLAGS}
-            entity_permissions["in_sidebar"] = entity.in_sidebar
-            entity_permissions["row_scope"] = [ROW_SCOPE_ALL]
-            permissions[entity.name] = entity_permissions
-        return permissions
+        return {
+            entity_name: {
+                **{flag: True for flag in PERMISSION_FLAGS},
+                "in_sidebar": access.in_sidebar,
+                "row_scope": [ROW_SCOPE_ALL],
+            }
+            for entity_name, access in ROLE_ACCESS[RoleCode.ADMINISTRATOR].items()
+        }
 
     if not current_user.role_ids:
         return {}
