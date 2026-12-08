@@ -27,7 +27,15 @@ from app.application.services.access_control.rbac_service import RBACAppService
 from app.core.exceptions import BadRequestError, ConflictError, ForbiddenError, NotFoundError
 from app.core.framework.models.auth import User
 from app.api.dependencies import require_permission
-from app.modules.payroll.schemas import PayrollSettingsRead, PayrollSettingsUpdate
+from app.modules.payroll.schemas import (
+    PayrollGenerateActionResponse,
+    PayrollPeriodActionResponse,
+    PayrollPeriodRead,
+    PayrollSettingsRead,
+    PayrollSettingsSaved,
+    PayrollSettingsUpdate,
+)
+from app.api.schemas.envelope import DataEnvelope, PagedEnvelope
 from app.core.security import require_authenticated_user, CurrentUser
 from app.core.serialization import record_to_dict
 from app.modules.payroll.models import (
@@ -745,7 +753,7 @@ async def get_employee_rate_breakdown(
     }
 
 
-@router.post("/periods")
+@router.post("/periods", response_model=PayrollPeriodActionResponse)
 async def create_payroll_period(
     payload: CreatePayrollPeriodRequest,
     current_user: CurrentUser = Depends(require_authenticated_user),
@@ -763,7 +771,7 @@ async def create_payroll_period(
     )
 
 
-@router.get("/periods")
+@router.get("/periods", response_model=PagedEnvelope[PayrollPeriodRead])
 async def list_payroll_periods(
     page: int | None = Query(None, ge=1),
     page_size: int = Query(50, ge=1, le=100),
@@ -786,7 +794,7 @@ async def list_payroll_periods(
     }
 
 
-@router.get("/settings")
+@router.get("/settings", response_model=DataEnvelope[PayrollSettingsRead])
 async def get_payroll_settings(
     current_user: CurrentUser = Depends(require_permission("payroll_settings", "read")),
     db: AsyncSession = Depends(get_db),
@@ -798,7 +806,7 @@ async def get_payroll_settings(
     }
 
 
-@router.put("/settings")
+@router.put("/settings", response_model=PayrollSettingsSaved)
 async def update_payroll_settings(
     payload: PayrollSettingsUpdate,
     current_user: CurrentUser = Depends(require_permission("payroll_settings", "update")),
@@ -820,7 +828,7 @@ async def update_payroll_settings(
     }
 
 
-@router.get("/periods/{period_id}")
+@router.get("/periods/{period_id}", response_model=DataEnvelope[PayrollPeriodRead])
 async def get_payroll_period(
     period_id: str,
     current_user: CurrentUser = Depends(require_authenticated_user),
@@ -941,7 +949,7 @@ async def list_payroll_entry_line_items(
     }
 
 
-@router.post("/periods/generate")
+@router.post("/periods/generate", response_model=PayrollGenerateActionResponse)
 async def generate_payroll(
     payload: GeneratePayrollRequest,
     current_user: CurrentUser = Depends(require_authenticated_user),
@@ -959,7 +967,7 @@ async def generate_payroll(
     )
 
 
-@router.post("/periods/{period_id}/approve")
+@router.post("/periods/{period_id}/approve", response_model=PayrollPeriodActionResponse)
 async def approve_payroll_period(
     period_id: str,
     current_user: CurrentUser = Depends(require_authenticated_user),

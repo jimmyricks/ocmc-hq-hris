@@ -10,6 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_db
+from app.api.schemas.envelope import DataOnly, ListPage
 from app.core.exceptions import BadRequestError, ForbiddenError, NotFoundError
 from app.core.framework.models.auth import User
 from app.core.config import settings
@@ -18,6 +19,11 @@ from app.core.serialization import record_to_dict
 from app.modules.collaboration_audit.services import AuditLogService
 from app.modules.payroll.core_service import PayrollCoreService
 from app.modules.payroll.models import UserTaskRate
+from app.modules.payroll.schemas import (
+    DtrAdjustmentRead, DtrBody, FinalBody, FinalLineRead, PayProfile, PayProfileListItem,
+    PayrollPeriodRead, PayrollRunDetail, PayrollRunLineRead, PayrollRunLockBody,
+    PayrollRunRead, PayrollRunSummary, PayslipListItem, PayslipRead, RunTaskRow, StatusOnly,
+)
 from app.modules.payroll.models import (
     PayrollPeriod, PayrollRun, PayrollRunLine, PayrollRunTask,
     Payslip, PayslipLine,
@@ -109,7 +115,7 @@ class EmployeeProfileIn(BaseModel):
         return self
 
 
-@router.get("/my-payslips")
+@router.get("/my-payslips", response_model=ListPage[PayslipListItem])
 async def list_my_payslips(
     page: int = Query(1, ge=1),
     page_size: int = Query(25, ge=1, le=100),
@@ -158,14 +164,14 @@ async def list_my_payslips(
     }
 
 
-@router.post("/periods/{period_id}/lock")
+@router.post("/periods/{period_id}/lock", response_model=DataOnly[PayrollRunLockBody])
 async def lock_period(period_id: str, user: CurrentUser = Depends(require_authenticated_user), db: AsyncSession = Depends(get_db)):
     _hr(user)
     runs = await PayrollCoreService.lock_period(db, period_id, user.id)
     return {"data": {"count": len(runs), "runs": [record_to_dict(run) for run in runs]}}
 
 
-@router.get("/periods/{period_id}/runs")
+@router.get("/periods/{period_id}/runs", response_model=DataOnly[list[PayrollRunSummary]])
 async def list_runs(period_id: str, user: CurrentUser = Depends(require_authenticated_user), db: AsyncSession = Depends(get_db)):
     _viewer(user)
     period = await db.get(PayrollPeriod, period_id)
@@ -188,7 +194,7 @@ async def list_runs(period_id: str, user: CurrentUser = Depends(require_authenti
     return {"data": result}
 
 
-@router.get("/runs/{run_id}")
+@router.get("/runs/{run_id}", response_model=DataOnly[PayrollRunDetail])
 async def get_run(run_id: str, user: CurrentUser = Depends(require_authenticated_user), db: AsyncSession = Depends(get_db)):
     _viewer(user)
     run, period, employee, _, _, _, result = await PayrollCoreService.get_run(db, run_id)
@@ -200,21 +206,21 @@ async def get_run(run_id: str, user: CurrentUser = Depends(require_authenticated
     }}
 
 
-@router.get("/runs/{run_id}/dtr")
+@router.get("/runs/{run_id}/dtr", response_model=DataOnly[DtrBody])
 async def get_dtr(run_id: str, user: CurrentUser = Depends(require_authenticated_user), db: AsyncSession = Depends(get_db)):
     _viewer(user)
     run, _, _, _, _, _, result = await PayrollCoreService.get_run(db, run_id)
     return {"data": {"dtr_status": run.dtr_status, "rows": result.dtr_daily, "anomalies": result.anomalies}}
 
 
-@router.post("/runs/{run_id}/dtr/adjustments")
+@router.post("/runs/{run_id}/dtr/adjustments", response_model=DataOnly[DtrAdjustmentRead])
 async def add_adjustment(run_id: str, payload: AdjustmentIn, user: CurrentUser = Depends(require_authenticated_user), db: AsyncSession = Depends(get_db)):
     _hr(user)
     adjustment = await PayrollCoreService.add_dtr_adjustment(db, run_id, user.id, payload.model_dump())
     return {"data": record_to_dict(adjustment)}
 
 
-@router.post("/runs/{run_id}/dtr/approve")
+@router.post("/runs/{run_id}/dtr/approve", response_model=StatusOnly)
 async def approve_dtr(run_id: str, payload: DtrApprovalIn, user: CurrentUser = Depends(require_authenticated_user), db: AsyncSession = Depends(get_db)):
     _hr(user)
     await PayrollCoreService.approve_dtr(
@@ -224,7 +230,7 @@ async def approve_dtr(run_id: str, payload: DtrApprovalIn, user: CurrentUser = D
     return {"status": "success"}
 
 
-@router.get("/runs/{run_id}/tasks")
+@router.get("/runs/{run_id}/tasks", response_model=DataOnly[list[RunTaskRow]])
 async def get_tasks(run_id: str, user: CurrentUser = Depends(require_authenticated_user), db: AsyncSession = Depends(get_db)):
     _viewer(user)
     run = await db.get(PayrollRun, run_id)
@@ -248,14 +254,18 @@ async def get_tasks(run_id: str, user: CurrentUser = Depends(require_authenticat
     return {"data": items}
 
 
-@router.put("/runs/{run_id}/tasks")
+@router.put("/runs/{run_id}/tasks", response_model=StatusOnly)
 async def set_tasks(run_id: str, payload: TasksIn, user: CurrentUser = Depends(require_authenticated_user), db: AsyncSession = Depends(get_db)):
     _hr(user)
     await PayrollCoreService.set_tasks(db, run_id, user.id, [row.model_dump() for row in payload.tasks])
     return {"status": "success"}
 
 
-@router.get("/runs/{run_id}/final")
+@router.get(
+    "/runs/{run_id}/final",
+    response_model=DataOnly[FinalBody],
+    response_model_exclude_unset=True,
+)
 async def get_final(run_id: str, user: CurrentUser = Depends(require_authenticated_user), db: AsyncSession = Depends(get_db)):
     _viewer(user)
     run, period, _, _, _, _, result = await PayrollCoreService.get_run(db, run_id)
@@ -271,7 +281,7 @@ async def get_final(run_id: str, user: CurrentUser = Depends(require_authenticat
     }}
 
 
-@router.post("/runs/{run_id}/lines")
+@router.post("/runs/{run_id}/lines", response_model=DataOnly[PayrollRunLineRead])
 async def add_override(run_id: str, payload: OverrideIn, user: CurrentUser = Depends(require_authenticated_user), db: AsyncSession = Depends(get_db)):
     _hr(user)
     line = await PayrollCoreService.add_override(db, run_id, user.id, {
@@ -281,21 +291,21 @@ async def add_override(run_id: str, payload: OverrideIn, user: CurrentUser = Dep
     return {"data": record_to_dict(line)}
 
 
-@router.put("/runs/{run_id}/lines/{line_id}")
+@router.put("/runs/{run_id}/lines/{line_id}", response_model=DataOnly[PayrollRunLineRead])
 async def update_override(run_id: str, line_id: str, payload: OverrideUpdateIn, user: CurrentUser = Depends(require_authenticated_user), db: AsyncSession = Depends(get_db)):
     _hr(user)
     line = await PayrollCoreService.update_override(db, run_id, line_id, user.id, payload.model_dump())
     return {"data": record_to_dict(line)}
 
 
-@router.post("/runs/{run_id}/approve")
+@router.post("/runs/{run_id}/approve", response_model=DataOnly[PayslipRead])
 async def approve_run(run_id: str, user: CurrentUser = Depends(require_authenticated_user), db: AsyncSession = Depends(get_db)):
     _hr(user)
     slip = await PayrollCoreService.approve_run(db, run_id, user.id)
     return {"data": record_to_dict(slip)}
 
 
-@router.post("/runs/{run_id}/tasks/carry-over")
+@router.post("/runs/{run_id}/tasks/carry-over", response_model=StatusOnly)
 async def carry_over(run_id: str, payload: CarryOverIn, user: CurrentUser = Depends(require_authenticated_user), db: AsyncSession = Depends(get_db)):
     _hr(user)
     await PayrollCoreService.carry_over(
@@ -304,7 +314,7 @@ async def carry_over(run_id: str, payload: CarryOverIn, user: CurrentUser = Depe
     return {"status": "success"}
 
 
-@router.post("/periods/{period_id}/mark-paid")
+@router.post("/periods/{period_id}/mark-paid", response_model=DataOnly[PayrollPeriodRead])
 async def mark_paid(period_id: str, user: CurrentUser = Depends(require_authenticated_user), db: AsyncSession = Depends(get_db)):
     roles = {str(role).lower() for role in (user.roles or [])}
     if not user.is_superuser and not roles.intersection({"finance", "hr", "hr_admin", "administrator"}):
@@ -313,7 +323,7 @@ async def mark_paid(period_id: str, user: CurrentUser = Depends(require_authenti
     return {"data": record_to_dict(period)}
 
 
-@router.put("/employees/{employee_id}/profile")
+@router.put("/employees/{employee_id}/profile", response_model=DataOnly[PayProfile])
 async def update_employee_profile(employee_id: str, payload: EmployeeProfileIn, user: CurrentUser = Depends(require_authenticated_user), db: AsyncSession = Depends(get_db)):
     _hr(user)
     employee = await db.get(User, employee_id)
@@ -366,7 +376,7 @@ def _pay_profile(employee: User) -> dict:
     }
 
 
-@router.get("/employees")
+@router.get("/employees", response_model=ListPage[PayProfileListItem])
 async def list_employee_pay_profiles(
     search: str | None = Query(None),
     page: int = Query(1, ge=1),

@@ -18,7 +18,11 @@ Queue: `docs/migration/queue.md` (checked items are done). Decisions: `docs/migr
 Commits this run: `efd29b5` RULES, `cab2a21` list rows (A0), `2926d97` tracker, `2e858bd` queue and DONE gate, `ef3c2dc` server-derived previous submission (A1), `57d6af8` decisions, `5ece71d` submission route gate (A2), `0c03b3d` link fallback joined in the list query (A3).
 Checks on the latest code: `import app.main` OK, `alembic check` clean, `pnpm run check` 0 errors. Full suite NOT run (rule 3).
 
-Next exact step: B7 (payroll: write `scripts/payroll_baseline.py` and save `docs/migration/payroll_baseline.json` BEFORE any payroll code change), then C, D, then the final step.
+Next exact step: finish B7 (see the queue item). Baseline is `docs/migration/payroll_baseline.json` (script `backend/scripts/payroll_baseline.py`, committed `821c3a9`, saved before any payroll change). After each payroll edit, rerun the script and diff: it must be identical. Remaining B7 work, in order:
+  1. `frontend/src/lib/payroll/api.ts`: move the typed routes (`/runs/*`, `/periods`, `/periods/{id}`, `/settings`, `/my-payslips`, `/employees`, `/employees/{id}/profile`, `/periods/{id}/mark-paid`, `/periods/{id}/approve`, `/periods/generate`) to `apiClient`, and alias `payroll/types.ts` to `components["schemas"]`. Remove `apiJSON` for those calls.
+  2. `backend/app/api/app/payroll.py`: response models for rates (`/task-types`, `/rates*`, `/rate-options`), `/hr/summary`, `/hr/periods/overview`, `/hr/tasks`, `/hr/users/{id}/rates`. Legacy routes stay untyped (decisions.md).
+  3. Then C, D, and the final step.
+Done this run: B7 baseline (`821c3a9`); payroll period creation off the generic layer; 17 run routes and the period and settings routes typed (`payroll_runs.py`, `payroll.py`, `payroll/schemas.py`, `envelope.py` `DataOnly`).
 - DONE on `main` since the last resume point: B3b (`7341175`), B5 inventory (`9307254`), B6 attendance (`5f03ac8`).
 - B6 done: all 15 attendance routes declare response models (`DataEnvelope` and `ListPage`, so payload keys are unchanged). Request models moved to `identity_hr/schemas.py` as `*Write`. `lib/attendance/api.ts` is on `apiClient` with no casts, and `types.ts` aliases the generated schema.
 - B6 checks: `import app.main` OK, `alembic check` clean (`oc_hq_test`), `npm run check` 0 errors, `test_attendance.py` 8 passed, round-trip of record and correction shapes identical.

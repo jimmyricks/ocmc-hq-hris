@@ -14,13 +14,8 @@ from uuid import uuid4
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.application.services.documents.naming_service import NamingAppService
-from app.application.services.entity_service import EntityService
 from app.core.exceptions import BadRequestError, ConflictError, NotFoundError
 from app.core.serialization import record_to_dict
-from app.infrastructure.database.repositories.entity_repository import EntityRepository, get_entity_model
-from app.infrastructure.database.repositories.naming_repository import NamingRepository
-from app.meta.registry import MetaRegistry
 from app.modules.collaboration_audit.services import AuditLogService
 from app.modules.payroll.models import (
     PayrollPeriod,
@@ -28,11 +23,6 @@ from app.modules.payroll.models import (
     UserTaskRate,
 )
 from app.modules.project_tasks.models import TaskType
-
-
-def _id_or_uuid(generated_id: str | None) -> str:
-    """Return the generated naming id, or a UUID when naming is disabled."""
-    return generated_id or str(uuid4())
 
 
 _CENT = Decimal("0.01")
@@ -86,31 +76,21 @@ class PayrollService:
         if not label:
             label = f"Payroll {start_date} - {end_date}"
 
-        meta = MetaRegistry.get("payroll_period")
-        naming_service = NamingAppService(NamingRepository(db))
-        period_id = _id_or_uuid(
-            await naming_service.generate_id(meta.naming, "payroll_period")
+        record = PayrollPeriod(
+            id=str(uuid4()),
+            label=label,
+            period_type=period_type,
+            start_date=start_date,
+            end_date=end_date,
+            cutoff=cutoff or end_date,
+            status="OPEN",
+            pay_date=data.get("pay_date") or end_date,
+            is_auto_generated=data.get("is_auto_generated", False),
+            created_by=user.id,
+            last_modified_by=user.id,
         )
-
-        model = get_entity_model("payroll_period")
-        payload = EntityService.coerce_incoming_types(model, data)
-        payload.update(
-            {
-                "id": period_id,
-                "label": label,
-                "period_type": period_type,
-                "start_date": start_date,
-                "end_date": end_date,
-                "cutoff": cutoff or end_date,
-                "status": "OPEN",
-                "pay_date": data.get("pay_date") or end_date,
-                "is_auto_generated": data.get("is_auto_generated", False),
-                "created_by": user.id,
-                "last_modified_by": user.id,
-            }
-        )
-
-        record = await EntityRepository(db).create("payroll_period", payload)
+        db.add(record)
+        await db.flush()
         await AuditLogService.log_event(
             db,
             entity="payroll_period",

@@ -5036,6 +5036,13 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** AnomalyRow */
+        AnomalyRow: {
+            /** Work Date */
+            work_date: string;
+            /** Code */
+            code: string;
+        };
         /** ApiEnvelope[List[RoleListItem]] */
         ApiEnvelope_List_RoleListItem__: {
             /**
@@ -5706,6 +5713,24 @@ export interface components {
             /** Data */
             data?: components["schemas"]["WorkspaceTeamRead"][] | null;
         };
+        /** DataEnvelope[PayrollPeriodRead] */
+        DataEnvelope_PayrollPeriodRead_: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "success" | "error";
+            data?: components["schemas"]["PayrollPeriodRead"] | null;
+        };
+        /** DataEnvelope[PayrollSettingsRead] */
+        DataEnvelope_PayrollSettingsRead_: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "success" | "error";
+            data?: components["schemas"]["PayrollSettingsRead"] | null;
+        };
         /** DataEnvelope[WorkspaceContextRead] */
         DataEnvelope_WorkspaceContextRead_: {
             /**
@@ -5761,6 +5786,52 @@ export interface components {
             status: "success" | "error";
             /** Data */
             data?: components["schemas"]["AttendanceRecordWithCorrection"][] | null;
+        };
+        /** DataOnly[DtrAdjustmentRead] */
+        DataOnly_DtrAdjustmentRead_: {
+            data: components["schemas"]["DtrAdjustmentRead"];
+        };
+        /** DataOnly[DtrBody] */
+        DataOnly_DtrBody_: {
+            data: components["schemas"]["DtrBody"];
+        };
+        /** DataOnly[FinalBody] */
+        DataOnly_FinalBody_: {
+            data: components["schemas"]["FinalBody"];
+        };
+        /** DataOnly[PayProfile] */
+        DataOnly_PayProfile_: {
+            data: components["schemas"]["PayProfile"];
+        };
+        /** DataOnly[PayrollPeriodRead] */
+        DataOnly_PayrollPeriodRead_: {
+            data: components["schemas"]["PayrollPeriodRead"];
+        };
+        /** DataOnly[PayrollRunDetail] */
+        DataOnly_PayrollRunDetail_: {
+            data: components["schemas"]["PayrollRunDetail"];
+        };
+        /** DataOnly[PayrollRunLineRead] */
+        DataOnly_PayrollRunLineRead_: {
+            data: components["schemas"]["PayrollRunLineRead"];
+        };
+        /** DataOnly[PayrollRunLockBody] */
+        DataOnly_PayrollRunLockBody_: {
+            data: components["schemas"]["PayrollRunLockBody"];
+        };
+        /** DataOnly[PayslipRead] */
+        DataOnly_PayslipRead_: {
+            data: components["schemas"]["PayslipRead"];
+        };
+        /** DataOnly[list[PayrollRunSummary]] */
+        DataOnly_list_PayrollRunSummary__: {
+            /** Data */
+            data: components["schemas"]["PayrollRunSummary"][];
+        };
+        /** DataOnly[list[RunTaskRow]] */
+        DataOnly_list_RunTaskRow__: {
+            /** Data */
+            data: components["schemas"]["RunTaskRow"][];
         };
         /** DataResponse[DepartmentListItem] */
         DataResponse_DepartmentListItem_: {
@@ -6042,6 +6113,55 @@ export interface components {
             /** Payload */
             payload?: Record<string, never> | null;
         };
+        /** DtrAdjustmentEntry */
+        DtrAdjustmentEntry: {
+            /** Id */
+            id?: string | null;
+            /** Adjustment Type */
+            adjustment_type?: string | null;
+            /** Minutes */
+            minutes?: number | null;
+            /** Reason */
+            reason?: string | null;
+        };
+        /** DtrAdjustmentRead */
+        DtrAdjustmentRead: {
+            /** Id */
+            id: string;
+            /** Created By */
+            created_by?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Last Modified By */
+            last_modified_by?: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Payroll Period Id */
+            payroll_period_id: string;
+            /** Employee Id */
+            employee_id: string;
+            /**
+             * Work Date
+             * Format: date
+             */
+            work_date: string;
+            /** Adjustment Type */
+            adjustment_type: string;
+            /** Minutes */
+            minutes?: number | null;
+            /** Punch In Override */
+            punch_in_override?: string | null;
+            /** Punch Out Override */
+            punch_out_override?: string | null;
+            /** Reason */
+            reason: string;
+        };
         /** DtrApprovalIn */
         DtrApprovalIn: {
             /**
@@ -6051,6 +6171,38 @@ export interface components {
             acknowledge_anomalies: boolean;
             /** Acknowledgement Reason */
             acknowledgement_reason?: string | null;
+        };
+        /** DtrBody */
+        DtrBody: {
+            /** Dtr Status */
+            dtr_status: string;
+            /** Rows */
+            rows: components["schemas"]["DtrDay"][];
+            /** Anomalies */
+            anomalies: components["schemas"]["AnomalyRow"][];
+        };
+        /** DtrDay */
+        DtrDay: {
+            /** Work Date */
+            work_date: string;
+            /** Punch In */
+            punch_in?: string | null;
+            /** Punch Out */
+            punch_out?: string | null;
+            /** Worked Minutes */
+            worked_minutes: number;
+            /** Late Minutes */
+            late_minutes: number;
+            /** Undertime Minutes */
+            undertime_minutes: number;
+            /** Potential Overtime Minutes */
+            potential_overtime_minutes: number;
+            /** Absent */
+            absent: boolean;
+            /** Anomalies */
+            anomalies: string[];
+            /** Adjustments */
+            adjustments: components["schemas"]["DtrAdjustmentEntry"][];
         };
         /** EmployeeProfileIn */
         EmployeeProfileIn: {
@@ -6093,6 +6245,62 @@ export interface components {
             record_id: string;
             /** Label */
             label?: string | null;
+        };
+        /** FinalBody */
+        FinalBody: {
+            /** Run Status */
+            run_status: string;
+            /** Period Status */
+            period_status: string;
+            /** Lines */
+            lines: components["schemas"]["FinalLineRead"][];
+            /** Gross Pay */
+            gross_pay: string;
+            /** Total Deductions */
+            total_deductions: string;
+            /** Net Pay */
+            net_pay: string;
+            payslip?: components["schemas"]["PayslipRead"] | null;
+        };
+        /**
+         * FinalLineRead
+         * @description A payslip line or, before approval, a draft run line. The route excludes unset keys.
+         */
+        FinalLineRead: {
+            /** Id */
+            id: string;
+            /** Created By */
+            created_by?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Last Modified By */
+            last_modified_by?: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Payslip Id */
+            payslip_id?: string | null;
+            /** Payroll Run Id */
+            payroll_run_id?: string | null;
+            /** Line Type */
+            line_type: string;
+            /** Source */
+            source: string;
+            /** Description */
+            description: string;
+            /** Amount */
+            amount: number;
+            /** Reference Type */
+            reference_type?: string | null;
+            /** Reference Id */
+            reference_id?: string | null;
+            /** Override Reason */
+            override_reason?: string | null;
         };
         /** GeneratePayrollRequest */
         GeneratePayrollRequest: {
@@ -6246,6 +6454,38 @@ export interface components {
             status: string;
             /** Data */
             data: components["schemas"]["DepartmentListItem"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+        };
+        /** ListPage[PayProfileListItem] */
+        ListPage_PayProfileListItem_: {
+            /**
+             * Status
+             * @default success
+             */
+            status: string;
+            /** Data */
+            data: components["schemas"]["PayProfileListItem"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+        };
+        /** ListPage[PayslipListItem] */
+        ListPage_PayslipListItem_: {
+            /**
+             * Status
+             * @default success
+             */
+            status: string;
+            /** Data */
+            data: components["schemas"]["PayslipListItem"][];
             /** Total */
             total: number;
             /** Page */
@@ -6420,6 +6660,25 @@ export interface components {
             /** Page Size */
             page_size?: number | null;
         };
+        /** PagedEnvelope[PayrollPeriodRead] */
+        PagedEnvelope_PayrollPeriodRead_: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "success" | "error";
+            /**
+             * Data
+             * @default []
+             */
+            data: components["schemas"]["PayrollPeriodRead"][];
+            /** Total */
+            total?: number | null;
+            /** Page */
+            page?: number | null;
+            /** Page Size */
+            page_size?: number | null;
+        };
         /** PasswordUpdate */
         PasswordUpdate: {
             /** Current Password */
@@ -6429,12 +6688,323 @@ export interface components {
             /** Confirm Password */
             confirm_password: string;
         };
+        /** PayProfile */
+        PayProfile: {
+            /** Id */
+            id: string;
+            /** Username */
+            username: string;
+            /** Email */
+            email: string;
+            /** Full Name */
+            full_name: string;
+            /** Is Monthly */
+            is_monthly: boolean;
+            /** Is Task Based */
+            is_task_based: boolean;
+            /** Base Rate */
+            base_rate?: string | null;
+            /** Rate Divisor */
+            rate_divisor: number;
+            /** Hours Per Day */
+            hours_per_day: string;
+        };
+        /** PayProfileListItem */
+        PayProfileListItem: {
+            /** Id */
+            id: string;
+            /** Username */
+            username: string;
+            /** Email */
+            email: string;
+            /** Full Name */
+            full_name: string;
+            /** Is Monthly */
+            is_monthly: boolean;
+            /** Is Task Based */
+            is_task_based: boolean;
+            /** Base Rate */
+            base_rate?: string | null;
+            /** Rate Divisor */
+            rate_divisor: number;
+            /** Hours Per Day */
+            hours_per_day: string;
+            /** Task Rate Count */
+            task_rate_count: number;
+        };
+        /** PayrollGenerateActionResponse */
+        PayrollGenerateActionResponse: {
+            /** Status */
+            status: string;
+            /** Message */
+            message: string;
+            data: components["schemas"]["PayrollRunLockBody"];
+            /** Errors */
+            errors?: {
+                [key: string]: string;
+            } | null;
+        };
+        /** PayrollPeriodActionResponse */
+        PayrollPeriodActionResponse: {
+            /** Status */
+            status: string;
+            /** Message */
+            message: string;
+            data: components["schemas"]["PayrollPeriodRead"];
+            /** Errors */
+            errors?: {
+                [key: string]: string;
+            } | null;
+        };
+        /** PayrollPeriodRead */
+        PayrollPeriodRead: {
+            /** Id */
+            id: string;
+            /** Created By */
+            created_by?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Last Modified By */
+            last_modified_by?: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Label */
+            label?: string | null;
+            /** Period Type */
+            period_type?: string | null;
+            /** Start Date */
+            start_date?: string | null;
+            /** End Date */
+            end_date?: string | null;
+            /** Cutoff */
+            cutoff?: string | null;
+            /** Status */
+            status: string;
+            /** Is Auto Generated */
+            is_auto_generated?: boolean | null;
+            /** Pay Date */
+            pay_date?: string | null;
+            /** Locked At */
+            locked_at?: string | null;
+            /** Locked By */
+            locked_by?: string | null;
+            /** Approved At */
+            approved_at?: string | null;
+            /** Approved By */
+            approved_by?: string | null;
+            /** Paid At */
+            paid_at?: string | null;
+            /** Paid By */
+            paid_by?: string | null;
+        };
         /** PayrollRateChange */
         PayrollRateChange: {
             /** Line Item Id */
             line_item_id: string;
             /** Rate */
             rate: number | string;
+        };
+        /** PayrollRunDetail */
+        PayrollRunDetail: {
+            run: components["schemas"]["PayrollRunRead"];
+            period: components["schemas"]["PayrollPeriodRead"];
+            /** Timezone */
+            timezone: string;
+            employee: components["schemas"]["RunEmployee"];
+            summary: components["schemas"]["RunSummary"];
+        };
+        /** PayrollRunLineRead */
+        PayrollRunLineRead: {
+            /** Id */
+            id: string;
+            /** Created By */
+            created_by?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Last Modified By */
+            last_modified_by?: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Payroll Run Id */
+            payroll_run_id: string;
+            /** Line Type */
+            line_type: string;
+            /** Source */
+            source: string;
+            /** Description */
+            description: string;
+            /** Amount */
+            amount: number;
+            /** Reference Type */
+            reference_type?: string | null;
+            /** Reference Id */
+            reference_id?: string | null;
+            /** Override Reason */
+            override_reason?: string | null;
+        };
+        /** PayrollRunLockBody */
+        PayrollRunLockBody: {
+            /** Count */
+            count: number;
+            /** Runs */
+            runs: components["schemas"]["PayrollRunRead"][];
+        };
+        /** PayrollRunRead */
+        PayrollRunRead: {
+            /** Id */
+            id: string;
+            /** Created By */
+            created_by?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Last Modified By */
+            last_modified_by?: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Payroll Period Id */
+            payroll_period_id: string;
+            /** Employee Id */
+            employee_id: string;
+            /** Is Monthly */
+            is_monthly: boolean;
+            /** Is Task Based */
+            is_task_based: boolean;
+            /** Base Rate Snapshot */
+            base_rate_snapshot?: number | null;
+            /** Rate Divisor Snapshot */
+            rate_divisor_snapshot: number;
+            /** Hours Per Day Snapshot */
+            hours_per_day_snapshot: number;
+            /** Status */
+            status: string;
+            /** Dtr Status */
+            dtr_status: string;
+            /** Dtr Approved By */
+            dtr_approved_by?: string | null;
+            /** Dtr Approved At */
+            dtr_approved_at?: string | null;
+            /** Anomaly Acknowledged By */
+            anomaly_acknowledged_by?: string | null;
+            /** Anomaly Acknowledged At */
+            anomaly_acknowledged_at?: string | null;
+            /** Anomaly Acknowledgement Reason */
+            anomaly_acknowledgement_reason?: string | null;
+            /** Approved By */
+            approved_by?: string | null;
+            /** Approved At */
+            approved_at?: string | null;
+        };
+        /** PayrollRunSummary */
+        PayrollRunSummary: {
+            /** Id */
+            id: string;
+            /** Created By */
+            created_by?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Last Modified By */
+            last_modified_by?: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Payroll Period Id */
+            payroll_period_id: string;
+            /** Employee Id */
+            employee_id: string;
+            /** Is Monthly */
+            is_monthly: boolean;
+            /** Is Task Based */
+            is_task_based: boolean;
+            /** Base Rate Snapshot */
+            base_rate_snapshot?: number | null;
+            /** Rate Divisor Snapshot */
+            rate_divisor_snapshot: number;
+            /** Hours Per Day Snapshot */
+            hours_per_day_snapshot: number;
+            /** Status */
+            status: string;
+            /** Dtr Status */
+            dtr_status: string;
+            /** Dtr Approved By */
+            dtr_approved_by?: string | null;
+            /** Dtr Approved At */
+            dtr_approved_at?: string | null;
+            /** Anomaly Acknowledged By */
+            anomaly_acknowledged_by?: string | null;
+            /** Anomaly Acknowledged At */
+            anomaly_acknowledged_at?: string | null;
+            /** Anomaly Acknowledgement Reason */
+            anomaly_acknowledgement_reason?: string | null;
+            /** Approved By */
+            approved_by?: string | null;
+            /** Approved At */
+            approved_at?: string | null;
+            /** Employee Name */
+            employee_name: string;
+            /** Tasks Pending Count */
+            tasks_pending_count: number;
+            /** Draft Net */
+            draft_net: string;
+        };
+        /** PayrollSettingsRead */
+        PayrollSettingsRead: {
+            /** Id */
+            id: string;
+            /** Currency */
+            currency?: string | null;
+            /** Cutoff Rule */
+            cutoff_rule?: string | null;
+            /** Default Period Start Day */
+            default_period_start_day?: number | null;
+            /** Default Period End Day */
+            default_period_end_day?: number | null;
+            /** Auto Approve Threshold */
+            auto_approve_threshold?: string | null;
+            /** Require Hr Approval */
+            require_hr_approval?: boolean | null;
+            /** Notify Users On Payment */
+            notify_users_on_payment?: boolean | null;
+            /** Shift Start */
+            shift_start?: string | null;
+            /** Shift End */
+            shift_end?: string | null;
+            /** Grace Minutes */
+            grace_minutes?: number | null;
+            /** Overtime Multiplier */
+            overtime_multiplier?: string | null;
+            /** Work Week */
+            work_week?: string | null;
+        };
+        /** PayrollSettingsSaved */
+        PayrollSettingsSaved: {
+            /** Status */
+            status: string;
+            /** Message */
+            message: string;
+            data: components["schemas"]["PayrollSettingsRead"];
         };
         /**
          * PayrollSettingsUpdate
@@ -6465,6 +7035,120 @@ export interface components {
             overtime_multiplier?: number | string | null;
             /** Work Week */
             work_week?: string | null;
+        };
+        /** PayslipLineRead */
+        PayslipLineRead: {
+            /** Id */
+            id: string;
+            /** Created By */
+            created_by?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Last Modified By */
+            last_modified_by?: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Payslip Id */
+            payslip_id: string;
+            /** Line Type */
+            line_type: string;
+            /** Source */
+            source: string;
+            /** Description */
+            description: string;
+            /** Amount */
+            amount: number;
+            /** Reference Type */
+            reference_type?: string | null;
+            /** Reference Id */
+            reference_id?: string | null;
+        };
+        /** PayslipListItem */
+        PayslipListItem: {
+            /** Id */
+            id: string;
+            /** Created By */
+            created_by?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Last Modified By */
+            last_modified_by?: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Payroll Run Id */
+            payroll_run_id: string;
+            /** Employee Id */
+            employee_id: string;
+            /** Payroll Period Id */
+            payroll_period_id: string;
+            /** Snapshot */
+            snapshot: Record<string, never>;
+            /** Gross Pay */
+            gross_pay: number;
+            /** Total Deductions */
+            total_deductions: number;
+            /** Net Pay */
+            net_pay: number;
+            /** Period Label */
+            period_label?: string | null;
+            /** Period Start Date */
+            period_start_date?: string | null;
+            /** Period End Date */
+            period_end_date?: string | null;
+            /** Period Status */
+            period_status: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "paid" | "approved";
+            /** Line Items */
+            line_items: components["schemas"]["PayslipLineRead"][];
+        };
+        /** PayslipRead */
+        PayslipRead: {
+            /** Id */
+            id: string;
+            /** Created By */
+            created_by?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Last Modified By */
+            last_modified_by?: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Payroll Run Id */
+            payroll_run_id: string;
+            /** Employee Id */
+            employee_id: string;
+            /** Payroll Period Id */
+            payroll_period_id: string;
+            /** Snapshot */
+            snapshot: Record<string, never>;
+            /** Gross Pay */
+            gross_pay: number;
+            /** Total Deductions */
+            total_deductions: number;
+            /** Net Pay */
+            net_pay: number;
         };
         /** PlannerEventCreate */
         PlannerEventCreate: {
@@ -6962,6 +7646,53 @@ export interface components {
             /** Is Active */
             is_active?: boolean | null;
         };
+        /** RunEmployee */
+        RunEmployee: {
+            /** Id */
+            id: string;
+            /** Full Name */
+            full_name: string;
+            /** Is Monthly */
+            is_monthly: boolean;
+            /** Is Task Based */
+            is_task_based: boolean;
+        };
+        /** RunSummary */
+        RunSummary: {
+            /** Gross Pay */
+            gross_pay: string;
+            /** Total Deductions */
+            total_deductions: string;
+            /** Net Pay */
+            net_pay: string;
+            /** Anomalies */
+            anomalies: Record<string, never>[];
+        };
+        /** RunTaskRow */
+        RunTaskRow: {
+            /** Task Id */
+            task_id: string;
+            /** Task Name */
+            task_name: string;
+            /** Project Name */
+            project_name?: string | null;
+            /** Approved By */
+            approved_by?: string | null;
+            /** Approved At */
+            approved_at?: string | null;
+            /** Amount */
+            amount: string;
+            /** Included */
+            included: boolean;
+            /** Carried Over */
+            carried_over: boolean;
+            /** Included By */
+            included_by?: string | null;
+            /** Included At */
+            included_at?: string | null;
+            /** Inclusion Reason */
+            inclusion_reason?: string | null;
+        };
         /** ScheduleSeriesCreate */
         ScheduleSeriesCreate: {
             /** Title */
@@ -7067,6 +7798,14 @@ export interface components {
             label?: string | null;
             /** Color */
             color?: string | null;
+        };
+        /** StatusOnly */
+        StatusOnly: {
+            /**
+             * Status
+             * @constant
+             */
+            status: "success";
         };
         /** SubscribeBody */
         SubscribeBody: {
@@ -14910,7 +15649,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["PagedEnvelope_PayrollPeriodRead_"];
                 };
             };
             /** @description Validation Error */
@@ -14945,7 +15684,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["PayrollPeriodActionResponse"];
                 };
             };
             /** @description Validation Error */
@@ -14976,7 +15715,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataEnvelope_PayrollSettingsRead_"];
                 };
             };
             /** @description Validation Error */
@@ -15011,7 +15750,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["PayrollSettingsSaved"];
                 };
             };
             /** @description Validation Error */
@@ -15044,7 +15783,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataEnvelope_PayrollPeriodRead_"];
                 };
             };
             /** @description Validation Error */
@@ -15215,7 +15954,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["PayrollGenerateActionResponse"];
                 };
             };
             /** @description Validation Error */
@@ -15248,7 +15987,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["PayrollPeriodActionResponse"];
                 };
             };
             /** @description Validation Error */
@@ -15564,7 +16303,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ListPage_PayslipListItem_"];
                 };
             };
             /** @description Validation Error */
@@ -15597,7 +16336,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataOnly_PayrollRunLockBody_"];
                 };
             };
             /** @description Validation Error */
@@ -15630,7 +16369,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataOnly_list_PayrollRunSummary__"];
                 };
             };
             /** @description Validation Error */
@@ -15663,7 +16402,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataOnly_PayrollRunDetail_"];
                 };
             };
             /** @description Validation Error */
@@ -15696,7 +16435,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataOnly_DtrBody_"];
                 };
             };
             /** @description Validation Error */
@@ -15733,7 +16472,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataOnly_DtrAdjustmentRead_"];
                 };
             };
             /** @description Validation Error */
@@ -15770,7 +16509,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["StatusOnly"];
                 };
             };
             /** @description Validation Error */
@@ -15803,7 +16542,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataOnly_list_RunTaskRow__"];
                 };
             };
             /** @description Validation Error */
@@ -15840,7 +16579,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["StatusOnly"];
                 };
             };
             /** @description Validation Error */
@@ -15873,7 +16612,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataOnly_FinalBody_"];
                 };
             };
             /** @description Validation Error */
@@ -15910,7 +16649,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataOnly_PayrollRunLineRead_"];
                 };
             };
             /** @description Validation Error */
@@ -15948,7 +16687,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataOnly_PayrollRunLineRead_"];
                 };
             };
             /** @description Validation Error */
@@ -15981,7 +16720,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataOnly_PayslipRead_"];
                 };
             };
             /** @description Validation Error */
@@ -16018,7 +16757,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["StatusOnly"];
                 };
             };
             /** @description Validation Error */
@@ -16051,7 +16790,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataOnly_PayrollPeriodRead_"];
                 };
             };
             /** @description Validation Error */
@@ -16088,7 +16827,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataOnly_PayProfile_"];
                 };
             };
             /** @description Validation Error */
@@ -16123,7 +16862,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ListPage_PayProfileListItem_"];
                 };
             };
             /** @description Validation Error */

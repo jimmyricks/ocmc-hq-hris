@@ -28,6 +28,12 @@ class DataResponse(BaseModel, Generic[T]):
     data: T
 
 
+class DataOnly(BaseModel, Generic[T]):
+    """Envelope for routes that return only a data key."""
+
+    data: T
+
+
 class ListPage(BaseModel, Generic[T]):
     """Success envelope for paginated list responses."""
 
