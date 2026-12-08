@@ -183,3 +183,43 @@ def entity_permissions_for(role_codes) -> dict[str, dict]:
             for flag, value in granted.items():
                 entry[flag] = entry[flag] or value
     return payload
+
+
+SYSTEM_ADMIN_ENTITIES = frozenset({
+    "user", "role", "entity_permission", "audit_log", "oc_audit_log", "model",
+    "model_definition", "entity_definition", "api_key", "error_log", "user_session",
+    "workflow", "workflow_state", "workflow_action", "workflow_state_link",
+    "workflow_transition", "module_order", "entity_order",
+    # Payroll entities are deliberately absent: access is governed by permission rows.
+    # user_task_rate stays gated: row scope blocks it entirely for non-admins.
+    "user_task_rate",
+})
+
+
+def is_superuser_role(role_codes, is_superuser: bool = False) -> bool:
+    """A user is a system administrator if flagged superuser or holding the administrator role."""
+    return bool(is_superuser) or RoleCode.ADMINISTRATOR in set(role_codes)
+
+
+def is_system_admin_entity(entity: str) -> bool:
+    return entity in SYSTEM_ADMIN_ENTITIES
+
+
+def effective_permissions(role_codes, custom_permissions=(), is_superuser: bool = False) -> dict[str, dict]:
+    """Merged permission view per entity: the single source for route checks and the login payload.
+
+    Built-in roles come from ROLE_ACCESS. Custom roles contribute their database rows.
+    Non-administrators never receive system-admin entities.
+    """
+    codes = list(role_codes)
+    is_admin = is_superuser_role(codes, is_superuser)
+    builtin = [code for code in codes if code in ROLE_ACCESS]
+    payload = entity_permissions_for(builtin)
+    for perm in custom_permissions:
+        entry = payload.setdefault(perm.entity_name, {**{flag: False for flag in PAYLOAD_FLAGS}, "row_scope": []})
+        for flag in PAYLOAD_FLAGS:
+            entry[flag] = entry[flag] or bool(getattr(perm, flag, False))
+        entry["row_scope"] = sorted(set(entry["row_scope"]) | set(perm.row_scope or [])) or ["all"]
+    if not is_admin:
+        payload = {name: entry for name, entry in payload.items() if not is_system_admin_entity(name)}
+    return payload

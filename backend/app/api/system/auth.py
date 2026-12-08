@@ -28,14 +28,13 @@ from app.core.security import (
 from app.infrastructure.rate_limit import limiter
 from app.modules.workspaces.services import WorkspaceService
 from app.api.system.meta import (
-    _aggregate_permissions,
     MODULE_ICONS,
     MODULE_LABELS,
     _module_order_key,
     get_meta_list_for_user,
 )
-from app.core.constants.permissions import PERMISSION_FLAGS, ROW_SCOPE_ALL, merge_scope
-from app.core.permissions import ROLE_ACCESS, entity_permissions_for
+from app.core.constants.permissions import PERMISSION_FLAGS, ROW_SCOPE_ALL
+from app.core.permissions import ROLE_ACCESS, effective_permissions
 from app.core.framework.models.auth import EntityPermission
 from app.core.roles import RoleCode
 
@@ -200,22 +199,12 @@ async def _permission_map_for_user(
             for entity_name, access in ROLE_ACCESS[RoleCode.ADMINISTRATOR].items()
         }
 
-    payload = entity_permissions_for(current_user.roles)
-    custom_role_ids = [
-        role_id
-        for role_id, code in zip(current_user.role_ids, current_user.roles)
-        if code not in ROLE_ACCESS
-    ]
-    if custom_role_ids:
-        result = await db.execute(
-            select(EntityPermission).where(EntityPermission.role_id.in_(custom_role_ids))
-        )
-        for entity_name, entry in _aggregate_permissions(result.scalars().all()).items():
-            merged = payload.setdefault(entity_name, {**{flag: False for flag in PERMISSION_FLAGS}, "row_scope": []})
-            for flag in PERMISSION_FLAGS:
-                merged[flag] = merged[flag] or entry[flag]
-            merged["row_scope"] = merge_scope(merged["row_scope"] or ["all"], entry["row_scope"])
-    return payload
+    custom_ids = [rid for rid, code in zip(current_user.role_ids, current_user.roles) if code not in ROLE_ACCESS]
+    custom_rows = []
+    if custom_ids:
+        result = await db.execute(select(EntityPermission).where(EntityPermission.role_id.in_(custom_ids)))
+        custom_rows = result.scalars().all()
+    return effective_permissions(current_user.roles, custom_rows, is_superuser=current_user.is_superuser)
 
 
 async def _build_boot_payload(
