@@ -18,10 +18,10 @@ Queue: `docs/migration/queue.md` (checked items are done). Decisions: `docs/migr
 Commits this run: `efd29b5` RULES, `cab2a21` list rows (A0), `2926d97` tracker, `2e858bd` queue and DONE gate, `ef3c2dc` server-derived previous submission (A1), `57d6af8` decisions, `5ece71d` submission route gate (A2), `0c03b3d` link fallback joined in the list query (A3).
 Checks on the latest code: `import app.main` OK, `alembic check` clean, `pnpm run check` 0 errors. Full suite NOT run (rule 3).
 
-Next exact step: queue A4, `lib/api/project-tasks.ts`.
-- Task calls on `taskApi` (`task-manager/api.ts`) to move: getTasksForProject, getTasksForProjectPage, getAssignedTasksPage, getTask, createTask, updateTask, deleteTask, assignTask, getTaskAssignments, submitWork, getTaskDeliverable, approveSubmission, getEligibility. Nine files call `taskApi`. Project members, comments, and workflow calls belong to later items.
-- Use `apiClient` and `unwrap` from `lib/api/client.ts`. Add `response_model` to explicit task routes that return untyped dicts (get, create, update, assign, submit, approve), so the generated types are real. Run `pnpm run gen:api`.
-- Update each caller in the same commit. Do not leave a shim on `taskApi`.
+Next exact step: queue A4, `lib/api/project-tasks.ts`. Blocked on a schema decision (log it first, then implement):
+- `TaskRead` lacks fields the UI reads from `Task`: `task_key`, `created_by`, `created_at`, `payroll_period_id`, `workflow_state`, `links`. Decide the full task response shape. Choose `TaskRead` as the complete row minus pay amounts and internal fields (the module docstring says responses omit payroll links, but the UI uses `payroll_period_id` to lock tasks). If `payroll_period_id` stays out, the UI lock needs another source; record which.
+- Then add response models to get, create, update, assign, submit, and approve. Keep each envelope identical in shape (`status`, `message`, `data`).
+- Then `lib/api/project-tasks.ts` on `apiClient`; move the nine task calls off `taskApi` in one commit.
 
 Blocking: the live `oc_hq` tree (branch `migration/phase-2`, uncommitted edits by another session) fails `start.sh`: its router imports `TaskSummariesRequest`, which its schemas no longer define. Not touched here. Finish or revert that tree before running `start.sh` from it; this worktree runs clean.
 Decisions so far: `docs/migration/decisions.md`.
