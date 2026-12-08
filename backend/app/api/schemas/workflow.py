@@ -1,6 +1,6 @@
 """Workflow schemas for the task-scoped progress and transition routes."""
 
-from typing import Any, Optional
+from typing import Any, List, Optional
 
 from pydantic import BaseModel, Field
 
@@ -56,3 +56,64 @@ class WorkflowTransitionRead(BaseModel):
     record_id: str
     from_state: Optional[str] = None
     to_state: Optional[str] = None
+
+
+
+class StateCreate(BaseModel):
+    label: str
+    color: Optional[str] = "neutral"
+
+class StateUpdate(BaseModel):
+    label: Optional[str] = None
+    color: Optional[str] = None
+
+class ActionCreate(BaseModel):
+    label: str
+
+class ActionUpdate(BaseModel):
+    label: Optional[str] = None
+
+class StateLinkInput(BaseModel):
+    state_id: str
+    is_initial: bool = False
+    sort_order: Optional[int] = None
+    visual_config: Optional[dict] = None
+
+class VisualConfigUpdate(BaseModel):
+    visual_config: Optional[dict] = None
+
+class WorkflowLayoutUpdate(BaseModel):
+    layout: List[dict]
+
+class TransitionInput(BaseModel):
+    from_state_link_id: str
+    action_id: str
+    to_state_link_id: str
+    allowed_roles: Optional[List[str]] = None
+    source_handle: Optional[str] = None
+    target_handle: Optional[str] = None
+
+class TransitionCreateInput(BaseModel):
+    from_state_id: str  # Uses state ID for workflow creation/update where links don't exist yet
+    action_id: str
+    to_state_id: str    # Uses state ID for workflow creation/update where links don't exist yet
+    allowed_roles: Optional[List[str]] = None
+    source_handle: Optional[str] = None
+    target_handle: Optional[str] = None
+    visual_config: Optional[dict] = None
+
+class WorkflowCreate(BaseModel):
+    name: str
+    target_entity: str = "task"
+    workspace_id: Optional[str] = None
+    is_active: bool = True
+    is_default: bool = False
+    state_links: List[StateLinkInput] = []
+    transitions: List[TransitionCreateInput] = []
+
+class WorkflowUpdate(BaseModel):
+    name: Optional[str] = None
+    is_active: Optional[bool] = None
+    is_default: Optional[bool] = None
+    state_links: Optional[List[StateLinkInput]] = None
+    transitions: Optional[List[TransitionCreateInput]] = None

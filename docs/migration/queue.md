@@ -50,7 +50,7 @@ Each C item is one vertical slice: backend files, router include, dependency wir
 - [x] C-e. Remove timeline API (`api/features/timeline.py`); leave the CSS class.
 - [x] C-f. Workflow part 1: add explicit task-scoped workflow routes (progress and transition) to the existing `/api/workflow` router, with typed schemas and `require_permission`; move `task-detail-modal` onto them via `lib/api`. Keep the old generic workflow routes until C-h.
 - [x] C-g. Workflow part 2: refactor `application/services/workflows/*` to stop using `MetaRegistry` and generic entity lookups; pass models or resource names explicitly.
-- [ ] C-h. Workflow part 3: split `api/system/workflow.py` (1,428 lines) into a package of smaller modules (definitions, instances, transitions, task-scoped routes). Then delete `api/entries/entity_workflow.py` and the generic workflow routes.
+- [x] C-h. Workflow part 3: split `api/system/workflow.py` (1,428 lines) into a package of smaller modules (definitions, instances, transitions, task-scoped routes). Then delete `api/entries/entity_workflow.py` and the generic workflow routes.
 - [ ] C-i. Notifications: explicit models, schemas, router, and service with typed responses. Migrate the 28 frontend files to `lib/api/notifications.ts` in groups of at most 8 files per commit (C-i1, C-i2, C-i3, C-i4).
 - [ ] C-j. Search: explicit router and service; frontend callers.
 - [ ] C-k. User activity: explicit router and service; frontend callers.

@@ -59,7 +59,6 @@ def _include_route_modules(
 ENTRY_ROUTE_MODULES = [
     "app.api.entries.entity_crud",
     "app.api.entries.entity_list",
-    "app.api.entries.entity_workflow",
     "app.api.entries.entity_actions",
     "app.api.entries.entity_audit",
     "app.api.entries.entity_options",

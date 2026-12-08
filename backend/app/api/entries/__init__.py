@@ -1,7 +1,6 @@
 """Generic entity CRUD kernel API routes."""
 from . import entity_crud
 from . import entity_list
-from . import entity_workflow
 from . import entity_actions
 from . import entity_audit
 from . import entity_options

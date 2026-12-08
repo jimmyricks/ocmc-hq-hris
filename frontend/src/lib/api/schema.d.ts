@@ -178,43 +178,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/entity/{entity}/{record_id}/workflow-progress": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Workflow Progress */
-        get: operations["get_workflow_progress_api_entity__entity___record_id__workflow_progress_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/entity/{entity}/workflow": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Workflow Action
-         * @description Execute a workflow transition.
-         */
-        post: operations["workflow_action_api_entity__entity__workflow_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/entity/{entity}/{id}/action/{action_name}": {
         parameters: {
             query?: never;
@@ -651,6 +614,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workflow/{workflow_id}/transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Transition To Workflow
+         * @description Add a transition to a workflow.
+         */
+        post: operations["add_transition_to_workflow_api_workflow__workflow_id__transitions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workflow/{workflow_id}/transitions/{transition_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Transition
+         * @description Update a transition.
+         */
+        put: operations["update_transition_api_workflow__workflow_id__transitions__transition_id__put"];
+        post?: never;
+        /**
+         * Remove Transition From Workflow
+         * @description Remove a transition from a workflow.
+         */
+        delete: operations["remove_transition_from_workflow_api_workflow__workflow_id__transitions__transition_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workflow/{workflow_id}/transitions/{transition_id}/visual-config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Transition Visual Config
+         * @description Update visual config (handle routing, edge style) for a transition.
+         */
+        put: operations["update_transition_visual_config_api_workflow__workflow_id__transitions__transition_id__visual_config_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workflow/states": {
         parameters: {
             query?: never;
@@ -896,70 +923,6 @@ export interface paths {
          * @description Update layout (positions) for all state links in a workflow.
          */
         put: operations["update_workflow_layout_api_workflow__workflow_id__layout_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/workflow/{workflow_id}/transitions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Add Transition To Workflow
-         * @description Add a transition to a workflow.
-         */
-        post: operations["add_transition_to_workflow_api_workflow__workflow_id__transitions_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/workflow/{workflow_id}/transitions/{transition_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Update Transition
-         * @description Update a transition.
-         */
-        put: operations["update_transition_api_workflow__workflow_id__transitions__transition_id__put"];
-        post?: never;
-        /**
-         * Remove Transition From Workflow
-         * @description Remove a transition from a workflow.
-         */
-        delete: operations["remove_transition_from_workflow_api_workflow__workflow_id__transitions__transition_id__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/workflow/{workflow_id}/transitions/{transition_id}/visual-config": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Update Transition Visual Config
-         * @description Update visual config (handle routing, edge style) for a transition.
-         */
-        put: operations["update_transition_visual_config_api_workflow__workflow_id__transitions__transition_id__visual_config_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -8282,15 +8245,6 @@ export interface components {
             summary?: string | null;
             node: components["schemas"]["WorkflowNodeRead"];
         };
-        /** WorkflowRequest */
-        WorkflowRequest: {
-            /** Action */
-            action: string;
-            /** Id */
-            id?: string | null;
-            /** Record Id */
-            record_id?: string | null;
-        };
         /** WorkflowStepRead */
         WorkflowStepRead: {
             /** Slug */
@@ -8779,77 +8733,6 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_workflow_progress_api_entity__entity___record_id__workflow_progress_get: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-            };
-            path: {
-                entity: string;
-                record_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    workflow_action_api_entity__entity__workflow_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-            };
-            path: {
-                entity: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WorkflowRequest"];
-            };
-        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -9573,6 +9456,157 @@ export interface operations {
             };
         };
     };
+    add_transition_to_workflow_api_workflow__workflow_id__transitions_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Workspace-ID"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                workflow_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransitionInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_transition_api_workflow__workflow_id__transitions__transition_id__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Workspace-ID"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                workflow_id: string;
+                transition_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransitionInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_transition_from_workflow_api_workflow__workflow_id__transitions__transition_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Workspace-ID"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                workflow_id: string;
+                transition_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_transition_visual_config_api_workflow__workflow_id__transitions__transition_id__visual_config_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Workspace-ID"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                workflow_id: string;
+                transition_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VisualConfigUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_states_api_workflow_states_get: {
         parameters: {
             query?: never;
@@ -10224,157 +10258,6 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["WorkflowLayoutUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    add_transition_to_workflow_api_workflow__workflow_id__transitions_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                "X-Workspace-ID"?: string | null;
-                authorization?: string | null;
-            };
-            path: {
-                workflow_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TransitionInput"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_transition_api_workflow__workflow_id__transitions__transition_id__put: {
-        parameters: {
-            query?: never;
-            header?: {
-                "X-Workspace-ID"?: string | null;
-                authorization?: string | null;
-            };
-            path: {
-                workflow_id: string;
-                transition_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TransitionInput"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    remove_transition_from_workflow_api_workflow__workflow_id__transitions__transition_id__delete: {
-        parameters: {
-            query?: never;
-            header?: {
-                "X-Workspace-ID"?: string | null;
-                authorization?: string | null;
-            };
-            path: {
-                workflow_id: string;
-                transition_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_transition_visual_config_api_workflow__workflow_id__transitions__transition_id__visual_config_put: {
-        parameters: {
-            query?: never;
-            header?: {
-                "X-Workspace-ID"?: string | null;
-                authorization?: string | null;
-            };
-            path: {
-                workflow_id: string;
-                transition_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["VisualConfigUpdate"];
             };
         };
         responses: {
