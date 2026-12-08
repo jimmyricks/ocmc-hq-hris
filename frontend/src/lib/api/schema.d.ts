@@ -3965,7 +3965,7 @@ export interface paths {
         };
         /**
          * Global Search
-         * @description Full-text search across all accessible entities.
+         * @description Search projects and tasks the user can read.
          */
         get: operations["global_search_api_features_search_get"];
         put?: never;
@@ -7440,6 +7440,36 @@ export interface components {
             artist_portal_visible: boolean;
             /** Resource Id */
             resource_id?: string | null;
+        };
+        /** SearchHitRead */
+        SearchHitRead: {
+            /** Entity */
+            entity: string;
+            /** Entity Label */
+            entity_label: string;
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+        };
+        /** SearchResultsRead */
+        SearchResultsRead: {
+            /**
+             * Status
+             * @default success
+             * @constant
+             */
+            status: "success";
+            /** Query */
+            query: string;
+            /** Data */
+            data: components["schemas"]["SearchHitRead"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
         };
         /** SetupAdminRequest */
         SetupAdminRequest: {
@@ -17450,7 +17480,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SearchResultsRead"];
                 };
             };
             /** @description Validation Error */
