@@ -234,4 +234,7 @@ BUILTIN_ROLE_MESSAGE = "Built-in role '{name}' is defined in code and cannot be 
 
 
 # Entities served by explicit module routes. The generic /api/entity routes refuse them.
-EXPLICIT_ENTITIES = frozenset({"user", "role", "workspace", "workspace_team", "department", "project"})
+EXPLICIT_ENTITIES = frozenset({
+    "user", "role", "workspace", "workspace_team", "department", "project",
+    "ledger", "notification", "oc_audit_log", "oc_comment",
+})

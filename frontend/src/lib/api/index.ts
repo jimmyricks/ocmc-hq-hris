@@ -331,10 +331,6 @@ function normalizeEntity(entity: string): string {
 		"task-assignments": "task_assignment",
 		"task-submissions": "task_submission",
 		"task-approvals": "task_approval",
-		comments: "oc_comment",
-		ledgers: "ledger",
-		notifications: "notification",
-		"audit-logs": "oc_audit_log"
 	};
 	return mappings[entity] || entity.replace(/-/g, "_");
 }

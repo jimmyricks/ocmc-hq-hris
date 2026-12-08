@@ -31,7 +31,8 @@ Each item must finish and commit in one session. Per item: run `import app.main`
 
 - [x] B1. identity_hr: rest of the module (departments explicit; attendance already explicit) (schemas, router, services, `lib/api/<module>.ts`). Unregister its generic routes and delete its entity JSON once unread.
 - [x] B2. workspaces: teams refused on the generic route; explicit list and create already exist (decision logged).
-- [ ] B3. collaboration_audit: same steps. Keep one small explicit audit-log endpoint.
+- [x] B3. collaboration_audit: generic ledger, notification, audit log, and comment routes refused; their explicit routes serve the UI. Typed audit client is B3b.
+- [ ] B3b. Typed audit client: response models for `/api/audit-ledger/audit-logs` (+ report), `/ledger` (+ report), and `lib/api/audit.ts` on generated types. Remove the casts in `lib/audit/api.ts`.
 - [ ] B4. utils and assistant: same steps.
 - [ ] B5. procurement and inventory: same steps.
 - [ ] B6. DTR (time in and out): same steps.

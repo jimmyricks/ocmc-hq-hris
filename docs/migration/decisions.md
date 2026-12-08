@@ -40,3 +40,4 @@ description: One line per non-obvious migration decision (what, why). Append-onl
 - 2026-12-08: `getTaskLinks` had no callers and was removed. Task links use the explicit list route, now typed.
 - 2026-12-08: Task types and categories use the explicit list routes in the ref cache. The payroll task-type page still uses payroll's own list route; it moves with payroll (B7).
 - 2026-12-08: The workflow engine calls (`/api/entity/{entity}/workflow`, `workflow-progress`) remain generic. They belong to the workflow entities in item C.
+- 2026-12-08: `ledger`, `notification`, `oc_audit_log`, and `oc_comment` are refused on the generic routes. Their explicit routes (`/api/audit-ledger`, `/api/features/notifications`, `/api/features/comments`) serve the UI. The dead generic mapping entries in `api/index.ts` are removed.
