@@ -3,14 +3,12 @@ Users Router
 ============
 User management endpoints.
 """
-from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
 from datetime import datetime
 
 from sqlalchemy.orm import selectinload
-from pydantic import ValidationError
 
 from app.core.database import get_db
 from app.core.security import (
@@ -21,7 +19,8 @@ from app.core.security import (
     revoke_user_sessions,
 )
 from app.core.framework.models.auth import User, Role
-from app.schemas.user import UserCreate, UserUpdate
+from app.api.schemas.envelope import ApiEnvelope
+from app.api.schemas.user import UserCreate, UserListPage, UserRead, UserRoleAssign, UserUpdate
 from .common import api_response
 
 router = APIRouter(tags=["admin-users"])
@@ -149,7 +148,7 @@ async def get_user_metadata(current_user: CurrentUser = Depends(get_current_user
     )
 
 
-@router.get("/users")
+@router.get("/users", response_model=ApiEnvelope[UserListPage])
 async def list_users(
     skip: int = Query(0, ge=0),
     limit: int | None = Query(None, ge=1, le=200),
@@ -220,28 +219,15 @@ async def list_users(
     )
 
 
-@router.post("/users")
+@router.post("/users", response_model=ApiEnvelope[UserRead])
 async def create_user(
-    user_data: dict[str, Any],
+    validated_data: UserCreate,
     db: AsyncSession = Depends(get_db),
     current_user: CurrentUser = Depends(get_current_user_from_token)
 ):
     """Create a new user."""
     if not is_system_admin_user(current_user):
         raise HTTPException(status_code=403, detail="Access denied: Superuser required")
-    
-    try:
-        validated_data = UserCreate(**user_data)
-    except ValidationError as e:
-        errors = {}
-        for error in e.errors():
-            field = '.'.join(str(x) for x in error['loc'])
-            errors[field] = error['msg']
-        return api_response(
-            status="error",
-            message="Validation failed",
-            data={"errors": errors}
-        )
     
     existing = await db.execute(
         select(User).where(
@@ -302,10 +288,10 @@ async def create_user(
     )
 
 
-@router.put("/users/{user_id}")
+@router.put("/users/{user_id}", response_model=ApiEnvelope[UserRead])
 async def update_user(
     user_id: str,
-    user_data: dict[str, Any],
+    validated_data: UserUpdate,
     db: AsyncSession = Depends(get_db),
     current_user: CurrentUser = Depends(get_current_user_from_token)
 ):
@@ -318,19 +304,6 @@ async def update_user(
     
     if not user:
         return api_response(status="error", message="User not found")
-    
-    try:
-        validated_data = UserUpdate(**user_data)
-    except ValidationError as e:
-        errors = {}
-        for error in e.errors():
-            field = '.'.join(str(x) for x in error['loc'])
-            errors[field] = error['msg']
-        return api_response(
-            status="error",
-            message="Validation failed",
-            data={"errors": errors}
-        )
     
     if validated_data.email and validated_data.email != user.email:
         existing = await db.execute(
@@ -425,10 +398,10 @@ async def delete_user(
     )
 
 
-@router.post("/users/{user_id}/roles")
+@router.post("/users/{user_id}/roles", response_model=ApiEnvelope[None])
 async def assign_role_to_user(
     user_id: str,
-    role_data: dict[str, str],
+    role_data: UserRoleAssign,
     db: AsyncSession = Depends(get_db),
     current_user: CurrentUser = Depends(get_current_user_from_token)
 ):
@@ -445,7 +418,7 @@ async def assign_role_to_user(
         return {"status": "error", "message": "User not found"}
     
     result = await db.execute(
-        select(Role).where(Role.id == role_data["role_id"])
+        select(Role).where(Role.id == role_data.role_id)
     )
     role = result.scalar_one_or_none()
     

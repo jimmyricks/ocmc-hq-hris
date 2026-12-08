@@ -1,5 +1,5 @@
+from typing import List
 from fastapi import APIRouter, Depends, Header, Query
-from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from uuid import uuid4
@@ -14,37 +14,17 @@ from app.modules.workspaces.services import WorkspaceService
 from app.modules.collaboration_audit.services import AuditLogService
 from app.core.serialization import record_to_dict
 
+from app.api.schemas.envelope import ApiEnvelope
+from app.modules.workspaces.schemas import (
+    MembershipRequest,
+    WorkspaceContextRequest,
+    WorkspaceListItem,
+    WorkspaceRead,
+    WorkspaceTeamCreate,
+    WorkspaceUpdate,
+)
+
 router = APIRouter(prefix="/workspaces", tags=["workspaces"])
-
-
-class WorkspaceContextRequest(BaseModel):
-    workspace_id: str | None = None
-
-
-class WorkspaceUpdateRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    color: str | None = Field(default=None, pattern=r"^#[0-9A-Fa-f]{6}$")
-    timezone: str | None = None
-    is_active: bool | None = None
-
-
-class MembershipRequest(BaseModel):
-    user_id: str
-    membership_role: str = "supervisor"
-    is_home: bool = False
-
-
-class WorkspaceTeamCreate(BaseModel):
-    name: str = Field(min_length=1, max_length=255)
-    slug: str = Field(min_length=1, max_length=100)
-
-
-class LegacyMappingRequest(BaseModel):
-    entity: str
-    record_id: str
-    workspace_id: str
-    task_type_id: str | None = None
 
 
 def _workspace_dict(workspace: Workspace) -> dict:
@@ -84,7 +64,7 @@ def _capabilities(
     }
 
 
-@router.get("")
+@router.get("", response_model=ApiEnvelope[List[WorkspaceListItem]])
 async def list_workspaces(
     current_user: CurrentUser = Depends(require_authenticated_user),
     db: AsyncSession = Depends(get_db),
@@ -351,10 +331,10 @@ async def select_workspace_context(
     }
 
 
-@router.patch("/{workspace_id}")
+@router.patch("/{workspace_id}", response_model=ApiEnvelope[WorkspaceRead])
 async def update_workspace(
     workspace_id: str,
-    payload: WorkspaceUpdateRequest,
+    payload: WorkspaceUpdate,
     current_user: CurrentUser = Depends(require_authenticated_user),
     db: AsyncSession = Depends(get_db),
 ):
