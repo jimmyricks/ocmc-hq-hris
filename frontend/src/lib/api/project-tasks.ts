@@ -1,5 +1,12 @@
 import { apiClient, unwrap } from "./client";
+import { invalidateQueryKey } from "./query-keys";
 import type { components } from "./schema";
+
+async function mutated<T>(request: Promise<T>): Promise<T> {
+  const result = await request;
+  invalidateQueryKey(["tasks"]);
+  return result;
+}
 
 export type TaskCreateBody = components["schemas"]["TaskCreate"];
 export type TaskUpdateBody = components["schemas"]["TaskUpdate"];
@@ -35,13 +42,15 @@ export function getTask(taskId: string) {
 }
 
 export function createTask(body: TaskCreateBody) {
-  return apiClient.POST("/api/project-tasks/tasks", { body }).then(unwrap);
+  return mutated(apiClient.POST("/api/project-tasks/tasks", { body }).then(unwrap));
 }
 
 export function updateTask(taskId: string, body: TaskUpdateBody) {
-  return apiClient
-    .PATCH("/api/project-tasks/tasks/{task_id}", { params: { path: { task_id: taskId } }, body })
-    .then(unwrap);
+  return mutated(
+    apiClient
+      .PATCH("/api/project-tasks/tasks/{task_id}", { params: { path: { task_id: taskId } }, body })
+      .then(unwrap),
+  );
 }
 
 export function getTaskDeliverable(taskId: string) {
@@ -51,20 +60,24 @@ export function getTaskDeliverable(taskId: string) {
 }
 
 export function assignTask(taskId: string, body: TaskAssignmentCreateBody) {
-  return apiClient
-    .POST("/api/project-tasks/tasks/{task_id}/assign", { params: { path: { task_id: taskId } }, body })
-    .then(unwrap);
+  return mutated(
+    apiClient
+      .POST("/api/project-tasks/tasks/{task_id}/assign", { params: { path: { task_id: taskId } }, body })
+      .then(unwrap),
+  );
 }
 
 export function submitWork(body: TaskSubmissionCreateBody) {
-  return apiClient.POST("/api/project-tasks/submissions", { body }).then(unwrap);
+  return mutated(apiClient.POST("/api/project-tasks/submissions", { body }).then(unwrap));
 }
 
 export function approveSubmission(submissionId: string, body: TaskApprovalCreateBody) {
-  return apiClient
-    .POST("/api/project-tasks/submissions/{submission_id}/approve", {
-      params: { path: { submission_id: submissionId } },
-      body,
-    })
-    .then(unwrap);
+  return mutated(
+    apiClient
+      .POST("/api/project-tasks/submissions/{submission_id}/approve", {
+        params: { path: { submission_id: submissionId } },
+        body,
+      })
+      .then(unwrap),
+  );
 }
