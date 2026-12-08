@@ -18,10 +18,10 @@ Queue: `docs/migration/queue.md` (checked items are done). Decisions: `docs/migr
 Commits this run: `efd29b5` RULES, `cab2a21` list rows (A0), `2926d97` tracker, `2e858bd` queue and DONE gate, `ef3c2dc` server-derived previous submission (A1), `57d6af8` decisions, `5ece71d` submission route gate (A2), `0c03b3d` link fallback joined in the list query (A3).
 Checks on the latest code: `import app.main` OK, `alembic check` clean, `pnpm run check` 0 errors. Full suite NOT run (rule 3).
 
-Next exact step: queue B4a (assistant tools), then B5, B6, B7 (payroll baseline script first), then C, D, final.
-- DONE on `main` since the last resume point: A4b (`c9efaef`), A5 (`ca28778`, `16d7a8c`), B1 departments (`8ef3cc9`), B2 teams (`f903e2d`), A6a projects (`685319e`), A6b members (`1d561d1`), A6c–e (`1a785ae`), B3 (`902a3c3`), B4 utils refusal (`32a4a0`).
-- Known broken: the assistant's project-task tools (B4a). They fail at call time, not at import.
-- Checks on the latest commits: `import app.main` OK, `alembic check` clean, `svelte-check` 0 errors, `pnpm run build` passes (at A6e). Full suite NOT run (rule 3).
+Next exact step: B6 (DTR / attendance), then B7 (payroll: write `scripts/payroll_baseline.py` and save `docs/migration/payroll_baseline.json` BEFORE any payroll code change), then C, D, then the final step.
+- DONE on `main` since the last resume point: B3b (`7341175`), B5 inventory (`9307254`).
+- B6: `app/api/app/attendance.py` has 15 routes with no response models, and `lib/attendance/api.ts` casts responses. Same pattern as B5.
+- The full suite is the FINAL step (rule 3). It runs after C, because C deletes the generic layer the old tests call.
 
 Blocking: none. The shared-tree attempt is preserved in history (`220da08`); `main` at `66b45ae` merged the phase 2 work and passes import, `alembic check`, `svelte-check`, and `start.sh` boot. Pre-merge tag: `pre-migration-main`.
 Note: the `TEST_DATABASE_URL` for checks is `oc_hq_test`. `oc_hq`'s `.env` points at the live database; do not run migrations there without confirmation.
