@@ -45,7 +45,7 @@ Each C item is one vertical slice: backend files, router include, dependency wir
 
 - [x] C-a. Remove attachments (`api/system/attachments.py`, `api/entries/entity_attachments.py`, `Attachment` model and `core_attachment` table, timeline's attachment events).
 - [x] C-b. Remove favorites (`api/features/favorites.py`, model and table).
-- [ ] C-c. Remove import/export (`api/system/import_export.py`, `application/services/import_export_service.py`).
+- [x] C-c. Remove import/export (`api/system/import_export.py`, `application/services/import_export_service.py`).
 - [ ] C-d. Remove print (`api/entries/entity_print.py`).
 - [ ] C-e. Remove timeline API (`api/features/timeline.py`); leave the CSS class.
 - [ ] C-f. Workflow part 1: add explicit task-scoped workflow routes (progress and transition) to the existing `/api/workflow` router, with typed schemas and `require_permission`; move `task-detail-modal` onto them via `lib/api`. Keep the old generic workflow routes until C-h.

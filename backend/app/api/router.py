@@ -75,7 +75,6 @@ SYSTEM_ROUTE_MODULES = [
     "app.api.system.meta",
     "app.api.system.auth",
     "app.api.system.workflow",
-    "app.api.system.import_export",
     "app.api.system.admin",
     "app.api.system.profile",
     "app.api.system.setup",

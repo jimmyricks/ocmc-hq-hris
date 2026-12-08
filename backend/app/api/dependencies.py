@@ -234,16 +234,6 @@ def get_user_settings_service(
 
 
 # ---------------------------------------------------------------------------
-# Import/Export service factory
-# ---------------------------------------------------------------------------
-
-def get_import_export_service(db: AsyncSession = Depends(get_db)):
-    """Factory for ImportExportService."""
-    from app.application.services.import_export_service import ImportExportService
-    return ImportExportService(db)
-
-
-# ---------------------------------------------------------------------------
 # Scheduler service factory
 # ---------------------------------------------------------------------------
 
