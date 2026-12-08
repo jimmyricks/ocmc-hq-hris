@@ -437,7 +437,7 @@
       return;
     }
     try {
-      await taskApi.deleteTask(task.id);
+      await projectTasks.deleteTask(task.id);
       toast.success("Task deleted");
       onTaskDeleted?.(task.id);
       open = false;

@@ -12,6 +12,7 @@ from typing import Any
 from uuid import uuid4
 
 from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.services.documents.naming_service import NamingAppService
@@ -115,6 +116,31 @@ class ProjectTaskService:
     # ------------------------------------------------------------------
     # Task lifecycle
     # ------------------------------------------------------------------
+    @staticmethod
+    async def delete_task(db: AsyncSession, user: Any, record: Task) -> None:
+        """Delete a task that is not payroll-locked and has no dependent records, and audit it."""
+        if record.payroll_period_id:
+            raise ConflictError("A payroll-locked task cannot be deleted")
+        old_values = record_to_dict(record)
+        try:
+            await db.delete(record)
+            await db.flush()
+        except IntegrityError as error:
+            await db.rollback()
+            raise ConflictError(
+                "This task has assignments, submissions, or links and cannot be deleted"
+            ) from error
+        await AuditLogService.log_event(
+            db,
+            entity="task",
+            record_id=old_values["id"],
+            action="delete",
+            actor_id=user.id,
+            old_values=old_values,
+            new_values=None,
+        )
+        await db.commit()
+
     @staticmethod
     async def update_task(db: AsyncSession, user: Any, record: Task, changes: dict[str, Any]) -> Task:
         old_values = jsonable_encoder({key: getattr(record, key) for key in changes})

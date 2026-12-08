@@ -522,6 +522,18 @@ async def get_task(
     return DataResponse[TaskRead](data=_task_model(TaskRead, task, links=links))
 
 
+@router.delete("/tasks/{task_id}", status_code=204)
+async def delete_task(
+    task_id: str,
+    current_user: CurrentUser = Depends(require_permission("task", "delete")),
+    db: AsyncSession = Depends(get_db),
+    row_scope_service: RowScopeService = Depends(get_row_scope_service),
+):
+    if task_id not in await _visible_task_ids(db, row_scope_service, current_user, [task_id]):
+        raise NotFoundError("Task", task_id)
+    await ProjectTaskService.delete_task(db, current_user, await db.get(Task, task_id))
+
+
 @router.patch("/tasks/{task_id}", response_model=DataResponse[TaskRead])
 async def update_task(
     task_id: str,

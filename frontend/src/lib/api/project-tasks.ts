@@ -53,6 +53,12 @@ export function updateTask(taskId: string, body: TaskUpdateBody) {
   );
 }
 
+export function deleteTask(taskId: string) {
+  return mutated(
+    apiClient.DELETE("/api/project-tasks/tasks/{task_id}", { params: { path: { task_id: taskId } } }).then(unwrap),
+  );
+}
+
 export function getTaskDeliverable(taskId: string) {
   return apiClient
     .GET("/api/project-tasks/tasks/{task_id}/deliverable", { params: { path: { task_id: taskId } } })

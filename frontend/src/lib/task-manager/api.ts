@@ -53,11 +53,6 @@ export const taskApi = {
 		return res.data ?? [];
 	},
 
-	async deleteTask(id: string): Promise<void> {
-		await deleteEntity('task', id);
-		invalidateQueryKey(['tasks']);
-	},
-
 	// --- Project members (security boundary: only members can be assigned tasks) ---
 	async getProjectMembers(projectId: string): Promise<ProjectMember[]> {
 		const res = await listFiltered('project_member', [
