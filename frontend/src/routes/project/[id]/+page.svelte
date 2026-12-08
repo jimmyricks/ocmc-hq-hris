@@ -5,6 +5,8 @@
   import { goto } from "$app/navigation";
   import { toast } from "$lib/notifications";
   import { taskApi } from "$lib/task-manager/api.js";
+  import { listMyTasks, listTasks } from "$lib/api/project-tasks";
+  import { toPaginatedResult } from "$lib/api/index.js";
   import { saveEntity } from "$lib/api/index.js";
   import { queryKeys } from "$lib/api/query-keys.js";
   import { refCache } from "$lib/task-manager/ref-cache.js";
@@ -67,23 +69,17 @@
       assigneeFilter.join(","),
     ),
     queryFn: async () => {
-      const result = assigneeFilter.length
-        ? await taskApi.getAssignedTasksPage({
-            projectId,
-            assigneeIds: assigneeFilter,
-            states: statusFilters,
-            search: appliedSearch,
-            page: tasksPage,
-            pageSize: tasksPageSize,
-          })
-        : await taskApi.getTasksForProjectPage(
-            projectId,
-            tasksPage,
-            tasksPageSize,
-            appliedSearch,
-            statusFilters,
-          );
-      return result;
+      const query = {
+        project_id: projectId === "all" ? undefined : projectId,
+        states: statusFilters.length ? statusFilters : undefined,
+        search: appliedSearch.trim() || undefined,
+        page: tasksPage,
+        page_size: tasksPageSize,
+      };
+      const response = assigneeFilter.length
+        ? await listMyTasks({ ...query, status: "all", assignee_ids: assigneeFilter })
+        : await listTasks(query);
+      return toPaginatedResult<Task>(response, tasksPage, tasksPageSize);
     },
     enabled: browser && Boolean(appState.user?.id),
   }));
@@ -323,6 +319,8 @@
       title: "",
       status: "draft",
       priority: "medium",
+      payroll_locked: false,
+      links: [],
     };
     detailOpen = true;
   }

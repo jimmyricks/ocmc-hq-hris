@@ -19,6 +19,7 @@
   import * as Stats from "$lib/components/ui/stat/index.js";
   import { Spinner } from "$lib/components/ui/spinner/index.js";
   import { taskApi } from "$lib/task-manager/api.js";
+  import { listTasks } from "$lib/api/project-tasks";
   import type {
     Project,
     Task,
@@ -27,6 +28,7 @@
   import {
     formatDueDate,
     PRIORITY_META,
+    priorityOf,
     stateBadge,
     taskState,
   } from "$lib/task-manager/utils.js";
@@ -160,7 +162,7 @@
     }).format(value);
   }
 
-  function projectName(id: string) {
+  function projectName(id: string | null | undefined) {
     return (
       projects.find((project) => project.id === id)?.name ??
       "Unassigned project"
@@ -235,7 +237,7 @@
       const user = getUser();
       const [projectData, taskData, assignmentData] = await Promise.all([
         taskApi.getProjects(),
-        taskApi.getTasksForProject("all"),
+        listTasks({ page_size: 100 }).then((res) => res.data),
         user
           ? listFiltered("task_assignment", [
               { field: "user_id", op: "eq", value: user.id },
@@ -377,7 +379,7 @@
                   >
                     <span
                       class="priority-mark"
-                      style="--priority: {PRIORITY_META[task.priority]?.color ??
+                      style="--priority: {PRIORITY_META[priorityOf(task.priority)]?.color ??
                         'var(--color-base-content)'}"
                       aria-label="{task.priority} priority"
                     ></span>

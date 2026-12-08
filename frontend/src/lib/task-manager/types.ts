@@ -1,3 +1,4 @@
+import type { components } from '$lib/api/schema';
 import type { ProjectType } from './project-types.js';
 
 export type { ProjectType } from './project-types.js';
@@ -133,26 +134,6 @@ export interface TaskCategory {
 	updated_at?: string;
 }
 
-export interface Task {
-	id: string;
-	payroll_locked?: boolean;
-	project_id: string;
-	task_type_id: string;
-	category_id?: string;
-	title: string;
-	description?: string;
-	priority: Priority;
-	status: TaskStatus;
-	workflow_state?: WorkflowState;
-	created_by?: string;
-	due_date?: string;
-	links?: TaskLink[];
-	assignee_user_id?: string | null;
-	assignee_name?: string | null;
-	deliverable?: TaskDeliverable | null;
-	created_at?: string;
-	updated_at?: string;
-}
 
 export interface TaskAssignment {
 	id: string;
@@ -195,20 +176,8 @@ export interface TaskSubmission {
 }
 
 // Member-safe current deliverable: latest submission link or text, else the task's link.
-export interface TaskDeliverable {
-	submission_mode: SubmissionMode;
-	deliverable_url?: string | null;
-	deliverable_content?: string | null;
-	deliverable_version?: number | null;
-	has_deliverable: boolean;
-}
 
 // Member-safe per-task summary returned by the deliverable endpoint.
-export interface TaskSummary extends TaskDeliverable {
-	task_id: string;
-	assignee_user_id?: string | null;
-	assignee_name?: string | null;
-}
 
 export interface TaskApproval {
 	id: string;
@@ -234,3 +203,8 @@ export interface Comment {
 	created_at?: string;
 	updated_at?: string;
 }
+
+// Task records come from the generated API types.
+export type Task = components['schemas']['TaskListItem'];
+export type TaskDeliverable = components['schemas']['TaskDeliverable'];
+export type TaskSummary = components['schemas']['TaskSummaryRead'];

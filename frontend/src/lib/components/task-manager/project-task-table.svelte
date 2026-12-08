@@ -7,6 +7,7 @@
     formatDueDate,
     initials,
     PRIORITY_META,
+    priorityOf,
     stateBadge,
   } from "$lib/task-manager/utils.js";
 
@@ -122,7 +123,7 @@
               workflow_state: task.workflow_state,
               status: task.status,
             })}
-            {@const priority = PRIORITY_META[task.priority]}
+            {@const priority = PRIORITY_META[priorityOf(task.priority)]}
             {@const due = formatDueDate(task.due_date)}
             {@const taskTypeName =
               taskTypes.find((type) => type.id === task.task_type_id)?.name ??

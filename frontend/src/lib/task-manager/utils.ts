@@ -1,4 +1,4 @@
-import type { Priority, TaskStatus, WorkflowState } from './types.js';
+import type { Priority, TaskStatus, WorkflowState, SubmissionMode } from './types.js';
 
 export const STATUS_META: Record<
 	string,
@@ -33,12 +33,28 @@ export const WORKFLOW_STATE_META: Record<
 };
 
 // Map a task record to its effective workflow state, falling back to legacy `status`.
-export function taskState(task: { workflow_state?: WorkflowState; status: TaskStatus }): WorkflowState | TaskStatus {
-	const state = task.workflow_state ?? task.status;
+export function taskState(task: { workflow_state?: string | null; status?: string | null }): WorkflowState | TaskStatus {
+	const state = task.workflow_state ?? task.status ?? 'draft';
 	return state === 'submitted' ? 'for_review' : state;
 }
 
-export function stateLabel(task: { workflow_state?: WorkflowState; status: TaskStatus }): string {
+export function submissionModeOf(value: string | null | undefined): SubmissionMode {
+	return value === 'text' ? 'text' : 'link';
+}
+
+export function priorityOf(value: string | null | undefined): Priority {
+	switch (value) {
+		case 'low':
+		case 'medium':
+		case 'high':
+		case 'urgent':
+			return value;
+		default:
+			return 'medium';
+	}
+}
+
+export function stateLabel(task: { workflow_state?: string | null; status?: string | null }): string {
 	const state = taskState(task);
 	if (state in WORKFLOW_STATE_META) {
 		return WORKFLOW_STATE_META[state as WorkflowState].label;
@@ -46,7 +62,7 @@ export function stateLabel(task: { workflow_state?: WorkflowState; status: TaskS
 	return STATUS_META[state as TaskStatus]?.label ?? String(state);
 }
 
-export function stateBadge(task: { workflow_state?: WorkflowState; status: TaskStatus }): {
+export function stateBadge(task: { workflow_state?: string | null; status?: string | null }): {
 	label: string;
 	badgeClass: string;
 	color: string;

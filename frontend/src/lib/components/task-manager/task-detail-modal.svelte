@@ -2,6 +2,7 @@
   import { browser } from "$app/environment";
   import { toast } from "$lib/notifications";
   import { taskApi } from "$lib/task-manager/api.js";
+  import * as projectTasks from "$lib/api/project-tasks";
   import { refCache } from "$lib/task-manager/ref-cache.js";
   import { lookupUsers } from "$lib/api/users";
   import type {
@@ -23,7 +24,9 @@
   import { useAppState } from "$lib/app-state.svelte.js";
   import {
     PRIORITY_META,
+    priorityOf,
     stateBadge,
+    submissionModeOf,
     formatDueDate,
     taskState,
   } from "$lib/task-manager/utils.js";
@@ -120,6 +123,8 @@
     description: "",
     status: "draft",
     priority: "medium",
+    payroll_locked: false,
+    links: [],
   };
   function normalizeTaskDraft(task: Partial<Task> = {}): Task {
     return {
@@ -194,10 +199,10 @@
   let fieldsLocked = $derived(isForReview || isClosed || isPayrollLocked);
   let taskTypeLocked = $derived(isClosed || stateValue === "approved");
   let submissionMode = $derived(
-    taskTypes.find((tt) => tt.id === (draft.task_type_id || task?.task_type_id))
-      ?.submission_mode ??
-      deliverable?.submission_mode ??
-      "link",
+    submissionModeOf(
+      taskTypes.find((tt) => tt.id === (draft.task_type_id || task?.task_type_id))
+        ?.submission_mode ?? deliverable?.submission_mode,
+    ),
   );
   let submittedLinks = $derived(
     submissions
@@ -221,7 +226,7 @@
   };
 
   let due = $derived(formatDueDate(draft.due_date));
-  let priorityMeta = $derived(PRIORITY_META[draft.priority]);
+  let priorityMeta = $derived(PRIORITY_META[priorityOf(draft.priority)]);
 
   // Primary active assignee for existing tasks (first active assignment)
   let activeAssigneeId = $derived(
@@ -266,11 +271,7 @@
     loading = true;
     error = "";
     try {
-      const t = await taskApi.getTask(taskId);
-      if (!t) {
-        error = "Task not found";
-        return;
-      }
+      const { data: t } = await projectTasks.getTask(taskId);
       task = t;
       draft = normalizeTaskDraft(t);
       // Only fetch task-specific data (assignments, submissions, comments).
@@ -285,8 +286,9 @@
         taskApi
           .getWorkflowProgress("task", taskId)
           .catch(() => null as WorkflowProgress | null),
-        taskApi
+        projectTasks
           .getTaskDeliverable(taskId)
+          .then((res) => res.data)
           .catch(() => null as TaskSummary | null),
         taskTypesProp.length > 0
           ? Promise.resolve(taskTypesProp)
@@ -389,25 +391,31 @@
     saving = true;
     try {
       if (isNew) {
-        const created = await taskApi.createTask({
-          project_id: draft.project_id,
-          task_type_id: draft.task_type_id,
-          title: draft.title,
+        const { data: created } = await projectTasks.createTask({
+          project_id: draft.project_id ?? "",
+          task_type_id: draft.task_type_id ?? "",
+          title: draft.title ?? "",
           category_id: draft.category_id,
-          priority: draft.priority,
+          priority: priorityOf(draft.priority),
           due_date: draft.due_date,
           description: draft.description,
         });
         if (selectedAssigneeId) {
-          await taskApi.assignTask(created.id, selectedAssigneeId);
+          await projectTasks.assignTask(created.id, { user_id: selectedAssigneeId });
         }
         toast.success("Task created");
         onTaskCreated?.(created);
         open = false;
       } else if (task) {
-        await taskApi.updateTask(draft);
+        await projectTasks.updateTask(draft.id, {
+          title: draft.title ?? undefined,
+          description: draft.description,
+          priority: priorityOf(draft.priority),
+          due_date: draft.due_date,
+          category_id: draft.category_id,
+        });
         if (selectedAssigneeId && selectedAssigneeId !== activeAssigneeId) {
-          await taskApi.assignTask(task.id, selectedAssigneeId);
+          await projectTasks.assignTask(task.id, { user_id: selectedAssigneeId });
         }
         // Reload assignments, submissions, and workflow state — assignment
         // side-effects can change the task status.
@@ -499,7 +507,7 @@
     if (!myAssignment) return;
     submitting = true;
     try {
-      await taskApi.submitWork({
+      await projectTasks.submitWork({
         task_assignment_id: myAssignment.id,
         notes: notes || undefined,
         external_link:
@@ -535,11 +543,10 @@
     }
     reviewing = true;
     try {
-      await taskApi.approveSubmission(
-        reviewSubmission.id,
-        reviewDecision,
-        reviewRemarks || undefined,
-      );
+      await projectTasks.approveSubmission(reviewSubmission.id, {
+        decision: reviewDecision,
+        remarks: reviewRemarks || undefined,
+      });
       reviewOpen = false;
       toast.success("Review submitted");
       await load();
@@ -693,7 +700,7 @@
               <Field.Label for="task-title">Title</Field.Label>
               <Input
                 id="task-title"
-                bind:value={draft.title}
+                bind:value={() => draft.title ?? "", (v) => (draft.title = v)}
                 placeholder="Enter task title"
                 size="sm"
                 class="w-full"
@@ -706,7 +713,7 @@
               <Field.Label for="task-description">Description</Field.Label>
               <Textarea
                 id="task-description"
-                bind:value={draft.description}
+                bind:value={() => draft.description ?? "", (v) => (draft.description = v)}
                 placeholder="Add details..."
                 class="min-h-[80px] resize-none"
                 disabled={fieldsLocked}
@@ -719,7 +726,7 @@
                 <Field.Label for="task-type">Task Type</Field.Label>
                 <Select.Root
                   type="single"
-                  value={draft.task_type_id}
+                  value={draft.task_type_id ?? undefined}
                   disabled={taskTypeLocked || taskTypes.length === 0}
                   onValueChange={(v) => {
                     draft.task_type_id = v;
@@ -748,13 +755,13 @@
                 <Field.Label for="task-priority">Priority</Field.Label>
                 <Select.Root
                   type="single"
-                  value={draft.priority}
+                  value={priorityOf(draft.priority)}
                   onValueChange={(v) => {
                     draft.priority = v as any;
                   }}
                 >
                   <Select.Trigger id="task-priority" size="sm" class="w-full">
-                    {@const pmeta = PRIORITY_META[draft.priority]}
+                    {@const pmeta = PRIORITY_META[priorityOf(draft.priority)]}
                     <span class="flex items-center gap-2">
                       <span
                         class="size-2 rounded-full"

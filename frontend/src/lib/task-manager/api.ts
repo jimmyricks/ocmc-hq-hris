@@ -14,8 +14,6 @@ import {
 } from '$lib/api/index.js';
 import { invalidateQueryKey } from '$lib/api/query-keys.js';
 
-export type TaskPageResult = PaginatedResult<Task>;
-
 export const taskApi = {
 	async getCurrentUser(): Promise<User> {
 		const res = await apiJSON('/api/profile');
@@ -50,113 +48,9 @@ export const taskApi = {
 		return (res.data ?? []) as TaskCategory[];
 	},
 
-	async getTasksForProject(projectId: string | null): Promise<Task[]> {
-		const params = new URLSearchParams({ page_size: '100' });
-		if (projectId && projectId !== 'all') params.set('project_id', projectId);
-		const res = await apiJSON(`/api/project-tasks/tasks?${params}`);
-		return (res.data ?? []) as Task[];
-	},
-
-	async getTasksForProjectPage(
-		projectId: string,
-		page = 1,
-		pageSize = 25,
-		search = '',
-		statusFilters: string[] = [],
-	): Promise<TaskPageResult> {
-		const params = new URLSearchParams({ page: String(page), page_size: String(pageSize) });
-		if (projectId && projectId !== 'all') params.set('project_id', projectId);
-		for (const state of statusFilters) params.append('states', state);
-		if (search.trim()) params.set('search', search.trim());
-		const res = await apiJSON(`/api/project-tasks/tasks?${params}`);
-		return toPaginatedResult<Task>(res, page, pageSize);
-	},
-
-	async getAssignedTasksPage(options: {
-		projectId?: string;
-		assigneeIds?: string[];
-		state?: string;
-		states?: string[];
-		search?: string;
-		page?: number;
-		pageSize?: number;
-	}): Promise<TaskPageResult> {
-		const params = new URLSearchParams({
-			status: 'all',
-			page: String(options.page ?? 1),
-			page_size: String(options.pageSize ?? 25),
-		});
-		if (options.projectId && options.projectId !== 'all') {
-			params.set('project_id', options.projectId);
-		}
-		for (const assigneeId of options.assigneeIds ?? []) {
-			params.append('assignee_ids', assigneeId);
-		}
-		if (options.states) {
-			for (const state of options.states) {
-				params.append('states', state);
-			}
-		} else if (options.state && options.state !== 'all') {
-			params.set('state', options.state);
-		}
-		if (options.search?.trim()) params.set('search', options.search.trim());
-		const res = await apiJSON(`/api/project-tasks/my-tasks?${params}`);
-		return toPaginatedResult<Task>(res, options.page ?? 1, options.pageSize ?? 25);
-	},
-
-	async getTask(id: string): Promise<Task | undefined> {
-		const res = await apiJSON(`/api/project-tasks/tasks/${id}`);
-		return res.data as Task | undefined;
-	},
-
-	async updateTask(updated: Task): Promise<Task> {
-		const fields = {
-			title: updated.title,
-			description: updated.description,
-			priority: updated.priority,
-			due_date: updated.due_date,
-			category_id: updated.category_id
-		};
-		const body = Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
-		const res = await apiJSON(`/api/project-tasks/tasks/${updated.id}`, {
-			method: 'PATCH',
-			body: JSON.stringify(body)
-		});
-		invalidateQueryKey(['tasks']);
-		return res.data as Task;
-	},
-
-
-	// Dedicated endpoint: generates task key + audit log, sets workflow_state.
-	async createTask(payload: {
-		project_id: string;
-		task_type_id: string;
-		title: string;
-		category_id?: string;
-		priority?: string;
-		due_date?: string;
-		description?: string;
-	}): Promise<Task> {
-		const res = await apiJSON('/api/project-tasks/tasks', {
-			method: 'POST',
-			body: JSON.stringify(payload),
-		});
-		invalidateQueryKey(['tasks']);
-		return res.data as Task;
-	},
-
 	async getEligibility(): Promise<Array<{ user_id: string; task_type_id: string }>> {
 		const res = await apiJSON('/api/project-tasks/eligibility');
 		return res.data ?? [];
-	},
-
-	async assignTask(taskId: string, userId: string): Promise<TaskAssignment> {
-		const res = await apiJSON(`/api/project-tasks/tasks/${taskId}/assign`, {
-			method: 'POST',
-			body: JSON.stringify({ user_id: userId }),
-		});
-		invalidateQueryKey(['tasks']);
-		return res.data as TaskAssignment;
 	},
 
 	async deleteTask(id: string): Promise<void> {
@@ -240,42 +134,9 @@ export const taskApi = {
 		return all.sort((a, b) => (b.version ?? 0) - (a.version ?? 0));
 	},
 
-	async submitWork(payload: {
-		task_assignment_id: string;
-		notes?: string;
-		external_link?: string;
-		content?: string;
-	}): Promise<TaskSubmission> {
-		const res = await apiJSON('/api/project-tasks/submissions', {
-			method: 'POST',
-			body: JSON.stringify(payload),
-		});
-		invalidateQueryKey(['tasks']);
-		return res.data as TaskSubmission;
-	},
-
-
-	async getTaskDeliverable(taskId: string): Promise<TaskSummary | undefined> {
-		const res = await apiJSON(`/api/project-tasks/tasks/${taskId}/deliverable`);
-		return res.data as TaskSummary | undefined;
-	},
-
 	async getTaskLinks(taskId: string): Promise<TaskLink[]> {
 		const res = await listFiltered('task_link', [{ field: 'task_id', op: 'eq', value: taskId }], 1, 100);
 		return (res.data ?? []) as TaskLink[];
-	},
-
-	async approveSubmission(
-		submissionId: string,
-		decision: ApprovalDecision,
-		remarks?: string,
-	): Promise<TaskApproval> {
-		const res = await apiJSON(`/api/project-tasks/submissions/${submissionId}/approve`, {
-			method: 'POST',
-			body: JSON.stringify({ decision, remarks }),
-		});
-		invalidateQueryKey(['tasks']);
-		return res.data as TaskApproval;
 	},
 
 	// --- Workflow engine ---
