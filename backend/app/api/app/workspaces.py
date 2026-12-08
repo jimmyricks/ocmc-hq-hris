@@ -14,7 +14,7 @@ from app.modules.workspaces.services import WorkspaceService
 from app.modules.collaboration_audit.services import AuditLogService
 from app.core.serialization import record_to_dict
 
-from app.api.schemas.envelope import ApiEnvelope
+from app.api.schemas.envelope import DataEnvelope
 from app.modules.workspaces.schemas import (
     MembershipRequest,
     WorkspaceContextRequest,
@@ -64,7 +64,7 @@ def _capabilities(
     }
 
 
-@router.get("", response_model=ApiEnvelope[List[WorkspaceListItem]])
+@router.get("", response_model=DataEnvelope[List[WorkspaceListItem]])
 async def list_workspaces(
     current_user: CurrentUser = Depends(require_authenticated_user),
     db: AsyncSession = Depends(get_db),
@@ -331,7 +331,7 @@ async def select_workspace_context(
     }
 
 
-@router.patch("/{workspace_id}", response_model=ApiEnvelope[WorkspaceRead])
+@router.patch("/{workspace_id}", response_model=DataEnvelope[WorkspaceRead])
 async def update_workspace(
     workspace_id: str,
     payload: WorkspaceUpdate,

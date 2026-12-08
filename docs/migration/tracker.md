@@ -10,7 +10,7 @@ description: Status of the move from the metadata-driven entity layer to explici
 Source of truth for migration status. The phase plan itself lives outside the repo; this file records what is actually done.
 
 Branch: `migration/phase-1` (27+ commits ahead of `main`; `main` has none of them).
-Last full suite run: 453 passed, 7 skipped (PostgreSQL `oc_hq_test`).
+Last full suite run: 527 passed, 7 skipped (PostgreSQL `oc_hq_test`).
 
 ## Done
 
@@ -42,7 +42,8 @@ Last full suite run: 453 passed, 7 skipped (PostgreSQL `oc_hq_test`).
    - Employee: no model, table, or route exists in code, the baseline migration, or the live database. Payroll `employee_id` references `core_users.id`. Employees are treated as user fields.
    - `user.json` and `role.json` stay until the registry is removed (Phase 3). The registry still serves 37 modules.
    - 1.7a done: typed schemas for user, role, and workspace (`app/api/schemas/user.py`, `role.py`, `envelope.py`, `app/modules/workspaces/schemas.py`). Admin user and role routes take typed bodies (invalid bodies return 422) and declare `response_model`. Workspace list and update declare `response_model`. No WorkspaceCreate: the API has no create route. `is_superuser` stays on user Create and Update (admin-only). `UserUpdate.role_ids` now defaults to unset, so updates that omit it keep roles; before, they cleared them.
-   - Open: (b) Role tests for every explicit identity endpoint, including row-scope cases. (c) Frontend: user and role calls live in `src/lib/users` and `src/lib/workspaces`, not `src/lib/api`, and should move there. No generic calls remain.
+   - 1.7b done: `tests/api/test_identity_role_matrix.py` covers every user, role, and workspace endpoint for each built-in role. Custom role rename and delete work. Row scope: non-admins cannot switch to unassigned workspaces, cannot edit their own user record, and see only their visible workspaces. Schema: invalid bodies return 422, client-supplied ids and codes are ignored, and no response contains a password or hash.
+   - Open: (c) Frontend: user and role calls live in `src/lib/users` and `src/lib/workspaces`, not `src/lib/api`, and should move there. No generic calls remain.
 2. **Phase 2 finish.** Project_tasks: task types, categories, members, submissions, and links still on generic routes. Project and task setup in `test_project_task_api_20260723.py` (47 generic calls) waits for those explicit routes. Frontend `client.ts` and generated types (`openapi-fetch` and `openapi-typescript` installed). Remove `task.json` once the test files that use the generic `task` route move to fixtures. Replace the "Frappe-like" rule in `docs/DEVIN.md`.
 3. **Roadmap modules, one at a time.** Remaining identity pieces, collaboration_audit, utils and assistant, procurement and inventory, payroll last.
 4. **Remove generated-copy mechanism.** Delete `core/entity_catalog.py`. The admin permission matrix still reads it; move it to `core/navigation.py` and the permission map first.
