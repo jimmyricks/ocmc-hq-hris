@@ -33,7 +33,8 @@ Each item must finish and commit in one session. Per item: run `import app.main`
 - [x] B2. workspaces: teams refused on the generic route; explicit list and create already exist (decision logged).
 - [x] B3. collaboration_audit: generic ledger, notification, audit log, and comment routes refused; their explicit routes serve the UI. Typed audit client is B3b.
 - [ ] B3b. Typed audit client: response models for `/api/audit-ledger/audit-logs` (+ report), `/ledger` (+ report), and `lib/api/audit.ts` on generated types. Remove the casts in `lib/audit/api.ts`.
-- [ ] B4. utils and assistant: same steps.
+- [~] B4. utils: generic `short_link`, `short_link_click`, and `qr_code` refused; explicit `/api/utils` routes serve the UI. Assistant NOT done (see B4a).
+- [ ] B4a. Assistant: `api/features/assistant_tools.py` `_execute` imports `AssignTaskRequest`, `CreateApprovalRequest`, `CreateSubmissionRequest`, `CreateTaskRequest`, `_check_submission_reviewer`, `approve_submission`, `assign_task`, `create_submission`, `create_task`, `list_my_tasks`, `list_task_assignments` from `app.api.app.project_tasks`. None exist there now, so every project-task tool fails. It also imports `CreateEntityRequest`/`UpdateEntityRequest` from the generic entity CRUD (item C). Rewrite each tool to call the explicit route handlers or services with the explicit schemas, then remove the generic imports.
 - [ ] B5. procurement and inventory: same steps.
 - [ ] B6. DTR (time in and out): same steps.
 - [ ] B7. payroll: write `scripts/payroll_baseline.py`, run it on the old code, save `docs/migration/payroll_baseline.json`. Then migrate payroll. Then run the script on the new code and diff. Never edit the baseline. Never rewrite stored payslip or payroll rows.

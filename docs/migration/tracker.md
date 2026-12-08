@@ -18,9 +18,10 @@ Queue: `docs/migration/queue.md` (checked items are done). Decisions: `docs/migr
 Commits this run: `efd29b5` RULES, `cab2a21` list rows (A0), `2926d97` tracker, `2e858bd` queue and DONE gate, `ef3c2dc` server-derived previous submission (A1), `57d6af8` decisions, `5ece71d` submission route gate (A2), `0c03b3d` link fallback joined in the list query (A3).
 Checks on the latest code: `import app.main` OK, `alembic check` clean, `pnpm run check` 0 errors. Full suite NOT run (rule 3).
 
-Next exact step: queue A4b (explicit `DELETE` for tasks), then the rest of A5 (see queue.md).
-- DONE on `main`: `d0c790c` envelopes and typed client; `7b7cc31` invalidation; `dead169` callers on the typed client (`svelte-check` 0 errors, `pnpm run build` passes); `4c9710f` null fallbacks logged.
-- Next: A4b (DELETE route, then move `deleteTask`), then A5 remaining types, then A-done and B1.
+Next exact step: queue B4a (assistant tools), then B5, B6, B7 (payroll baseline script first), then C, D, final.
+- DONE on `main` since the last resume point: A4b (`c9efaef`), A5 (`ca28778`, `16d7a8c`), B1 departments (`8ef3cc9`), B2 teams (`f903e2d`), A6a projects (`685319e`), A6b members (`1d561d1`), A6c–e (`1a785ae`), B3 (`902a3c3`), B4 utils refusal (`32a4a0`).
+- Known broken: the assistant's project-task tools (B4a). They fail at call time, not at import.
+- Checks on the latest commits: `import app.main` OK, `alembic check` clean, `svelte-check` 0 errors, `pnpm run build` passes (at A6e). Full suite NOT run (rule 3).
 
 Blocking: none. The shared-tree attempt is preserved in history (`220da08`); `main` at `66b45ae` merged the phase 2 work and passes import, `alembic check`, `svelte-check`, and `start.sh` boot. Pre-merge tag: `pre-migration-main`.
 Note: the `TEST_DATABASE_URL` for checks is `oc_hq_test`. `oc_hq`'s `.env` points at the live database; do not run migrations there without confirmation.
