@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from typing import Any, Optional
-from app.meta.registry import MetaRegistry
+from app.core.entity_catalog import ENTITY_CATALOG
 from app.core.database import get_db
 from app.core.security import get_current_user_from_token, CurrentUser, require_authenticated_user
 from app.core.framework.models.auth import EntityPermission
@@ -76,7 +76,7 @@ async def get_meta_list_for_user(
 ):
     """Build the permission-scoped entity list for an authenticated user."""
     # Get all entities
-    entities = MetaRegistry.list_all()
+    entities = ENTITY_CATALOG
 
     # Get module orders
     module_orders_result = await db.execute(select(ModuleOrder))
