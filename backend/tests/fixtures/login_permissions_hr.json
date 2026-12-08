@@ -9,19 +9,6 @@
     "purchase_order_enabled": false
   },
   "permissions": {
-    "invoice": {
-      "can_create": true,
-      "can_delete": false,
-      "can_export": true,
-      "can_import": false,
-      "can_read": true,
-      "can_select": true,
-      "can_update": true,
-      "in_sidebar": true,
-      "row_scope": [
-        "all"
-      ]
-    },
     "ledger": {
       "can_create": false,
       "can_delete": false,

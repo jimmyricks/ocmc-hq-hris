@@ -33,7 +33,6 @@ ROLE_ACCESS: dict[RoleCode, dict[str, Access]] = {
         "entity_order": FULL,
         "entity_permission": FULL,
         "error_log": FULL,
-        "invoice": Access(True, True, True, False, True, True),
         "ledger": Access(True, False, False, False, True, True),
         "model": FULL,
         "model_definition": FULL,
@@ -142,7 +141,6 @@ ROLE_ACCESS: dict[RoleCode, dict[str, Access]] = {
         "workspace_team": READ,
     },
     RoleCode.HR: {
-        "invoice": CRUD,
         "ledger": READ,
         "payroll_period": CRUD,
         "payroll_settings": CRUD,
