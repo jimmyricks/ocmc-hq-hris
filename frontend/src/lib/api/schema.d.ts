@@ -1689,70 +1689,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/notifications/catalog": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Notification Catalog
-         * @description List all subscribable event types.
-         */
-        get: operations["notification_catalog_api_notifications_catalog_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/notifications/subscriptions/me": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * My Notification Subscriptions
-         * @description List the current user's active notification subscriptions.
-         */
-        get: operations["my_notification_subscriptions_api_notifications_subscriptions_me_get"];
-        put?: never;
-        /**
-         * Subscribe Notifications
-         * @description Subscribe to a notification event.
-         */
-        post: operations["subscribe_notifications_api_notifications_subscriptions_me_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/notifications/subscriptions/me/{subscription_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Unsubscribe Notifications
-         * @description Unsubscribe from a notification event.
-         */
-        delete: operations["unsubscribe_notifications_api_notifications_subscriptions_me__subscription_id__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/email/send-test": {
         parameters: {
             query?: never;
@@ -3871,6 +3807,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/notifications/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Notification Catalog
+         * @description List all subscribable event types.
+         */
+        get: operations["notification_catalog_api_notifications_catalog_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/subscriptions/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Notification Subscriptions
+         * @description List the current user's active notification subscriptions.
+         */
+        get: operations["my_notification_subscriptions_api_notifications_subscriptions_me_get"];
+        put?: never;
+        /**
+         * Subscribe Notifications
+         * @description Subscribe to a notification event.
+         */
+        post: operations["subscribe_notifications_api_notifications_subscriptions_me_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/subscriptions/me/{subscription_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Unsubscribe Notifications
+         * @description Unsubscribe from a notification event.
+         */
+        delete: operations["unsubscribe_notifications_api_notifications_subscriptions_me__subscription_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/features/assistant/status": {
         parameters: {
             query?: never;
@@ -5166,6 +5166,26 @@ export interface components {
             /** Data */
             data?: components["schemas"]["AttendanceRecordWithCorrection"][] | null;
         };
+        /** DataEnvelope[list[NotificationCatalogEntryRead]] */
+        DataEnvelope_list_NotificationCatalogEntryRead__: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "success" | "error";
+            /** Data */
+            data?: components["schemas"]["NotificationCatalogEntryRead"][] | null;
+        };
+        /** DataEnvelope[list[NotificationSubscriptionRead]] */
+        DataEnvelope_list_NotificationSubscriptionRead__: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "success" | "error";
+            /** Data */
+            data?: components["schemas"]["NotificationSubscriptionRead"][] | null;
+        };
         /** DataOnly[DtrAdjustmentRead] */
         DataOnly_DtrAdjustmentRead_: {
             data: components["schemas"]["DtrAdjustmentRead"];
@@ -5266,6 +5286,17 @@ export interface components {
             /** Message */
             message?: string | null;
             data: components["schemas"]["ItemsPage_LedgerRead_"];
+        };
+        /** DataResponse[NotificationSubscriptionRead] */
+        DataResponse_NotificationSubscriptionRead_: {
+            /**
+             * Status
+             * @default success
+             */
+            status: string;
+            /** Message */
+            message?: string | null;
+            data: components["schemas"]["NotificationSubscriptionRead"];
         };
         /** DataResponse[ProjectMemberListItem] */
         DataResponse_ProjectMemberListItem_: {
@@ -6013,6 +6044,60 @@ export interface components {
              * @default false
              */
             is_home: boolean;
+        };
+        /** MessageRead */
+        MessageRead: {
+            /**
+             * Status
+             * @default success
+             */
+            status: string;
+            /** Message */
+            message: string;
+        };
+        /** NotificationCatalogEntryRead */
+        NotificationCatalogEntryRead: {
+            /** Catalog Id */
+            catalog_id: string;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string;
+            /** Entity Type */
+            entity_type: string;
+            /** Event */
+            event: string;
+            /** Category */
+            category: string;
+        };
+        /** NotificationSubscriptionRead */
+        NotificationSubscriptionRead: {
+            /** Id */
+            id: string;
+            /** User Id */
+            user_id: string;
+            /** Entity Type */
+            entity_type: string;
+            /** Entity Id */
+            entity_id?: string | null;
+            /** Event */
+            event: string;
+            /** Recipient Email */
+            recipient_email?: string | null;
+            /** Is Active */
+            is_active: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Catalog Id */
+            catalog_id?: string | null;
         };
         /** OccurrenceUpdate */
         OccurrenceUpdate: {
@@ -7415,8 +7500,8 @@ export interface components {
              */
             status: "success";
         };
-        /** SubscribeBody */
-        SubscribeBody: {
+        /** SubscribeNotificationWrite */
+        SubscribeNotificationWrite: {
             /** Catalog Id */
             catalog_id: string;
         };
@@ -11741,136 +11826,6 @@ export interface operations {
             };
             path: {
                 log_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    notification_catalog_api_notifications_catalog_get: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    my_notification_subscriptions_api_notifications_subscriptions_me_get: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    subscribe_notifications_api_notifications_subscriptions_me_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SubscribeBody"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    unsubscribe_notifications_api_notifications_subscriptions_me__subscription_id__delete: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-            };
-            path: {
-                subscription_id: string;
             };
             cookie?: never;
         };
@@ -17163,6 +17118,136 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DataResponse_PurchaseReceiptRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    notification_catalog_api_notifications_catalog_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_list_NotificationCatalogEntryRead__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_notification_subscriptions_api_notifications_subscriptions_me_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_list_NotificationSubscriptionRead__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    subscribe_notifications_api_notifications_subscriptions_me_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubscribeNotificationWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataResponse_NotificationSubscriptionRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unsubscribe_notifications_api_notifications_subscriptions_me__subscription_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                subscription_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageRead"];
                 };
             };
             /** @description Validation Error */

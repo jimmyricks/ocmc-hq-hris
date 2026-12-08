@@ -86,7 +86,6 @@ SYSTEM_ROUTE_MODULES = [
 
 # Shared service utilities — kept for backward compat (shims to features/)
 SERVICE_ROUTE_MODULES = [
-    "app.api.services.notifications",
     "app.api.services.email",
 ]
 
@@ -104,6 +103,7 @@ APP_ROUTE_MODULES = [
     "app.api.app.utils",
     "app.api.app.bahandi_integration",
     "app.api.app.inventory",
+    "app.api.features.notifications.inbox",
 ]
 
 # Product features — routes served under /api/features/
@@ -114,13 +114,11 @@ FEATURE_ROUTE_MODULES = [
     "app.api.features.tags",
     "app.api.features.user_activity",
     "app.api.features.user_settings",
-    # notifications served at /api/notifications via SERVICE_ROUTE_MODULES for backward compat
 ]
 
 _include_route_modules(ENTRY_ROUTE_MODULES, prefix="/entity", tags=["Entities"], dependencies=[Depends(_refuse_explicit_entities)])
 _include_route_modules(SYSTEM_ROUTE_MODULES, tags=["System"])
 # SERVICE modules are NOW shims; they re-export from features/ — included without prefix
-# to preserve existing /api/notifications/... URLs
 _include_route_modules(SERVICE_ROUTE_MODULES, tags=["Services"])
 _include_route_modules(APP_ROUTE_MODULES, tags=["App"])
 _include_route_modules(FEATURE_ROUTE_MODULES, prefix="/features", tags=["Features"])
