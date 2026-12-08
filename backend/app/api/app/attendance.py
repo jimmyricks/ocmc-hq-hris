@@ -1,16 +1,15 @@
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
-from typing import Literal
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import and_, case, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_db
+from app.api.schemas.envelope import DataEnvelope, ListPage
 from app.core.config import settings
 from app.core.exceptions import (
     BadRequestError,
@@ -22,6 +21,17 @@ from app.core.framework.models.auth import User
 from app.core.security import CurrentUser, require_authenticated_user
 from app.modules.collaboration_audit.services import AuditLogService
 from app.modules.identity_hr.models import AttendanceCorrectionRequest, AttendanceRecord
+from app.modules.identity_hr.schemas import (
+    AttendanceCorrectionRead,
+    AttendanceCorrectionWrite,
+    AttendanceEmployeeGroupRead,
+    AttendancePeriodApprovalResult,
+    AttendancePeriodApprovalWrite,
+    AttendanceRecordRead,
+    AttendanceRecordWithCorrection,
+    AttendanceReviewWrite,
+    AttendanceTodayRead,
+)
 from app.modules.payroll.models import PayrollPeriod, TimePunch, TimePunchAudit
 from app.modules.workspaces.services import WorkspaceService
 
@@ -29,38 +39,6 @@ router = APIRouter(prefix="/attendance", tags=["attendance"])
 ATTENDANCE_ZONE = ZoneInfo(settings.ATTENDANCE_TIMEZONE)
 REGULAR_HOURS_CAP = Decimal("8")
 MISSED_PUNCH_AFTER = timedelta(hours=24)
-
-
-class ReviewRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    decision: Literal["approved", "rejected"]
-    note: str | None = Field(default=None, max_length=1000)
-
-
-class CorrectionRequestPayload(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    started_at: datetime
-    ended_at: datetime
-    reason: str = Field(min_length=3, max_length=1000)
-
-
-class AttendancePeriodRowAdjustment(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    record_id: str = Field(min_length=1, max_length=50)
-    started_at: datetime
-    ended_at: datetime
-
-
-class AttendancePeriodApprovalRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    records: list[AttendancePeriodRowAdjustment] = Field(
-        default_factory=list, max_length=50
-    )
-    reason: str | None = Field(default=None, min_length=3, max_length=1000)
 
 
 def _is_hr(user: CurrentUser) -> bool:
@@ -256,7 +234,7 @@ async def _finish(current_user: CurrentUser, db: AsyncSession) -> dict:
     return _record_dict(record, await db.get(User, current_user.id))
 
 
-@router.get("/today")
+@router.get("/today", response_model=DataEnvelope[AttendanceTodayRead])
 async def get_today(
     current_user: CurrentUser = Depends(require_authenticated_user),
     db: AsyncSession = Depends(get_db),
@@ -282,7 +260,7 @@ async def get_today(
     }
 
 
-@router.get("/mine")
+@router.get("/mine", response_model=ListPage[AttendanceRecordRead])
 async def list_mine(
     page: int = Query(1, ge=1),
     page_size: int = Query(25, ge=1, le=100),
@@ -330,10 +308,13 @@ def _correction_dict(
     }
 
 
-@router.post("/{record_id}/correction-requests")
+@router.post(
+    "/{record_id}/correction-requests",
+    response_model=DataEnvelope[AttendanceCorrectionRead],
+)
 async def request_correction(
     record_id: str,
-    payload: CorrectionRequestPayload,
+    payload: AttendanceCorrectionWrite,
     current_user: CurrentUser = Depends(require_authenticated_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -398,7 +379,10 @@ async def request_correction(
     }
 
 
-@router.get("/correction-requests/mine")
+@router.get(
+    "/correction-requests/mine",
+    response_model=DataEnvelope[list[AttendanceCorrectionRead]],
+)
 async def list_my_corrections(
     current_user: CurrentUser = Depends(require_authenticated_user),
     db: AsyncSession = Depends(get_db),
@@ -421,7 +405,10 @@ async def list_my_corrections(
     }
 
 
-@router.get("/hr/corrections/pending")
+@router.get(
+    "/hr/corrections/pending",
+    response_model=DataEnvelope[list[AttendanceCorrectionRead]],
+)
 async def list_pending_corrections(
     current_user: CurrentUser = Depends(require_authenticated_user),
     db: AsyncSession = Depends(get_db),
@@ -447,10 +434,13 @@ async def list_pending_corrections(
     }
 
 
-@router.post("/hr/corrections/{correction_id}/decision")
+@router.post(
+    "/hr/corrections/{correction_id}/decision",
+    response_model=DataEnvelope[AttendanceCorrectionRead],
+)
 async def review_correction(
     correction_id: str,
-    payload: ReviewRequest,
+    payload: AttendanceReviewWrite,
     current_user: CurrentUser = Depends(require_authenticated_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -543,7 +533,10 @@ async def _get_payroll_period(db: AsyncSession, payroll_period_id: str) -> Payro
     return period
 
 
-@router.get("/hr/payroll-periods/{payroll_period_id}/employees")
+@router.get(
+    "/hr/payroll-periods/{payroll_period_id}/employees",
+    response_model=ListPage[AttendanceEmployeeGroupRead],
+)
 async def list_period_attendance_employees(
     payroll_period_id: str,
     page: int = Query(1, ge=1),
@@ -620,7 +613,8 @@ async def list_period_attendance_employees(
 
 
 @router.get(
-    "/hr/payroll-periods/{payroll_period_id}/employees/{user_id}/records"
+    "/hr/payroll-periods/{payroll_period_id}/employees/{user_id}/records",
+    response_model=DataEnvelope[list[AttendanceRecordWithCorrection]],
 )
 async def list_employee_period_attendance(
     payroll_period_id: str,
@@ -670,12 +664,13 @@ async def list_employee_period_attendance(
 
 
 @router.post(
-    "/hr/payroll-periods/{payroll_period_id}/employees/{user_id}/approve"
+    "/hr/payroll-periods/{payroll_period_id}/employees/{user_id}/approve",
+    response_model=DataEnvelope[AttendancePeriodApprovalResult],
 )
 async def approve_employee_period_attendance(
     payroll_period_id: str,
     user_id: str,
-    payload: AttendancePeriodApprovalRequest,
+    payload: AttendancePeriodApprovalWrite,
     current_user: CurrentUser = Depends(require_authenticated_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -850,8 +845,13 @@ async def approve_employee_period_attendance(
     }
 
 
-@router.post("/time-in")
-@router.post("/regular/time-in", include_in_schema=False, name="regular_time_in")
+@router.post("/time-in", response_model=DataEnvelope[AttendanceRecordRead])
+@router.post(
+    "/regular/time-in",
+    include_in_schema=False,
+    name="regular_time_in",
+    response_model=DataEnvelope[AttendanceRecordRead],
+)
 async def time_in(
     current_user: CurrentUser = Depends(require_authenticated_user),
     db: AsyncSession = Depends(get_db),
@@ -859,8 +859,13 @@ async def time_in(
     return {"status": "success", "data": await _start(current_user, db)}
 
 
-@router.post("/time-out")
-@router.post("/regular/time-out", include_in_schema=False, name="regular_time_out")
+@router.post("/time-out", response_model=DataEnvelope[AttendanceRecordRead])
+@router.post(
+    "/regular/time-out",
+    include_in_schema=False,
+    name="regular_time_out",
+    response_model=DataEnvelope[AttendanceRecordRead],
+)
 async def time_out(
     current_user: CurrentUser = Depends(require_authenticated_user),
     db: AsyncSession = Depends(get_db),
@@ -868,7 +873,7 @@ async def time_out(
     return {"status": "success", "data": await _finish(current_user, db)}
 
 
-@router.get("/hr/pending")
+@router.get("/hr/pending", response_model=ListPage[AttendanceRecordRead])
 async def list_pending(
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=200),
@@ -900,10 +905,13 @@ async def list_pending(
     }
 
 
-@router.post("/hr/{record_id}/decision")
+@router.post(
+    "/hr/{record_id}/decision",
+    response_model=DataEnvelope[AttendanceRecordRead],
+)
 async def review_record(
     record_id: str,
-    payload: ReviewRequest,
+    payload: AttendanceReviewWrite,
     current_user: CurrentUser = Depends(require_authenticated_user),
     db: AsyncSession = Depends(get_db),
 ):

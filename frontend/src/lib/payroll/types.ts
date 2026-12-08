@@ -2,7 +2,7 @@ import type {
 	AttendanceCorrectionRequest,
 	AttendanceEmployeeGroup,
 	AttendancePeriodApprovalRow,
-	AttendanceRecord,
+	AttendanceRecordWithCorrection,
 } from '$lib/attendance/types.js';
 
 export type PayrollPeriodStatus = 'OPEN' | 'LOCKED' | 'IN_REVIEW' | 'APPROVED' | 'PAID';
@@ -120,7 +120,7 @@ export interface PayrollPeriodOverview extends PayrollPeriod {
 
 export type PayrollAttendanceEmployee = AttendanceEmployeeGroup;
 export type PayrollAttendanceCorrection = AttendanceCorrectionRequest;
-export type PayrollAttendanceRecord = AttendanceRecord;
+export type PayrollAttendanceRecord = AttendanceRecordWithCorrection;
 export type PayrollAttendanceAdjustment = AttendancePeriodApprovalRow;
 
 export interface PayrollAttendanceEmployeePage {

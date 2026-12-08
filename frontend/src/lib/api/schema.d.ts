@@ -5164,8 +5164,88 @@ export interface components {
             /** Data */
             data: Record<string, never>;
         };
-        /** AttendancePeriodApprovalRequest */
-        AttendancePeriodApprovalRequest: {
+        /** AttendanceCorrectionRead */
+        AttendanceCorrectionRead: {
+            /** Id */
+            id: string;
+            /** Attendance Record Id */
+            attendance_record_id: string;
+            /** User Id */
+            user_id: string;
+            /** Employee Name */
+            employee_name?: string | null;
+            /**
+             * Work Date
+             * Format: date
+             */
+            work_date: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "approved" | "rejected";
+            /** Reason */
+            reason: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /**
+             * Ended At
+             * Format: date-time
+             */
+            ended_at: string;
+            /** Timezone */
+            timezone: string;
+            /** Reviewed By */
+            reviewed_by?: string | null;
+            /** Reviewed At */
+            reviewed_at?: string | null;
+            /** Review Note */
+            review_note?: string | null;
+        };
+        /** AttendanceCorrectionWrite */
+        AttendanceCorrectionWrite: {
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /**
+             * Ended At
+             * Format: date-time
+             */
+            ended_at: string;
+            /** Reason */
+            reason: string;
+        };
+        /** AttendanceEmployeeGroupRead */
+        AttendanceEmployeeGroupRead: {
+            /** User Id */
+            user_id: string;
+            /** Employee Name */
+            employee_name: string;
+            /** Record Count */
+            record_count: number;
+            /** Pending Count */
+            pending_count: number;
+            /** Correction Count */
+            correction_count: number;
+        };
+        /** AttendancePeriodApprovalResult */
+        AttendancePeriodApprovalResult: {
+            /** Approved Count */
+            approved_count: number;
+            /** Approved Dtr Count */
+            approved_dtr_count: number;
+            /** Approved Correction Count */
+            approved_correction_count: number;
+            /** Records */
+            records: components["schemas"]["AttendanceRecordRead"][];
+        };
+        /** AttendancePeriodApprovalWrite */
+        AttendancePeriodApprovalWrite: {
             /** Records */
             records?: components["schemas"]["AttendancePeriodRowAdjustment"][];
             /** Reason */
@@ -5185,6 +5265,119 @@ export interface components {
              * Format: date-time
              */
             ended_at: string;
+        };
+        /** AttendanceRecordRead */
+        AttendanceRecordRead: {
+            /** Id */
+            id: string;
+            /** User Id */
+            user_id: string;
+            /** Employee Name */
+            employee_name?: string | null;
+            /**
+             * Work Date
+             * Format: date
+             */
+            work_date: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "regular" | "overtime";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "pending" | "approved" | "rejected";
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Ended At */
+            ended_at?: string | null;
+            /** Hours */
+            hours?: number | null;
+            /** Elapsed Hours */
+            elapsed_hours?: number | null;
+            /** Timezone */
+            timezone: string;
+            /** Missed Punch */
+            missed_punch: boolean;
+            /** Reviewed By */
+            reviewed_by?: string | null;
+            /** Reviewed At */
+            reviewed_at?: string | null;
+            /** Review Note */
+            review_note?: string | null;
+        };
+        /** AttendanceRecordWithCorrection */
+        AttendanceRecordWithCorrection: {
+            /** Id */
+            id: string;
+            /** User Id */
+            user_id: string;
+            /** Employee Name */
+            employee_name?: string | null;
+            /**
+             * Work Date
+             * Format: date
+             */
+            work_date: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "regular" | "overtime";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "pending" | "approved" | "rejected";
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Ended At */
+            ended_at?: string | null;
+            /** Hours */
+            hours?: number | null;
+            /** Elapsed Hours */
+            elapsed_hours?: number | null;
+            /** Timezone */
+            timezone: string;
+            /** Missed Punch */
+            missed_punch: boolean;
+            /** Reviewed By */
+            reviewed_by?: string | null;
+            /** Reviewed At */
+            reviewed_at?: string | null;
+            /** Review Note */
+            review_note?: string | null;
+            pending_correction?: components["schemas"]["AttendanceCorrectionRead"] | null;
+        };
+        /** AttendanceReviewWrite */
+        AttendanceReviewWrite: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "approved" | "rejected";
+            /** Note */
+            note?: string | null;
+        };
+        /** AttendanceTodayRead */
+        AttendanceTodayRead: {
+            /**
+             * Work Date
+             * Format: date
+             */
+            work_date: string;
+            /** Timezone */
+            timezone: string;
+            /** Records */
+            records: components["schemas"]["AttendanceRecordRead"][];
         };
         /** AuditLogRead */
         AuditLogRead: {
@@ -5394,21 +5587,6 @@ export interface components {
             /** Body */
             body: string;
         };
-        /** CorrectionRequestPayload */
-        CorrectionRequestPayload: {
-            /**
-             * Started At
-             * Format: date-time
-             */
-            started_at: string;
-            /**
-             * Ended At
-             * Format: date-time
-             */
-            ended_at: string;
-            /** Reason */
-            reason: string;
-        };
         /** CreateEntityRequest */
         CreateEntityRequest: {
             /** Data */
@@ -5461,6 +5639,42 @@ export interface components {
             field_config?: Record<string, never> | null;
             /** Dashboard Selections */
             dashboard_selections?: Record<string, never> | null;
+        };
+        /** DataEnvelope[AttendanceCorrectionRead] */
+        DataEnvelope_AttendanceCorrectionRead_: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "success" | "error";
+            data?: components["schemas"]["AttendanceCorrectionRead"] | null;
+        };
+        /** DataEnvelope[AttendancePeriodApprovalResult] */
+        DataEnvelope_AttendancePeriodApprovalResult_: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "success" | "error";
+            data?: components["schemas"]["AttendancePeriodApprovalResult"] | null;
+        };
+        /** DataEnvelope[AttendanceRecordRead] */
+        DataEnvelope_AttendanceRecordRead_: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "success" | "error";
+            data?: components["schemas"]["AttendanceRecordRead"] | null;
+        };
+        /** DataEnvelope[AttendanceTodayRead] */
+        DataEnvelope_AttendanceTodayRead_: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "success" | "error";
+            data?: components["schemas"]["AttendanceTodayRead"] | null;
         };
         /** DataEnvelope[List[WorkspaceListItem]] */
         DataEnvelope_List_WorkspaceListItem__: {
@@ -5527,6 +5741,26 @@ export interface components {
              */
             status: "success" | "error";
             data?: components["schemas"]["WorkspaceTeamRead"] | null;
+        };
+        /** DataEnvelope[list[AttendanceCorrectionRead]] */
+        DataEnvelope_list_AttendanceCorrectionRead__: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "success" | "error";
+            /** Data */
+            data?: components["schemas"]["AttendanceCorrectionRead"][] | null;
+        };
+        /** DataEnvelope[list[AttendanceRecordWithCorrection]] */
+        DataEnvelope_list_AttendanceRecordWithCorrection__: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "success" | "error";
+            /** Data */
+            data?: components["schemas"]["AttendanceRecordWithCorrection"][] | null;
         };
         /** DataResponse[DepartmentListItem] */
         DataResponse_DepartmentListItem_: {
@@ -5970,6 +6204,38 @@ export interface components {
             created_at?: string | null;
             /** Updated At */
             updated_at?: string | null;
+        };
+        /** ListPage[AttendanceEmployeeGroupRead] */
+        ListPage_AttendanceEmployeeGroupRead_: {
+            /**
+             * Status
+             * @default success
+             */
+            status: string;
+            /** Data */
+            data: components["schemas"]["AttendanceEmployeeGroupRead"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+        };
+        /** ListPage[AttendanceRecordRead] */
+        ListPage_AttendanceRecordRead_: {
+            /**
+             * Status
+             * @default success
+             */
+            status: string;
+            /** Data */
+            data: components["schemas"]["AttendanceRecordRead"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
         };
         /** ListPage[DepartmentListItem] */
         ListPage_DepartmentListItem_: {
@@ -6590,16 +6856,6 @@ export interface components {
             event_id?: string | null;
             /** Occurrence Id */
             occurrence_id?: string | null;
-        };
-        /** ReviewRequest */
-        ReviewRequest: {
-            /**
-             * Decision
-             * @enum {string}
-             */
-            decision: "approved" | "rejected";
-            /** Note */
-            note?: string | null;
         };
         /** RoleCreate */
         RoleCreate: {
@@ -15227,7 +15483,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AttendancePeriodApprovalRequest"];
+                "application/json": components["schemas"]["AttendancePeriodApprovalWrite"];
             };
         };
         responses: {
@@ -15264,7 +15520,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ReviewRequest"];
+                "application/json": components["schemas"]["AttendanceReviewWrite"];
             };
         };
         responses: {
@@ -15898,7 +16154,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataEnvelope_AttendanceTodayRead_"];
                 };
             };
             /** @description Validation Error */
@@ -15932,7 +16188,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ListPage_AttendanceRecordRead_"];
                 };
             };
             /** @description Validation Error */
@@ -15959,7 +16215,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CorrectionRequestPayload"];
+                "application/json": components["schemas"]["AttendanceCorrectionWrite"];
             };
         };
         responses: {
@@ -15969,7 +16225,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataEnvelope_AttendanceCorrectionRead_"];
                 };
             };
             /** @description Validation Error */
@@ -16000,7 +16256,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataEnvelope_list_AttendanceCorrectionRead__"];
                 };
             };
             /** @description Validation Error */
@@ -16031,7 +16287,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataEnvelope_list_AttendanceCorrectionRead__"];
                 };
             };
             /** @description Validation Error */
@@ -16058,7 +16314,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ReviewRequest"];
+                "application/json": components["schemas"]["AttendanceReviewWrite"];
             };
         };
         responses: {
@@ -16068,7 +16324,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataEnvelope_AttendanceCorrectionRead_"];
                 };
             };
             /** @description Validation Error */
@@ -16104,7 +16360,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ListPage_AttendanceEmployeeGroupRead_"];
                 };
             };
             /** @description Validation Error */
@@ -16138,7 +16394,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataEnvelope_list_AttendanceRecordWithCorrection__"];
                 };
             };
             /** @description Validation Error */
@@ -16166,7 +16422,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AttendancePeriodApprovalRequest"];
+                "application/json": components["schemas"]["AttendancePeriodApprovalWrite"];
             };
         };
         responses: {
@@ -16176,7 +16432,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataEnvelope_AttendancePeriodApprovalResult_"];
                 };
             };
             /** @description Validation Error */
@@ -16207,7 +16463,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataEnvelope_AttendanceRecordRead_"];
                 };
             };
             /** @description Validation Error */
@@ -16238,7 +16494,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataEnvelope_AttendanceRecordRead_"];
                 };
             };
             /** @description Validation Error */
@@ -16272,7 +16528,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ListPage_AttendanceRecordRead_"];
                 };
             };
             /** @description Validation Error */
@@ -16299,7 +16555,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ReviewRequest"];
+                "application/json": components["schemas"]["AttendanceReviewWrite"];
             };
         };
         responses: {
@@ -16309,7 +16565,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataEnvelope_AttendanceRecordRead_"];
                 };
             };
             /** @description Validation Error */
