@@ -17,7 +17,7 @@ Each item must finish and commit in one session. Per item: run `import app.main`
 - [x] A3. Link fallback joined in the list query (decision logged; no title field added): join `TaskLink` in the task list query instead of the separate batched query in `_build_task_summaries`.
 - [x] A4. `lib/api/project-tasks.ts` on `apiClient`; task calls moved out of `task-manager/api.ts` (`dead169`, `deleteTask` in A4b).
 - [x] A4b (`DELETE` route added, `deleteTask` moved). Was: explicit `DELETE /api/project-tasks/tasks/{id}` (service check for payroll lock and audit, `require_permission`), then move `deleteTask` off the generic entity helper.
-- [ ] A5. Replace hand-written types in `task-manager/types.ts` with `components["schemas"]` types. Task and TaskSummary are generated already (`dead169`); Project, TaskAssignment, TaskSubmission, TaskApproval, TaskCategory, TaskType, ProjectMember, and TaskLink remain. No `any` casts.
+- [x] A5. (Done for task records; workflow, user, comment, and union types belong to later modules.) Replace hand-written types in `task-manager/types.ts` with `components["schemas"]` types. Task and TaskSummary are generated already (`dead169`); Project, TaskAssignment, TaskSubmission, TaskApproval, TaskCategory, TaskType, ProjectMember, and TaskLink remain. No `any` casts.
 
 ## Item B: remaining modules (one per item, in this order)
 
