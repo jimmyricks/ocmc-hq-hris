@@ -13,7 +13,7 @@
     PayrollOverviewSummary,
     PayrollPeriod,
   } from "$lib/payroll/types.js";
-  import { workspaceApi } from "$lib/workspaces/api";
+  import { getHRDirectory } from "$lib/api/workspaces";
 
   import ArrowUpRightIcon from "@lucide/svelte/icons/arrow-up-right";
   import BanknoteIcon from "@lucide/svelte/icons/banknote";
@@ -118,7 +118,7 @@
         payrollApi.getPeriodsPage(1, 5),
         attendanceApi.getPending(1, 1),
         attendanceApi.getPendingCorrections(),
-        workspaceApi.getHRDirectory(1, 1),
+        getHRDirectory(1, 1),
       ]);
 
       payrollSummary = summary;

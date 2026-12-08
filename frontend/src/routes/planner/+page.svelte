@@ -13,6 +13,7 @@
   import { Input } from "$lib/components/ui/input/index.js";
   import * as Card from "$lib/components/ui/card/index.js";
   import { workspaceApi } from "$lib/workspaces/api";
+  import { listWorkspaceTeams } from "$lib/api/workspaces";
   import type { PlannerActivity } from "$lib/workspaces/types";
   import { useAppState } from "$lib/app-state.svelte.js";
   import { taskApi } from "$lib/task-manager/api.js";
@@ -472,8 +473,7 @@
       teams = [];
       return;
     }
-    workspaceApi
-      .getTeams(composerWorkspaceId)
+    listWorkspaceTeams(composerWorkspaceId)
       .then((rows) => (teams = rows))
       .catch(() => (teams = []));
   });

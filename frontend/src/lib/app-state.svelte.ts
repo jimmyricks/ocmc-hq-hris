@@ -5,7 +5,7 @@ import { clearAuth, getToken, getUser, setAuth, setUser, type User } from '$lib/
 import { refCache } from '$lib/task-manager/ref-cache.js';
 import { setActiveWorkspaceId } from '$lib/workspaces/context';
 import { clearQueryCache } from '$lib/api/query-keys';
-import { workspaceApi } from '$lib/workspaces/api';
+import { selectWorkspace } from '$lib/api/workspaces';
 import type { WorkspaceContext } from '$lib/workspaces/types';
 
 const APP_STATE_CONTEXT = Symbol('app-state');
@@ -145,7 +145,7 @@ export class AppState {
 	}
 
 	async selectWorkspace(workspaceId: string | null): Promise<void> {
-		await workspaceApi.select(workspaceId);
+		await selectWorkspace(workspaceId);
 		clearQueryCache();
 		setActiveWorkspaceId(workspaceId);
 		this.clearTablePages();

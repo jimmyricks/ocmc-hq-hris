@@ -8,7 +8,7 @@
   import { saveEntity } from "$lib/api/index.js";
   import { queryKeys } from "$lib/api/query-keys.js";
   import { refCache } from "$lib/task-manager/ref-cache.js";
-  import { userApi } from "$lib/users/api.js";
+  import { lookupUsers } from "$lib/api/users";
   import type {
     Project,
     ProjectMember,
@@ -102,7 +102,7 @@
       let page = 1;
 
       while (true) {
-        const pageUsers = await userApi.lookup({
+        const pageUsers = await lookupUsers({
           projectId,
           page,
           pageSize,

@@ -8,7 +8,7 @@
     WorkflowCatalogState,
     WorkflowSavePayload,
   } from "$lib/workflow/types";
-  import { workspaceApi } from "$lib/workspaces/api";
+  import { getWorkspaceContext } from "$lib/api/workspaces";
   import type { WorkspaceContext } from "$lib/workspaces/types";
   import { toast } from "$lib/notifications";
   import DataTableEmptyState from "$lib/components/data-table-empty-state.svelte";
@@ -191,7 +191,7 @@
       const [states, actions, context] = await Promise.all([
         workflowApi.listStates().catch(() => [] as WorkflowCatalogState[]),
         workflowApi.listActions().catch(() => [] as WorkflowCatalogAction[]),
-        workspaceApi.getContext().catch(() => null),
+        getWorkspaceContext().catch(() => null),
       ]);
       catalogStates = states;
       catalogActions = actions;

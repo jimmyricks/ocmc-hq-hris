@@ -18,3 +18,13 @@ class DataEnvelope(BaseModel, Generic[T]):
 
     status: Literal["success", "error"]
     data: Optional[T] = None
+
+
+class PagedEnvelope(BaseModel, Generic[T]):
+    """Envelope for list routes whose paging fields are returned only when paging is requested."""
+
+    status: Literal["success", "error"]
+    data: list[T] = []
+    total: Optional[int] = None
+    page: Optional[int] = None
+    page_size: Optional[int] = None

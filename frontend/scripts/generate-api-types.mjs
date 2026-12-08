@@ -10,11 +10,11 @@ const repositoryRoot = resolve(frontendRoot, "..");
 const backendPython = resolve(repositoryRoot, "backend/.venv/bin/python");
 const python = process.env.PYTHON ?? (existsSync(backendPython) ? backendPython : "python3");
 const schemaScript = resolve(repositoryRoot, "backend/scripts/export_openapi.py");
-const generatedPath = resolve(frontendRoot, "src/lib/api/generated.ts");
+const generatedPath = resolve(frontendRoot, "src/lib/api/schema.d.ts");
 const checkOnly = process.argv.includes("--check");
 
 const result = spawnSync(python, [schemaScript], {
-  cwd: repositoryRoot,
+  cwd: resolve(repositoryRoot, "backend"),
   encoding: "utf8",
   maxBuffer: 256 * 1024 * 1024,
   env: {
@@ -37,7 +37,7 @@ const generated = astToString(await openapiTS(schema));
 if (checkOnly) {
   const current = await readFile(generatedPath, "utf8").catch(() => "");
   if (current !== generated) {
-    console.error("OpenAPI types are stale. Run `pnpm api:generate`.");
+    console.error("OpenAPI types are stale. Run `npm run gen:api`.");
     process.exitCode = 1;
   }
 } else {

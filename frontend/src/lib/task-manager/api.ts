@@ -1,3 +1,4 @@
+import { lookupUsers } from '$lib/api/users';
 import type { ApprovalDecision, Comment, Project, ProjectMember, Task, TaskAssignment, TaskApproval, TaskCategory, TaskLink, TaskSubmission, TaskSummary, TaskType, User, WorkflowProgress, WorkflowTransition } from './types.js';
 import {
 	apiJSON,
@@ -22,8 +23,7 @@ export const taskApi = {
 	},
 
 	async getUsers(): Promise<User[]> {
-		const res = await apiJSON('/api/workspaces/directory');
-		return (res.data ?? []) as User[];
+		return lookupUsers();
 	},
 
 	async getProjects(): Promise<Project[]> {

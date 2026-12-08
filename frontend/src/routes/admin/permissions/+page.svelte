@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { listRoles } from "$lib/api/roles";
   import { onDestroy, onMount } from "svelte";
   import { Spinner } from "$lib/components/ui/spinner/index.js";
   import * as Select from "$lib/components/ui/select/index.js";
@@ -92,7 +93,7 @@
 
   async function loadRoles() {
     try {
-      const response = await apiJSON("/api/admin/roles");
+      const response = await listRoles();
       roles = response.data ?? [];
       if (roles.length && !selectedRoleId) selectedRoleId = roles[0].id;
     } catch (error) {

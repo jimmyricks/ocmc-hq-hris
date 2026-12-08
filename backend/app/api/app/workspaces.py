@@ -14,13 +14,17 @@ from app.modules.workspaces.services import WorkspaceService
 from app.modules.collaboration_audit.services import AuditLogService
 from app.core.serialization import record_to_dict
 
-from app.api.schemas.envelope import DataEnvelope
+from app.api.schemas.envelope import ApiEnvelope, DataEnvelope, PagedEnvelope
 from app.modules.workspaces.schemas import (
+    DirectoryUserRead,
     MembershipRequest,
+    WorkspaceContextRead,
     WorkspaceContextRequest,
     WorkspaceListItem,
+    WorkspaceMembershipRead,
     WorkspaceRead,
     WorkspaceTeamCreate,
+    WorkspaceTeamRead,
     WorkspaceUpdate,
 )
 
@@ -81,7 +85,7 @@ async def list_workspaces(
     return {"status": "success", "data": [_workspace_dict(workspace) for workspace in workspaces]}
 
 
-@router.get("/context")
+@router.get("/context", response_model=DataEnvelope[WorkspaceContextRead])
 async def get_workspace_context(
     current_user: CurrentUser = Depends(require_authenticated_user),
     db: AsyncSession = Depends(get_db),
@@ -97,7 +101,7 @@ async def get_workspace_context(
     }
 
 
-@router.get("/directory")
+@router.get("/directory", response_model=PagedEnvelope[DirectoryUserRead])
 async def list_project_user_directory(
     current_user: CurrentUser = Depends(require_authenticated_user),
     db: AsyncSession = Depends(get_db),
@@ -201,7 +205,7 @@ async def list_project_user_directory(
     return result
 
 
-@router.get("/hr-directory")
+@router.get("/hr-directory", response_model=PagedEnvelope[DirectoryUserRead])
 async def list_hr_user_directory(
     current_user: CurrentUser = Depends(require_authenticated_user),
     db: AsyncSession = Depends(get_db),
@@ -247,7 +251,7 @@ async def list_hr_user_directory(
     }
 
 
-@router.post("/context")
+@router.post("/context", response_model=DataEnvelope[WorkspaceContextRead])
 async def select_workspace_context(
     payload: WorkspaceContextRequest,
     current_user: CurrentUser = Depends(require_authenticated_user),
@@ -362,7 +366,7 @@ async def update_workspace(
     return {"status": "success", "data": _workspace_dict(workspace)}
 
 
-@router.get("/{workspace_id}/teams")
+@router.get("/{workspace_id}/teams", response_model=DataEnvelope[List[WorkspaceTeamRead]])
 async def list_workspace_teams(
     workspace_id: str,
     current_user: CurrentUser = Depends(require_authenticated_user),
@@ -395,7 +399,7 @@ async def list_workspace_teams(
     }
 
 
-@router.post("/{workspace_id}/teams")
+@router.post("/{workspace_id}/teams", response_model=DataEnvelope[WorkspaceTeamRead])
 async def create_workspace_team(
     workspace_id: str,
     payload: WorkspaceTeamCreate,
@@ -432,7 +436,7 @@ async def create_workspace_team(
     }
 
 
-@router.get("/{workspace_id}/memberships")
+@router.get("/{workspace_id}/memberships", response_model=DataEnvelope[List[WorkspaceMembershipRead]])
 async def list_workspace_memberships(
     workspace_id: str,
     current_user: CurrentUser = Depends(require_authenticated_user),
@@ -485,7 +489,7 @@ async def list_workspace_memberships(
     }
 
 
-@router.post("/{workspace_id}/memberships")
+@router.post("/{workspace_id}/memberships", response_model=DataEnvelope[WorkspaceMembershipRead])
 async def assign_workspace_membership(
     workspace_id: str,
     payload: MembershipRequest,
@@ -514,7 +518,7 @@ async def assign_workspace_membership(
     }
 
 
-@router.delete("/{workspace_id}/memberships/{membership_id}")
+@router.delete("/{workspace_id}/memberships/{membership_id}", response_model=ApiEnvelope[None])
 async def remove_workspace_membership(
     workspace_id: str,
     membership_id: str,

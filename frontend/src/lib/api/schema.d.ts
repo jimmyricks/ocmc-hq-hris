@@ -641,7 +641,7 @@ export interface paths {
         put?: never;
         /**
          * Login
-         * @description Authenticate user and return access token.
+         * @description Authenticate, open a server-side session, and return the access token and boot payload.
          */
         post: operations["login_api_auth_login_post"];
         delete?: never;
@@ -658,14 +658,14 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Boot Info
-         * @description Return bootstrap data for an existing authenticated session.
+         * Boot Session
+         * @description Return the shell boot payload for the authenticated session.
          */
-        get: operations["get_boot_info_api_auth_boot_get"];
+        get: operations["boot_session_api_auth_boot_get"];
         put?: never;
         /**
          * Boot Info
-         * @description Authenticate user and return the complete permission-scoped shell boot.
+         * @description Authenticate and return the complete permission-scoped shell boot.
          */
         post: operations["boot_info_api_auth_boot_post"];
         delete?: never;
@@ -685,9 +685,29 @@ export interface paths {
         put?: never;
         /**
          * Refresh Token
-         * @description Refresh access token using refresh token.
+         * @description Rotate the refresh cookie and issue a new access token.
          */
         post: operations["refresh_token_api_auth_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Logout
+         * @description Revoke the session behind the refresh cookie and clear the cookie.
+         */
+        post: operations["logout_api_auth_logout_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -703,7 +723,7 @@ export interface paths {
         };
         /**
          * Validate Token
-         * @description Validate current access token and return user info.
+         * @description Return the user behind the current access token.
          */
         get: operations["validate_token_api_auth_validate_get"];
         put?: never;
@@ -723,12 +743,7 @@ export interface paths {
         };
         /**
          * Auth Me
-         * @description Single-request auth check for app startup.
-         *
-         *     Accepts either a valid access token (Authorization header) or a refresh
-         *     token (httponly cookie). Returns user info and, when the access token was
-         *     expired but a valid refresh cookie existed, issues a new access token in
-         *     the response so the client can update its store in one round-trip.
+         * @description Return the authenticated user.
          */
         get: operations["auth_me_api_auth_me_get"];
         put?: never;
@@ -1742,6 +1757,7 @@ export interface paths {
          * @description Create the first administrator account.
          *     Only works on a fresh system (no users exist).
          *     Optionally seeds all reference data in the same request.
+         *     Requires the SETUP_TOKEN from the environment in the X-Setup-Token header.
          */
         post: operations["create_admin_api_setup_create_admin_post"];
         delete?: never;
@@ -2293,7 +2309,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List Tasks
+         * @description Row-scoped task page with member-safe summaries in the same response.
+         */
+        get: operations["list_tasks_api_project_tasks_tasks_get"];
         put?: never;
         /** Create Task */
         post: operations["create_task_api_project_tasks_tasks_post"];
@@ -2301,6 +2321,50 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/project-tasks/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Project
+         * @description Create a project in the caller's workspace context.
+         */
+        post: operations["create_project_api_project_tasks_projects_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/project-tasks/tasks/{task_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Task
+         * @description One task the caller can see under row scope.
+         */
+        get: operations["get_task_api_project_tasks_tasks__task_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Task
+         * @description Edit task fields. Status changes use the workflow route; pay fields are not editable here.
+         */
+        patch: operations["update_task_api_project_tasks_tasks__task_id__patch"];
         trace?: never;
     };
     "/api/project-tasks/tasks/{task_id}/assign": {
@@ -2411,6 +2475,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/project-tasks/eligibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Task Eligibility
+         * @description Employee and task-type pairs the employee is assigned to (for filtering).
+         */
+        get: operations["list_task_eligibility_api_project_tasks_eligibility_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workspaces": {
         parameters: {
             query?: never;
@@ -2512,40 +2596,6 @@ export interface paths {
         put?: never;
         /** Create Workspace Team */
         post: operations["create_workspace_team_api_workspaces__workspace_id__teams_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/workspaces/unmapped": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List Unmapped Records */
-        get: operations["list_unmapped_records_api_workspaces_unmapped_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/workspaces/map-legacy": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Map Legacy Record */
-        post: operations["map_legacy_record_api_workspaces_map_legacy_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2918,6 +2968,24 @@ export interface paths {
         put?: never;
         /** Create Payroll Period */
         post: operations["create_payroll_period_api_payroll_periods_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payroll/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Payroll Settings */
+        get: operations["get_payroll_settings_api_payroll_settings_get"];
+        /** Update Payroll Settings */
+        put: operations["update_payroll_settings_api_payroll_settings_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3460,15 +3528,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/payroll/employees/profiles": {
+    "/api/payroll/employees": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** List Employee Profiles */
-        get: operations["list_employee_profiles_api_payroll_employees_profiles_get"];
+        /** List Employee Pay Profiles */
+        get: operations["list_employee_pay_profiles_api_payroll_employees_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4772,6 +4840,63 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** ApiEnvelope[List[RoleListItem]] */
+        ApiEnvelope_List_RoleListItem__: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "success" | "error";
+            /** Message */
+            message: string;
+            /** Data */
+            data?: components["schemas"]["RoleListItem"][] | null;
+        };
+        /** ApiEnvelope[NoneType] */
+        ApiEnvelope_NoneType_: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "success" | "error";
+            /** Message */
+            message: string;
+            /** Data */
+            data?: null;
+        };
+        /** ApiEnvelope[RoleRead] */
+        ApiEnvelope_RoleRead_: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "success" | "error";
+            /** Message */
+            message: string;
+            data?: components["schemas"]["RoleRead"] | null;
+        };
+        /** ApiEnvelope[UserListPage] */
+        ApiEnvelope_UserListPage_: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "success" | "error";
+            /** Message */
+            message: string;
+            data?: components["schemas"]["UserListPage"] | null;
+        };
+        /** ApiEnvelope[UserRead] */
+        ApiEnvelope_UserRead_: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "success" | "error";
+            /** Message */
+            message: string;
+            data?: components["schemas"]["UserRead"] | null;
+        };
         /** AssignTaskRequest */
         AssignTaskRequest: {
             /** User Id */
@@ -5136,7 +5261,7 @@ export interface components {
             due_date?: string | null;
             /**
              * Status
-             * @default pending
+             * @default draft
              */
             status: string;
         };
@@ -5162,6 +5287,85 @@ export interface components {
             /** Dashboard Selections */
             dashboard_selections?: Record<string, never> | null;
         };
+        /** DataEnvelope[List[WorkspaceListItem]] */
+        DataEnvelope_List_WorkspaceListItem__: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "success" | "error";
+            /** Data */
+            data?: components["schemas"]["WorkspaceListItem"][] | null;
+        };
+        /** DataEnvelope[List[WorkspaceMembershipRead]] */
+        DataEnvelope_List_WorkspaceMembershipRead__: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "success" | "error";
+            /** Data */
+            data?: components["schemas"]["WorkspaceMembershipRead"][] | null;
+        };
+        /** DataEnvelope[List[WorkspaceTeamRead]] */
+        DataEnvelope_List_WorkspaceTeamRead__: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "success" | "error";
+            /** Data */
+            data?: components["schemas"]["WorkspaceTeamRead"][] | null;
+        };
+        /** DataEnvelope[WorkspaceContextRead] */
+        DataEnvelope_WorkspaceContextRead_: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "success" | "error";
+            data?: components["schemas"]["WorkspaceContextRead"] | null;
+        };
+        /** DataEnvelope[WorkspaceMembershipRead] */
+        DataEnvelope_WorkspaceMembershipRead_: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "success" | "error";
+            data?: components["schemas"]["WorkspaceMembershipRead"] | null;
+        };
+        /** DataEnvelope[WorkspaceRead] */
+        DataEnvelope_WorkspaceRead_: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "success" | "error";
+            data?: components["schemas"]["WorkspaceRead"] | null;
+        };
+        /** DataEnvelope[WorkspaceTeamRead] */
+        DataEnvelope_WorkspaceTeamRead_: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "success" | "error";
+            data?: components["schemas"]["WorkspaceTeamRead"] | null;
+        };
+        /** DirectoryUserRead */
+        DirectoryUserRead: {
+            /** Id */
+            id: string;
+            /** Username */
+            username: string;
+            /** Email */
+            email: string;
+            /** Full Name */
+            full_name: string;
+            /** Is Active */
+            is_active: boolean;
+        };
         /** DocumentActionRequest */
         DocumentActionRequest: {
             /** Payload */
@@ -5179,11 +5383,10 @@ export interface components {
         };
         /** EmployeeProfileIn */
         EmployeeProfileIn: {
-            /**
-             * Employment Type
-             * @enum {string}
-             */
-            employment_type: "full_time" | "part_time";
+            /** Is Monthly */
+            is_monthly: boolean;
+            /** Is Task Based */
+            is_task_based: boolean;
             /** Base Rate */
             base_rate?: number | string | null;
             /**
@@ -5196,8 +5399,6 @@ export interface components {
              * @default 8
              */
             hours_per_day: number | string;
-            /** Reason */
-            reason: string;
         };
         /** EmployeeRateRequest */
         EmployeeRateRequest: {
@@ -5207,6 +5408,11 @@ export interface components {
             user_id: string;
             /** Rate */
             rate: number | string;
+            /**
+             * Is Assigned
+             * @default true
+             */
+            is_assigned: boolean;
         };
         /** FavoriteCreate */
         FavoriteCreate: {
@@ -5226,17 +5432,6 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
-        };
-        /** LegacyMappingRequest */
-        LegacyMappingRequest: {
-            /** Entity */
-            entity: string;
-            /** Record Id */
-            record_id: string;
-            /** Workspace Id */
-            workspace_id: string;
-            /** Task Type Id */
-            task_type_id?: string | null;
         };
         /** MembershipRequest */
         MembershipRequest: {
@@ -5283,6 +5478,25 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** PagedEnvelope[DirectoryUserRead] */
+        PagedEnvelope_DirectoryUserRead_: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "success" | "error";
+            /**
+             * Data
+             * @default []
+             */
+            data: components["schemas"]["DirectoryUserRead"][];
+            /** Total */
+            total?: number | null;
+            /** Page */
+            page?: number | null;
+            /** Page Size */
+            page_size?: number | null;
+        };
         /** PasswordUpdate */
         PasswordUpdate: {
             /** Current Password */
@@ -5298,6 +5512,36 @@ export interface components {
             line_item_id: string;
             /** Rate */
             rate: number | string;
+        };
+        /**
+         * PayrollSettingsUpdate
+         * @description Editable payroll settings. Unknown fields are rejected.
+         */
+        PayrollSettingsUpdate: {
+            /** Currency */
+            currency?: string | null;
+            /** Cutoff Rule */
+            cutoff_rule?: string | null;
+            /** Default Period Start Day */
+            default_period_start_day?: number | null;
+            /** Default Period End Day */
+            default_period_end_day?: number | null;
+            /** Auto Approve Threshold */
+            auto_approve_threshold?: number | string | null;
+            /** Require Hr Approval */
+            require_hr_approval?: boolean | null;
+            /** Notify Users On Payment */
+            notify_users_on_payment?: boolean | null;
+            /** Shift Start */
+            shift_start?: string | null;
+            /** Shift End */
+            shift_end?: string | null;
+            /** Grace Minutes */
+            grace_minutes?: number | null;
+            /** Overtime Multiplier */
+            overtime_multiplier?: number | string | null;
+            /** Work Week */
+            work_week?: string | null;
         };
         /** PlannerEventCreate */
         PlannerEventCreate: {
@@ -5382,6 +5626,40 @@ export interface components {
             /** Is Active */
             is_active?: boolean | null;
         };
+        /** ProjectCreateRequest */
+        ProjectCreateRequest: {
+            /** Name */
+            name: string;
+            /** Manager Id */
+            manager_id: string;
+            /**
+             * Project Type
+             * @default general
+             * @enum {string}
+             */
+            project_type: "album_ep" | "event" | "general";
+            /**
+             * Status
+             * @default active
+             * @enum {string}
+             */
+            status: "active" | "archived" | "closed";
+            /** Description */
+            description?: string | null;
+            /** Color */
+            color?: string | null;
+            /** Icon */
+            icon?: string | null;
+            /** Start Date */
+            start_date?: string | null;
+            /** End Date */
+            end_date?: string | null;
+            /**
+             * Is Continuous
+             * @default false
+             */
+            is_continuous: boolean;
+        };
         /**
          * QueryOptionsRequest
          * @description Request model for query-options endpoint.
@@ -5431,6 +5709,111 @@ export interface components {
             decision: "approved" | "rejected";
             /** Note */
             note?: string | null;
+        };
+        /** RoleCreate */
+        RoleCreate: {
+            /**
+             * Name
+             * @description Role name is required
+             */
+            name: string;
+            /**
+             * Description
+             * @description Role description
+             */
+            description?: string | null;
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean | null;
+        };
+        /**
+         * RoleListItem
+         * @description Row shape for the admin role list. Same fields as RoleRead.
+         */
+        RoleListItem: {
+            /**
+             * Name
+             * @description Role name is required
+             */
+            name: string;
+            /**
+             * Description
+             * @description Role description
+             */
+            description?: string | null;
+            /** Id */
+            id: string;
+            /** Code */
+            code: string;
+            /** Is Active */
+            is_active: boolean;
+            /**
+             * Is Builtin
+             * @default false
+             */
+            is_builtin: boolean;
+            /**
+             * Permissions
+             * @default []
+             */
+            permissions: components["schemas"]["RolePermissionRead"][];
+        };
+        /** RolePermissionRead */
+        RolePermissionRead: {
+            /** Id */
+            id: string;
+            /** Entity Name */
+            entity_name: string;
+            /** Can Read */
+            can_read: boolean;
+            /** Can Create */
+            can_create: boolean;
+            /** Can Update */
+            can_update: boolean;
+            /** Can Delete */
+            can_delete: boolean;
+            /** In Sidebar */
+            in_sidebar: boolean;
+        };
+        /** RoleRead */
+        RoleRead: {
+            /**
+             * Name
+             * @description Role name is required
+             */
+            name: string;
+            /**
+             * Description
+             * @description Role description
+             */
+            description?: string | null;
+            /** Id */
+            id: string;
+            /** Code */
+            code: string;
+            /** Is Active */
+            is_active: boolean;
+            /**
+             * Is Builtin
+             * @default false
+             */
+            is_builtin: boolean;
+            /**
+             * Permissions
+             * @default []
+             */
+            permissions: components["schemas"]["RolePermissionRead"][];
+        };
+        /** RoleUpdate */
+        RoleUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Is Active */
+            is_active?: boolean | null;
         };
         /** ScheduleSeriesCreate */
         ScheduleSeriesCreate: {
@@ -5567,6 +5950,22 @@ export interface components {
             /** Reason */
             reason?: string | null;
         };
+        /**
+         * TaskUpdateRequest
+         * @description Editable task fields. Status changes go through the workflow route.
+         */
+        TaskUpdateRequest: {
+            /** Title */
+            title?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Priority */
+            priority?: ("low" | "medium" | "high" | "urgent") | null;
+            /** Due Date */
+            due_date?: string | null;
+            /** Category Id */
+            category_id?: string | null;
+        };
         /** TasksIn */
         TasksIn: {
             /** Tasks */
@@ -5620,6 +6019,175 @@ export interface components {
             children?: {
                 [key: string]: Record<string, never>;
             } | null;
+        };
+        /** UserCreate */
+        UserCreate: {
+            /** Username */
+            username: string;
+            /** Full Name */
+            full_name: string;
+            /** First Name */
+            first_name?: string | null;
+            /** Last Name */
+            last_name?: string | null;
+            /** Contact Number */
+            contact_number?: string | null;
+            /** Department */
+            department?: string | null;
+            /** Site */
+            site?: string | null;
+            /** Employee Id */
+            employee_id?: string | null;
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+            /**
+             * Password
+             * @description Password policy: minimum length
+             */
+            password: string;
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean | null;
+            /**
+             * Is Superuser
+             * @default false
+             */
+            is_superuser: boolean | null;
+            /**
+             * Role Ids
+             * @default []
+             */
+            role_ids: string[] | null;
+        };
+        /**
+         * UserListItem
+         * @description Row shape for the admin user list. Same fields as UserRead; no password or hash.
+         */
+        UserListItem: {
+            /** Username */
+            username: string;
+            /** Full Name */
+            full_name: string;
+            /** First Name */
+            first_name?: string | null;
+            /** Last Name */
+            last_name?: string | null;
+            /** Contact Number */
+            contact_number?: string | null;
+            /** Department */
+            department?: string | null;
+            /** Site */
+            site?: string | null;
+            /** Employee Id */
+            employee_id?: string | null;
+            /** Id */
+            id: string;
+            /** Email */
+            email: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Is Superuser */
+            is_superuser: boolean;
+            /**
+             * Roles
+             * @default []
+             */
+            roles: components["schemas"]["UserRoleRead"][];
+        };
+        /** UserListPage */
+        UserListPage: {
+            /** Users */
+            users: components["schemas"]["UserListItem"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Skip */
+            skip: number;
+            /** Limit */
+            limit: number;
+        };
+        /** UserRead */
+        UserRead: {
+            /** Username */
+            username: string;
+            /** Full Name */
+            full_name: string;
+            /** First Name */
+            first_name?: string | null;
+            /** Last Name */
+            last_name?: string | null;
+            /** Contact Number */
+            contact_number?: string | null;
+            /** Department */
+            department?: string | null;
+            /** Site */
+            site?: string | null;
+            /** Employee Id */
+            employee_id?: string | null;
+            /** Id */
+            id: string;
+            /** Email */
+            email: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Is Superuser */
+            is_superuser: boolean;
+            /**
+             * Roles
+             * @default []
+             */
+            roles: components["schemas"]["UserRoleRead"][];
+        };
+        /** UserRoleAssign */
+        UserRoleAssign: {
+            /** Role Id */
+            role_id: string;
+        };
+        /** UserRoleRead */
+        UserRoleRead: {
+            /** Id */
+            id: string;
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+        };
+        /** UserUpdate */
+        UserUpdate: {
+            /** Username */
+            username?: string | null;
+            /** Email */
+            email?: string | null;
+            /** Full Name */
+            full_name?: string | null;
+            /** Password */
+            password?: string | null;
+            /** First Name */
+            first_name?: string | null;
+            /** Last Name */
+            last_name?: string | null;
+            /** Contact Number */
+            contact_number?: string | null;
+            /** Department */
+            department?: string | null;
+            /** Site */
+            site?: string | null;
+            /** Employee Id */
+            employee_id?: string | null;
+            /** Is Active */
+            is_active?: boolean | null;
+            /** Is Superuser */
+            is_superuser?: boolean | null;
+            /** Role Ids */
+            role_ids?: string[] | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -5694,10 +6262,95 @@ export interface components {
             /** Transitions */
             transitions?: components["schemas"]["TransitionCreateInput"][] | null;
         };
+        /** WorkspaceCapabilities */
+        WorkspaceCapabilities: {
+            /** Can View All Workspaces */
+            can_view_all_workspaces: boolean;
+            /** Can Manage Active Workspace */
+            can_manage_active_workspace: boolean;
+            /** Can Manage Payroll */
+            can_manage_payroll: boolean;
+            /** Can View Global Schedule */
+            can_view_global_schedule: boolean;
+            /** Can View Hr Directory */
+            can_view_hr_directory: boolean;
+            /** Is System Admin */
+            is_system_admin: boolean;
+        };
+        /** WorkspaceContextRead */
+        WorkspaceContextRead: {
+            /** Active Workspace Id */
+            active_workspace_id?: string | null;
+            /** Home Workspace Id */
+            home_workspace_id?: string | null;
+            /** Is Global */
+            is_global: boolean;
+            /** Can Manage */
+            can_manage: boolean;
+            capabilities: components["schemas"]["WorkspaceCapabilities"];
+            /**
+             * Manageable Workspaces
+             * @default []
+             */
+            manageable_workspaces: components["schemas"]["WorkspaceSummary"][];
+            /**
+             * Workspaces
+             * @default []
+             */
+            workspaces: components["schemas"]["WorkspaceSummary"][];
+        };
         /** WorkspaceContextRequest */
         WorkspaceContextRequest: {
             /** Workspace Id */
             workspace_id?: string | null;
+        };
+        /**
+         * WorkspaceListItem
+         * @description Row shape for the workspace list. Same fields as WorkspaceRead.
+         */
+        WorkspaceListItem: {
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+            /** Color */
+            color: string;
+            /** Timezone */
+            timezone: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Id */
+            id: string;
+        };
+        /** WorkspaceMembershipRead */
+        WorkspaceMembershipRead: {
+            /** Id */
+            id: string;
+            /** Workspace Id */
+            workspace_id: string;
+            /** User Id */
+            user_id: string;
+            /** Membership Role */
+            membership_role: string;
+            /** Is Home */
+            is_home: boolean;
+            /** Is Active */
+            is_active?: boolean | null;
+        };
+        /** WorkspaceRead */
+        WorkspaceRead: {
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+            /** Color */
+            color: string;
+            /** Timezone */
+            timezone: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Id */
+            id: string;
         };
         /** WorkspaceResourceCreate */
         WorkspaceResourceCreate: {
@@ -5720,6 +6373,33 @@ export interface components {
             /** Is Active */
             is_active?: boolean | null;
         };
+        /** WorkspaceSummary */
+        WorkspaceSummary: {
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+            /** Color */
+            color: string;
+            /** Timezone */
+            timezone: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Id */
+            id: string;
+            /** Membership Role */
+            membership_role?: string | null;
+            /**
+             * Is Home
+             * @default false
+             */
+            is_home: boolean;
+            /**
+             * Can Manage
+             * @default false
+             */
+            can_manage: boolean;
+        };
         /** WorkspaceTeamCreate */
         WorkspaceTeamCreate: {
             /** Name */
@@ -5727,8 +6407,19 @@ export interface components {
             /** Slug */
             slug: string;
         };
-        /** WorkspaceUpdateRequest */
-        WorkspaceUpdateRequest: {
+        /** WorkspaceTeamRead */
+        WorkspaceTeamRead: {
+            /** Id */
+            id: string;
+            /** Workspace Id */
+            workspace_id: string;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+        };
+        /** WorkspaceUpdate */
+        WorkspaceUpdate: {
             /** Color */
             color?: string | null;
             /** Timezone */
@@ -6546,9 +7237,7 @@ export interface operations {
     };
     download_attachment_api_entity__entity___record_id__attachments__attachment_id__download_get: {
         parameters: {
-            query?: {
-                token?: string | null;
-            };
+            query?: never;
             header?: {
                 authorization?: string | null;
             };
@@ -6583,9 +7272,7 @@ export interface operations {
     };
     view_attachment_api_entity__entity___record_id__attachments__attachment_id__view_get: {
         parameters: {
-            query?: {
-                token?: string | null;
-            };
+            query?: never;
             header?: {
                 authorization?: string | null;
             };
@@ -6731,7 +7418,9 @@ export interface operations {
     get_modules_api_meta_modules_get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -6744,6 +7433,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -6845,7 +7543,7 @@ export interface operations {
             };
         };
     };
-    get_boot_info_api_auth_boot_get: {
+    boot_session_api_auth_boot_get: {
         parameters: {
             query?: never;
             header?: {
@@ -6932,11 +7630,31 @@ export interface operations {
             };
         };
     };
+    logout_api_auth_logout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
     validate_token_api_auth_validate_get: {
         parameters: {
             query?: never;
             header?: {
-                authorization?: string;
+                authorization?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -6967,7 +7685,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                authorization?: string;
+                authorization?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -8206,7 +8924,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ApiEnvelope_UserListPage_"];
                 };
             };
             /** @description Validation Error */
@@ -8231,7 +8949,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": Record<string, never>;
+                "application/json": components["schemas"]["UserCreate"];
             };
         };
         responses: {
@@ -8241,7 +8959,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ApiEnvelope_UserRead_"];
                 };
             };
             /** @description Validation Error */
@@ -8268,7 +8986,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": Record<string, never>;
+                "application/json": components["schemas"]["UserUpdate"];
             };
         };
         responses: {
@@ -8278,7 +8996,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ApiEnvelope_UserRead_"];
                 };
             };
             /** @description Validation Error */
@@ -8338,9 +9056,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    [key: string]: string;
-                };
+                "application/json": components["schemas"]["UserRoleAssign"];
             };
         };
         responses: {
@@ -8350,7 +9066,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ApiEnvelope_NoneType_"];
                 };
             };
             /** @description Validation Error */
@@ -8480,7 +9196,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ApiEnvelope_List_RoleListItem__"];
                 };
             };
             /** @description Validation Error */
@@ -8505,7 +9221,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": Record<string, never>;
+                "application/json": components["schemas"]["RoleCreate"];
             };
         };
         responses: {
@@ -8515,7 +9231,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ApiEnvelope_RoleRead_"];
                 };
             };
             /** @description Validation Error */
@@ -8542,7 +9258,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": Record<string, never>;
+                "application/json": components["schemas"]["RoleUpdate"];
             };
         };
         responses: {
@@ -8552,7 +9268,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ApiEnvelope_RoleRead_"];
                 };
             };
             /** @description Validation Error */
@@ -9283,7 +9999,9 @@ export interface operations {
     create_admin_api_setup_create_admin_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "X-Setup-Token"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -9502,9 +10220,7 @@ export interface operations {
     };
     system_download_attachment_api_attachments__entity___record_id___attachment_id__download_get: {
         parameters: {
-            query?: {
-                token?: string | null;
-            };
+            query?: never;
             header?: {
                 authorization?: string | null;
             };
@@ -9539,9 +10255,7 @@ export interface operations {
     };
     system_view_attachment_api_attachments__entity___record_id___attachment_id__view_get: {
         parameters: {
-            query?: {
-                token?: string | null;
-            };
+            query?: never;
             header?: {
                 authorization?: string | null;
             };
@@ -9879,7 +10593,9 @@ export interface operations {
     send_test_email_api_email_send_test_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -9912,7 +10628,9 @@ export interface operations {
     send_record_notification_api_email_notify_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -9945,7 +10663,9 @@ export interface operations {
     send_custom_email_api_email_send_custom_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -10323,6 +11043,43 @@ export interface operations {
             };
         };
     };
+    list_tasks_api_project_tasks_tasks_get: {
+        parameters: {
+            query?: {
+                project_id?: string | null;
+                states?: string[] | null;
+                search?: string | null;
+                page?: number;
+                page_size?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     create_task_api_project_tasks_tasks_post: {
         parameters: {
             query?: never;
@@ -10336,6 +11093,111 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CreateTaskRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_project_api_project_tasks_projects_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_task_api_project_tasks_tasks__task_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_task_api_project_tasks_tasks__task_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskUpdateRequest"];
             };
         };
         responses: {
@@ -10574,7 +11436,7 @@ export interface operations {
             };
         };
     };
-    list_workspaces_api_workspaces_get: {
+    list_task_eligibility_api_project_tasks_eligibility_get: {
         parameters: {
             query?: never;
             header?: {
@@ -10592,6 +11454,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_workspaces_api_workspaces_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_List_WorkspaceListItem__"];
                 };
             };
             /** @description Validation Error */
@@ -10623,7 +11516,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataEnvelope_WorkspaceContextRead_"];
                 };
             };
             /** @description Validation Error */
@@ -10658,7 +11551,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataEnvelope_WorkspaceContextRead_"];
                 };
             };
             /** @description Validation Error */
@@ -10695,7 +11588,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["PagedEnvelope_DirectoryUserRead_"];
                 };
             };
             /** @description Validation Error */
@@ -10730,7 +11623,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["PagedEnvelope_DirectoryUserRead_"];
                 };
             };
             /** @description Validation Error */
@@ -10757,7 +11650,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["WorkspaceUpdateRequest"];
+                "application/json": components["schemas"]["WorkspaceUpdate"];
             };
         };
         responses: {
@@ -10767,7 +11660,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataEnvelope_WorkspaceRead_"];
                 };
             };
             /** @description Validation Error */
@@ -10801,7 +11694,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataEnvelope_List_WorkspaceTeamRead__"];
                 };
             };
             /** @description Validation Error */
@@ -10838,73 +11731,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_unmapped_records_api_workspaces_unmapped_get: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    map_legacy_record_api_workspaces_map_legacy_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LegacyMappingRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataEnvelope_WorkspaceTeamRead_"];
                 };
             };
             /** @description Validation Error */
@@ -10938,7 +11765,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataEnvelope_List_WorkspaceMembershipRead__"];
                 };
             };
             /** @description Validation Error */
@@ -10975,7 +11802,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataEnvelope_WorkspaceMembershipRead_"];
                 };
             };
             /** @description Validation Error */
@@ -11009,7 +11836,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ApiEnvelope_NoneType_"];
                 };
             };
             /** @description Validation Error */
@@ -11804,7 +12631,10 @@ export interface operations {
     };
     list_payroll_periods_api_payroll_periods_get: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number | null;
+                page_size?: number;
+            };
             header?: {
                 authorization?: string | null;
             };
@@ -11845,6 +12675,72 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CreatePayrollPeriodRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_payroll_settings_api_payroll_settings_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_payroll_settings_api_payroll_settings_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayrollSettingsUpdate"];
             };
         };
         responses: {
@@ -12945,9 +13841,13 @@ export interface operations {
             };
         };
     };
-    list_employee_profiles_api_payroll_employees_profiles_get: {
+    list_employee_pay_profiles_api_payroll_employees_get: {
         parameters: {
-            query?: never;
+            query?: {
+                search?: string | null;
+                page?: number;
+                page_size?: number;
+            };
             header?: {
                 authorization?: string | null;
             };
@@ -15611,7 +16511,9 @@ export interface operations {
                 /** @description Dashboard key (e.g., work-management, procurement) */
                 dashboard_key: string;
             };
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
