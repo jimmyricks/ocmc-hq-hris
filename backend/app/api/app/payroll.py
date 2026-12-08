@@ -9,6 +9,8 @@ from datetime import date
 from decimal import Decimal
 from uuid import uuid4
 
+from typing import Any
+
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import and_, case, func, select
@@ -24,10 +26,13 @@ from app.api.dependencies import get_db, get_rbac_service
 from app.application.services.access_control.rbac_service import RBACAppService
 from app.core.exceptions import BadRequestError, ConflictError, ForbiddenError, NotFoundError
 from app.core.framework.models.auth import User
+from app.api.dependencies import require_permission
+from app.modules.payroll.schemas import PayrollSettingsRead, PayrollSettingsUpdate
 from app.core.security import require_authenticated_user, CurrentUser
 from app.core.serialization import record_to_dict
 from app.modules.payroll.models import (
     Invoice,
+    PayrollSettings,
     PayrollEntry,
     PayrollLineItem,
     PayrollPeriod,
@@ -760,14 +765,59 @@ async def create_payroll_period(
 
 @router.get("/periods")
 async def list_payroll_periods(
+    page: int | None = Query(None, ge=1),
+    page_size: int = Query(50, ge=1, le=100),
     current_user: CurrentUser = Depends(require_authenticated_user),
     db: AsyncSession = Depends(get_db),
 ):
     _require_payroll_viewer(current_user)
-    periods = (await db.scalars(
-        select(PayrollPeriod).order_by(PayrollPeriod.start_date.desc())
-    )).all()
-    return {"status": "success", "data": [record_to_dict(period) for period in periods]}
+    query = select(PayrollPeriod).order_by(PayrollPeriod.start_date.desc())
+    if page is None:
+        periods = (await db.scalars(query)).all()
+        return {"status": "success", "data": [record_to_dict(period) for period in periods]}
+    total = await db.scalar(select(func.count()).select_from(PayrollPeriod))
+    periods = (await db.scalars(query.offset((page - 1) * page_size).limit(page_size))).all()
+    return {
+        "status": "success",
+        "data": [record_to_dict(period) for period in periods],
+        "total": total or 0,
+        "page": page,
+        "page_size": page_size,
+    }
+
+
+@router.get("/settings")
+async def get_payroll_settings(
+    current_user: CurrentUser = Depends(require_permission("payroll_settings", "read")),
+    db: AsyncSession = Depends(get_db),
+):
+    settings_row = await db.scalar(select(PayrollSettings).order_by(PayrollSettings.id).limit(1))
+    return {
+        "status": "success",
+        "data": PayrollSettingsRead.model_validate(settings_row).model_dump(mode="json") if settings_row else None,
+    }
+
+
+@router.put("/settings")
+async def update_payroll_settings(
+    payload: PayrollSettingsUpdate,
+    current_user: CurrentUser = Depends(require_permission("payroll_settings", "update")),
+    db: AsyncSession = Depends(get_db),
+):
+    settings_row = await db.scalar(select(PayrollSettings).order_by(PayrollSettings.id).limit(1))
+    if settings_row is None:
+        settings_row = PayrollSettings(id=str(uuid4()))
+        db.add(settings_row)
+    changes = payload.model_dump(exclude_unset=True)
+    for key, value in changes.items():
+        setattr(settings_row, key, value.strftime("%H:%M") if key in {"shift_start", "shift_end"} else value)
+    await db.commit()
+    await db.refresh(settings_row)
+    return {
+        "status": "success",
+        "message": "Payroll settings saved",
+        "data": PayrollSettingsRead.model_validate(settings_row).model_dump(mode="json"),
+    }
 
 
 @router.get("/periods/{period_id}")

@@ -25,7 +25,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.core.security import get_current_user_from_token, CurrentUser
+from app.core.security import CurrentUser, get_current_user_from_token, is_system_admin_user
 from app.core.serialization import record_to_dict
 from app.core.exceptions import ForbiddenError, NotFoundError
 from app.meta.registry import MetaRegistry
@@ -235,6 +235,20 @@ async def _resolve_entity(entity: str, authorization: Optional[str], db: AsyncSe
 
 # ── Create ────────────────────────────────────────────────────────────────────
 
+def _drop_readonly_fields(meta, data: dict[str, Any]) -> None:
+    for field in meta.fields:
+        if field.readonly:
+            data.pop(field.name, None)
+
+
+def _guard_protected_fields(entity: str, data: dict[str, Any], user: CurrentUser) -> None:
+    if entity != "user":
+        return
+    data.pop("hashed_password", None)
+    if "is_superuser" in data and not is_system_admin_user(user):
+        raise ForbiddenError("Only system administrators can change superuser status")
+
+
 async def _create_entity(
     entity: str,
     data: dict[str, Any],
@@ -253,6 +267,8 @@ async def _create_entity(
         return _err(409, "Create payroll periods through the payroll workflow API")
 
     raw_data = sanitize_dict(data or {})
+    _guard_protected_fields(entity, raw_data, user)
+    _drop_readonly_fields(meta, raw_data)
     raw_data = _transform_date_range_fields(meta, raw_data)
     raw_data = await row_scope_service.prepare_create_data(entity, raw_data, user)
 
@@ -263,24 +279,7 @@ async def _create_entity(
         role_ids=user.role_ids,
         is_superuser=user.is_superuser,
     )
-    workspace_writes = {
-        "project",
-        "project_member",
-        "task",
-        "task_link",
-        "task_type",
-        "department",
-        "planner_event",
-        "schedule_series",
-        "workspace_resource",
-        "resource_booking",
-    }
-    from app.modules.workspaces.services import WorkspaceService
-
-    if not has_permission and (
-        entity not in workspace_writes
-        or WorkspaceService.is_admin(user.roles, user.is_superuser)
-    ):
+    if not has_permission and not await row_scope_service.can_create_as_workspace_supervisor(entity, raw_data, user):
         raise ForbiddenError(f"You don't have permission to create {meta.label}")
 
     req_errors = _validate_schema(entity, meta, raw_data, "create")
@@ -438,12 +437,12 @@ async def _update_entity(
         record, entity, str(user.id), user.role_ids, user.roles or [], user.is_superuser,
     ):
         raise ForbiddenError(f"You don't have permission to update this {meta.label}")
-    if not has_permission and not row_scope_service._is_workspace_entity(
-        entity, record.__class__
-    ):
+    if not has_permission:
         raise ForbiddenError(f"You don't have permission to update {meta.label}")
 
     raw_data = sanitize_dict(data or {})
+    _guard_protected_fields(entity, raw_data, user)
+    _drop_readonly_fields(meta, raw_data)
     raw_data = _transform_date_range_fields(meta, raw_data)
 
     req_errors = _validate_schema(entity, meta, raw_data, "update")

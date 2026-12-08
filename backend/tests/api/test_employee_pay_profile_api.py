@@ -10,7 +10,7 @@ async def test_pay_profile_update_returns_pay_fields_without_credentials(
     authenticated_client, authenticated_user, db_session, record_id_factory
 ):
     await run_all_seeds(db_session)
-    authenticated_user.roles = [await db_session.scalar(select(Role).where(Role.name == "HR"))]
+    authenticated_user.roles = [await db_session.scalar(select(Role).where(Role.code == "hr"))]
     authenticated_user.is_superuser = False
     employee = User(
         id=record_id_factory("user"),

@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { getToken } from '$lib/auth';
+	import { hasSessionHint } from '$lib/auth';
 
 	onMount(() => {
-		goto(getToken() ? '/dashboard' : '/login');
+		goto(hasSessionHint() ? '/dashboard' : '/login');
 	});
 </script>
 

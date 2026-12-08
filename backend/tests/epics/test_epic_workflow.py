@@ -19,7 +19,7 @@ from sqlalchemy import select
 from app.core.exceptions import BadRequestError
 from app.core.framework.models.auth import Role, User
 from app.core.framework.models.infrastructure import WorkflowLedger
-from app.core.security import get_password_hash
+from app.core.security import hash_password
 from app.infrastructure.database.repositories.entity_repository import EntityRepository
 from app.modules.collaboration_audit.models import Ledger, Notification, OcAuditLog
 
@@ -81,7 +81,7 @@ async def _make_user(db_session, username: str, email: str, roles: list[Role]) -
         username=username,
         email=email,
         full_name=username,
-        hashed_password=get_password_hash("secret123"),
+        hashed_password=hash_password("secret123"),
         is_active=True,
         is_superuser=False,
     )

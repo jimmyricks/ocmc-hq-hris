@@ -1,7 +1,7 @@
 {
   "allowed_dashboards": [],
   "branding_settings": {
-    "description": "Asset Management",
+    "description": "",
     "logo_url": null,
     "organization_name": "EAM 2.1"
   },
@@ -114,12 +114,12 @@
       },
       {
         "group": "Payroll",
-        "icon": "wallet",
+        "icon": "receipt",
         "in_sidebar": true,
         "is_child_table": false,
-        "label": "Payroll Entry",
+        "label": "Invoice",
         "module": "payroll",
-        "name": "payroll_entry",
+        "name": "invoice",
         "permissions": {
           "can_create": true,
           "can_delete": false,
@@ -136,12 +136,12 @@
       },
       {
         "group": "Payroll",
-        "icon": "settings",
+        "icon": "wallet",
         "in_sidebar": true,
         "is_child_table": false,
-        "label": "Payroll Settings",
+        "label": "Payroll Entry",
         "module": "payroll",
-        "name": "payroll_settings",
+        "name": "payroll_entry",
         "permissions": {
           "can_create": true,
           "can_delete": false,
@@ -180,12 +180,12 @@
       },
       {
         "group": "Payroll",
-        "icon": "receipt",
+        "icon": "calendar",
         "in_sidebar": true,
         "is_child_table": false,
-        "label": "Invoice",
+        "label": "Payroll Period",
         "module": "payroll",
-        "name": "invoice",
+        "name": "payroll_period",
         "permissions": {
           "can_create": true,
           "can_delete": false,
@@ -202,12 +202,12 @@
       },
       {
         "group": "Payroll",
-        "icon": "calendar",
+        "icon": "settings",
         "in_sidebar": true,
         "is_child_table": false,
-        "label": "Payroll Period",
+        "label": "Payroll Settings",
         "module": "payroll",
-        "name": "payroll_period",
+        "name": "payroll_settings",
         "permissions": {
           "can_create": true,
           "can_delete": false,
@@ -251,16 +251,16 @@
           {
             "children": [
               {
+                "entity": "invoice",
+                "icon": "i-lucide-receipt",
+                "label": "Invoice",
+                "to": "/invoice"
+              },
+              {
                 "entity": "payroll_entry",
                 "icon": "i-lucide-wallet",
                 "label": "Payroll Entry",
                 "to": "/payroll_entry"
-              },
-              {
-                "entity": "payroll_settings",
-                "icon": "i-lucide-settings",
-                "label": "Payroll Settings",
-                "to": "/payroll_settings"
               },
               {
                 "entity": "payroll_line_item",
@@ -269,16 +269,16 @@
                 "to": "/payroll_line_item"
               },
               {
-                "entity": "invoice",
-                "icon": "i-lucide-receipt",
-                "label": "Invoice",
-                "to": "/invoice"
-              },
-              {
                 "entity": "payroll_period",
                 "icon": "i-lucide-calendar",
                 "label": "Payroll Period",
                 "to": "/payroll_period"
+              },
+              {
+                "entity": "payroll_settings",
+                "icon": "i-lucide-settings",
+                "label": "Payroll Settings",
+                "to": "/payroll_settings"
               }
             ],
             "defaultOpen": true,
@@ -298,7 +298,7 @@
     "id": "snap-user-hr",
     "is_superuser": false,
     "roles": [
-      "HR"
+      "hr"
     ],
     "username": "snap_hr"
   },

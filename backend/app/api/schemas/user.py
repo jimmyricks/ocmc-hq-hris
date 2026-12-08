@@ -1,22 +1,27 @@
-from typing import Optional, List
-from pydantic import BaseModel, Field, EmailStr, field_validator
+"""User schemas: Base, Create, Update, Read, and ListItem.
+
+Server-controlled fields (id, sessions, password hash, timestamps) never appear in
+Create or Update. The password is accepted on Create and Update only, and no Read
+schema has a password or hash field.
+"""
+
 import re
+from typing import List, Optional
+
+from pydantic import BaseModel, EmailStr, Field, field_validator
+
+from app.core.config import settings
 
 
-class UserCreate(BaseModel):
-    username: str = Field(..., min_length=1, max_length=100, description="Username is required")
-    email: EmailStr = Field(..., description="Valid email is required")
-    full_name: str = Field(..., min_length=1, max_length=255, description="Full name is required")
-    password: str = Field(..., min_length=6, description="Password must be at least 6 characters")
+class UserBase(BaseModel):
+    username: str = Field(..., min_length=1, max_length=100)
+    full_name: str = Field(..., min_length=1, max_length=255)
     first_name: Optional[str] = Field(None, max_length=100)
     last_name: Optional[str] = Field(None, max_length=100)
     contact_number: Optional[str] = Field(None, max_length=50)
     department: Optional[str] = Field(None, max_length=100)
     site: Optional[str] = Field(None, max_length=100)
     employee_id: Optional[str] = Field(None, max_length=36)
-    is_active: Optional[bool] = True
-    is_superuser: Optional[bool] = False
-    role_ids: Optional[List[str]] = []
 
     @field_validator('username')
     @classmethod
@@ -35,11 +40,19 @@ class UserCreate(BaseModel):
             raise ValueError("Full name is required")
         return v.strip()
 
+
+class UserCreate(UserBase):
+    email: EmailStr
+    password: str = Field(..., min_length=settings.PASSWORD_MIN_LENGTH, description="Password policy: minimum length")
+    is_active: Optional[bool] = True
+    is_superuser: Optional[bool] = False
+    role_ids: Optional[List[str]] = []
+
     @field_validator('password')
     @classmethod
     def validate_password(cls, v: str) -> str:
-        if not v or len(v) < 6:
-            raise ValueError("Password must be at least 6 characters long")
+        if not v or len(v) < settings.PASSWORD_MIN_LENGTH:
+            raise ValueError(f"Password must be at least {settings.PASSWORD_MIN_LENGTH} characters long")
         return v
 
 
@@ -47,7 +60,7 @@ class UserUpdate(BaseModel):
     username: Optional[str] = Field(None, min_length=1, max_length=100)
     email: Optional[EmailStr] = None
     full_name: Optional[str] = Field(None, min_length=1, max_length=255)
-    password: Optional[str] = Field(None, min_length=6)
+    password: Optional[str] = Field(None, min_length=settings.PASSWORD_MIN_LENGTH)
     first_name: Optional[str] = Field(None, max_length=100)
     last_name: Optional[str] = Field(None, max_length=100)
     contact_number: Optional[str] = Field(None, max_length=50)
@@ -56,7 +69,7 @@ class UserUpdate(BaseModel):
     employee_id: Optional[str] = Field(None, max_length=36)
     is_active: Optional[bool] = None
     is_superuser: Optional[bool] = None
-    role_ids: Optional[List[str]] = []
+    role_ids: Optional[List[str]] = None
 
     @field_validator('username')
     @classmethod
@@ -83,6 +96,37 @@ class UserUpdate(BaseModel):
     @classmethod
     def validate_password(cls, v: Optional[str]) -> Optional[str]:
         if v is not None and v != "":
-            if len(v) < 6:
-                raise ValueError("Password must be at least 6 characters long")
+            if len(v) < settings.PASSWORD_MIN_LENGTH:
+                raise ValueError(f"Password must be at least {settings.PASSWORD_MIN_LENGTH} characters long")
         return v
+
+
+class UserRoleRead(BaseModel):
+    id: str
+    code: str
+    name: str
+
+
+class UserRead(UserBase):
+    id: str
+    email: str
+    is_active: bool
+    is_superuser: bool
+    roles: List[UserRoleRead] = []
+
+
+class UserListItem(UserRead):
+    """Row shape for the admin user list. Same fields as UserRead; no password or hash."""
+
+
+class UserRoleAssign(BaseModel):
+    role_id: str
+
+
+class UserListPage(BaseModel):
+    users: List[UserListItem]
+    total: int
+    page: int
+    page_size: int
+    skip: int
+    limit: int

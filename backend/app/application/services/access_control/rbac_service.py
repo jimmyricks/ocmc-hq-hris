@@ -46,10 +46,17 @@ Check permission:
     )
 """
 from __future__ import annotations
+from app.core.permissions import (
+    PAYLOAD_FLAGS,
+    ROLE_ACCESS,
+    effective_permissions,
+    is_system_admin_entity,
+)
 
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
+from app.core.roles import RoleCode
 from app.core.constants.permissions import (
     ROW_SCOPE_ALL,
     ROW_SCOPE_OWNER_ONLY,
@@ -63,38 +70,6 @@ from app.domain.protocols.permission_repository import PermissionRepositoryProto
 VALID_ACTIONS = frozenset(
     flag.replace("can_", "") for flag in PERMISSION_FLAGS if flag.startswith("can_")
 )
-SYSTEM_ADMIN_ENTITIES = frozenset(
-    {
-        "user",
-        "role",
-        "entity_permission",
-        "audit_log",
-        "oc_audit_log",
-        "model",
-        "model_definition",
-        "entity_definition",
-        "api_key",
-        "error_log",
-        "user_session",
-        "workflow",
-        "workflow_state",
-        "workflow_action",
-        "workflow_state_link",
-        "workflow_transition",
-        "module_order",
-        "entity_order",
-        # Payroll entities are deliberately absent: the entity "rbac" blocks
-        # grant them to both admins and HR, so access is governed by
-        # permission rows rather than a blanket admin-only gate.
-        # user_task_rate stays gated — row scope blocks it entirely anyway.
-        "user_task_rate",
-    }
-)
-
-
-def is_system_admin_entity(entity: str) -> bool:
-    return entity in SYSTEM_ADMIN_ENTITIES
-
 
 class InvalidPermissionAction(ValueError):
     """Raised when an unrecognized action is supplied to `check_permission`."""
@@ -188,31 +163,24 @@ class RBACAppService:
             if entity_name and is_system_admin_entity(entity_name):
                 return {}
 
-        permissions = await self.auth_repo.get_permissions_for_user_roles(role_ids)
-
+        role_codes = await self.auth_repo.get_role_code_map(role_ids)
+        custom_ids = [rid for rid in role_ids if role_codes.get(rid) not in ROLE_ACCESS]
+        custom_rows = list(await self.auth_repo.get_permissions_for_user_roles(custom_ids)) if custom_ids else []
+        merged = effective_permissions(role_codes.values(), custom_rows, is_superuser=is_system_admin)
         result: dict[str, EffectivePermission] = {}
-        for perm in permissions:
-            name = perm.entity_name
-            if is_system_admin_entity(name) and not is_system_admin:
-                continue
+        for name, entry in merged.items():
             if entity_name and name != entity_name:
                 continue
-
-            current = result.setdefault(name, EffectivePermission())
-
-            for flag in PERMISSION_FLAGS:
-                if getattr(perm, flag, False):
-                    setattr(current, flag, True)
-            current.row_scope = merge_scope(current.row_scope, perm.row_scope)
-
+            current = EffectivePermission(**{flag: entry[flag] for flag in PAYLOAD_FLAGS}, row_scope=list(entry["row_scope"]))
+            result[name] = current
         return result
 
     async def _has_system_admin_role(self, role_ids: list[str]) -> bool:
-        role_lookup = getattr(self.auth_repo, "get_role_names", None)
+        role_lookup = getattr(self.auth_repo, "get_role_codes", None)
         if role_lookup is None:
             return False
-        role_names = await role_lookup(role_ids)
-        return bool({"SystemManager", "Administrator"}.intersection(role_names))
+        role_codes = await role_lookup(role_ids)
+        return RoleCode.ADMINISTRATOR in role_codes
 
     async def get_row_scope(self, role_ids: list[str], entity_name: str) -> list[str]:
         """Return the combined row scope filters for an entity across all roles.
@@ -227,3 +195,10 @@ class RBACAppService:
             return [ROW_SCOPE_OWNER_ONLY]
 
         return entity_perms.row_scope or [ROW_SCOPE_ALL]
+
+
+async def load_effective_permissions(auth_repo, roles, role_ids, is_superuser: bool = False) -> dict[str, dict]:
+    """Effective permissions for a user: the single loader used by route checks, login, and navigation."""
+    custom_ids = [rid for rid, code in zip(role_ids, roles) if code not in ROLE_ACCESS]
+    custom_rows = list(await auth_repo.get_permissions_for_user_roles(custom_ids)) if custom_ids else []
+    return effective_permissions(roles, custom_rows, is_superuser=is_superuser)

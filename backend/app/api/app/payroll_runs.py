@@ -307,7 +307,7 @@ async def carry_over(run_id: str, payload: CarryOverIn, user: CurrentUser = Depe
 @router.post("/periods/{period_id}/mark-paid")
 async def mark_paid(period_id: str, user: CurrentUser = Depends(require_authenticated_user), db: AsyncSession = Depends(get_db)):
     roles = {str(role).lower() for role in (user.roles or [])}
-    if not user.is_superuser and not roles.intersection({"finance", "hr", "hr_admin", "administrator", "systemmanager"}):
+    if not user.is_superuser and not roles.intersection({"finance", "hr", "hr_admin", "administrator"}):
         raise ForbiddenError("Only Finance or HR may mark the period paid")
     period = await PayrollCoreService.mark_paid(db, period_id, user.id)
     return {"data": record_to_dict(period)}

@@ -28,7 +28,7 @@ core/
 │   └── models/         # SQLAlchemy models: User, Role, WorkflowState, etc.
 └── seeds/
     ├── __init__.py     # run_all_seeds() — ordered orchestrator
-    ├── roles.py        # SystemManager, Technician, Viewer
+    ├── roles.py        # RoleCode values: administrator, project_manager, hr, employee, technician, viewer
     ├── permissions.py  # RBAC matrix (30 operational + 6 admin entities)
     ├── workflow_states.py  # 38 states with Nuxt UI color codes
     ├── workflow_actions.py # 45+ action verbs (Approve, Reject, Submit…)
@@ -93,10 +93,10 @@ from app.core.security import CurrentUser, get_current_user_from_token
 from fastapi import Depends
 
 async def protected_route(current_user: CurrentUser = Depends(get_current_user_from_token)):
-    print(current_user.id, current_user.role, current_user.is_superadmin)
+    print(current_user.id, current_user.roles, current_user.is_superuser)
 ```
 
-**`CurrentUser` fields:** `id`, `email`, `role`, `role_id`, `is_superadmin`
+**`CurrentUser` fields:** `id`, `username`, `roles` (role codes), `role_ids`, `employee_id`, `is_superuser`, `session_id`. See `docs/auth/README.md`.
 
 Password hashing is delegated to `infrastructure/auth/password_service.py`. `core/security.py` only handles token validation.
 

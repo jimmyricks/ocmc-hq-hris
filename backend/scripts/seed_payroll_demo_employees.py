@@ -13,7 +13,7 @@ from sqlalchemy.orm import selectinload
 from app.core.config import settings
 from app.core.database import async_session_maker
 from app.core.framework.models.auth import Role, User
-from app.core.security import get_password_hash
+from app.core.security import hash_password
 from app.modules.payroll.models import PayrollPeriod, UserTaskRate
 from app.modules.project_tasks.models import TaskType
 from app.modules.workspaces.models import Workspace, WorkspaceMembership
@@ -73,7 +73,7 @@ async def seed_demo_employees() -> tuple[int, int]:
         if any(task_type.unit == "per_hour" for task_type in task_types):
             raise RuntimeError("Demo overrides must only use deliverable-based task types.")
 
-        password_hash = get_password_hash(secrets.token_urlsafe(32))
+        password_hash = hash_password(secrets.token_urlsafe(32))
         added_users = 0
         added_rates = 0
 

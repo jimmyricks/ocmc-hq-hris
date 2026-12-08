@@ -16,18 +16,20 @@ from app.core.security import (
     is_system_admin_user,
 )
 from app.core.framework.models.auth import User, Role, EntityPermission
+from app.core.permissions import BUILTIN_ROLE_MESSAGE, is_builtin_role
+from app.core.roles import RoleCode
 from app.core.constants.permissions import (
     ROW_SCOPE_ALL,
     PERMISSION_FLAGS,
 )
-from app.meta.registry import MetaRegistry
+from app.core.entity_catalog import ENTITY_CATALOG
 from app.schemas.base import ActionResponse
 from .common import api_response
 
 
-def _permission_to_dict(perm: EntityPermission | None, is_system_manager: bool = False) -> dict[str, Any]:
+def _permission_to_dict(perm: EntityPermission | None, is_admin_role: bool = False) -> dict[str, Any]:
     """Convert an EntityPermission row (or None) into the canonical per-entity dict."""
-    if is_system_manager:
+    if is_admin_role:
         return {
             "can_read": True,
             "can_create": True,
@@ -135,7 +137,7 @@ async def get_entities_by_module(
     
     from app.core.framework.models.ordering import ModuleOrder, EntityOrder
     
-    entities = MetaRegistry.list_all()
+    entities = ENTITY_CATALOG
     
     module_orders_result = await db.execute(select(ModuleOrder))
     module_orders = {mo.module_name: mo.sort_order for mo in module_orders_result.scalars().all()}
@@ -189,7 +191,7 @@ async def get_permission_matrix(
     if not is_system_admin_user(current_user):
         raise HTTPException(status_code=403, detail="Access denied")
     
-    entities = MetaRegistry.list_all()
+    entities = ENTITY_CATALOG
     entity_names = [e.name for e in entities]
     
     result = await db.execute(
@@ -199,7 +201,7 @@ async def get_permission_matrix(
     
     matrix = []
     for role in roles:
-        is_system_manager = role.name in {"SystemManager", "Administrator"}
+        is_admin_role = role.code == RoleCode.ADMINISTRATOR
         role_perms = {p.entity_name: p for p in role.permissions}
         row = {
             "role_id": role.id,
@@ -208,7 +210,7 @@ async def get_permission_matrix(
         }
         for entity_name in entity_names:
             perm = role_perms.get(entity_name)
-            row["entities"][entity_name] = _permission_to_dict(perm, is_system_manager)
+            row["entities"][entity_name] = _permission_to_dict(perm, is_admin_role)
         matrix.append(row)
     
     return api_response(
@@ -239,14 +241,14 @@ async def get_role_permissions(
     if not role:
         return {"status": "error", "message": "Role not found"}
     
-    entities = MetaRegistry.list_all()
+    entities = ENTITY_CATALOG
     entity_names = [e.name for e in entities]
 
-    is_system_manager = role.name in {"SystemManager", "Administrator"}
+    is_admin_role = role.code == RoleCode.ADMINISTRATOR
     role_perms = {p.entity_name: p for p in role.permissions}
 
     entities = {
-        entity_name: _permission_to_dict(role_perms.get(entity_name), is_system_manager)
+        entity_name: _permission_to_dict(role_perms.get(entity_name), is_admin_role)
         for entity_name in entity_names
     }
 
@@ -289,11 +291,13 @@ async def update_role_permissions(
             message="Role not found"
         )
     
-    if role.name in {"SystemManager", "Administrator"}:
+    if role.code == RoleCode.ADMINISTRATOR:
         return api_response(
             status="error",
-            message="Cannot modify SystemManager permissions"
+            message="The Administrator role is protected"
         )
+    if is_builtin_role(role.code):
+        raise HTTPException(status_code=403, detail=BUILTIN_ROLE_MESSAGE.format(name=role.name))
     
     # Delete existing permissions
     result = await db.execute(
@@ -304,14 +308,11 @@ async def update_role_permissions(
         await db.delete(perm)
 
     permissions = permissions_data.get("permissions", {})
-    all_entities = [e.name for e in MetaRegistry.list_all()]
+    all_entities = [e.name for e in ENTITY_CATALOG]
     entities = _normalize_entities_input(permissions, all_entities)
 
     for entity_name, perm_data in entities.items():
-        if entity_name in ["user", "role", "entity_permission"] and role.name not in {
-            "SystemManager",
-            "Administrator",
-        }:
+        if entity_name in ["user", "role", "entity_permission"] and role.code != RoleCode.ADMINISTRATOR:
             continue
 
         permission = EntityPermission(
@@ -353,6 +354,9 @@ async def set_permission(
     db: AsyncSession = Depends(get_db),
 ):
     """Set permission for a role on an entity."""
+    role = await db.get(Role, role_id)
+    if role and is_builtin_role(role.code):
+        raise HTTPException(status_code=403, detail=BUILTIN_ROLE_MESSAGE.format(name=role.name))
     result = await db.execute(
         select(EntityPermission)
         .where(EntityPermission.role_id == role_id)
@@ -421,6 +425,8 @@ async def set_user_permission(
         return ActionResponse(status="error", message="User not found or has no roles")
 
     primary_role = user.roles[0]
+    if is_builtin_role(primary_role.code):
+        raise HTTPException(status_code=403, detail=BUILTIN_ROLE_MESSAGE.format(name=primary_role.name))
 
     result = await db.execute(
         select(EntityPermission)

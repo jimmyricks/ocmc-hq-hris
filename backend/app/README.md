@@ -35,7 +35,7 @@ backend/app/
 ├── README.md               ← You are here
 │
 ├── main.py                 # FastAPI app factory, lifespan, middleware
-├── forge.py                # Forge CLI (entity generation, migrations)
+├── forge.py                # Legacy forge CLI (removed in migration Phase 3)
 │
 ├── domain/                 # LAYER 1 — Innermost layer
 │   ├── README.md
@@ -99,7 +99,6 @@ backend/app/
 ├── modules/                # LAYER 5 — Domain feature units
 │   ├── README.md
 │   ├── core_eam/           # Reference data (Site, Dept, User…)
-│   ├── asset_management/   # Assets, Equipment, Locations
 │   ├── maintenance_mgmt/   # Work Orders, PM Plans, Checklists
 │   ├── purchasing_stores/  # PO, PR, Inventory, Stores
 │   └── work_mgmt/          # Work Management
@@ -148,15 +147,15 @@ Routes receive fully wired services via `Depends()`. Services never know where t
 Business rules that react to record saves and workflow transitions are registered as hooks — not hardcoded in routes.
 
 ```python
-# modules/asset_management/hooks.py
+# modules/project_tasks/hooks.py
 from app.application.hooks.registry import hook_registry
 
-@hook_registry.before_save("asset")
-async def validate_asset(ctx: SaveContext):
+@hook_registry.before_save("task")
+async def validate_task(ctx: SaveContext):
     ...
 
-@hook_registry.workflow("work_order")
-async def on_work_order_approved(ctx: WorkflowContext):
+@hook_registry.workflow("task")
+async def on_task_approved(ctx: WorkflowContext):
     ...
 ```
 
@@ -179,11 +178,13 @@ python -m app.forge migrate -m "add my_entity"
 #    exposed through generic CRUD)
 ```
 
-The entity JSON drives: API routing, list/detail views, form fields, workflow, permissions. No route code is needed for standard CRUD.
+Legacy: the entity JSON drives API routing, list and detail views, form fields, workflow, and permissions for the generic layer. New code does not use this pattern. See `docs/DEVIN.md` (Target architecture) and the migration plan.
 
 ---
 
 ## Forge CLI Reference
+
+Legacy. Use only to maintain the generic entity layer until it is removed. New modules are hand-written (see `docs/DEVIN.md`).
 
 Run from `backend/` with the virtualenv active.
 

@@ -31,15 +31,13 @@ async def admin_id(superuser_client, db_session):
 
     from sqlalchemy import select
 
+    from app.core.framework.models.auth import User
     from app.modules.workspaces.models import WorkspaceMembership
 
-    resp = await superuser_client.get(
-        "/api/entity/user/list?filter_field=username&filter_value=Administrator"
-    )
-    payload = resp.json()
-    assert payload["status"] == "success"
-    assert payload["data"], "Administrator user not found"
-    user_id = payload["data"][0]["id"]
+    from tests.conftest import ADMIN_USERNAME
+
+    user_id = await db_session.scalar(select(User.id).where(User.username == ADMIN_USERNAME))
+    assert user_id, "Administrator user not found"
     membership = await db_session.scalar(
         select(WorkspaceMembership).where(
             WorkspaceMembership.workspace_id == "workspace-oc-music-school",
@@ -242,7 +240,7 @@ async def test_create_task_via_project_tasks_endpoint(
     assert payload["status"] == "success"
     task_id = payload["data"]["id"]
     assert payload["data"]["title"] == title
-    assert payload["data"]["status"] == "pending"
+    assert payload["data"]["status"] == "draft"
     assert payload["data"]["priority"] == "high"
     assert payload["data"]["workspace_id"] == "workspace-oc-music-school"
 
@@ -392,6 +390,44 @@ async def test_task_status_update(
 
 
 @pytest.mark.asyncio
+async def test_generic_task_update_cannot_change_readonly_workspace(
+    superuser_client, admin_id, record_id_factory
+):
+    """Assert the generic task update cannot move a task to another workspace."""
+    project_resp = await superuser_client.post(
+        "/api/entity/project",
+        json={"data": {"name": f"Project-{record_id_factory('proj')}", "manager_id": admin_id}},
+    )
+    project = project_resp.json()["data"]
+    task_type_resp = await superuser_client.post(
+        "/api/entity/task_type",
+        json={"data": {"name": f"TaskType-{record_id_factory('tt')}", "unit": "per_task"}},
+    )
+    task_resp = await superuser_client.post(
+        "/api/project-tasks/tasks",
+        json={
+            "project_id": project["id"],
+            "task_type_id": task_type_resp.json()["data"]["id"],
+            "title": f"Task-{record_id_factory('task')}",
+        },
+    )
+    task_id = task_resp.json()["data"]["id"]
+    other_workspace = (
+        "workspace-bahandi"
+        if project["workspace_id"] != "workspace-bahandi"
+        else "workspace-oc-music-school"
+    )
+
+    await superuser_client.put(
+        f"/api/entity/task/{task_id}",
+        json={"data": {"workspace_id": other_workspace}},
+    )
+
+    detail_resp = await superuser_client.get(f"/api/entity/task/detail/{task_id}")
+    assert detail_resp.json()["data"]["workspace_id"] == project["workspace_id"]
+
+
+@pytest.mark.asyncio
 async def test_task_list_filters_by_project(superuser_client, admin_id, record_id_factory):
     """Assert the task list can be filtered by project_id."""
     project_a = await superuser_client.post(
@@ -508,7 +544,7 @@ async def test_task_category_and_link(superuser_client, admin_id, record_id_fact
                 "category_id": category_id,
                 "title": f"Task-{record_id_factory('task')}",
                 "priority": "medium",
-                "status": "pending",
+                "status": "draft",
             },
         },
     )
@@ -539,13 +575,10 @@ async def test_task_category_and_link(superuser_client, admin_id, record_id_fact
 
 @pytest.mark.asyncio
 async def test_member_lists_home_and_cross_project_records_only(client, db_session):
-    from datetime import datetime, timedelta, timezone
     from uuid import uuid4
 
-    from jose import jwt
-
-    from app.core.config import settings
     from app.core.framework.models.auth import User
+    from app.core.security import open_session
     from app.modules.project_tasks.models import (
         Project,
         ProjectMember,
@@ -634,16 +667,9 @@ async def test_member_lists_home_and_cross_project_records_only(client, db_sessi
     )
     await db_session.commit()
 
-    token = jwt.encode(
-        {
-            "sub": member.username,
-            "user_id": member.id,
-            "exp": datetime.now(timezone.utc) + timedelta(minutes=5),
-        },
-        settings.SECRET_KEY,
-        algorithm=settings.ALGORITHM,
-    )
-    headers = {"Authorization": f"Bearer {token}"}
+    tokens = await open_session(db_session, member)
+    await db_session.commit()
+    headers = {"Authorization": f"Bearer {tokens.access_token}"}
 
     projects_response = await client.get("/api/entity/project/list", headers=headers)
     assert projects_response.status_code == 200
@@ -724,14 +750,12 @@ async def test_workspace_admin_assigns_scoped_memberships_and_maps_legacy_projec
 async def test_project_member_candidates_support_cross_workspace_users(
     client, db_session, monkeypatch
 ):
-    from datetime import datetime, timedelta, timezone
     from uuid import uuid4
 
-    from jose import jwt
     from sqlalchemy import select
 
-    from app.core.config import settings
     from app.core.framework.models.auth import User
+    from app.core.security import open_session
     from app.modules.project_tasks.models import Project, ProjectMember, Task, TaskType
     from app.modules.workspaces.models import WorkspaceMembership
 
@@ -830,24 +854,17 @@ async def test_project_member_candidates_support_cross_workspace_users(
     )
     await db_session.commit()
 
-    def auth_headers(user: User, workspace_id: str) -> dict[str, str]:
-        token = jwt.encode(
-            {
-                "sub": user.username,
-                "user_id": user.id,
-                "exp": datetime.now(timezone.utc) + timedelta(minutes=5),
-            },
-            settings.SECRET_KEY,
-            algorithm=settings.ALGORITHM,
-        )
+    async def auth_headers(user: User, workspace_id: str) -> dict[str, str]:
+        tokens = await open_session(db_session, user)
+        await db_session.commit()
         return {
-            "Authorization": f"Bearer {token}",
+            "Authorization": f"Bearer {tokens.access_token}",
             "X-Workspace-ID": workspace_id,
         }
 
     response = await client.get(
         f"/api/project-tasks/projects/{project.id}/member-candidates",
-        headers=auth_headers(supervisor, project.workspace_id),
+        headers=await auth_headers(supervisor, project.workspace_id),
     )
     assert response.status_code == 200
     candidates = {row["id"]: row for row in response.json()["data"]}
@@ -885,7 +902,7 @@ async def test_project_member_candidates_support_cross_workspace_users(
             "page": 1,
             "page_size": 1,
         },
-        headers=auth_headers(supervisor, project.workspace_id),
+        headers=await auth_headers(supervisor, project.workspace_id),
     )
     assert directory.status_code == 200
     assert [user["id"] for user in directory.json()["data"]] == [
@@ -895,7 +912,7 @@ async def test_project_member_candidates_support_cross_workspace_users(
 
     denied = await client.get(
         f"/api/project-tasks/projects/{project.id}/member-candidates",
-        headers=auth_headers(regular_member, project.workspace_id),
+        headers=await auth_headers(regular_member, project.workspace_id),
     )
     assert denied.status_code == 403
 
@@ -908,7 +925,7 @@ async def test_project_member_candidates_support_cross_workspace_users(
                 "role": "manager",
             }
         },
-        headers=auth_headers(supervisor, project.workspace_id),
+        headers=await auth_headers(supervisor, project.workspace_id),
     )
     assert create_member.status_code in {200, 201}
     membership = await db_session.scalar(
@@ -960,7 +977,7 @@ async def test_project_member_candidates_support_cross_workspace_users(
     assignment = await client.post(
         f"/api/project-tasks/tasks/{task.id}/assign",
         json={"user_id": regular_member.id},
-        headers=auth_headers(collaborator, project.workspace_id),
+        headers=await auth_headers(collaborator, project.workspace_id),
     )
     assert assignment.status_code == 200
     assert assignment.json()["data"]["user_id"] == regular_member.id
@@ -969,7 +986,7 @@ async def test_project_member_candidates_support_cross_workspace_users(
     project_directory = await client.get(
         "/api/workspaces/directory",
         params={"project_id": project.id, "search": "External"},
-        headers=auth_headers(collaborator, project.workspace_id),
+        headers=await auth_headers(collaborator, project.workspace_id),
     )
     assert project_directory.status_code == 200
     assert [user["id"] for user in project_directory.json()["data"]] == [

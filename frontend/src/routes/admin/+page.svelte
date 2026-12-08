@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { deleteUser, listUsers } from "$lib/api/users";
+  import { listRoles } from "$lib/api/roles";
   import { onDestroy, onMount } from "svelte";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import { Spinner } from "$lib/components/ui/spinner/index.js";
@@ -52,18 +54,13 @@
   async function loadUsers(page = usersPage) {
     loading = true;
     try {
-      const params = new URLSearchParams({
-        page: String(page),
-        page_size: String(usersPageSize),
+      const usersData = await listUsers({
+        page,
+        page_size: usersPageSize,
+        search: userSearch.trim() || undefined,
+        role: roleFilters,
+        is_active: statusFilters.map((status) => status === "active"),
       });
-      if (userSearch.trim()) params.set("search", userSearch.trim());
-      for (const role of roleFilters) params.append("role", role);
-      for (const status of statusFilters) {
-        params.append("is_active", String(status === "active"));
-      }
-      const usersData = await apiJSON(
-        `/api/admin/users?${params}`,
-      );
       const result = toPaginatedResult<User>(usersData, page, usersPageSize, [
         "users",
       ]);
@@ -84,8 +81,7 @@
 
   async function loadRoles() {
     try {
-      const rolesData = await apiJSON("/api/admin/roles");
-      roles = rolesData.data || [];
+      roles = (await listRoles()).data ?? [];
     } catch (error) {
       console.error("Failed to load roles:", error);
     }
@@ -111,7 +107,7 @@
   async function confirmDelete() {
     if (!userToDelete) return;
     try {
-      await apiJSON(`/api/admin/users/${userToDelete}`, { method: "DELETE" });
+      await deleteUser(userToDelete);
       toast.success("User deleted successfully");
       await loadUsers(usersPage);
     } catch (error) {

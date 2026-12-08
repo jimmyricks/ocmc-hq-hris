@@ -2,6 +2,7 @@ from datetime import datetime, timedelta
 
 import pytest
 from sqlalchemy import func, select
+from tests.conftest import TEST_DATABASE_URL, truncate_all
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.application.services.assistant_conversation_service import (
@@ -34,10 +35,9 @@ TABLES = (
 
 
 async def make_db():
-    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    engine = create_async_engine(TEST_DATABASE_URL)
     async with engine.begin() as connection:
-        for table in TABLES:
-            await connection.run_sync(table.create, checkfirst=True)
+        await truncate_all(connection)
     return engine, async_sessionmaker(engine, expire_on_commit=False)
 
 

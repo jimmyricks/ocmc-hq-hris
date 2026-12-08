@@ -6,7 +6,9 @@ Pydantic-based configuration from environment variables.
 Clean Architecture Layer: Core
 Responsibility: Provide application configuration settings
 """
+import re
 from pathlib import Path
+from pydantic import field_validator
 from pydantic_settings import BaseSettings
 from typing import Optional
 
@@ -24,20 +26,24 @@ class Settings(BaseSettings):
     SENTRY_DSN: Optional[str] = None
     SENTRY_ENVIRONMENT: str = "local"
     
-    # Database - supports PostgreSQL (production) and SQLite (development)
-    # PostgreSQL: postgresql+asyncpg://user:password@localhost:5432/eam_db
-    # SQLite: sqlite+aiosqlite:///./dev.db
-    DATABASE_URL: str = "sqlite+aiosqlite:///./dev.db"
+    # Database (PostgreSQL only)
+    # PostgreSQL: postgresql+asyncpg://user:password@localhost:5432/oc_hq
+    DATABASE_URL: str = "postgresql+asyncpg://localhost:5432/oc_hq"
     
     # For sync operations (Alembic migrations)
-    # PostgreSQL: postgresql://user:password@localhost:5432/eam_db
-    # SQLite: sqlite:///./dev.db
+    # PostgreSQL: postgresql://user:password@localhost:5432/oc_hq
     DATABASE_URL_SYNC: Optional[str] = None
     
-    SECRET_KEY: str = "your-secret-key-change-in-production"
-    ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
+    SECRET_KEY: str
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+    PASSWORD_MIN_LENGTH: int = 12
+    SETUP_TOKEN: Optional[str] = None
+    LOGIN_MAX_FAILED_ATTEMPTS: int = 5
+    LOGIN_LOCKOUT_MINUTES: int = 15
+    LOGIN_RATE_LIMIT: str = "10/minute"
+    RATE_LIMIT_ENABLED: bool = True
+    RATE_LIMIT_STORAGE_URI: str = "memory://"
 
     # Database pool settings (PostgreSQL only; ignored for SQLite)
     DB_POOL_SIZE: int = 10
@@ -46,7 +52,7 @@ class Settings(BaseSettings):
     DB_ECHO: bool = False
 
     REFRESH_TOKEN_COOKIE_NAME: str = "refresh_token"
-    REFRESH_TOKEN_COOKIE_SECURE: bool = False
+    REFRESH_TOKEN_COOKIE_SECURE: bool = True
     REFRESH_TOKEN_COOKIE_SAMESITE: str = "lax"
     ATTENDANCE_TIMEZONE: str = "Asia/Manila"
     PAYROLL_TIMEZONE: str = "Asia/Manila"
@@ -109,6 +115,18 @@ class Settings(BaseSettings):
             return self.SOCKETIO_CORS_ORIGINS
         return self.CORS_ORIGINS
     
+    CORS_ALLOW_LOCALHOST: bool = False
+
+    @property
+    def cors_localhost_regex(self) -> Optional[str]:
+        return r"https?://(localhost|127\.0\.0\.1)(:\d+)?" if self.CORS_ALLOW_LOCALHOST else None
+
+    def is_allowed_origin(self, origin: str) -> bool:
+        if origin in self.CORS_ORIGINS:
+            return True
+        regex = self.cors_localhost_regex
+        return bool(regex and re.fullmatch(regex, origin))
+
     @property
     def sync_database_url(self) -> str:
         """Get sync database URL for Alembic migrations."""
@@ -116,12 +134,15 @@ class Settings(BaseSettings):
             return self.DATABASE_URL_SYNC
         # Convert async URL to sync URL
         url = self.DATABASE_URL
-        if "asyncpg" in url:
-            return url.replace("postgresql+asyncpg", "postgresql")
-        if "aiosqlite" in url:
-            return url.replace("sqlite+aiosqlite", "sqlite")
-        return url
+        return url.replace("postgresql+asyncpg", "postgresql")
     
+    @field_validator("SECRET_KEY")
+    @classmethod
+    def _secret_key_is_strong(cls, value: str) -> str:
+        if len(value) < 32 or value.startswith("your-secret-key"):
+            raise ValueError("SECRET_KEY must be at least 32 characters and not a placeholder")
+        return value
+
     class Config:
         env_file = ".env"
         extra = "ignore"

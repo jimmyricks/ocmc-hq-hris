@@ -75,11 +75,13 @@ async def test_login_and_boot_return_shell_payload(client, authenticated_user):
     refreshed_token = refresh_response.json()["access_token"]
     assert refreshed_token
 
-    me_response = await client.get("/api/auth/me")
+    me_response = await client.get(
+        "/api/auth/me",
+        headers={"Authorization": f"Bearer {refreshed_token}"},
+    )
     assert me_response.status_code == 200
     me_payload = me_response.json()
     assert me_payload["user"]["id"] == authenticated_user.id
-    assert me_payload["new_token"]
 
     restored_after_refresh = await client.get(
         "/api/auth/boot",
@@ -104,7 +106,7 @@ async def test_validate_requires_bearer_header(client):
     response = await client.get("/api/auth/validate")
 
     assert response.status_code == 401
-    assert response.json()["detail"] == "Missing or invalid authorization header"
+    assert response.json()["detail"] == "Authentication required"
 
 
 @pytest.mark.asyncio

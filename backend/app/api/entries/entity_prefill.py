@@ -23,7 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.application.services.documents.link_title_service import build_link_titles_for_record
-from app.core.security import get_current_user_from_token, CurrentUser
+from app.core.security import get_current_user_from_token, CurrentUser, require_authenticated_user
 from app.meta.registry import MetaRegistry
 
 router = APIRouter(tags=["entity-prefill"])
@@ -40,6 +40,7 @@ async def get_entity_prefill(
     entity: str,
     authorization: Optional[str] = Header(None),
     db: AsyncSession = Depends(get_db),
+    _user=Depends(require_authenticated_user),
 ):
     """
     Return pre-fill values for a new record of the given entity.

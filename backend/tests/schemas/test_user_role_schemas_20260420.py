@@ -15,7 +15,7 @@ def test_user_create_trims_and_validates_username():
         username="  planner_user  ",
         email="planner@example.com",
         full_name="  Maintenance Planner  ",
-        password="secret123",
+        password="secret-password-123",
     )
 
     assert schema.username == "planner_user"
@@ -29,7 +29,7 @@ def test_user_create_rejects_invalid_username_characters():
             username="invalid user",
             email="planner@example.com",
             full_name="Maintenance Planner",
-            password="secret123",
+            password="secret-password-123",
         )
 
 

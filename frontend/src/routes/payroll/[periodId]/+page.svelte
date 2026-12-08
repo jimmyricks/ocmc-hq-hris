@@ -76,8 +76,7 @@
       appState.user?.is_superuser ||
         roles.has("hr") ||
         roles.has("hr_admin") ||
-        roles.has("administrator") ||
-        roles.has("systemmanager"),
+        roles.has("administrator"),
     ),
   );
   const canMarkPaid = $derived(
@@ -86,8 +85,7 @@
         roles.has("finance") ||
         roles.has("hr") ||
         roles.has("hr_admin") ||
-        roles.has("administrator") ||
-        roles.has("systemmanager"),
+        roles.has("administrator"),
     ),
   );
   const zone = $derived(detail?.timezone ?? "Asia/Manila");

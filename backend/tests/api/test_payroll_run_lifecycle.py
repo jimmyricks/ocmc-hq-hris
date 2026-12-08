@@ -289,9 +289,9 @@ async def test_task_pay_reference_cannot_be_snapshotted_twice(
 
 def test_payroll_run_roles_allow_viewers_but_limit_mutations():
     """Finance can view runs; HR can manage them; employees cannot."""
-    finance = SimpleNamespace(roles=["Finance"], is_superuser=False)
-    hr = SimpleNamespace(roles=["HR"], is_superuser=False)
-    employee = SimpleNamespace(roles=["Employee"], is_superuser=False)
+    finance = SimpleNamespace(roles=["finance"], is_superuser=False)
+    hr = SimpleNamespace(roles=["hr"], is_superuser=False)
+    employee = SimpleNamespace(roles=["employee"], is_superuser=False)
 
     _viewer(finance)
     _hr(hr)
@@ -307,14 +307,14 @@ async def test_payroll_run_api_enforces_hr_and_finance_permissions(
 ):
     """The API permits finance reads but restricts payroll mutations to HR."""
     authenticated_user.is_superuser = False
-    authenticated_user.roles[0].name = "Employee"
+    authenticated_user.roles[0].code = "employee"
     await db_session.flush()
     employee_read = await authenticated_client.get(
         "/api/payroll/runs/missing-run"
     )
     assert employee_read.status_code == 403
 
-    authenticated_user.roles[0].name = "Finance"
+    authenticated_user.roles[0].code = "finance"
     await db_session.flush()
     finance_read = await authenticated_client.get(
         "/api/payroll/runs/missing-run"
@@ -325,7 +325,7 @@ async def test_payroll_run_api_enforces_hr_and_finance_permissions(
     assert finance_read.status_code == 404
     assert finance_write.status_code == 403
 
-    authenticated_user.roles[0].name = "HR"
+    authenticated_user.roles[0].code = "hr"
     await db_session.flush()
     hr_write = await authenticated_client.post(
         "/api/payroll/runs/missing-run/approve"

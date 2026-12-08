@@ -15,7 +15,6 @@ from datetime import datetime
 from typing import Any
 from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
 
-import bcrypt
 import qrcode
 from fastapi import HTTPException, status
 from fastapi.responses import RedirectResponse, Response
@@ -28,7 +27,7 @@ from app.application.services.documents.naming_service import NamingAppService
 from app.core.config import settings
 from app.core.database import async_session_maker
 from app.core.exceptions import BadRequestError, ForbiddenError, NotFoundError
-from app.core.security import get_password_hash
+from app.core.security import hash_password, verify_password
 from app.core.serialization import record_to_dict
 from app.infrastructure.database.repositories.naming_repository import NamingRepository
 from app.meta.registry import MetaRegistry
@@ -134,11 +133,11 @@ def _redact_referer(referer: str | None) -> str | None:
 
 
 def _hash_password(password: str) -> str:
-    return get_password_hash(password)
+    return hash_password(password)
 
 
 def _check_password(password: str, password_hash: str) -> bool:
-    return bcrypt.checkpw(password.encode(), password_hash.encode())
+    return verify_password(password, password_hash)[0]
 
 
 def _is_owner_or_admin(record: Any, user: Any) -> bool:

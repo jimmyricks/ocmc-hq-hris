@@ -1,8 +1,7 @@
 """
 Modules package placeholder.
 
-This package previously housed business-domain modules (e.g. asset management,
-maintenance, purchasing).  It is now kept as a structural placeholder so the
+This package previously housed business-domain modules.  It is now kept as a structural placeholder so the
 core module loader continues to work; new modules can be added here later.
 
 Each module should follow the layout:

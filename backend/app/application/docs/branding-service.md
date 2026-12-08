@@ -61,7 +61,7 @@ The Branding Service manages application branding configuration including organi
 Branding Configuration:
 {
   "organization_name": "Acme Corp",
-  "description": "Enterprise Asset Management",
+  "description": "Example platform description",
   "logo_url": "/uploads/branding/logo-a1b2c3d4.png"
 }
 ```
@@ -69,7 +69,7 @@ Branding Configuration:
 **Default Values:**
 
 - `organization_name`: "EAM 2.1"
-- `description`: "Asset Management"
+- `description`: ""
 - `logo_url`: None
 
 ## Core Operations {#core-operations}
@@ -160,7 +160,7 @@ Deletes all logo files and clears logo_url from configuration.
 ```json
 {
   "organization_name": "Acme Corp",
-  "description": "Enterprise Asset Management",
+  "description": "Example platform description",
   "logo_url": "/uploads/branding/logo-a1b2c3d4.png"
 }
 ```
@@ -170,7 +170,7 @@ Deletes all logo files and clears logo_url from configuration.
 ```json
 {
   "organization_name": "Acme Corporation",
-  "description": "Global Asset Management Platform"
+  "description": "Example platform description"
 }
 ```
 
@@ -187,7 +187,7 @@ curl -X POST http://localhost:8000/api/v1/admin/branding/logo \
 ```json
 {
   "organization_name": "Acme Corp",
-  "description": "Enterprise Asset Management",
+  "description": "Example platform description",
   "logo_url": "/uploads/branding/logo-e5f6g7h8.png"
 }
 ```
@@ -202,7 +202,7 @@ export const useBrandingStore = defineStore("branding", {
   state: () => ({
     config: {
       organization_name: "EAM 2.1",
-      description: "Asset Management",
+      description: "",
       logo_url: null,
     } as BrandingConfig,
   }),

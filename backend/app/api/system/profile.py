@@ -3,6 +3,7 @@ User Profile Routes
 ====================
 Allows the logged-in user to view and update their own profile.
 """
+from datetime import datetime
 from typing import Optional
 
 from fastapi import APIRouter, Depends
@@ -12,9 +13,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.database import get_db
-from app.core.security import get_current_user_from_token, CurrentUser
+from app.core.config import settings
+from app.core.security import (
+    CurrentUser,
+    get_current_user_from_token,
+    hash_password,
+    revoke_user_sessions,
+    verify_password,
+)
 from app.core.framework.models.auth import User
-from app.infrastructure.auth.password_service import PasswordService
 
 router = APIRouter(tags=["profile"])
 
@@ -45,9 +52,9 @@ class ProfileUpdate(BaseModel):
 
 
 class PasswordUpdate(BaseModel):
-    current_password: str = Field(..., min_length=6)
-    new_password: str = Field(..., min_length=6)
-    confirm_password: str = Field(..., min_length=6)
+    current_password: str = Field(..., min_length=1)
+    new_password: str = Field(..., min_length=settings.PASSWORD_MIN_LENGTH)
+    confirm_password: str = Field(..., min_length=settings.PASSWORD_MIN_LENGTH)
 
 
 @router.get("/profile")
@@ -78,7 +85,7 @@ async def get_profile(
             "employee_id": user.employee_id,
             "is_active": user.is_active,
             "is_superuser": user.is_superuser,
-            "roles": [role.name for role in user.roles],
+            "roles": [role.code for role in user.roles],
         },
     }
 
@@ -128,7 +135,7 @@ async def update_profile(
             "employee_id": user.employee_id,
             "is_active": user.is_active,
             "is_superuser": user.is_superuser,
-            "roles": [role.name for role in user.roles],
+            "roles": [role.code for role in user.roles],
         },
     }
 
@@ -151,23 +158,26 @@ async def update_password(
             "message": "New password and confirmation do not match",
         }
 
-    if not PasswordService.verify_password(data.current_password, user.hashed_password):
+    is_valid, _ = verify_password(data.current_password, user.hashed_password)
+    if not is_valid:
         return {
             "status": "error",
             "message": "Current password is incorrect",
         }
 
-    if PasswordService.verify_password(data.new_password, user.hashed_password):
+    is_reused, _ = verify_password(data.new_password, user.hashed_password)
+    if is_reused:
         return {
             "status": "error",
             "message": "New password must be different from the current password",
         }
 
-    user.hashed_password = PasswordService.hash_password(data.new_password)
-
+    user.hashed_password = hash_password(data.new_password)
+    user.password_changed_at = datetime.utcnow()
+    await revoke_user_sessions(db, user.id)
     await db.commit()
 
     return {
         "status": "success",
-        "message": "Password updated successfully",
+        "message": "Password updated. Sign in again on all devices.",
     }

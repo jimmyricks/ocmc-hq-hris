@@ -71,12 +71,17 @@ class AuthRepository:
         result = await self.db.execute(
             select(EntityPermission)
             .where(EntityPermission.role_id.in_(role_ids))
+            .order_by(EntityPermission.entity_name, EntityPermission.id)
         )
         return list(result.scalars().all())
 
-    async def get_role_names(self, role_ids: List[str]) -> List[str]:
+    async def get_role_code_map(self, role_ids: List[str]) -> dict[str, str]:
+        result = await self.db.execute(select(Role.id, Role.code).where(Role.id.in_(role_ids)))
+        return {row.id: row.code for row in result}
+
+    async def get_role_codes(self, role_ids: List[str]) -> List[str]:
         result = await self.db.scalars(
-            select(Role.name).where(Role.id.in_(role_ids))
+            select(Role.code).where(Role.id.in_(role_ids))
         )
         return list(result.all())
 

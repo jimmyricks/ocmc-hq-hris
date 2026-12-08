@@ -18,7 +18,7 @@
     const hasAdminRole = Boolean(
       boot?.user?.is_superuser ||
         boot?.user?.roles?.some((role) =>
-          ["Administrator", "SystemManager"].includes(role),
+          ["administrator"].includes(role),
         ),
     );
     allowed = Boolean(

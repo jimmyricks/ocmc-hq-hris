@@ -395,7 +395,6 @@ class MetaRegistry:
             "tree_parent_field": entity.tree_parent_field,
             "is_diagram": entity.is_diagram,
             "is_child_table": entity.is_child_table,
-            "rbac": entity.rbac,
             "list_view_actions": [cls._list_view_action_to_dict(a) for a in entity.list_view_actions] if entity.list_view_actions else [],
         }
     

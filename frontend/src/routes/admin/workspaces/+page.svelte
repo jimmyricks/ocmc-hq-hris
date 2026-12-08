@@ -6,6 +6,7 @@
   import { Input } from "$lib/components/ui/input/index.js";
   import { toast } from "$lib/notifications";
   import { taskApi } from "$lib/task-manager/api.js";
+  import { assignWorkspaceMember, listWorkspaceMembers, removeWorkspaceMember, updateWorkspace } from "$lib/api/workspaces";
   import { workspaceApi } from "$lib/workspaces/api.js";
   import { useAppState } from "$lib/app-state.svelte.js";
   import type { WorkspaceContext } from "$lib/workspaces/types.js";
@@ -19,7 +20,7 @@
   type Membership = {
     id: string;
     user_id: string;
-    membership_role: "supervisor";
+    membership_role: string;
     is_home: boolean;
   };
   type AdminResource = {
@@ -81,7 +82,7 @@
 
   async function loadMembers() {
     if (!workspaceId) return;
-    members = await workspaceApi.getMembers(workspaceId);
+    members = await listWorkspaceMembers(workspaceId);
   }
 
   async function loadResources() {
@@ -108,7 +109,7 @@
   async function saveColor() {
     if (!workspaceId) return;
     try {
-      await workspaceApi.updateWorkspace(workspaceId, {
+      await updateWorkspace(workspaceId, {
         color: workspaceColor,
       });
       if (context) {
@@ -131,7 +132,7 @@
     if (!workspaceId || !userId) return;
     savingMembership = true;
     try {
-      await workspaceApi.assignMember(workspaceId, userId, "supervisor");
+      await assignWorkspaceMember(workspaceId, userId, "supervisor");
       userId = "";
       await loadMembers();
       toast.success("Workspace access assigned");
@@ -144,7 +145,7 @@
 
   async function removeMembership(member: Membership) {
     try {
-      await workspaceApi.removeMember(workspaceId, member.id);
+      await removeWorkspaceMember(workspaceId, member.id);
       await loadMembers();
       toast.success("Workspace access removed");
     } catch (error: any) {

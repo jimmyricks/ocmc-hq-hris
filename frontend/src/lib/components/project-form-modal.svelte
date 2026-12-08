@@ -7,7 +7,7 @@
   import { Textarea } from "$lib/components/ui/textarea/index.js";
   import { toast } from "$lib/notifications";
   import { saveEntity } from "$lib/api/index.js";
-  import { workspaceApi } from "$lib/workspaces/api.js";
+  import { listWorkspaceTeams } from "$lib/api/workspaces";
   import { useAppState } from "$lib/app-state.svelte.js";
   import {
     PROJECT_TYPE_OPTIONS,
@@ -102,8 +102,7 @@
       return;
     }
     loadingTeams = true;
-    workspaceApi
-      .getTeams(workspaceId)
+    listWorkspaceTeams(workspaceId)
       .then((rows) => (teams = rows))
       .catch(() => (teams = []))
       .finally(() => (loadingTeams = false));

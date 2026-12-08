@@ -1,6 +1,7 @@
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.roles import RoleCode
 from app.core.framework.models.workflow import Workflow
 from app.core.framework.models.workflow_action import WorkflowAction
 from app.core.framework.models.workflow_state import WorkflowState, generate_slug
@@ -81,7 +82,7 @@ async def _ensure_workflow(
 
 
 async def seed_inventory_workflows(db: AsyncSession) -> None:
-    admin_roles = ["Administrator", "SystemManager"]
+    admin_roles = [RoleCode.ADMINISTRATOR]
     await _ensure_workflow(
         db,
         "purchase_request",

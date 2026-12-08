@@ -1,76 +1,8 @@
 import { apiJSON } from "$lib/api";
-import type {
-  PlannerActivity,
-  PlannerScheduleSummary,
-  DirectoryUser,
-  WorkspaceContext,
-} from "./types";
+import type { PlannerActivity, PlannerScheduleSummary } from "./types";
 export { getActiveWorkspaceId, setActiveWorkspaceId } from "./context";
 
 export const workspaceApi = {
-  async getContext(): Promise<WorkspaceContext> {
-    const res = await apiJSON("/api/workspaces/context");
-    return res.data as WorkspaceContext;
-  },
-
-  async select(workspaceId: string | null): Promise<void> {
-    await apiJSON("/api/workspaces/context", {
-      method: "POST",
-      body: JSON.stringify({ workspace_id: workspaceId }),
-    });
-  },
-
-  async assignMember(
-    workspaceId: string,
-    userId: string,
-    membershipRole: "supervisor",
-  ): Promise<void> {
-    await apiJSON(`/api/workspaces/${workspaceId}/memberships`, {
-      method: "POST",
-      body: JSON.stringify({
-        user_id: userId,
-        membership_role: membershipRole,
-      }),
-    });
-  },
-
-  async getMembers(workspaceId: string) {
-    const res = await apiJSON(`/api/workspaces/${workspaceId}/memberships`);
-    return (res.data ?? []) as Array<{
-      id: string;
-      user_id: string;
-      membership_role: "supervisor";
-      is_home: boolean;
-    }>;
-  },
-
-  async removeMember(workspaceId: string, membershipId: string): Promise<void> {
-    await apiJSON(
-      `/api/workspaces/${workspaceId}/memberships/${membershipId}`,
-      { method: "DELETE" },
-    );
-  },
-
-  async updateWorkspace(
-    workspaceId: string,
-    data: { color?: string; timezone?: string; is_active?: boolean },
-  ): Promise<void> {
-    await apiJSON(`/api/workspaces/${workspaceId}`, {
-      method: "PATCH",
-      body: JSON.stringify(data),
-    });
-  },
-
-  async getTeams(workspaceId: string) {
-    const res = await apiJSON(`/api/workspaces/${workspaceId}/teams`);
-    return (res.data ?? []) as Array<{
-      id: string;
-      workspace_id: string;
-      name: string;
-      slug: string;
-    }>;
-  },
-
   async getResources(workspaceId?: string) {
     const params = new URLSearchParams();
     if (workspaceId) params.set("workspace_id", workspaceId);
@@ -166,18 +98,4 @@ export const workspaceApi = {
     return summaries;
   },
 
-  async getHRDirectory(page = 1, pageSize = 50, search = "") {
-    const params = new URLSearchParams({
-      page: String(page),
-      page_size: String(pageSize),
-    });
-    if (search.trim()) params.set("search", search.trim());
-    const res = await apiJSON(`/api/workspaces/hr-directory?${params}`);
-    return {
-      users: (res.data ?? []) as DirectoryUser[],
-      total: Number(res.total ?? 0),
-      page: Number(res.page ?? page),
-      page_size: Number(res.page_size ?? pageSize),
-    };
-  },
 };

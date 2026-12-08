@@ -1,7 +1,7 @@
 {
   "allowed_dashboards": [],
   "branding_settings": {
-    "description": "Asset Management",
+    "description": "",
     "logo_url": null,
     "organization_name": "EAM 2.1"
   },
@@ -426,6 +426,116 @@
             "all"
           ]
         }
+      },
+      {
+        "group": null,
+        "icon": null,
+        "in_sidebar": true,
+        "is_child_table": false,
+        "label": "Planner Events",
+        "module": "planner",
+        "name": "planner_event",
+        "permissions": {
+          "can_create": true,
+          "can_delete": false,
+          "can_export": true,
+          "can_import": false,
+          "can_read": true,
+          "can_select": true,
+          "can_update": true,
+          "in_sidebar": true,
+          "row_scope": [
+            "all"
+          ]
+        }
+      },
+      {
+        "group": null,
+        "icon": null,
+        "in_sidebar": true,
+        "is_child_table": false,
+        "label": "Resource Bookings",
+        "module": "planner",
+        "name": "resource_booking",
+        "permissions": {
+          "can_create": true,
+          "can_delete": false,
+          "can_export": true,
+          "can_import": false,
+          "can_read": true,
+          "can_select": true,
+          "can_update": true,
+          "in_sidebar": true,
+          "row_scope": [
+            "all"
+          ]
+        }
+      },
+      {
+        "group": null,
+        "icon": null,
+        "in_sidebar": true,
+        "is_child_table": false,
+        "label": "Schedule Occurrences",
+        "module": "planner",
+        "name": "schedule_occurrence",
+        "permissions": {
+          "can_create": true,
+          "can_delete": false,
+          "can_export": true,
+          "can_import": false,
+          "can_read": true,
+          "can_select": true,
+          "can_update": true,
+          "in_sidebar": true,
+          "row_scope": [
+            "all"
+          ]
+        }
+      },
+      {
+        "group": null,
+        "icon": null,
+        "in_sidebar": true,
+        "is_child_table": false,
+        "label": "Schedule Series",
+        "module": "planner",
+        "name": "schedule_series",
+        "permissions": {
+          "can_create": true,
+          "can_delete": false,
+          "can_export": true,
+          "can_import": false,
+          "can_read": true,
+          "can_select": true,
+          "can_update": true,
+          "in_sidebar": true,
+          "row_scope": [
+            "all"
+          ]
+        }
+      },
+      {
+        "group": null,
+        "icon": null,
+        "in_sidebar": true,
+        "is_child_table": false,
+        "label": "Workspace Resources",
+        "module": "planner",
+        "name": "workspace_resource",
+        "permissions": {
+          "can_create": true,
+          "can_delete": false,
+          "can_export": true,
+          "can_import": false,
+          "can_read": true,
+          "can_select": true,
+          "can_update": true,
+          "in_sidebar": true,
+          "row_scope": [
+            "all"
+          ]
+        }
       }
     ],
     "navigation": [
@@ -511,6 +621,48 @@
         ],
         "key": "project_tasks",
         "label": "Project Tasks"
+      },
+      {
+        "icon": "i-lucide-folder",
+        "items": [
+          {
+            "entity": "planner_event",
+            "icon": "i-lucide-folder",
+            "label": "Planner Events",
+            "to": "/planner_event",
+            "type": "entity"
+          },
+          {
+            "entity": "resource_booking",
+            "icon": "i-lucide-folder",
+            "label": "Resource Bookings",
+            "to": "/resource_booking",
+            "type": "entity"
+          },
+          {
+            "entity": "schedule_occurrence",
+            "icon": "i-lucide-folder",
+            "label": "Schedule Occurrences",
+            "to": "/schedule_occurrence",
+            "type": "entity"
+          },
+          {
+            "entity": "schedule_series",
+            "icon": "i-lucide-folder",
+            "label": "Schedule Series",
+            "to": "/schedule_series",
+            "type": "entity"
+          },
+          {
+            "entity": "workspace_resource",
+            "icon": "i-lucide-folder",
+            "label": "Workspace Resources",
+            "to": "/workspace_resource",
+            "type": "entity"
+          }
+        ],
+        "key": "planner",
+        "label": "Planner"
       }
     ]
   },
@@ -520,7 +672,7 @@
     "id": "snap-user-technician",
     "is_superuser": false,
     "roles": [
-      "Technician"
+      "technician"
     ],
     "username": "snap_technician"
   },

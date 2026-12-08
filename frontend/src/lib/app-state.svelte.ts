@@ -1,11 +1,11 @@
 import { browser } from '$app/environment';
 import { getContext, setContext } from 'svelte';
-import { apiJSON } from '$lib/api/index.js';
+import { apiJSON, restoreSession } from '$lib/api/index.js';
 import { clearAuth, getToken, getUser, setAuth, setUser, type User } from '$lib/auth';
 import { refCache } from '$lib/task-manager/ref-cache.js';
 import { setActiveWorkspaceId } from '$lib/workspaces/context';
 import { clearQueryCache } from '$lib/api/query-keys';
-import { workspaceApi } from '$lib/workspaces/api';
+import { selectWorkspace } from '$lib/api/workspaces';
 import type { WorkspaceContext } from '$lib/workspaces/types';
 
 const APP_STATE_CONTEXT = Symbol('app-state');
@@ -39,8 +39,8 @@ export interface BootPayload {
 
 export interface LoginBootPayload extends BootPayload {
 	access_token: string;
-	refresh_token?: string;
 	token_type: string;
+	expires_in: number;
 }
 
 type TablePageEntry = {
@@ -78,7 +78,7 @@ export class AppState {
 			this.capabilities?.is_system_admin ??
 				this.user?.is_superuser ??
 				this.user?.roles?.some((role) =>
-					['Administrator', 'SystemManager'].includes(role),
+					['administrator'].includes(role),
 				),
 		),
 	);
@@ -93,7 +93,7 @@ export class AppState {
 			body,
 		})) as LoginBootPayload;
 		assertBootPayload(response);
-		setAuth(response.access_token, response.user, response.refresh_token);
+		setAuth(response.access_token, response.user);
 		this.applyBoot(response);
 		return response;
 	}
@@ -101,17 +101,18 @@ export class AppState {
 	async ensureBoot(): Promise<BootPayload | null> {
 		if (!browser) return null;
 		if (this.boot) return this.boot;
-		if (!getToken()) {
-			this.boot = null;
-			this.user = null;
-			return null;
-		}
 		if (this.bootPromise) return this.bootPromise;
 
 		this.bootLoading = true;
 		this.bootError = '';
 		this.bootPromise = (async () => {
 			try {
+				if (!getToken() && !(await restoreSession())) {
+					this.boot = null;
+					this.user = null;
+					window.location.assign('/login');
+					return null;
+				}
 				const response = (await apiJSON('/api/auth/boot')) as BootPayload;
 				this.applyBoot(response);
 				return response;
@@ -144,7 +145,7 @@ export class AppState {
 	}
 
 	async selectWorkspace(workspaceId: string | null): Promise<void> {
-		await workspaceApi.select(workspaceId);
+		await selectWorkspace(workspaceId);
 		clearQueryCache();
 		setActiveWorkspaceId(workspaceId);
 		this.clearTablePages();
@@ -152,6 +153,7 @@ export class AppState {
 	}
 
 	signOut(): void {
+		if (browser) void fetch('/api/auth/logout', { method: 'POST', credentials: 'include' }).catch(() => {});
 		this.boot = null;
 		this.bootLoading = false;
 		this.bootPromise = null;

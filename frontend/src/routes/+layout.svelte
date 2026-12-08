@@ -6,7 +6,7 @@
   import { browser } from "$app/environment";
   import favicon from "$lib/assets/favicon.svg";
   import "../app.css";
-  import { getToken } from "$lib/auth";
+  import { getToken, hasSessionHint } from "$lib/auth";
   import { QueryClient, QueryClientProvider } from "@tanstack/svelte-query";
   import { createAppState } from "$lib/app-state.svelte.js";
   import { theme, toggleTheme } from "$lib/theme";
@@ -64,7 +64,7 @@
       Boolean(
         user?.is_superuser ||
           user?.roles?.some((role) =>
-            ["Administrator", "SystemManager"].includes(role),
+            ["administrator"].includes(role),
           ),
       ),
   );
@@ -107,7 +107,7 @@
 
   $effect(() => {
     if (!browser || isPublic) return;
-    if (!getToken()) {
+    if (!getToken() && !hasSessionHint()) {
       void goto("/login");
       return;
     }

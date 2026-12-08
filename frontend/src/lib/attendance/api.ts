@@ -1,5 +1,5 @@
 import { ApiError, apiJSON, toPaginatedResult } from "$lib/api";
-import { typedApi } from "$lib/api/typed-client";
+import { apiClient } from "$lib/api/client";
 import { invalidateQueryKey } from "$lib/api/query-keys";
 import type {
   AttendanceEmployeeGroup,
@@ -16,7 +16,7 @@ export const attendanceApi = {
     timezone: string;
     records: AttendanceRecord[];
   }> {
-    const result = await typedApi.GET("/api/attendance/today");
+    const result = await apiClient.GET("/api/attendance/today");
     if (result.error || !result.data) {
       throw new ApiError("Today's attendance could not load.", result.response.status);
     }
@@ -41,7 +41,7 @@ export const attendanceApi = {
     page = 1,
     pageSize = 25,
   ): Promise<AttendancePage> {
-    const result = await typedApi.GET("/api/attendance/mine", {
+    const result = await apiClient.GET("/api/attendance/mine", {
       params: { query: { page, page_size: pageSize } },
     });
     if (result.error || !result.data) {
@@ -57,8 +57,8 @@ export const attendanceApi = {
   async punch(direction: "time-in" | "time-out"): Promise<AttendanceRecord> {
     const result =
       direction === "time-in"
-        ? await typedApi.POST("/api/attendance/time-in")
-        : await typedApi.POST("/api/attendance/time-out");
+        ? await apiClient.POST("/api/attendance/time-in")
+        : await apiClient.POST("/api/attendance/time-out");
     if (result.error || !result.data) {
       throw new ApiError("Attendance punch could not be recorded.", result.response.status);
     }
@@ -67,7 +67,7 @@ export const attendanceApi = {
   },
 
   async getPending(page = 1, pageSize = 50): Promise<AttendancePage> {
-    const result = await typedApi.GET("/api/attendance/hr/pending", {
+    const result = await apiClient.GET("/api/attendance/hr/pending", {
       params: { query: { page, page_size: pageSize } },
     });
     if (result.error || !result.data) {
@@ -141,7 +141,7 @@ export const attendanceApi = {
     decision: "approved" | "rejected",
     note?: string,
   ): Promise<AttendanceRecord> {
-    const result = await typedApi.POST("/api/attendance/hr/{record_id}/decision", {
+    const result = await apiClient.POST("/api/attendance/hr/{record_id}/decision", {
       params: { path: { record_id: recordId } },
       body: { decision, note },
     });
@@ -156,7 +156,7 @@ export const attendanceApi = {
     recordId: string,
     payload: { started_at: string; ended_at: string; reason: string },
   ): Promise<AttendanceCorrectionRequest> {
-    const result = await typedApi.POST("/api/attendance/{record_id}/correction-requests", {
+    const result = await apiClient.POST("/api/attendance/{record_id}/correction-requests", {
       params: { path: { record_id: recordId } },
       body: payload,
     });
@@ -168,7 +168,7 @@ export const attendanceApi = {
   },
 
   async getPendingCorrections(): Promise<AttendanceCorrectionRequest[]> {
-    const result = await typedApi.GET("/api/attendance/hr/corrections/pending");
+    const result = await apiClient.GET("/api/attendance/hr/corrections/pending");
     if (result.error || !result.data) {
       throw new ApiError("Pending attendance corrections could not load.", result.response.status);
     }
@@ -180,7 +180,7 @@ export const attendanceApi = {
     decision: "approved" | "rejected",
     note?: string,
   ): Promise<AttendanceCorrectionRequest> {
-    const result = await typedApi.POST(
+    const result = await apiClient.POST(
       "/api/attendance/hr/corrections/{correction_id}/decision",
       {
         params: { path: { correction_id: correctionId } },

@@ -294,16 +294,11 @@ async def test_member_sees_task_and_deliverable_summary(db_session):
         async def get_row_scope(self, role_ids, entity):
             return ["all"]
 
-    class MetaRegistry:
-        @staticmethod
-        def get_owner_field(entity):
-            return "created_by"
-
     class WorkflowRepo:
         async def get_workflow(self, entity):
             return None
 
-    scope = RowScopeService(db_session, RBAC(), MetaRegistry(), WorkflowRepo())
+    scope = RowScopeService(db_session, RBAC(), WorkflowRepo())
 
     for user_id, expected in ((peer.id, {task.id}), (outsider.id, set())):
         query = await scope.apply_scope_to_query(

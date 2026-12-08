@@ -5,6 +5,7 @@ import pytest
 from fastapi import BackgroundTasks
 from fastapi import HTTPException
 from fastapi.responses import JSONResponse
+from tests.conftest import TEST_DATABASE_URL, truncate_all
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.api.features import assistant as assistant_api
@@ -54,8 +55,7 @@ ASSISTANT_TABLES = (
 
 async def create_assistant_tables(engine):
     async with engine.begin() as connection:
-        for table in ASSISTANT_TABLES:
-            await connection.run_sync(table.create, checkfirst=True)
+        await truncate_all(connection)
 
 
 def mock_workspace_context(monkeypatch):
@@ -83,7 +83,7 @@ async def test_assistant_auth_dependency_rejects_anonymous_users():
 
 @pytest.mark.asyncio
 async def test_write_executes_immediately_without_confirmation(monkeypatch):
-    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    engine = create_async_engine(TEST_DATABASE_URL)
     await create_assistant_tables(engine)
     session_factory = async_sessionmaker(engine, expire_on_commit=False)
     client = FakeGroqClient(
@@ -140,7 +140,7 @@ async def test_write_executes_immediately_without_confirmation(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_pending_write_is_user_bound_and_consumed_once(monkeypatch):
-    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    engine = create_async_engine(TEST_DATABASE_URL)
     await create_assistant_tables(engine)
     session_factory = async_sessionmaker(engine, expire_on_commit=False)
     client = FakeGroqClient(
@@ -244,7 +244,7 @@ async def test_pending_write_is_user_bound_and_consumed_once(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_cancel_discards_a_proposed_write(monkeypatch):
-    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    engine = create_async_engine(TEST_DATABASE_URL)
     await create_assistant_tables(engine)
     session_factory = async_sessionmaker(engine, expire_on_commit=False)
     client = FakeGroqClient(

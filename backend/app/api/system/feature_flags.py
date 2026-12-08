@@ -10,7 +10,7 @@ Reads from Settings + core.feature_flags; does NOT mutate state
 """
 from fastapi import APIRouter, Depends, HTTPException, status
 
-from app.core.security import CurrentUser, require_authenticated_user
+from app.core.security import CurrentUser, is_system_admin_user, require_authenticated_user
 
 router = APIRouter(prefix="/feature-flags", tags=["system"])
 
@@ -36,7 +36,7 @@ async def list_feature_flags(
     current_user: CurrentUser = Depends(require_authenticated_user),
 ):
     """Return all registered feature flags and their current values."""
-    if not current_user.is_superuser and "Administrator" not in current_user.roles:
+    if not is_system_admin_user(current_user):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin access required")
 
     _register_flags()

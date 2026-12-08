@@ -1,49 +1,49 @@
 """
 Seed: Roles
 ===========
-Creates the three default system roles.
-Idempotent — skips existing roles by name.
+Creates the default system roles.
+Idempotent — skips existing roles by code.
 """
-import bcrypt
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
 from app.core.seeds import SeedResult
 from app.core.framework.models.auth import Role
+from app.core.roles import RoleCode
 
-# Canonical role definitions
 ROLES = [
     {
-        "name": "SystemManager",
-        "description": "Full system access — can manage everything including users, roles, and admin settings.",
-        "is_active": True,
-    },
-    {
+        "code": RoleCode.ADMINISTRATOR,
         "name": "Administrator",
-        "description": "System administrator with full platform administration access.",
+        "description": "System administrator with full platform access. Administrators are superusers.",
         "is_active": True,
     },
     {
-        "name": "ProjectManager",
+        "code": RoleCode.PROJECT_MANAGER,
+        "name": "Project Manager",
         "description": "Workspace supervisor responsible for projects and task coordination.",
         "is_active": True,
     },
     {
+        "code": RoleCode.EMPLOYEE,
         "name": "Employee",
         "description": "Workspace member who can view relevant work and submit assigned tasks.",
         "is_active": True,
     },
     {
+        "code": RoleCode.HR,
         "name": "HR",
         "description": "Global read-only directory and controlled payroll operations.",
         "is_active": True,
     },
     {
+        "code": RoleCode.TECHNICIAN,
         "name": "Technician",
         "description": "CRUD access to operational modules. No administrative access.",
         "is_active": True,
     },
     {
+        "code": RoleCode.VIEWER,
         "name": "Viewer",
         "description": "Read-only access across all modules. Cannot create, update, or delete records.",
         "is_active": True,
@@ -52,11 +52,11 @@ ROLES = [
 
 
 async def seed_roles(db: AsyncSession) -> SeedResult:
-    """Create default roles. Skips roles that already exist by name."""
+    """Create default roles. Skips roles that already exist by code."""
     result = SeedResult(entity="Role")
 
     for role_def in ROLES:
-        existing = await db.execute(select(Role).where(Role.name == role_def["name"]))
+        existing = await db.execute(select(Role).where(Role.code == role_def["code"]))
         if existing.scalar_one_or_none():
             result.skipped += 1
             continue

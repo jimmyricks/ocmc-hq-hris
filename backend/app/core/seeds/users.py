@@ -4,19 +4,16 @@ Seed: Users
 Contains only the first-admin creation helper used by the setup flow.
 User accounts are not auto-seeded during installation.
 """
-import bcrypt
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, insert
 
 from app.core.framework.models.auth import User, Role, user_roles
+from app.core.roles import RoleCode
+from app.core.security import hash_password
 
 
-def _hash_password(password: str) -> str:
-    return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
-
-
-async def _get_role(db: AsyncSession, name: str) -> Role | None:
-    result = await db.execute(select(Role).where(Role.name == name))
+async def _get_role(db: AsyncSession, code: RoleCode) -> Role | None:
+    result = await db.execute(select(Role).where(Role.code == code))
     return result.scalar_one_or_none()
 
 
@@ -29,7 +26,7 @@ async def seed_superadmin(
     password: str,
 ) -> User:
     """
-    Create a superadmin user and assign the SystemManager role.
+    Create the first administrator and assign the Administrator role.
     Caller is responsible for checking that no users exist before calling this.
     Raises ValueError if the username already exists.
     """
@@ -37,9 +34,9 @@ async def seed_superadmin(
     if existing.scalar_one_or_none():
         raise ValueError(f"User '{username}' already exists.")
 
-    role = await _get_role(db, "SystemManager")
+    role = await _get_role(db, RoleCode.ADMINISTRATOR)
     if not role:
-        role = Role(name="SystemManager", description="Full system access", is_active=True)
+        role = Role(code=RoleCode.ADMINISTRATOR, name="Administrator", description="System administrator", is_active=True)
         db.add(role)
         await db.flush()
 
@@ -52,7 +49,7 @@ async def seed_superadmin(
         full_name=full_name,
         first_name=first,
         last_name=last,
-        hashed_password=_hash_password(password),
+        hashed_password=hash_password(password),
         is_active=True,
         is_superuser=True,
     )

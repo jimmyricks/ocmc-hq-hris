@@ -3,12 +3,11 @@ Roles Router
 ============
 Role management endpoints.
 """
-from typing import Any
+from typing import List
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import selectinload
-from pydantic import ValidationError
 
 from app.core.database import get_db
 from app.core.security import (
@@ -17,7 +16,10 @@ from app.core.security import (
     is_system_admin_user,
 )
 from app.core.framework.models.auth import User, Role
-from app.schemas.role import RoleCreate, RoleUpdate
+from app.api.schemas.envelope import ApiEnvelope
+from app.api.schemas.role import RoleCreate, RoleListItem, RoleRead, RoleUpdate
+from app.core.permissions import BUILTIN_ROLE_MESSAGE, is_builtin_role
+from app.core.roles import RoleCode, role_code_from_name
 from app.schemas.base import ActionResponse
 from .common import api_response
 
@@ -67,7 +69,7 @@ async def get_role_metadata(current_user: CurrentUser = Depends(get_current_user
     )
 
 
-@router.get("/roles")
+@router.get("/roles", response_model=ApiEnvelope[List[RoleListItem]])
 async def list_roles(
     db: AsyncSession = Depends(get_db),
     current_user: CurrentUser = Depends(get_current_user_from_token)
@@ -87,6 +89,8 @@ async def list_roles(
         data=[
             {
                 "id": r.id,
+                "code": r.code,
+                "is_builtin": is_builtin_role(r.code),
                 "name": r.name,
                 "description": r.description,
                 "is_active": r.is_active,
@@ -108,9 +112,9 @@ async def list_roles(
     )
 
 
-@router.post("/roles")
+@router.post("/roles", response_model=ApiEnvelope[RoleRead])
 async def create_role(
-    role_data: dict[str, Any],
+    validated_data: RoleCreate,
     db: AsyncSession = Depends(get_db),
     current_user: CurrentUser = Depends(get_current_user_from_token)
 ):
@@ -118,23 +122,11 @@ async def create_role(
     if not is_system_admin_user(current_user):
         raise HTTPException(status_code=403, detail="Access denied: Superuser required")
     
-    try:
-        validated_data = RoleCreate(**role_data)
-    except ValidationError as e:
-        errors = {}
-        for error in e.errors():
-            field = '.'.join(str(x) for x in error['loc'])
-            errors[field] = error['msg']
-        return api_response(
-            status="error",
-            message="Validation failed",
-            data={"errors": errors}
-        )
-    
+    code = role_code_from_name(validated_data.name)
     existing = await db.execute(
-        select(Role).where(Role.name == validated_data.name)
+        select(Role).where(or_(Role.name == validated_data.name, Role.code == code))
     )
-    if existing.scalar_one_or_none():
+    if existing.scalars().first():
         return api_response(
             status="error",
             message="Role name already exists",
@@ -142,6 +134,7 @@ async def create_role(
         )
     
     role = Role(
+        code=code,
         name=validated_data.name,
         description=validated_data.description or "",
         is_active=validated_data.is_active,
@@ -156,6 +149,8 @@ async def create_role(
         message="Role created successfully",
         data={
             "id": role.id,
+            "code": role.code,
+            "is_builtin": is_builtin_role(role.code),
             "name": role.name,
             "description": role.description,
             "is_active": role.is_active,
@@ -163,10 +158,10 @@ async def create_role(
     )
 
 
-@router.put("/roles/{role_id}")
+@router.put("/roles/{role_id}", response_model=ApiEnvelope[RoleRead])
 async def update_role(
     role_id: str,
-    role_data: dict[str, Any],
+    validated_data: RoleUpdate,
     db: AsyncSession = Depends(get_db),
     current_user: CurrentUser = Depends(get_current_user_from_token)
 ):
@@ -180,24 +175,13 @@ async def update_role(
     if not role:
         return api_response(status="error", message="Role not found")
     
-    if role.name in {"SystemManager", "Administrator"}:
+    if role.code == RoleCode.ADMINISTRATOR:
         return api_response(
             status="error",
-            message="Cannot modify SystemManager role"
+            message="The Administrator role is protected"
         )
-    
-    try:
-        validated_data = RoleUpdate(**role_data)
-    except ValidationError as e:
-        errors = {}
-        for error in e.errors():
-            field = '.'.join(str(x) for x in error['loc'])
-            errors[field] = error['msg']
-        return api_response(
-            status="error",
-            message="Validation failed",
-            data={"errors": errors}
-        )
+    if is_builtin_role(role.code):
+        raise HTTPException(status_code=403, detail=BUILTIN_ROLE_MESSAGE.format(name=role.name))
     
     if validated_data.name is not None:
         existing = await db.execute(
@@ -222,6 +206,8 @@ async def update_role(
         message="Role updated successfully",
         data={
             "id": role.id,
+            "code": role.code,
+            "is_builtin": is_builtin_role(role.code),
             "name": role.name,
             "description": role.description,
             "is_active": role.is_active,
@@ -245,16 +231,18 @@ async def delete_role(
     if not role:
         return api_response(status="error", message="Role not found")
     
-    if role.name in {"SystemManager", "Administrator"}:
+    if role.code == RoleCode.ADMINISTRATOR:
         return api_response(
             status="error",
-            message="Cannot delete SystemManager role"
+            message="The Administrator role is protected"
         )
+    if is_builtin_role(role.code):
+        raise HTTPException(status_code=403, detail=BUILTIN_ROLE_MESSAGE.format(name=role.name))
     
     users_with_role = await db.execute(
         select(User).options(selectinload(User.roles)).where(User.roles.any(Role.id == role_id))
     )
-    if users_with_role.scalar_one_or_none():
+    if users_with_role.scalars().first():
         return api_response(
             status="error",
             message="Cannot delete role that is assigned to users"

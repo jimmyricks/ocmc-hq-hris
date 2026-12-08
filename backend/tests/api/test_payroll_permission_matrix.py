@@ -60,11 +60,11 @@ async def test_payroll_permission_matrix(
     await db_session.commit()
 
     async def as_role(name):
-        seeded = await db_session.scalar(select(Role).where(Role.name == name))
+        seeded = await db_session.scalar(select(Role).where(Role.code == name))
         authenticated_user.roles = [seeded]
         await db_session.flush()
 
-    await as_role("Employee")
+    await as_role("employee")
     assert (await authenticated_client.get("/api/payroll/hr/periods/overview")).status_code == 403
     assert (await authenticated_client.post("/api/payroll/periods", json={"start_date": "2026-06-01", "end_date": "2026-06-14"})).status_code == 403
     assert (await authenticated_client.post(f"/api/payroll/periods/{open_period.id}/lock")).status_code == 403
@@ -72,13 +72,13 @@ async def test_payroll_permission_matrix(
     assert (await authenticated_client.post(f"/api/payroll/periods/{paid_period.id}/mark-paid")).status_code == 403
     assert (await authenticated_client.get(f"/api/payroll/runs/{contractor_run_id}")).status_code == 403
 
-    await as_role("ProjectManager")
+    await as_role("project_manager")
     assert (await authenticated_client.get("/api/payroll/hr/periods/overview")).status_code == 403
     assert (await authenticated_client.post(f"/api/payroll/periods/{open_period.id}/lock")).status_code == 403
     assert (await authenticated_client.post(f"/api/payroll/runs/{contractor_run_id}/approve")).status_code == 403
     assert (await authenticated_client.post(f"/api/payroll/periods/{paid_period.id}/mark-paid")).status_code == 403
 
-    await as_role("HR")
+    await as_role("hr")
     assert (await authenticated_client.get("/api/payroll/hr/periods/overview")).status_code == 200
     assert (await authenticated_client.post("/api/payroll/periods", json={"start_date": "2026-06-01", "end_date": "2026-06-14"})).status_code == 200
     assert (await authenticated_client.post(f"/api/payroll/periods/{open_period.id}/lock")).status_code == 200

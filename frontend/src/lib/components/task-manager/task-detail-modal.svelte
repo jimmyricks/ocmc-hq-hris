@@ -3,7 +3,7 @@
   import { toast } from "$lib/notifications";
   import { taskApi } from "$lib/task-manager/api.js";
   import { refCache } from "$lib/task-manager/ref-cache.js";
-  import { userApi } from "$lib/users/api.js";
+  import { lookupUsers } from "$lib/api/users";
   import type {
     ApprovalDecision,
     Comment,
@@ -359,8 +359,7 @@
     const projectId = draft.project_id || project?.id;
     if (!projectId) return Promise.resolve([]);
     const taskTypeId = draft.task_type_id || task?.task_type_id;
-    return userApi
-      .lookup({ search, projectId, pageSize: 5 })
+    return lookupUsers({ search, projectId, pageSize: 5 })
       .then((found) =>
         taskTypeId ? found.filter((user) => isEligible(user.id, taskTypeId)) : found,
       );

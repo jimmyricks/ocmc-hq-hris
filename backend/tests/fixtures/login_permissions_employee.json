@@ -1,7 +1,7 @@
 {
   "allowed_dashboards": [],
   "branding_settings": {
-    "description": "Asset Management",
+    "description": "",
     "logo_url": null,
     "organization_name": "EAM 2.1"
   },
@@ -88,7 +88,7 @@
       ]
     },
     "task": {
-      "can_create": false,
+      "can_create": true,
       "can_delete": false,
       "can_export": true,
       "can_import": false,
@@ -238,7 +238,7 @@
         "module": "project_tasks",
         "name": "task",
         "permissions": {
-          "can_create": false,
+          "can_create": true,
           "can_delete": false,
           "can_export": true,
           "can_import": false,
@@ -316,7 +316,7 @@
     "id": "snap-user-employee",
     "is_superuser": false,
     "roles": [
-      "Employee"
+      "employee"
     ],
     "username": "snap_employee"
   },

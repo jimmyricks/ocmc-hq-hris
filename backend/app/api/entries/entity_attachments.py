@@ -13,7 +13,8 @@ URL layout (served under /api/entity/):
 """
 from typing import Optional
 
-from fastapi import APIRouter, Depends, File, Form, Header, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Header, UploadFile
+from app.core.security import require_authenticated_user
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
@@ -45,6 +46,7 @@ async def list_attachments(
     authorization: Optional[str] = Header(None),
     db: AsyncSession = Depends(get_db),
     rbac: RBACAppService = Depends(get_rbac_service),
+    _user=Depends(require_authenticated_user),
 ):
     """List attachments for a record.  Delegates to system/attachments."""
     return await _list(entity=entity, record_id=record_id, authorization=authorization, db=db, rbac=rbac)
@@ -60,6 +62,7 @@ async def upload_attachment(
     db: AsyncSession = Depends(get_db),
     storage: StorageBackend = Depends(get_storage),
     rbac: RBACAppService = Depends(get_rbac_service),
+    _user=Depends(require_authenticated_user),
 ):
     """Upload a file attachment.  Delegates to system/attachments."""
     return await _upload(
@@ -83,9 +86,9 @@ async def download_attachment(
     record_id: str,
     attachment_id: str,
     authorization: Optional[str] = Header(None),
-    token: Optional[str] = Query(None),
     db: AsyncSession = Depends(get_db),
     rbac: RBACAppService = Depends(get_rbac_service),
+    _user=Depends(require_authenticated_user),
 ):
     """Download a file.  Delegates to system/attachments."""
     return await _download(
@@ -93,7 +96,6 @@ async def download_attachment(
         record_id=record_id,
         attachment_id=attachment_id,
         authorization=authorization,
-        token=token,
         db=db,
         rbac=rbac,
     )
@@ -108,9 +110,9 @@ async def view_attachment(
     record_id: str,
     attachment_id: str,
     authorization: Optional[str] = Header(None),
-    token: Optional[str] = Query(None),
     db: AsyncSession = Depends(get_db),
     rbac: RBACAppService = Depends(get_rbac_service),
+    _user=Depends(require_authenticated_user),
 ):
     """View a file inline.  Delegates to system/attachments."""
     return await _view(
@@ -118,7 +120,6 @@ async def view_attachment(
         record_id=record_id,
         attachment_id=attachment_id,
         authorization=authorization,
-        token=token,
         db=db,
         rbac=rbac,
     )
@@ -136,6 +137,7 @@ async def delete_attachment(
     db: AsyncSession = Depends(get_db),
     storage: StorageBackend = Depends(get_storage),
     rbac: RBACAppService = Depends(get_rbac_service),
+    _user=Depends(require_authenticated_user),
 ):
     """Delete an attachment.  Delegates to system/attachments."""
     return await _delete(

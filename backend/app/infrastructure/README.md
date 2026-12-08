@@ -92,7 +92,7 @@ from app.infrastructure.database.repositories.auth_repository import AuthReposit
 repo = AuthRepository(db)
 user = await repo.get_user_by_email("john@acme.com")
 roles = await repo.get_all_roles()
-perms = await repo.get_role_permissions("SystemManager")
+perms = await repo.get_role_permissions("administrator")
 ```
 
 ### Workflow Repository
@@ -103,7 +103,7 @@ State machine queries. Reads from DB with JSON fallback.
 from app.infrastructure.database.repositories.workflow_repository import WorkflowRepository
 
 repo = WorkflowRepository(db)
-actions = await repo.get_available_actions("work_order", "Open", role="SystemManager")
+actions = await repo.get_available_actions("work_order", "Open", role="administrator")
 is_valid = await repo.validate_transition("work_order", "Draft", "Submit")
 ```
 

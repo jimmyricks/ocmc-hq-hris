@@ -36,6 +36,8 @@ def record_to_dict(record: Any) -> dict:
     if hasattr(record, '__table__'):
         result = {}
         for column in record.__table__.columns:
+            if column.name == "hashed_password":
+                continue
             value = getattr(record, column.name)
             result[column.name] = serialize_value(value)
         return result

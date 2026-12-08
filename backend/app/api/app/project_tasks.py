@@ -9,22 +9,26 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from typing import Any
+from uuid import uuid4
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, Query
 from pydantic import BaseModel, ConfigDict, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.dependencies import get_db, get_rbac_service, get_row_scope_service
+from app.api.dependencies import get_db, get_rbac_service, get_row_scope_service, require_permission
 from app.application.services.access_control.rbac_service import RBACAppService
 from app.application.services.access_control.row_scope_service import RowScopeService
-from app.core.exceptions import ForbiddenError
+from app.infrastructure.database.repositories.entity_repository import EntityRepository
+from app.modules.collaboration_audit.services import AuditLogService
+from app.core.exceptions import BadRequestError, ConflictError, ForbiddenError, NotFoundError
 from app.core.framework.models.auth import User
 from app.core.security import require_authenticated_user, CurrentUser
 from app.core.serialization import record_to_dict
 from app.application.email_notifications.task_assignment import (
     send_task_assignment_email,
 )
+from app.modules.project_tasks.schemas import ProjectCreateRequest, ProjectRead, TaskRead, TaskUpdateRequest
 from app.modules.project_tasks.services import (
     ProjectTaskService,
     TaskApprovalService,
@@ -37,6 +41,7 @@ from app.modules.project_tasks.models import (
     TaskAssignment,
     TaskLink,
     TaskSubmission,
+    TaskCategory,
     TaskType,
 )
 from app.modules.workspaces.models import Workspace, WorkspaceMembership
@@ -55,7 +60,7 @@ class CreateTaskRequest(BaseModel):
     description: str | None = None
     priority: str = "medium"
     due_date: datetime | None = None
-    status: str = "pending"
+    status: str = "draft"
 
     @field_validator("due_date")
     @classmethod
@@ -436,12 +441,135 @@ async def list_my_tasks(
             .limit(page_size)
         )
     ).all()
+    summaries = await _build_task_summaries(db, [task.id for task in rows])
     return {
         "status": "success",
         "data": [record_to_dict(task) for task in rows],
+        "summaries": summaries,
         "total": total or 0,
         "page": page,
         "page_size": page_size,
+    }
+
+
+@router.get("/tasks")
+async def list_tasks(
+    project_id: str | None = Query(None),
+    states: list[str] | None = Query(None),
+    search: str | None = Query(None),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(25, ge=1, le=100),
+    current_user: CurrentUser = Depends(require_permission("task", "read")),
+    db: AsyncSession = Depends(get_db),
+    row_scope_service: RowScopeService = Depends(get_row_scope_service),
+):
+    """Row-scoped task page with member-safe summaries in the same response."""
+    query = await row_scope_service.apply_scope_to_query(
+        select(Task),
+        Task,
+        "task",
+        current_user.id,
+        current_user.role_ids,
+        current_user.roles,
+        current_user.is_superuser,
+    )
+    if project_id:
+        query = query.where(Task.project_id == project_id)
+    if states:
+        allowed_statuses = {
+            status for state in states for status in _MY_TASKS_STATE_STATUSES.get(state, set())
+        }
+        query = query.where(Task.status.in_(allowed_statuses))
+    if search:
+        query = query.where(Task.title.ilike(f"%{search.strip()}%"))
+
+    total = await db.scalar(select(func.count()).select_from(query.order_by(None).subquery()))
+    rows = (
+        await db.scalars(
+            query.order_by(Task.updated_at.desc())
+            .offset((page - 1) * page_size)
+            .limit(page_size)
+        )
+    ).all()
+    return {
+        "status": "success",
+        "data": [TaskRead.model_validate(task).model_dump(mode="json") for task in rows],
+        "summaries": await _build_task_summaries(db, [task.id for task in rows]),
+        "total": total or 0,
+        "page": page,
+        "page_size": page_size,
+    }
+
+
+@router.post("/projects", status_code=201)
+async def create_project(
+    payload: ProjectCreateRequest,
+    current_user: CurrentUser = Depends(require_permission("project", "create")),
+    db: AsyncSession = Depends(get_db),
+    row_scope_service: RowScopeService = Depends(get_row_scope_service),
+):
+    """Create a project in the caller's workspace context."""
+    data = payload.model_dump(exclude_unset=True)
+    if data.get("end_date") and data.get("start_date") and data["end_date"] < data["start_date"]:
+        raise BadRequestError("Project end date cannot be before its start date")
+    data = await row_scope_service.prepare_create_data("project", data, current_user)
+    data["id"] = str(uuid4())
+    data["created_by"] = current_user.id
+    record = await EntityRepository(db).create("project", data)
+    await AuditLogService.log_event(
+        db,
+        entity="project",
+        record_id=record.id,
+        action="create",
+        actor_id=current_user.id,
+        old_values=None,
+        new_values=record_to_dict(record),
+    )
+    await db.commit()
+    await db.refresh(record)
+    return {
+        "status": "success",
+        "message": "Project created",
+        "data": ProjectRead.model_validate(record).model_dump(mode="json"),
+    }
+
+
+@router.get("/tasks/{task_id}")
+async def get_task(
+    task_id: str,
+    current_user: CurrentUser = Depends(require_permission("task", "read")),
+    db: AsyncSession = Depends(get_db),
+    row_scope_service: RowScopeService = Depends(get_row_scope_service),
+):
+    """One task the caller can see under row scope."""
+    if task_id not in await _visible_task_ids(db, row_scope_service, current_user, [task_id]):
+        raise NotFoundError("Task", task_id)
+    task = await db.get(Task, task_id)
+    return {"status": "success", "data": TaskRead.model_validate(task).model_dump(mode="json")}
+
+
+@router.patch("/tasks/{task_id}")
+async def update_task(
+    task_id: str,
+    payload: TaskUpdateRequest,
+    current_user: CurrentUser = Depends(require_permission("task", "update")),
+    db: AsyncSession = Depends(get_db),
+    row_scope_service: RowScopeService = Depends(get_row_scope_service),
+):
+    """Edit task fields. Status changes use the workflow route; pay fields are not editable here."""
+    if task_id not in await _visible_task_ids(db, row_scope_service, current_user, [task_id]):
+        raise NotFoundError("Task", task_id)
+    task = await db.get(Task, task_id)
+    if task.payroll_period_id:
+        raise ConflictError("A payroll-locked task cannot be edited")
+    changes = payload.model_dump(exclude_unset=True)
+    if changes.get("category_id") and not await db.get(TaskCategory, changes["category_id"]):
+        raise BadRequestError("Task category must exist")
+    task = await ProjectTaskService.update_task(db, current_user, task, changes)
+    return {
+        "status": "success",
+        "message": "Task updated",
+        "data": TaskRead.model_validate(task).model_dump(mode="json"),
     }
 
 

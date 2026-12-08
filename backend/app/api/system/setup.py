@@ -9,10 +9,13 @@ API contract (unchanged):
   GET  /setup/status        → {is_setup_complete, needs_setup}
   POST /setup/create-admin  → creates superadmin; optionally runs full seed pipeline
 """
+import hmac
+
 from pydantic import BaseModel, EmailStr, Field
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.database import get_db
 from app.application.services.setup_service import SetupService
 
@@ -23,7 +26,7 @@ class SetupAdminRequest(BaseModel):
     username: str = Field(..., min_length=3, max_length=100)
     email: EmailStr
     full_name: str = Field(..., min_length=1, max_length=255)
-    password: str = Field(..., min_length=6)
+    password: str = Field(..., min_length=settings.PASSWORD_MIN_LENGTH)
     run_seeds: bool = Field(
         True,
         description="When true, seeds roles, workflow states/actions, and reference data after admin creation.",
@@ -47,13 +50,17 @@ async def setup_status(svc: SetupService = Depends(_setup_service)):
 @router.post("/setup/create-admin")
 async def create_admin(
     data: SetupAdminRequest,
+    setup_token: str | None = Header(None, alias="X-Setup-Token"),
     svc: SetupService = Depends(_setup_service),
 ):
     """
     Create the first administrator account.
     Only works on a fresh system (no users exist).
     Optionally seeds all reference data in the same request.
+    Requires the SETUP_TOKEN from the environment in the X-Setup-Token header.
     """
+    if not settings.SETUP_TOKEN or not setup_token or not hmac.compare_digest(setup_token, settings.SETUP_TOKEN):
+        raise HTTPException(status_code=403, detail="Invalid setup token")
     try:
         setup_result = await svc.run_initial_setup(
             username=data.username,

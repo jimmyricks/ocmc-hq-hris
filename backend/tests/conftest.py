@@ -19,9 +19,13 @@ BACKEND_ROOT = Path(__file__).resolve().parent.parent
 if str(BACKEND_ROOT) not in sys.path:
     sys.path.insert(0, str(BACKEND_ROOT))
 
+os.environ.setdefault("REFRESH_TOKEN_COOKIE_SECURE", "false")
+os.environ.setdefault("RATE_LIMIT_ENABLED", "false")
+
 from app.core.framework.models.auth import Role, User
 from app.core.loader import load_modules
-from app.core.security import CurrentUser, get_current_user_from_token, get_password_hash
+from app.core.roles import RoleCode
+from app.core.security import CurrentUser, get_current_user_from_token, hash_password
 from app.entities import load_all_entities
 from app.infrastructure.database.repositories.entity_repository import register_core_models
 
@@ -33,18 +37,24 @@ register_core_models()
 
 TEST_DATABASE_URL = os.getenv(
     "TEST_DATABASE_URL",
-    "postgresql+asyncpg://backend_user:backend_pass@localhost:5432/backend_test",
+    "postgresql+asyncpg://localhost:5432/oc_hq_test",
 )
+
+
+async def truncate_all(conn) -> None:
+    from app.core.database import Base
+
+    tables = ", ".join(f'"{table.name}"' for table in Base.metadata.sorted_tables)
+    await conn.execute(text(f"TRUNCATE {tables} CASCADE"))
 
 
 @pytest.fixture
 def disposable_test_database():
-    """Refuse to reset tables unless TEST_DATABASE_URL names a disposable database.
+    """Refuse to truncate tables unless TEST_DATABASE_URL names a database ending in `_test`.
 
-    SQLite is always disposable. Other databases must end in `_test`, so the
-    application database is never truncated or dropped by the suite.
+    The application database is never truncated by the suite.
     """
-    if not (TEST_DATABASE_URL.startswith("sqlite") or make_url(TEST_DATABASE_URL).database.endswith("_test")):
+    if not make_url(TEST_DATABASE_URL).database.endswith("_test"):
         pytest.fail("TEST_DATABASE_URL must name a disposable database ending in '_test'")
 
 
@@ -82,23 +92,16 @@ def query_counter(db_engine):
 
 @pytest_asyncio.fixture
 async def db_engine(disposable_test_database):
-    """Create a shared async engine for the test database.
+    """Create a shared async engine for the Postgres test database.
 
-    For file/Postgres URLs the schema is expected to already exist (migrated
-    by the app); for in-memory SQLite we create it so the suite can run
-    without a local Postgres instance. Non-SQLite databases are truncated
-    before each test so committed rows never leak between tests.
+    The schema is expected to already exist (migrated with Alembic). Tables are
+    truncated before each test so committed rows never leak between tests.
     """
     from app.core.database import Base
 
     engine = create_async_engine(TEST_DATABASE_URL, echo=False)
-    if TEST_DATABASE_URL.startswith("sqlite") and ":memory:" in TEST_DATABASE_URL:
-        async with engine.begin() as conn:
-            await conn.run_sync(Base.metadata.create_all)
-    elif not TEST_DATABASE_URL.startswith("sqlite"):
-        tables = ", ".join(f'"{table.name}"' for table in Base.metadata.sorted_tables)
-        async with engine.begin() as conn:
-            await conn.execute(text(f"TRUNCATE {tables} CASCADE"))
+    async with engine.begin() as conn:
+        await truncate_all(conn)
     try:
         yield engine
     finally:
@@ -140,6 +143,7 @@ async def authenticated_user(db_session: AsyncSession, record_id_factory) -> Use
     """Create a function-scoped user record that can back authenticated HTTP tests."""
     role = Role(
         id=record_id_factory("role"),
+        code=record_id_factory("role_code"),
         name=record_id_factory("Role"),
         description="Role for backend test authentication.",
         is_active=True,
@@ -149,7 +153,7 @@ async def authenticated_user(db_session: AsyncSession, record_id_factory) -> Use
         username=record_id_factory("tester"),
         email=f"{uuid4().hex[:10]}@example.com",
         full_name="Backend Test User",
-        hashed_password=get_password_hash("secret123"),
+        hashed_password=hash_password("secret123"),
         is_active=True,
         is_superuser=True,
     )
@@ -168,7 +172,7 @@ async def authenticated_client(client: AsyncClient, authenticated_user: User) ->
         return CurrentUser(
             id=authenticated_user.id,
             username=authenticated_user.username,
-            roles=[role.name for role in authenticated_user.roles],
+            roles=[role.code for role in authenticated_user.roles],
             role_ids=[role.id for role in authenticated_user.roles],
             is_superuser=authenticated_user.is_superuser,
         )
@@ -206,11 +210,12 @@ async def superuser_client(client: AsyncClient, db_session: AsyncSession) -> Asy
     admin = await db_session.execute(select(User).where(User.username == ADMIN_USERNAME))
     admin = admin.scalar_one_or_none()
     if not admin:
-        admin_role = await db_session.execute(select(Role).where(Role.name == "Administrator"))
+        admin_role = await db_session.execute(select(Role).where(Role.code == RoleCode.ADMINISTRATOR))
         admin_role = admin_role.scalar_one_or_none()
         if not admin_role:
             admin_role = Role(
                 id=str(uuid4()),
+                code=RoleCode.ADMINISTRATOR,
                 name="Administrator",
                 description="System administrator",
                 is_active=True,
@@ -222,7 +227,7 @@ async def superuser_client(client: AsyncClient, db_session: AsyncSession) -> Asy
             username=ADMIN_USERNAME,
             email=f"admin-{uuid4().hex[:8]}@example.com",
             full_name="Administrator",
-            hashed_password=get_password_hash(ADMIN_PASSWORD),
+            hashed_password=hash_password(ADMIN_PASSWORD),
             is_active=True,
             is_superuser=True,
         )
@@ -230,7 +235,7 @@ async def superuser_client(client: AsyncClient, db_session: AsyncSession) -> Asy
         db_session.add(admin)
         await db_session.flush()
     else:
-        admin.hashed_password = get_password_hash(ADMIN_PASSWORD)
+        admin.hashed_password = hash_password(ADMIN_PASSWORD)
         await db_session.flush()
 
     # /api/auth/login uses OAuth2PasswordRequestForm → must send form data

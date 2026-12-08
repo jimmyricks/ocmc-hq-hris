@@ -52,9 +52,15 @@ async def test_version_endpoint_exposes_runtime_metadata(client):
 
 
 @pytest.mark.asyncio
-async def test_meta_modules_endpoint_returns_module_metadata(client):
+async def test_meta_modules_endpoint_rejects_anonymous_requests(client):
+    """Assert that the modules metadata endpoint requires authentication."""
+    assert (await client.get("/api/meta/modules")).status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_meta_modules_endpoint_returns_module_metadata(authenticated_client):
     """Assert that the modules metadata endpoint exposes the label and icon maps used by the frontend shell."""
-    response = await client.get("/api/meta/modules")
+    response = await authenticated_client.get("/api/meta/modules")
 
     assert response.status_code == 200
     payload = response.json()
@@ -64,11 +70,8 @@ async def test_meta_modules_endpoint_returns_module_metadata(client):
 
 
 @pytest.mark.asyncio
-async def test_meta_list_returns_empty_data_for_anonymous_requests(client):
-    """Assert that anonymous metadata listing requests return a successful empty payload instead of leaking entity definitions."""
+async def test_meta_list_rejects_anonymous_requests(client):
+    """Assert that anonymous metadata listing requests are rejected instead of leaking entity definitions."""
     response = await client.get("/api/meta")
 
-    assert response.status_code == 200
-    payload = response.json()
-    assert payload["status"] == "success"
-    assert payload["data"] == []
+    assert response.status_code == 401
