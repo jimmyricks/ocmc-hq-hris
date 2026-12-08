@@ -53,7 +53,7 @@ Each C item is one vertical slice: backend files, router include, dependency wir
 - [x] C-h. Workflow part 3: split `api/system/workflow.py` (1,428 lines) into a package of smaller modules (definitions, instances, transitions, task-scoped routes). Then delete `api/entries/entity_workflow.py` and the generic workflow routes.
 - [x] C-i. Notifications: explicit schemas, router, and service with typed responses. Migrate the 28 frontend files to `lib/api/notifications.ts` in groups of at most 8 files per commit (C-i1, C-i2, C-i3, C-i4). Result: no frontend file calls the notification API; the 27 files import only the toast helper, so no call sites moved. See decisions.md.
 - [x] C-j. Search: explicit router and service; frontend callers. Result: projects and tasks only; no frontend caller existed. See decisions.md.
-- [ ] C-k. User activity: explicit router and service; frontend callers.
+- [x] C-k. User activity: explicit router and service; frontend callers. Result: no frontend caller existed; `recent-records` and `home-data` removed (MetaRegistry, no caller). See decisions.md.
 - [ ] C-l. Comments: explicit router and service; task modal callers.
 - [ ] C-m. Delete the generic layer module by module: `api/features`, `api/system` leftovers, `api/entries`, `application/services` that use `EntityRepository`/`EntityService`, `app/entities`, registry, schema cache, generated catalog, caches, generic frontend helpers, and all remaining entity JSON. Keep one explicit audit-log endpoint. One commit per directory (C-m1 `api/entries`, C-m2 `app/entities`, and so on; split further as needed).
 - [ ] C-n. B4a: resolve the assistant tools' imports of the generic CRUD classes with explicit services.

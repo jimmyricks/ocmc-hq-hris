@@ -4123,13 +4123,7 @@ export interface paths {
         put?: never;
         /**
          * Track Activity
-         * @description Track a user activity.
-         *
-         *     Args:
-         *         activity_type: Type of activity (entity_view, page_visit, quick_create, admin_action)
-         *         entity_name: Name of entity if applicable
-         *         page_path: Route path if applicable
-         *         page_label: Human-readable label for the page
+         * @description Track one user activity (entity_view, page_visit, quick_create, admin_action).
          */
         post: operations["track_activity_api_features_user_activity_track_post"];
         delete?: never;
@@ -4149,10 +4143,7 @@ export interface paths {
         put?: never;
         /**
          * Track Activities Batch
-         * @description Track multiple user activities in a batch.
-         *
-         *     Args:
-         *         body: Dictionary containing activities list
+         * @description Track several user activities. Entries with an unknown activity_type are skipped.
          */
         post: operations["track_activities_batch_api_features_user_activity_batch_post"];
         delete?: never;
@@ -4170,9 +4161,7 @@ export interface paths {
         };
         /**
          * Get Frequent Entities
-         * @description Get user's most frequently accessed entities.
-         *
-         *     Returns ranked list of entities based on visit frequency and recency.
+         * @description User's most frequently accessed entities, ranked by visit frequency and recency.
          */
         get: operations["get_frequent_entities_api_features_user_activity_frequent_entities_get"];
         put?: never;
@@ -4192,9 +4181,7 @@ export interface paths {
         };
         /**
          * Get Frequent Pages
-         * @description Get user's most frequently visited pages (non-entity pages).
-         *
-         *     Returns ranked list of pages based on visit frequency and recency.
+         * @description User's most frequently visited non-entity pages, ranked by visit frequency and recency.
          */
         get: operations["get_frequent_pages_api_features_user_activity_frequent_pages_get"];
         put?: never;
@@ -4214,65 +4201,9 @@ export interface paths {
         };
         /**
          * Get All Activities
-         * @description Get all user activities with optional filtering.
-         *
-         *     Args:
-         *         activity_type: Filter by activity type
-         *         limit: Maximum number of results
-         *         days_ago: Filter to activities from last N days
+         * @description User's activities, newest first, with optional type and age filters.
          */
         get: operations["get_all_activities_api_features_user_activity_all_activities_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/features/user-activity/recent-records": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Recent Records
-         * @description Get latest records created by the user across all entities.
-         *
-         *     Args:
-         *         limit: Maximum number of results
-         */
-        get: operations["get_recent_records_api_features_user_activity_recent_records_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/features/user-activity/home-data": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Home Data
-         * @description Get all home page data in a single batch call.
-         *
-         *     Returns frequent entities, frequent pages, and recent records created by user.
-         *
-         *     Args:
-         *         entities_limit: Maximum number of frequent entities
-         *         pages_limit: Maximum number of frequent pages
-         *         records_limit: Maximum number of recent records
-         *         days_ago: Filter activities from last N days
-         */
-        get: operations["get_home_data_api_features_user_activity_home_data_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4415,6 +4346,55 @@ export interface components {
         ActionUpdate: {
             /** Label */
             label?: string | null;
+        };
+        /** ActivityBatchRead */
+        ActivityBatchRead: {
+            /** Processed */
+            processed: number;
+        };
+        /** ActivityBatchWrite */
+        ActivityBatchWrite: {
+            /** Activities */
+            activities?: components["schemas"]["ActivityTrackWrite"][];
+        };
+        /** ActivityRead */
+        ActivityRead: {
+            /** Id */
+            id: number;
+            /** Activity Type */
+            activity_type: string;
+            /** Entity Name */
+            entity_name?: string | null;
+            /** Page Path */
+            page_path?: string | null;
+            /** Page Label */
+            page_label?: string | null;
+            /** Visit Count */
+            visit_count: number;
+            /** Score */
+            score: number;
+            /** Last Visited At */
+            last_visited_at?: string | null;
+        };
+        /** ActivityTrackRead */
+        ActivityTrackRead: {
+            /** Id */
+            id: string;
+            /** Visit Count */
+            visit_count: number;
+            /** Score */
+            score: number;
+        };
+        /** ActivityTrackWrite */
+        ActivityTrackWrite: {
+            /** Activity Type */
+            activity_type: string;
+            /** Entity Name */
+            entity_name?: string | null;
+            /** Page Path */
+            page_path?: string | null;
+            /** Page Label */
+            page_label?: string | null;
         };
         /** AdjustmentIn */
         AdjustmentIn: {
@@ -4884,17 +4864,6 @@ export interface components {
             /** Recipient */
             recipient: string;
         };
-        /** Body_track_activity_api_features_user_activity_track_post */
-        Body_track_activity_api_features_user_activity_track_post: {
-            /** Activity Type */
-            activity_type: string;
-            /** Entity Name */
-            entity_name?: string | null;
-            /** Page Path */
-            page_path?: string | null;
-            /** Page Label */
-            page_label?: string | null;
-        };
         /** Body_upload_branding_logo_api_settings_branding_logo_post */
         Body_upload_branding_logo_api_settings_branding_logo_post: {
             /**
@@ -4989,6 +4958,24 @@ export interface components {
             field_config?: Record<string, never> | null;
             /** Dashboard Selections */
             dashboard_selections?: Record<string, never> | null;
+        };
+        /** DataEnvelope[ActivityBatchRead] */
+        DataEnvelope_ActivityBatchRead_: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "success" | "error";
+            data?: components["schemas"]["ActivityBatchRead"] | null;
+        };
+        /** DataEnvelope[ActivityTrackRead] */
+        DataEnvelope_ActivityTrackRead_: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "success" | "error";
+            data?: components["schemas"]["ActivityTrackRead"] | null;
         };
         /** DataEnvelope[AttendanceCorrectionRead] */
         DataEnvelope_AttendanceCorrectionRead_: {
@@ -5146,6 +5133,16 @@ export interface components {
             status: "success" | "error";
             data?: components["schemas"]["WorkspaceTeamRead"] | null;
         };
+        /** DataEnvelope[list[ActivityRead]] */
+        DataEnvelope_list_ActivityRead__: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "success" | "error";
+            /** Data */
+            data?: components["schemas"]["ActivityRead"][] | null;
+        };
         /** DataEnvelope[list[AttendanceCorrectionRead]] */
         DataEnvelope_list_AttendanceCorrectionRead__: {
             /**
@@ -5165,6 +5162,26 @@ export interface components {
             status: "success" | "error";
             /** Data */
             data?: components["schemas"]["AttendanceRecordWithCorrection"][] | null;
+        };
+        /** DataEnvelope[list[FrequentEntityRead]] */
+        DataEnvelope_list_FrequentEntityRead__: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "success" | "error";
+            /** Data */
+            data?: components["schemas"]["FrequentEntityRead"][] | null;
+        };
+        /** DataEnvelope[list[FrequentPageRead]] */
+        DataEnvelope_list_FrequentPageRead__: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "success" | "error";
+            /** Data */
+            data?: components["schemas"]["FrequentPageRead"][] | null;
         };
         /** DataEnvelope[list[NotificationCatalogEntryRead]] */
         DataEnvelope_list_NotificationCatalogEntryRead__: {
@@ -5729,6 +5746,32 @@ export interface components {
             reference_id?: string | null;
             /** Override Reason */
             override_reason?: string | null;
+        };
+        /** FrequentEntityRead */
+        FrequentEntityRead: {
+            /** Entity Name */
+            entity_name?: string | null;
+            /** Page Label */
+            page_label?: string | null;
+            /** Visit Count */
+            visit_count: number;
+            /** Score */
+            score: number;
+            /** Last Visited */
+            last_visited?: string | null;
+        };
+        /** FrequentPageRead */
+        FrequentPageRead: {
+            /** Page Path */
+            page_path?: string | null;
+            /** Page Label */
+            page_label?: string | null;
+            /** Visit Count */
+            visit_count: number;
+            /** Score */
+            score: number;
+            /** Last Visited */
+            last_visited?: string | null;
         };
         /** GeneratePayrollRequest */
         GeneratePayrollRequest: {
@@ -17854,7 +17897,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Body_track_activity_api_features_user_activity_track_post"];
+                "application/json": components["schemas"]["ActivityTrackWrite"];
             };
         };
         responses: {
@@ -17864,7 +17907,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataEnvelope_ActivityTrackRead_"];
                 };
             };
             /** @description Validation Error */
@@ -17889,7 +17932,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": Record<string, never>;
+                "application/json": components["schemas"]["ActivityBatchWrite"];
             };
         };
         responses: {
@@ -17899,7 +17942,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataEnvelope_ActivityBatchRead_"];
                 };
             };
             /** @description Validation Error */
@@ -17933,7 +17976,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataEnvelope_list_FrequentEntityRead__"];
                 };
             };
             /** @description Validation Error */
@@ -17967,7 +18010,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataEnvelope_list_FrequentPageRead__"];
                 };
             };
             /** @description Validation Error */
@@ -18002,76 +18045,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_recent_records_api_features_user_activity_recent_records_get: {
-        parameters: {
-            query?: {
-                limit?: number;
-            };
-            header?: {
-                authorization?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_home_data_api_features_user_activity_home_data_get: {
-        parameters: {
-            query?: {
-                entities_limit?: number;
-                pages_limit?: number;
-                records_limit?: number;
-                days_ago?: number;
-            };
-            header?: {
-                authorization?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataEnvelope_list_ActivityRead__"];
                 };
             };
             /** @description Validation Error */
