@@ -231,3 +231,7 @@ def is_builtin_role(role_code: str | None) -> bool:
 
 
 BUILTIN_ROLE_MESSAGE = "Built-in role '{name}' is defined in code and cannot be changed"
+
+
+# Entities served by explicit module routes. The generic /api/entity routes refuse them.
+EXPLICIT_ENTITIES = frozenset({"user", "role", "workspace"})

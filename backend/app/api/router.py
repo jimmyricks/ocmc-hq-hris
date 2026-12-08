@@ -19,10 +19,11 @@ from collections.abc import Sequence
 from enum import Enum
 from typing import cast
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.routing import APIRoute
 
 from app.api.public_routes import PUBLIC_ROUTES, SELF_AUTHENTICATED_ROUTES
+from app.core.permissions import EXPLICIT_ENTITIES
 from app.core.security import require_authenticated_user
 
 # Create master router
@@ -34,12 +35,24 @@ import app.modules.project_tasks.entities  # noqa: E402, F401
 import app.modules.utils.entities  # noqa: E402, F401
 
 
+def _refuse_explicit_entities(request: Request) -> None:
+    """Generic entity routes do not serve entities that have explicit module routes."""
+    if request.path_params.get("entity") in EXPLICIT_ENTITIES:
+        raise HTTPException(status_code=404, detail="Not found")
+
+
 def _include_route_modules(
-    module_paths: Sequence[str], *, prefix: str | None = None, tags: Sequence[str | Enum]
+    module_paths: Sequence[str],
+    *,
+    prefix: str | None = None,
+    tags: Sequence[str | Enum],
+    dependencies: Sequence[Depends] = (),
 ) -> None:
     for module_path in module_paths:
         router = import_module(module_path).router
-        api_router.include_router(router, prefix=prefix or "", tags=cast(list[str | Enum], list(tags)))
+        api_router.include_router(
+            router, prefix=prefix or "", tags=cast(list[str | Enum], list(tags)), dependencies=list(dependencies)
+        )
 
 
 # Generic entity CRUD kernel — all routes served under /api/entity/
@@ -110,7 +123,7 @@ FEATURE_ROUTE_MODULES = [
     # notifications served at /api/notifications via SERVICE_ROUTE_MODULES for backward compat
 ]
 
-_include_route_modules(ENTRY_ROUTE_MODULES, prefix="/entity", tags=["Entities"])
+_include_route_modules(ENTRY_ROUTE_MODULES, prefix="/entity", tags=["Entities"], dependencies=[Depends(_refuse_explicit_entities)])
 _include_route_modules(SYSTEM_ROUTE_MODULES, tags=["System"])
 # SERVICE modules are NOW shims; they re-export from features/ — included without prefix
 # to preserve existing /api/notifications/... URLs

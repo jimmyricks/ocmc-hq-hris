@@ -9,7 +9,7 @@ description: Status of the move from the metadata-driven entity layer to explici
 
 Source of truth for migration status. The phase plan itself lives outside the repo; this file records what is actually done.
 
-Last full suite run: 449 passed, 7 skipped (default order and random order) (PostgreSQL `oc_hq_test`).
+Last full suite run: 453 passed, 7 skipped (PostgreSQL `oc_hq_test`).
 
 ## Done
 
