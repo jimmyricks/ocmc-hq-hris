@@ -1,0 +1,25 @@
+---
+date_created: 2026-12-08
+date_modified: 2026-12-08
+title: Migration complete
+description: Final-step exit checks for the backend migration. All passed.
+---
+
+# Migration complete
+
+Exit checks (FINAL STEP, run on `main` after the last commit's parent):
+
+- `grep -rn "MetaRegistry\|app.entities\|schema_cache" backend/app` — no lines (stale `__pycache__` .pyc files removed first; they are git-ignored build output).
+- Entity JSON files under `backend/app` — none (`find backend/app -name "*.json"` → 0).
+- Full pytest, random order, `oc_hq_test` — **660 passed, 0 failed, 0 skipped** (~2 min).
+- `alembic check` on `oc_hq_test` — "No new upgrade operations detected."
+- `npm run check` (frontend) — 0 errors, 0 warnings.
+- `npm run build` (frontend) — succeeded.
+- Route-walking test `tests/api/test_anonymous_route_access.py` — passed (every non-public route rejects anonymous requests).
+- `import app.main` — OK.
+- Payroll baseline — `scripts/payroll_baseline.py` output identical to `docs/migration/payroll_baseline.json`.
+
+Known, logged exceptions:
+
+- `app/api/features/assistant_tools.py` still imports the deleted `app.api.entries` lazily (queue item C-n, skipped by the user; tool calls fail at run time). Logged in `decisions.md`.
+- `frontend/e2e/critical-flows.spec.ts` still calls `/api/entity` in its own code; it is test-only and was not run in this migration.
