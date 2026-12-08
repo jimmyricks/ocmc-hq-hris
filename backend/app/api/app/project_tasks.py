@@ -392,17 +392,13 @@ async def list_my_tasks(
     total = await db.scalar(
         select(func.count()).select_from(query.order_by(None).subquery())
     )
-    rows = (
-        await db.scalars(
-            query.order_by(Task.updated_at.desc())
-            .offset((page - 1) * page_size)
-            .limit(page_size)
-        )
-    ).all()
-    summaries = await _build_task_summaries(db, [task.id for task in rows])
+    rows = await _task_page_rows(db, query, page, page_size)
+    summaries = await _build_task_summaries(
+        db, [task.id for task, _ in rows], {task.id: url for task, url in rows}
+    )
     return {
         "status": "success",
-        "data": [_task_list_item(task, summaries[task.id]) for task in rows],
+        "data": [_task_list_item(task, summaries[task.id]) for task, _ in rows],
         "total": total or 0,
         "page": page,
         "page_size": page_size,
@@ -457,17 +453,13 @@ async def list_tasks(
         query = query.where(Task.title.ilike(f"%{search.strip()}%"))
 
     total = await db.scalar(select(func.count()).select_from(query.order_by(None).subquery()))
-    rows = (
-        await db.scalars(
-            query.order_by(Task.updated_at.desc())
-            .offset((page - 1) * page_size)
-            .limit(page_size)
-        )
-    ).all()
-    summaries = await _build_task_summaries(db, [task.id for task in rows])
+    rows = await _task_page_rows(db, query, page, page_size)
+    summaries = await _build_task_summaries(
+        db, [task.id for task, _ in rows], {task.id: url for task, url in rows}
+    )
     return {
         "status": "success",
-        "data": [_task_list_item(task, summaries[task.id]) for task in rows],
+        "data": [_task_list_item(task, summaries[task.id]) for task, _ in rows],
         "total": total or 0,
         "page": page,
         "page_size": page_size,
@@ -714,8 +706,31 @@ async def _visible_task_ids(
     return [row[0] for row in rows.all()]
 
 
+def _fallback_link_url():
+    """The task's most recently updated link, joined into the list query."""
+    return (
+        select(TaskLink.url)
+        .where(TaskLink.task_id == Task.id)
+        .order_by(TaskLink.updated_at.desc())
+        .limit(1)
+        .correlate(Task)
+        .scalar_subquery()
+    )
+
+
+async def _task_page_rows(db: AsyncSession, query, page: int, page_size: int) -> list[tuple[Task, str | None]]:
+    """One page of tasks with each task's fallback link url, in a single query."""
+    result = await db.execute(
+        query.add_columns(_fallback_link_url().label("fallback_url"))
+        .order_by(Task.updated_at.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    )
+    return [(task, fallback_url) for task, fallback_url in result.all()]
+
+
 async def _build_task_summaries(
-    db: AsyncSession, task_ids: list[str]
+    db: AsyncSession, task_ids: list[str], fallback_urls: dict[str, str | None]
 ) -> dict[str, dict[str, Any]]:
     """Return member-safe per-task summaries keyed by task id.
 
@@ -801,18 +816,11 @@ async def _build_task_summaries(
             summary["has_deliverable"] = True
 
     # Fall back to the task's current link when no submission link exists.
-    for task_id, url in (
-        await db.execute(
-            select(TaskLink.task_id, TaskLink.url)
-            .where(TaskLink.task_id.in_(task_ids))
-            .order_by(TaskLink.updated_at.desc())
-        )
-    ).all():
+    for task_id, url in fallback_urls.items():
         summary = summaries.get(task_id)
-        if summary and not summary["deliverable_url"]:
+        if summary and not summary["deliverable_url"] and url:
             summary["deliverable_url"] = url
-            if url:
-                summary["has_deliverable"] = True
+            summary["has_deliverable"] = True
 
     return summaries
 
@@ -854,7 +862,8 @@ async def get_task_deliverable(
     ):
         raise ForbiddenError("You don't have permission to view this task")
 
-    summaries = await _build_task_summaries(db, [task_id])
+    fallback_url = await db.scalar(select(_fallback_link_url()).where(Task.id == task_id))
+    summaries = await _build_task_summaries(db, [task_id], {task_id: fallback_url})
     return ActionResponse(
         status="success",
         message="Task deliverable retrieved",
