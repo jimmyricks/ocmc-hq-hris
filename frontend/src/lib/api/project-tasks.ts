@@ -80,6 +80,26 @@ export function removeProjectMember(memberId: string) {
     .then(unwrap);
 }
 
+export function listTaskAssignments(taskId: string) {
+  return apiClient
+    .GET("/api/project-tasks/tasks/{task_id}/assignments", { params: { path: { task_id: taskId } } })
+    .then(unwrap);
+}
+
+export function listTaskSubmissions(taskId: string) {
+  return apiClient
+    .GET("/api/project-tasks/tasks/{task_id}/submissions", { params: { path: { task_id: taskId } } })
+    .then(unwrap);
+}
+
+export function listTaskTypes(query: { page?: number; page_size?: number } = {}) {
+  return apiClient.GET("/api/project-tasks/task-types", { params: { query } }).then(unwrap);
+}
+
+export function listTaskCategories(query: { page?: number; page_size?: number } = {}) {
+  return apiClient.GET("/api/project-tasks/task-categories", { params: { query } }).then(unwrap);
+}
+
 export function listTasks(query: TaskListQuery = {}) {
   return apiClient.GET("/api/project-tasks/tasks", { params: { query } }).then(unwrap);
 }

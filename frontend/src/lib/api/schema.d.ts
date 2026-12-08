@@ -2421,6 +2421,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/project-tasks/tasks/{task_id}/submissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Task Submissions
+         * @description Every submission on a task, newest version first, for the task's visible assignees.
+         */
+        get: operations["list_task_submissions_api_project_tasks_tasks__task_id__submissions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/project-tasks/tasks/{task_id}/deliverable": {
         parameters: {
             query?: never;
@@ -5591,6 +5611,18 @@ export interface components {
             message?: string | null;
             data: components["schemas"]["TaskTypeListItem"];
         };
+        /** DataResponse[list[TaskSubmissionListItem]] */
+        DataResponse_list_TaskSubmissionListItem__: {
+            /**
+             * Status
+             * @default success
+             */
+            status: string;
+            /** Message */
+            message?: string | null;
+            /** Data */
+            data: components["schemas"]["TaskSubmissionListItem"][];
+        };
         /** DepartmentCreate */
         DepartmentCreate: {
             /** Name */
@@ -5745,6 +5777,22 @@ export interface components {
             /** Page Size */
             page_size: number;
         };
+        /** ListPage[TaskAssignmentRead] */
+        ListPage_TaskAssignmentRead_: {
+            /**
+             * Status
+             * @default success
+             */
+            status: string;
+            /** Data */
+            data: components["schemas"]["TaskAssignmentRead"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+        };
         /** ListPage[TaskCategoryListItem] */
         ListPage_TaskCategoryListItem_: {
             /**
@@ -5754,6 +5802,22 @@ export interface components {
             status: string;
             /** Data */
             data: components["schemas"]["TaskCategoryListItem"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+        };
+        /** ListPage[TaskLinkListItem] */
+        ListPage_TaskLinkListItem_: {
+            /**
+             * Status
+             * @default success
+             */
+            status: string;
+            /** Data */
+            data: components["schemas"]["TaskLinkListItem"][];
             /** Total */
             total: number;
             /** Page */
@@ -6532,6 +6596,20 @@ export interface components {
             /** Label */
             label?: string | null;
         };
+        /**
+         * TaskLinkListItem
+         * @description Row shape for link lists. Same fields as TaskLinkRead.
+         */
+        TaskLinkListItem: {
+            /** Id */
+            id: string;
+            /** Task Id */
+            task_id?: string | null;
+            /** Url */
+            url?: string | null;
+            /** Label */
+            label?: string | null;
+        };
         /** TaskLinkRead */
         TaskLinkRead: {
             /** Id */
@@ -6675,6 +6753,34 @@ export interface components {
             content?: string | null;
             /** Task Assignment Id */
             task_assignment_id: string;
+        };
+        /**
+         * TaskSubmissionListItem
+         * @description Row shape for submission lists. Same fields as TaskSubmissionRead.
+         */
+        TaskSubmissionListItem: {
+            /** Id */
+            id: string;
+            /** Task Assignment Id */
+            task_assignment_id?: string | null;
+            /** Version */
+            version?: number | null;
+            /** Previous Submission Id */
+            previous_submission_id?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Status */
+            status?: string | null;
+            /** Submitted By */
+            submitted_by?: string | null;
+            /** Submitted At */
+            submitted_at?: string | null;
+            /** Created At */
+            created_at?: string | null;
+            /** External Link */
+            external_link?: string | null;
+            /** Content */
+            content?: string | null;
         };
         /** TaskSubmissionRead */
         TaskSubmissionRead: {
@@ -12249,7 +12355,40 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ListPage_TaskAssignmentRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_task_submissions_api_project_tasks_tasks__task_id__submissions_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataResponse_list_TaskSubmissionListItem__"];
                 };
             };
             /** @description Validation Error */
@@ -12775,7 +12914,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ListPage_TaskLinkListItem_"];
                 };
             };
             /** @description Validation Error */

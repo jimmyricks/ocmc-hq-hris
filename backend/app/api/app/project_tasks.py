@@ -44,6 +44,7 @@ from app.modules.project_tasks.schemas import (
     TaskListPage,
     TaskRead,
     TaskSubmissionCreate,
+    TaskSubmissionListItem,
     TaskSubmissionRead,
     TaskSummaryRead,
     ProjectMemberCreate,
@@ -682,7 +683,7 @@ async def assign_task(
     return DataResponse[TaskAssignmentRead](message="Task assigned", data=TaskAssignmentRead.model_validate(record))
 
 
-@router.get("/tasks/{task_id}/assignments")
+@router.get("/tasks/{task_id}/assignments", response_model=ListPage[TaskAssignmentRead])
 async def list_task_assignments(
     task_id: str,
     current_user: CurrentUser = Depends(require_authenticated_user),
@@ -753,10 +754,34 @@ async def list_task_assignments(
             else current_user.id
         ),
     )
-    return ActionResponse(
-        status="success",
-        message="Assignments retrieved",
-        data=result,
+    return ListPage[TaskAssignmentRead](
+        data=[TaskAssignmentRead.model_validate(row) for row in result["data"]],
+        total=result["total"],
+        page=page,
+        page_size=page_size,
+    )
+
+
+@router.get("/tasks/{task_id}/submissions", response_model=DataResponse[list[TaskSubmissionListItem]])
+async def list_task_submissions(
+    task_id: str,
+    current_user: CurrentUser = Depends(require_permission("task_submission", "read")),
+    db: AsyncSession = Depends(get_db),
+    row_scope_service: RowScopeService = Depends(get_row_scope_service),
+):
+    """Every submission on a task, newest version first, for the task's visible assignees."""
+    if task_id not in await _visible_task_ids(db, row_scope_service, current_user, [task_id]):
+        raise NotFoundError("Task", task_id)
+    rows = (
+        await db.scalars(
+            select(TaskSubmission)
+            .join(TaskAssignment, TaskSubmission.task_assignment_id == TaskAssignment.id)
+            .where(TaskAssignment.task_id == task_id)
+            .order_by(TaskSubmission.version.desc())
+        )
+    ).all()
+    return DataResponse[list[TaskSubmissionListItem]](
+        data=[TaskSubmissionListItem.model_validate(row) for row in rows]
     )
 
 
@@ -1229,7 +1254,7 @@ async def update_project_member(
     return {"status": "success", "data": ProjectMemberListItem.model_validate(record).model_dump(mode="json")}
 
 
-@router.get("/tasks/{task_id}/links")
+@router.get("/tasks/{task_id}/links", response_model=ListPage[TaskLinkListItem])
 async def list_task_links(
     task_id: str,
     page: int = Query(1, ge=1),

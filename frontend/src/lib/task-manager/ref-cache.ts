@@ -6,7 +6,7 @@
  * after a create/update/delete to force a re-fetch on next access.
  */
 import { taskApi } from "./api.js";
-import { listAllProjects } from "$lib/api/project-tasks";
+import { listAllProjects, listTaskCategories, listTaskTypes } from "$lib/api/project-tasks";
 import type { Project, TaskCategory, TaskType, User } from "./types.js";
 import { getActiveWorkspaceId } from "$lib/workspaces/context";
 import { getUser } from "$lib/auth";
@@ -41,11 +41,11 @@ export const refCache = {
 	},
 
 	async getTaskTypes(): Promise<TaskType[]> {
-		return getOrFetch(sessionCacheKey("task_types"), () => taskApi.getTaskTypes());
+		return getOrFetch(sessionCacheKey("task_types"), () => listTaskTypes({ page_size: 200 }).then((res) => res.data));
 	},
 
 	async getTaskCategories(): Promise<TaskCategory[]> {
-		return getOrFetch(sessionCacheKey("task_categories"), () => taskApi.getTaskCategories());
+		return getOrFetch(sessionCacheKey("task_categories"), () => listTaskCategories({ page_size: 200 }).then((res) => res.data));
 	},
 
 	async getProjects(): Promise<Project[]> {

@@ -1,17 +1,6 @@
 import { lookupUsers } from '$lib/api/users';
 import type { ApprovalDecision, Comment, Project, ProjectMember, Task, TaskAssignment, TaskApproval, TaskCategory, TaskLink, TaskSubmission, TaskSummary, TaskType, User, WorkflowProgress, WorkflowTransition } from './types.js';
-import {
-	apiJSON,
-	listEntity,
-	listFiltered,
-	listFilteredPage,
-	saveEntity,
-	deleteEntity,
-	toPaginatedResult,
-	type EntityFilter,
-	type PaginatedResult,
-} from '$lib/api/index.js';
-import { invalidateQueryKey } from '$lib/api/query-keys.js';
+import { apiJSON } from '$lib/api/index.js';
 
 export const taskApi = {
 	async getCurrentUser(): Promise<User> {
@@ -21,16 +10,6 @@ export const taskApi = {
 
 	async getUsers(): Promise<User[]> {
 		return lookupUsers();
-	},
-
-	async getTaskTypes(): Promise<TaskType[]> {
-		const res = await listEntity('task_type', 1, 100);
-		return (res.data ?? []) as TaskType[];
-	},
-
-	async getTaskCategories(): Promise<TaskCategory[]> {
-		const res = await listEntity('task_category', 1, 100);
-		return (res.data ?? []) as TaskCategory[];
 	},
 
 	async getEligibility(): Promise<Array<{ user_id: string; task_type_id: string }>> {
@@ -68,35 +47,6 @@ export const taskApi = {
 
 	async deleteComment(taskId: string, commentId: string): Promise<void> {
 		await apiJSON(`/api/features/comments/task/${taskId}/${commentId}`, { method: 'DELETE' });
-	},
-
-	async getTaskAssignments(taskId: string): Promise<TaskAssignment[]> {
-		const res = await apiJSON(`/api/project-tasks/tasks/${taskId}/assignments`);
-		// Backend wraps paginated result: { data: { data: [...], total, page, page_size } }
-		const inner = res.data;
-		if (Array.isArray(inner)) return inner as TaskAssignment[];
-		if (inner && Array.isArray(inner.data)) return inner.data as TaskAssignment[];
-		return [];
-	},
-
-	async getSubmissionsForAssignment(assignmentId: string): Promise<TaskSubmission[]> {
-		const res = await listFiltered('task_submission', [{ field: 'task_assignment_id', op: 'eq', value: assignmentId }], 1, 100);
-		return (res.data ?? []) as TaskSubmission[];
-	},
-
-	async getSubmissionsForTask(taskId: string): Promise<TaskSubmission[]> {
-		const assignments = await this.getTaskAssignments(taskId);
-		const all: TaskSubmission[] = [];
-		for (const a of assignments) {
-			const subs = await this.getSubmissionsForAssignment(a.id);
-			all.push(...subs);
-		}
-		return all.sort((a, b) => (b.version ?? 0) - (a.version ?? 0));
-	},
-
-	async getTaskLinks(taskId: string): Promise<TaskLink[]> {
-		const res = await listFiltered('task_link', [{ field: 'task_id', op: 'eq', value: taskId }], 1, 100);
-		return (res.data ?? []) as TaskLink[];
 	},
 
 	// --- Workflow engine ---

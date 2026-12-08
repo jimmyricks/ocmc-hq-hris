@@ -279,9 +279,10 @@
       // Reference data (users, task_types, task_categories) comes from props
       // or the shared ref-cache — no redundant API calls.
       const [a, subs, cmts, prog, del, types, cats] = await Promise.all([
-        taskApi.getTaskAssignments(taskId).catch(() => [] as TaskAssignment[]),
-        taskApi
-          .getSubmissionsForTask(taskId)
+        projectTasks.listTaskAssignments(taskId).then((res) => res.data).catch(() => [] as TaskAssignment[]),
+        projectTasks
+          .listTaskSubmissions(taskId)
+          .then((res) => res.data)
           .catch(() => [] as TaskSubmission[]),
         taskApi.getComments(taskId).catch(() => [] as Comment[]),
         taskApi

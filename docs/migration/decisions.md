@@ -36,3 +36,7 @@ description: One line per non-obvious migration decision (what, why). Append-onl
 - 2026-12-08: Project list, detail, and PATCH are explicit (`require_permission`, row scope, `authorize_record_write`). Update reuses create's manager and date rules. The generic `project` entity is refused with 404.
 - 2026-12-08: The form's `action` attribute (generic route) is removed; the form submits through the typed client.
 - 2026-12-08: `DELETE /api/project-tasks/project-members/{id}` (204) replaces the generic delete. Same permission (`project_member` delete) and project visibility check. Foreign-key failures return 409. Deletes are audited.
+- 2026-12-08: Task submissions: `GET /api/project-tasks/tasks/{id}/submissions` (typed) replaces the generic per-assignment lookups. Access: `task_submission` read and task visibility. Task assignments now return the typed `ListPage` shape (flattened); the old nested `data.data` is gone.
+- 2026-12-08: `getTaskLinks` had no callers and was removed. Task links use the explicit list route, now typed.
+- 2026-12-08: Task types and categories use the explicit list routes in the ref cache. The payroll task-type page still uses payroll's own list route; it moves with payroll (B7).
+- 2026-12-08: The workflow engine calls (`/api/entity/{entity}/workflow`, `workflow-progress`) remain generic. They belong to the workflow entities in item C.
