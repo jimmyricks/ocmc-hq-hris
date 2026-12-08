@@ -20,7 +20,11 @@ Checks on the latest code: `import app.main` OK, `alembic check` clean, `pnpm ru
 
 Next exact step: B6 (DTR / attendance), then B7 (payroll: write `scripts/payroll_baseline.py` and save `docs/migration/payroll_baseline.json` BEFORE any payroll code change), then C, D, then the final step.
 - DONE on `main` since the last resume point: B3b (`7341175`), B5 inventory (`9307254`).
-- B6: `app/api/app/attendance.py` has 15 routes with no response models, and `lib/attendance/api.ts` casts responses. Same pattern as B5.
+- B6: `app/api/app/attendance.py` has 15 routes with no response models, and `lib/attendance/api.ts` casts responses. Findings so far:
+  - Record shape is `_record_dict` (id, user_id, employee_name, work_date, kind, status, started_at, ended_at, hours, elapsed_hours, timezone, missed_punch, reviewed_by, reviewed_at, review_note). Time in and out return it as `data`.
+  - Correction shape is `_correction_dict`. Today returns `{data: {work_date, timezone, records}}`; mine and pending return lists with paging.
+  - Still unread: the payroll-period employee and records routes (around lines 546-670), approve (675-842), and HR pending and decision (871-940).
+  - Plan: one `AttendanceRecordRead` and one `AttendanceCorrectionRead`, plus the group and today envelopes. Keep the response keys the same. Then type `lib/attendance/api.ts` on the generated types, removing the `as` casts.
 - The full suite is the FINAL step (rule 3). It runs after C, because C deletes the generic layer the old tests call.
 
 Blocking: none. The shared-tree attempt is preserved in history (`220da08`); `main` at `66b45ae` merged the phase 2 work and passes import, `alembic check`, `svelte-check`, and `start.sh` boot. Pre-merge tag: `pre-migration-main`.
