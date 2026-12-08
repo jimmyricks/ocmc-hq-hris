@@ -17,6 +17,7 @@ Use this index to find the right document for your question.
 | Authentication, sessions, roles, and route protection          | [`auth/README.md`](auth/README.md)                             |
 | Backend migration from the metadata layer (plan and findings) | [`migration/phase0-findings.md`](migration/phase0-findings.md) |
 | Phase 0 project_tasks query and latency baseline             | [`migration/project-tasks-baseline.md`](migration/project-tasks-baseline.md) |
+| Backend migration status and open queue                      | [`migration/tracker.md`](migration/tracker.md) |
 | Core modules, concepts, and high-level architecture           | [`architecture/ARCHITECTURE.md`](architecture/ARCHITECTURE.md) |
 | Database entities, relationships, and constraints             | [`erd/ERD.md`](erd/ERD.md)                                     |
 | Payroll, task rates, verification workflows, and HR processes | [`hris/HRIS.md`](hris/HRIS.md)                                 |
@@ -46,6 +47,7 @@ docs/
 │   └── README.md         <- authentication, sessions, roles, route protection
 ├── migration/
 │   ├── phase0-findings.md        <- migration decisions and audit findings
+│   ├── tracker.md                <- migration status and open queue
 │   ├── project-tasks-baseline.md
 │   └── project-tasks-json-inventory.md
 ├── design/
