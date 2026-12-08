@@ -395,3 +395,15 @@ class TaskSummariesRequest(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     task_ids: list[str]
+
+
+class TaskListPage(BaseModel):
+    """Response of GET /api/project-tasks/tasks. `summaries` is a legacy key for the current
+    frontend and is removed with POST /tasks/summaries in the frontend item."""
+
+    status: str
+    data: list[TaskListItem]
+    summaries: dict[str, TaskSummaryRead] = {}
+    total: int
+    page: int
+    page_size: int

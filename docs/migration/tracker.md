@@ -75,6 +75,13 @@ Random order: seeds 4444 and 5555 both pass.
 - Behavior change: unknown approval decision returns 422, not 400 (the decision is an enum). Frontend search: the only approve call sends `approved`, `rejected`, or `needs_revision`, and no code checks for 400.
 - Full suite on this worktree: 579 passed, 7 skipped with random seeds 1111 and 2222. An earlier auto-seeded run (595240436) failed only on the branding file above.
 
+## Phase 2 item 3: task list endpoint
+
+- `GET /api/project-tasks/tasks` returns `TaskListPage`: `data` is `TaskListItem` (task fields plus `assignee_user_id`, `assignee_name`, and a nested `deliverable`). `summaries` is kept as a legacy key for the current frontend, and is removed with `POST /tasks/summaries` in the frontend item.
+- Still open in item 3: link titles are fetched by a separate batched query inside `_build_task_summaries`, not joined directly. Not changed here.
+- Tests: `tests/api/test_task_list_endpoint.py` (shape, 5 vs 50 constant query count, employee sees only assigned tasks, project manager sees own projects only).
+- Full suite: 583 passed, 7 skipped (random seed 72971593).
+
 ## Open, in order
 
 1. **1.7 Explicit identity routes. DONE (see Phase 1 above).**

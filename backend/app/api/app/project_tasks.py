@@ -32,6 +32,9 @@ from app.modules.project_tasks.schemas import (
     TaskApprovalCreate,
     TaskAssignmentCreate,
     TaskCreate,
+    TaskDeliverable,
+    TaskListItem,
+    TaskListPage,
     TaskRead,
     TaskSubmissionCreate,
     TaskSummariesRequest,
@@ -412,7 +415,23 @@ async def list_my_tasks(
     }
 
 
-@router.get("/tasks")
+def _task_list_item(task: Task, summary: dict[str, Any]) -> TaskListItem:
+    """One table row: the task plus its active assignee and current deliverable."""
+    return TaskListItem(
+        **TaskRead.model_validate(task).model_dump(),
+        assignee_user_id=summary["assignee_user_id"],
+        assignee_name=summary["assignee_name"],
+        deliverable=TaskDeliverable(
+            submission_mode=summary["submission_mode"],
+            deliverable_url=summary["deliverable_url"],
+            deliverable_content=summary["deliverable_content"],
+            deliverable_version=summary["deliverable_version"],
+            has_deliverable=summary["has_deliverable"],
+        ),
+    )
+
+
+@router.get("/tasks", response_model=TaskListPage)
 async def list_tasks(
     project_id: str | None = Query(None),
     states: list[str] | None = Query(None),
@@ -451,10 +470,11 @@ async def list_tasks(
             .limit(page_size)
         )
     ).all()
+    summaries = await _build_task_summaries(db, [task.id for task in rows])
     return {
         "status": "success",
-        "data": [TaskRead.model_validate(task).model_dump(mode="json") for task in rows],
-        "summaries": await _build_task_summaries(db, [task.id for task in rows]),
+        "data": [_task_list_item(task, summaries[task.id]) for task in rows],
+        "summaries": summaries,
         "total": total or 0,
         "page": page,
         "page_size": page_size,
