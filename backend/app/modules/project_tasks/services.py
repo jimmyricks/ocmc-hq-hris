@@ -117,6 +117,37 @@ class ProjectTaskService:
     # Task lifecycle
     # ------------------------------------------------------------------
     @staticmethod
+    async def update_project(db: AsyncSession, user: Any, record: Project, changes: dict[str, Any]) -> Project:
+        """Apply project changes after the row-scope write check; keeps create's date and manager rules."""
+        manager_id = changes.get("manager_id")
+        if manager_id and not await db.scalar(
+            select(User.id).where(User.id == manager_id, User.is_active.is_(True))
+        ):
+            raise BadRequestError("Project manager must be an active user")
+        if changes.get("is_continuous"):
+            changes["end_date"] = None
+        start_date = changes.get("start_date", record.start_date)
+        end_date = changes.get("end_date", record.end_date)
+        if start_date and end_date and end_date < start_date:
+            raise BadRequestError("Project end date cannot be before its start date")
+        old_values = jsonable_encoder(record_to_dict(record))
+        for field, value in changes.items():
+            setattr(record, field, value)
+        record.last_modified_by = user.id
+        await AuditLogService.log_event(
+            db,
+            entity="project",
+            record_id=record.id,
+            action="update",
+            actor_id=user.id,
+            old_values=old_values,
+            new_values=jsonable_encoder(changes),
+        )
+        await db.commit()
+        await db.refresh(record)
+        return record
+
+    @staticmethod
     async def delete_task(db: AsyncSession, user: Any, record: Task) -> None:
         """Delete a task that is not payroll-locked and has no dependent records, and audit it."""
         if record.payroll_period_id:

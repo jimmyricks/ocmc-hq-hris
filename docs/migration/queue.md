@@ -21,7 +21,7 @@ Each item must finish and commit in one session. Per item: run `import app.main`
 
 ## Item A6: finish project_tasks generic calls (found after A4)
 
-- [ ] A6a. Explicit project list and detail (`GET /project-tasks/projects`, `GET /project-tasks/projects/{id}`) and update (`PATCH /project-tasks/projects/{id}`, keeping `_validate_project_data`). Move `taskApi.getProjects`, `getProject`, and `project-form-modal` create and update off `/api/entity/project`.
+- [x] A6a. Explicit project list and detail (`GET /project-tasks/projects`, `GET /project-tasks/projects/{id}`) and update (`PATCH /project-tasks/projects/{id}`, keeping `_validate_project_data`). Move `taskApi.getProjects`, `getProject`, and `project-form-modal` create and update off `/api/entity/project`.
 - [ ] A6b. Project members: explicit list, add, update, and remove (`DELETE /project-tasks/project-members/{id}`). Move `getProjectMembers`, `addProjectMember`, `removeProjectMember` off the generic helpers.
 - [ ] A6c. Submissions list: `GET /project-tasks/assignments/{id}/submissions` (explicit). Move `getSubmissionsForAssignment` and `getSubmissionsForTask` off `listFiltered`.
 - [ ] A6d. Task links: use the explicit `/tasks/{id}/links` routes. Move `getTaskLinks` off `listFiltered`.

@@ -6,7 +6,7 @@
   import { Input } from "$lib/components/ui/input/index.js";
   import { Textarea } from "$lib/components/ui/textarea/index.js";
   import { toast } from "$lib/notifications";
-  import { saveEntity } from "$lib/api/index.js";
+  import { createProject, updateProject } from "$lib/api/project-tasks";
   import { listWorkspaceTeams } from "$lib/api/workspaces";
   import { useAppState } from "$lib/app-state.svelte.js";
   import {
@@ -144,7 +144,7 @@
     }
     saving = true;
     try {
-      const data: Record<string, any> = {
+      const data = {
         name: name.trim(),
         project_type: projectType,
         color,
@@ -156,21 +156,9 @@
         end_date: isContinuous ? null : endDate || null,
         is_continuous: isContinuous,
       };
-      let saved: Project;
-      if (isEdit && project?.id) {
-        const res = await saveEntity(
-          "project",
-          { ...project, ...data },
-          project.id,
-        );
-        saved = res.data as Project;
-      } else {
-        const res = await saveEntity("project", {
-          ...data,
-          workspace_id: workspaceId,
-        });
-        saved = res.data as Project;
-      }
+      const saved = isEdit && project?.id
+        ? (await updateProject(project.id, data)).data
+        : (await createProject({ ...data, manager_id: managerId, workspace_id: workspaceId, status: "active" })).data;
       toast.success(isEdit ? "Project updated" : "Project created");
       open = false;
       onSaved?.(saved);
@@ -201,10 +189,6 @@
     </Dialog.Header>
 
     <form
-      action={project?.id
-        ? `/api/entity/project/${project.id}`
-        : "/api/entity/project"}
-      method="post"
       aria-labelledby="project-form-title"
       class="space-y-4 py-2"
       onsubmit={handleSubmit}

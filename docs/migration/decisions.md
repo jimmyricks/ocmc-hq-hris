@@ -32,3 +32,6 @@ description: One line per non-obvious migration decision (what, why). Append-onl
 - 2026-12-08: Department's code declaration in `identity_hr/catalog.py` stays until item C (registry removal). Its only UI consumer was a route mapping, which is removed. No entity JSON exists for identity_hr.
 - 2026-12-08: The sidebar lists department with no frontend page. Pre-existing; unchanged.
 - 2026-12-08: `workspace_team` is refused on the generic route. Explicit routes cover its UI use (`GET` and `POST /workspaces/{id}/teams`). The generic update and delete of teams are not reintroduced: no UI calls them and the code declaration grants admins read only. Logged as an intentional narrowing.
+- 2026-12-08: Project create accepts a requested `workspace_id` and `team_id`. Why: the UI lets the user pick a workspace and team. Both are validated server-side by the existing row-scope rules (membership, supervisor role, team in workspace), so the client choice is a request, not an authority.
+- 2026-12-08: Project list, detail, and PATCH are explicit (`require_permission`, row scope, `authorize_record_write`). Update reuses create's manager and date rules. The generic `project` entity is refused with 404.
+- 2026-12-08: The form's `action` attribute (generic route) is removed; the form submits through the typed client.

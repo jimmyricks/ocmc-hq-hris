@@ -16,7 +16,7 @@
   import { listWorkspaceTeams } from "$lib/api/workspaces";
   import type { PlannerActivity } from "$lib/workspaces/types";
   import { useAppState } from "$lib/app-state.svelte.js";
-  import { taskApi } from "$lib/task-manager/api.js";
+  import { listAllProjects } from "$lib/api/project-tasks";
   import type { Project } from "$lib/task-manager/types.js";
 
   import ArrowLeftIcon from "@lucide/svelte/icons/arrow-left";
@@ -490,7 +490,7 @@
       const rangeEnd = new Date(rangeStart);
       rangeEnd.setDate(rangeStart.getDate() + 42);
       const [projectData, activityData, boot] = await Promise.all([
-        taskApi.getProjects(),
+        listAllProjects(),
         workspaceApi.getPlannerActivities(
           rangeStart.toISOString(),
           rangeEnd.toISOString(),

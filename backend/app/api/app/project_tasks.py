@@ -30,6 +30,8 @@ from app.application.email_notifications.task_assignment import (
     send_task_assignment_email,
 )
 from app.modules.project_tasks.schemas import (
+    ProjectListItem,
+    ProjectUpdate,
     ProjectCreate,
     ProjectRead,
     TaskApprovalCreate,
@@ -473,6 +475,70 @@ async def list_tasks(
         "page": page,
         "page_size": page_size,
     }
+
+
+async def _visible_project(
+    db: AsyncSession,
+    row_scope_service: RowScopeService,
+    current_user: CurrentUser,
+    project_id: str,
+) -> Project:
+    scoped = await row_scope_service.apply_scope_to_query(
+        select(Project),
+        Project,
+        "project",
+        current_user.id,
+        current_user.role_ids,
+        current_user.roles,
+        current_user.is_superuser,
+    )
+    project = await db.scalar(scoped.where(Project.id == project_id))
+    if project is None:
+        raise NotFoundError("Project", project_id)
+    return project
+
+
+@router.get("/projects", response_model=ListPage[ProjectListItem])
+async def list_projects(
+    page: int = Query(1, ge=1),
+    page_size: int = Query(50, ge=1, le=200),
+    current_user: CurrentUser = Depends(require_permission("project", "read")),
+    db: AsyncSession = Depends(get_db),
+    row_scope_service: RowScopeService = Depends(get_row_scope_service),
+):
+    rows, total = await _scoped_rows(db, row_scope_service, current_user, Project, "project", page, page_size)
+    return ListPage[ProjectListItem](
+        data=[ProjectListItem.model_validate(row) for row in rows],
+        total=total,
+        page=page,
+        page_size=page_size,
+    )
+
+
+@router.get("/projects/{project_id}", response_model=DataResponse[ProjectRead])
+async def get_project(
+    project_id: str,
+    current_user: CurrentUser = Depends(require_permission("project", "read")),
+    db: AsyncSession = Depends(get_db),
+    row_scope_service: RowScopeService = Depends(get_row_scope_service),
+):
+    project = await _visible_project(db, row_scope_service, current_user, project_id)
+    return DataResponse[ProjectRead](data=ProjectRead.model_validate(project))
+
+
+@router.patch("/projects/{project_id}", response_model=DataResponse[ProjectRead])
+async def update_project(
+    project_id: str,
+    payload: ProjectUpdate,
+    current_user: CurrentUser = Depends(require_permission("project", "update")),
+    db: AsyncSession = Depends(get_db),
+    row_scope_service: RowScopeService = Depends(get_row_scope_service),
+):
+    project = await _visible_project(db, row_scope_service, current_user, project_id)
+    changes = payload.model_dump(exclude_unset=True)
+    await row_scope_service.authorize_record_write("project", project, changes, current_user)
+    project = await ProjectTaskService.update_project(db, current_user, project, changes)
+    return DataResponse[ProjectRead](message="Project updated", data=ProjectRead.model_validate(project))
 
 
 @router.post("/projects", status_code=201, response_model=DataResponse[ProjectRead])

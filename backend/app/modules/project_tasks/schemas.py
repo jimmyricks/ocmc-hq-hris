@@ -66,6 +66,9 @@ class ProjectCreate(ProjectBase):
 
     manager_id: str
     status: ProjectStatus = "active"
+    # Requested workspace and team are validated against the caller's access on create.
+    workspace_id: Optional[str] = None
+    team_id: Optional[str] = None
 
 
 class ProjectUpdate(BaseModel):
@@ -81,6 +84,7 @@ class ProjectUpdate(BaseModel):
     is_continuous: Optional[bool] = None
     manager_id: Optional[str] = None
     status: Optional[ProjectStatus] = None
+    team_id: Optional[str] = None
 
 
 class ProjectRead(_Orm):

@@ -27,6 +27,33 @@ export type MyTasksQuery = TaskListQuery & {
   assignee_ids?: string[];
 };
 
+export type ProjectCreateBody = components["schemas"]["ProjectCreate"];
+export type ProjectUpdateBody = components["schemas"]["ProjectUpdate"];
+
+export function listProjects(query: { page?: number; page_size?: number } = {}) {
+  return apiClient.GET("/api/project-tasks/projects", { params: { query } }).then(unwrap);
+}
+
+export async function listAllProjects() {
+  return (await listProjects({ page_size: 100 })).data;
+}
+
+export function getProject(projectId: string) {
+  return apiClient
+    .GET("/api/project-tasks/projects/{project_id}", { params: { path: { project_id: projectId } } })
+    .then(unwrap);
+}
+
+export function createProject(body: ProjectCreateBody) {
+  return apiClient.POST("/api/project-tasks/projects", { body }).then(unwrap);
+}
+
+export function updateProject(projectId: string, body: ProjectUpdateBody) {
+  return apiClient
+    .PATCH("/api/project-tasks/projects/{project_id}", { params: { path: { project_id: projectId } }, body })
+    .then(unwrap);
+}
+
 export function listTasks(query: TaskListQuery = {}) {
   return apiClient.GET("/api/project-tasks/tasks", { params: { query } }).then(unwrap);
 }

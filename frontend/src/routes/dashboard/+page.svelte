@@ -18,8 +18,7 @@
   import * as Card from "$lib/components/ui/card/index.js";
   import * as Stats from "$lib/components/ui/stat/index.js";
   import { Spinner } from "$lib/components/ui/spinner/index.js";
-  import { taskApi } from "$lib/task-manager/api.js";
-  import { listTasks } from "$lib/api/project-tasks";
+  import { listAllProjects, listTasks } from "$lib/api/project-tasks";
   import type {
     Project,
     Task,
@@ -236,7 +235,7 @@
     try {
       const user = getUser();
       const [projectData, taskData, assignmentData] = await Promise.all([
-        taskApi.getProjects(),
+        listAllProjects(),
         listTasks({ page_size: 100 }).then((res) => res.data),
         user
           ? listFiltered("task_assignment", [

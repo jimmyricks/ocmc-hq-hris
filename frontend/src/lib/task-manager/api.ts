@@ -5,7 +5,6 @@ import {
 	listEntity,
 	listFiltered,
 	listFilteredPage,
-	getEntityRecord,
 	saveEntity,
 	deleteEntity,
 	toPaginatedResult,
@@ -22,20 +21,6 @@ export const taskApi = {
 
 	async getUsers(): Promise<User[]> {
 		return lookupUsers();
-	},
-
-	async getProjects(): Promise<Project[]> {
-		const res = await listEntity('project', 1, 100);
-		return (res.data ?? []) as Project[];
-	},
-
-	async getProject(id: string): Promise<Project | undefined> {
-		const res = await getEntityRecord('project', id);
-		return res.data as Project | undefined;
-	},
-
-	async getAllProjectsWithMeta(): Promise<Project[]> {
-		return this.getProjects();
 	},
 
 	async getTaskTypes(): Promise<TaskType[]> {

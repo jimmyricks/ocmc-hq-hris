@@ -2330,7 +2330,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** List Projects */
+        get: operations["list_projects_api_project_tasks_projects_get"];
         put?: never;
         /**
          * Create Project
@@ -2341,6 +2342,24 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/project-tasks/projects/{project_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Project */
+        get: operations["get_project_api_project_tasks_projects__project_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Project */
+        patch: operations["update_project_api_project_tasks_projects__project_id__patch"];
         trace?: never;
     };
     "/api/project-tasks/tasks/{task_id}": {
@@ -5693,6 +5712,22 @@ export interface components {
             /** Page Size */
             page_size: number;
         };
+        /** ListPage[ProjectListItem] */
+        ListPage_ProjectListItem_: {
+            /**
+             * Status
+             * @default success
+             */
+            status: string;
+            /** Data */
+            data: components["schemas"]["ProjectListItem"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+        };
         /** ListPage[ProjectMemberListItem] */
         ListPage_ProjectMemberListItem_: {
             /**
@@ -5967,6 +6002,42 @@ export interface components {
              * @enum {string}
              */
             status: "active" | "archived" | "closed";
+            /** Workspace Id */
+            workspace_id?: string | null;
+            /** Team Id */
+            team_id?: string | null;
+        };
+        /**
+         * ProjectListItem
+         * @description Row shape for project lists. Same fields as ProjectRead.
+         */
+        ProjectListItem: {
+            /** Id */
+            id: string;
+            /** Name */
+            name?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Project Type */
+            project_type?: string | null;
+            /** Workspace Id */
+            workspace_id?: string | null;
+            /** Team Id */
+            team_id?: string | null;
+            /** Manager Id */
+            manager_id?: string | null;
+            /** Status */
+            status?: string | null;
+            /** Start Date */
+            start_date?: string | null;
+            /** End Date */
+            end_date?: string | null;
+            /** Is Continuous */
+            is_continuous?: boolean | null;
+            /** Color */
+            color?: string | null;
+            /** Icon */
+            icon?: string | null;
         };
         /** ProjectMemberCreate */
         ProjectMemberCreate: {
@@ -6032,6 +6103,31 @@ export interface components {
             color?: string | null;
             /** Icon */
             icon?: string | null;
+        };
+        /** ProjectUpdate */
+        ProjectUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Project Type */
+            project_type?: ("album_ep" | "event" | "general") | null;
+            /** Color */
+            color?: string | null;
+            /** Icon */
+            icon?: string | null;
+            /** Start Date */
+            start_date?: string | null;
+            /** End Date */
+            end_date?: string | null;
+            /** Is Continuous */
+            is_continuous?: boolean | null;
+            /** Manager Id */
+            manager_id?: string | null;
+            /** Status */
+            status?: ("active" | "archived" | "closed") | null;
+            /** Team Id */
+            team_id?: string | null;
         };
         /**
          * QueryOptionsRequest
@@ -11852,6 +11948,40 @@ export interface operations {
             };
         };
     };
+    list_projects_api_project_tasks_projects_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListPage_ProjectListItem_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     create_project_api_project_tasks_projects_post: {
         parameters: {
             query?: never;
@@ -11869,6 +11999,76 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataResponse_ProjectRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_project_api_project_tasks_projects__project_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataResponse_ProjectRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_project_api_project_tasks_projects__project_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
