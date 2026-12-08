@@ -9,6 +9,21 @@ description: Status of the move from the metadata-driven entity layer to explici
 
 Source of truth for migration status. The phase plan itself lives outside the repo; this file records what is actually done.
 
+## Resume point (worktree `../repo-phase2`, branch `migration/phase-2-clean`)
+
+Resume with: "Resume the migration per docs/migration/RULES.md and docs/migration/tracker.md."
+
+Commits this session: `efd29b5` (RULES.md), `cab2a21` (list rows carry assignee and deliverable; summaries side-channel and `POST /tasks/summaries` removed; due_date normalizer shared with PATCH).
+Checks on `cab2a21`: `import app.main` OK, `alembic check` clean, `pnpm run check` 0 errors, `gen:api` regenerated. Full suite NOT run (rule 3). Browser smoke test NOT run.
+
+Next, in order:
+1. Item A remainder: `assign`, `submissions`, `approve` routes: `require_permission` on each, `previous_submission_id` derived on the server (currently accepted from the client in `submitWork`). Keep transition rules as they are. Link titles: join `TaskLink` in the list query (currently a batched query in `_build_task_summaries`).
+2. Item A frontend: create `lib/api/project-tasks.ts` on `apiClient` (generated types). Move `task-manager/api.ts` task calls onto it. `task-manager/types.ts` hand-written task types still to replace with `components["schemas"]`.
+3. Item B: rest of identity_hr and workspaces, collaboration_audit, utils/assistant, procurement and inventory, DTR, payroll last. Write `scripts/payroll_baseline.py` and run it on the old code before touching payroll.
+4. Items C and D, then the final step in RULES.md.
+
+Decisions so far: `docs/migration/decisions.md`.
+
 Branch: `migration/phase-2`, cut from `main` at `647c2f6` (Phase 1 merged).
 Last full suite run: 527 passed, 7 skipped (random order, PostgreSQL `oc_hq_test`) at the start of Phase 2.
 
