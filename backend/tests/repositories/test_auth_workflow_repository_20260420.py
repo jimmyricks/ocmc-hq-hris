@@ -93,10 +93,9 @@ async def test_workflow_repository_returns_initial_state_and_valid_transition(db
 async def test_workflow_repository_owner_permission(db_session, record_id_factory):
     """Assert that WorkflowRepository validates owner permission when 'Owner' is in allowed_roles."""
     from app.modules.project_tasks.models.task import Task
-    from unittest.mock import patch
-    
-    # Use unique entity name to avoid conflicts
-    entity_name = record_id_factory("test_entity")
+
+    # RECORD_MODELS resolves "task" to the Task model, so the repository loads the record.
+    entity_name = "task"
     
     # Create workflow states and action with unique slugs
     draft_label = record_id_factory("Draft")
@@ -154,34 +153,32 @@ async def test_workflow_repository_owner_permission(db_session, record_id_factor
 
     repository = WorkflowRepository(db_session)
 
-    # Mock get_entity_model to return Task for our test entity
-    with patch('app.infrastructure.database.repositories.entity_repository.get_entity_model', return_value=Task):
-        # Test 1: Owner can perform the transition
-        owner_user = MockUser(id=owner_id, username="owner", roles=[])
-        is_valid, target_state, error = await repository.validate_transition(
-            entity_name, draft_slug, action_slug, owner_user, record.id
-        )
-        assert is_valid is True
-        assert target_state == closed_slug
-        assert error is None
-        
-        # Test 2: Non-owner cannot perform the transition
-        other_user = MockUser(id=record_id_factory("other"), username="other", roles=[])
-        is_valid, target_state, error = await repository.validate_transition(
-            entity_name, draft_slug, action_slug, other_user, record.id
-        )
-        assert is_valid is False
-        assert target_state is None
-        assert "permission" in error.lower()
-        
-        # Test 3: get_available_actions respects owner permission
-        owner_actions = await repository.get_available_actions(
-            entity_name, draft_slug, owner_user, record.id
-        )
-        assert len(owner_actions) == 1
-        assert owner_actions[0]["action_slug"] == action_slug
-        
-        other_actions = await repository.get_available_actions(
-            entity_name, draft_slug, other_user, record.id
-        )
-        assert len(other_actions) == 0
+    # Test 1: Owner can perform the transition
+    owner_user = MockUser(id=owner_id, username="owner", roles=[])
+    is_valid, target_state, error = await repository.validate_transition(
+        entity_name, draft_slug, action_slug, owner_user, record.id
+    )
+    assert is_valid is True
+    assert target_state == closed_slug
+    assert error is None
+
+    # Test 2: Non-owner cannot perform the transition
+    other_user = MockUser(id=record_id_factory("other"), username="other", roles=[])
+    is_valid, target_state, error = await repository.validate_transition(
+        entity_name, draft_slug, action_slug, other_user, record.id
+    )
+    assert is_valid is False
+    assert target_state is None
+    assert "permission" in error.lower()
+
+    # Test 3: get_available_actions respects owner permission
+    owner_actions = await repository.get_available_actions(
+        entity_name, draft_slug, owner_user, record.id
+    )
+    assert len(owner_actions) == 1
+    assert owner_actions[0]["action_slug"] == action_slug
+
+    other_actions = await repository.get_available_actions(
+        entity_name, draft_slug, other_user, record.id
+    )
+    assert len(other_actions) == 0

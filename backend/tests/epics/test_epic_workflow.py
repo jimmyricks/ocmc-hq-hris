@@ -20,7 +20,6 @@ from app.core.exceptions import BadRequestError
 from app.core.framework.models.auth import Role, User
 from app.core.framework.models.infrastructure import WorkflowLedger
 from app.core.security import hash_password
-from app.infrastructure.database.repositories.entity_repository import EntityRepository
 from app.modules.collaboration_audit.models import Ledger, Notification, OcAuditLog
 
 from app.modules.payroll.models import PayrollPeriod, UserTaskRate
@@ -119,34 +118,36 @@ async def _make_workspace(db_session):
 
 
 async def _make_project(db_session, pm_user: User, workspace) -> Project:
-    repo = EntityRepository(db_session)
-    data = {
-        "id": _unique("proj"),
-        "name": _unique("Project"),
-        "description": "Real-world test project",
-        "manager_id": pm_user.id,
-        "workspace_id": workspace.id,
-        "status": "active",
-        "start_date": date.today(),
-        "end_date": date.today() + timedelta(days=30),
-        "created_by": pm_user.id,
-        "last_modified_by": pm_user.id,
-    }
-    return await repo.create("project", data)
+    project = Project(
+        id=_unique("proj"),
+        name=_unique("Project"),
+        description="Real-world test project",
+        manager_id=pm_user.id,
+        workspace_id=workspace.id,
+        status="active",
+        start_date=date.today(),
+        end_date=date.today() + timedelta(days=30),
+        created_by=pm_user.id,
+        last_modified_by=pm_user.id,
+    )
+    db_session.add(project)
+    await db_session.flush()
+    return project
 
 
 async def _make_task_type(db_session, pm_user: User) -> TaskType:
-    repo = EntityRepository(db_session)
-    data = {
-        "id": _unique("tt"),
-        "name": _unique("Data Entry"),
-        "description": "Data entry task",
-        "unit": "per_task",
-        "requires_approval": True,
-        "created_by": pm_user.id,
-        "last_modified_by": pm_user.id,
-    }
-    return await repo.create("task_type", data)
+    task_type = TaskType(
+        id=_unique("tt"),
+        name=_unique("Data Entry"),
+        description="Data entry task",
+        unit="per_task",
+        requires_approval=True,
+        created_by=pm_user.id,
+        last_modified_by=pm_user.id,
+    )
+    db_session.add(task_type)
+    await db_session.flush()
+    return task_type
 
 
 async def _make_task(db_session, pm_user: User, project: Project, task_type: TaskType) -> Task:
@@ -431,10 +432,10 @@ async def test_approval_rejected_returns_task_to_in_progress(
 
 
 @pytest.mark.asyncio
-async def test_audit_log_and_ledger_update_delete_rejected_via_entity_api(
+async def test_audit_log_and_ledger_have_no_write_routes(
     db_session, superuser_client
 ):
-    """Audit and ledger records are immutable through the generic CRUD API."""
+    """Audit and ledger records are immutable: only read routes exist."""
     admin_id = await db_session.scalar(select(User.id).where(User.username == "Administrator"))
     audit = OcAuditLog(
         id=_unique("audit"),
@@ -451,8 +452,8 @@ async def test_audit_log_and_ledger_update_delete_rejected_via_entity_api(
 
     ledger = Ledger(
         id=_unique("led"),
-        reference_entity="payroll_entry",
-        reference_id="PE-001",
+        reference_entity="payroll_run",
+        reference_id="PR-001",
         user_id=admin_id,
         amount=Decimal("100.00"),
         entry_type="credit",
@@ -464,15 +465,20 @@ async def test_audit_log_and_ledger_update_delete_rejected_via_entity_api(
     db_session.add(ledger)
     await db_session.flush()
 
+    # The generic entity write path is gone entirely.
     update_response = await superuser_client.put(
         f"/api/entity/oc_audit_log/{audit.id}",
         json={"data": {"reference_entity": "tampered"}},
     )
-    assert update_response.status_code == 403
-    assert update_response.json()["status"] == "error"
-    assert "immutable" in update_response.json()["message"].lower()
+    assert update_response.status_code == 404
 
     delete_response = await superuser_client.delete(f"/api/entity/ledger/{ledger.id}")
-    assert delete_response.status_code == 403
-    assert delete_response.json()["status"] == "error"
-    assert "immutable" in delete_response.json()["message"].lower()
+    assert delete_response.status_code == 404
+
+    # The explicit audit/ledger API exposes reads only.
+    assert (
+        await superuser_client.put(f"/api/audit-ledger/audit-logs/{audit.id}", json={})
+    ).status_code in (404, 405)
+    assert (
+        await superuser_client.delete(f"/api/audit-ledger/ledger/{ledger.id}")
+    ).status_code in (404, 405)

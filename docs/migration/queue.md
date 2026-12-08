@@ -66,8 +66,8 @@ Each C item is one vertical slice: backend files, router include, dependency wir
 
 ## FINAL STEP
 
-- [ ] F1. Full suite, once. Triage failures per RULES.md.
-- [ ] F2. Investigate the 7 skipped tests. Fix and enable them, or delete with a one-line reason in decisions.md.
+- [x] F1. Full suite, once. Triage failures per RULES.md. (530 passed, 0 failed; see decisions.md)
+- [x] F2. Investigate the 7 skipped tests. Fix and enable them, or delete with a one-line reason in decisions.md. (0 skipped remain; the Phase-0 skips were removed with the generic layer — decisions.md)
 - [ ] F3. Role tests for every explicit route, transition tests for assignment, submission, and approval.
 - [ ] F4. Run `payroll_baseline.py` and diff against the saved baseline.
 - [ ] F5. Exit checks (see RULES.md). Only when all pass, create `docs/migration/DONE` with the exit-check output.

@@ -20,7 +20,6 @@ from app.application.services.documents.naming_service import NamingAppService
 from app.core.database import Base
 from app.core.exceptions import BadRequestError
 from app.core.framework.models.auth import User
-from app.infrastructure.database.repositories.entity_repository import EntityRepository
 from app.infrastructure.database.repositories.naming_repository import NamingRepository
 from app.modules.project_tasks.models import (
     Project,
@@ -313,7 +312,7 @@ async def test_member_sees_task_and_deliverable_summary(db_session):
             len((await db_session.scalars(link_query)).all()) == len(expected)
         )
 
-    summaries = await _build_task_summaries(db_session, [task.id])
+    summaries = await _build_task_summaries(db_session, [task.id], {task.id: None})
     summary = summaries[task.id]
     assert summary["assignee_user_id"] == worker.id
     assert summary["assignee_name"] == "Worker"

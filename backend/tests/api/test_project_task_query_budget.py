@@ -10,22 +10,22 @@ import time
 
 import pytest
 
-from tests.api.test_project_task_api_20260723 import _create_tables, admin_id  # noqa: F401
+from tests.api.test_project_task_api_20260723 import (  # noqa: F401
+    _create_project,
+    _create_tables,
+    _create_task,
+    _create_task_type,
+    admin_id,
+)
 
 
 async def _create_assigned_tasks(superuser_client, admin_id, record_id_factory, count, project_id, task_type_id):
     task_ids = []
     for _ in range(count):
-        task_id = (
-            await superuser_client.post(
-                "/api/project-tasks/tasks",
-                json={
-                    "project_id": project_id,
-                    "task_type_id": task_type_id,
-                    "title": f"Task-{record_id_factory('task')}",
-                },
-            )
-        ).json()["data"]["id"]
+        task = await _create_task(
+            superuser_client, project_id, task_type_id, record_id_factory
+        )
+        task_id = task["id"]
         await superuser_client.post(f"/api/project-tasks/tasks/{task_id}/assign", json={"user_id": admin_id})
         task_ids.append(task_id)
     return task_ids
@@ -43,59 +43,40 @@ async def _measure(query_counter, call):
 async def test_task_list_query_count_does_not_grow_with_rows(
     superuser_client, admin_id, record_id_factory, query_counter
 ):
-    project = (
-        await superuser_client.post(
-            "/api/entity/project",
-            json={"data": {"name": f"Project-{record_id_factory('proj')}", "manager_id": admin_id}},
-        )
-    ).json()["data"]
-    task_type = (
-        await superuser_client.post(
-            "/api/entity/task_type",
-            json={"data": {"name": f"TaskType-{record_id_factory('tt')}", "unit": "per_task"}},
-        )
-    ).json()["data"]
+    project = await _create_project(superuser_client, admin_id, record_id_factory)
+    task_type = await _create_task_type(superuser_client, record_id_factory)
+    await superuser_client.post(
+        f"/api/project-tasks/projects/{project['id']}/members",
+        json={"user_id": admin_id, "role": "manager"},
+    )
 
-    await superuser_client.post("/api/entity/project_member", json={"data": {"project_id": project["id"], "user_id": admin_id}})
     task_ids = await _create_assigned_tasks(
         superuser_client, admin_id, record_id_factory, 5, project["id"], task_type["id"]
-    )
-    small_list, small_queries, small_ms = await _measure(
-        query_counter, lambda: superuser_client.get("/api/entity/task/list")
     )
     small_page, small_page_queries, small_page_ms = await _measure(
         query_counter, lambda: superuser_client.get("/api/project-tasks/tasks")
     )
-    small_summary, small_summary_queries, small_summary_ms = await _measure(
-        query_counter,
-        lambda: superuser_client.post("/api/project-tasks/tasks/summaries", json={"task_ids": task_ids}),
+    small_my_tasks, small_my_tasks_queries, small_my_tasks_ms = await _measure(
+        query_counter, lambda: superuser_client.get("/api/project-tasks/my-tasks", params={"status": "all"})
     )
 
     task_ids += await _create_assigned_tasks(
         superuser_client, admin_id, record_id_factory, 20, project["id"], task_type["id"]
     )
-    large_list, large_queries, large_ms = await _measure(
-        query_counter, lambda: superuser_client.get("/api/entity/task/list")
-    )
     large_page, large_page_queries, large_page_ms = await _measure(
         query_counter, lambda: superuser_client.get("/api/project-tasks/tasks")
     )
-    large_summary, large_summary_queries, large_summary_ms = await _measure(
-        query_counter,
-        lambda: superuser_client.post("/api/project-tasks/tasks/summaries", json={"task_ids": task_ids}),
+    large_my_tasks, large_my_tasks_queries, large_my_tasks_ms = await _measure(
+        query_counter, lambda: superuser_client.get("/api/project-tasks/my-tasks", params={"status": "all"})
     )
 
     print(
-        f"\nBASELINE task list: 5 rows -> {small_queries} queries, {small_ms:.1f} ms; "
-        f"25 rows -> {large_queries} queries, {large_ms:.1f} ms"
         f"\nBASELINE page: 5 rows -> {small_page_queries} queries, {small_page_ms:.1f} ms; "
         f"25 rows -> {large_page_queries} queries, {large_page_ms:.1f} ms"
-        f"\nBASELINE summaries: 5 ids -> {small_summary_queries} queries, {small_summary_ms:.1f} ms; "
-        f"25 ids -> {large_summary_queries} queries, {large_summary_ms:.1f} ms"
+        f"\nBASELINE my-tasks: 5 rows -> {small_my_tasks_queries} queries, {small_my_tasks_ms:.1f} ms; "
+        f"25 rows -> {large_my_tasks_queries} queries, {large_my_tasks_ms:.1f} ms"
     )
-    assert small_list.status_code == large_list.status_code == 200
-    assert small_summary.status_code == large_summary.status_code == 200
-    assert large_queries == small_queries
-    assert large_summary_queries == small_summary_queries
     assert small_page.status_code == large_page.status_code == 200
+    assert small_my_tasks.status_code == large_my_tasks.status_code == 200
     assert large_page_queries == small_page_queries
+    assert large_my_tasks_queries == small_my_tasks_queries

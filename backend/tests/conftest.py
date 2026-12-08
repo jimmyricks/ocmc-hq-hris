@@ -26,13 +26,9 @@ from app.core.framework.models.auth import Role, User
 from app.core.loader import load_modules
 from app.core.roles import RoleCode
 from app.core.security import CurrentUser, get_current_user_from_token, hash_password
-from app.entities import load_all_entities
-from app.infrastructure.database.repositories.entity_repository import register_core_models
 
 
 load_modules()
-load_all_entities()
-register_core_models()
 
 
 TEST_DATABASE_URL = os.getenv(
@@ -185,11 +181,10 @@ async def authenticated_client(client: AsyncClient, authenticated_user: User) ->
 
 
 # ---------------------------------------------------------------------------
-# Superuser client: logs in with the real Administrator account so every
-# entity CRUD request carries a valid JWT.  The entity_crud.py handler calls
-# get_current_user_from_token() as a plain function (not via Depends), so the
-# authenticated_client override does not reach it.  This fixture works around
-# that by obtaining a real token through the test client itself.
+# Superuser client: logs in with the real Administrator account so requests
+# carry a valid JWT.  This fixture obtains a real token through the test
+# client itself, so all requests share the same function-scoped database
+# session and the session rollback still applies at test teardown.
 # ---------------------------------------------------------------------------
 
 ADMIN_USERNAME = "Administrator"

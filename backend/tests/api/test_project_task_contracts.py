@@ -13,38 +13,31 @@ import pytest
 
 from app.core.framework.models.auth import User
 from app.core.security import open_session
-from tests.api.test_project_task_api_20260723 import _create_tables, admin_id  # noqa: F401
+from tests.api.test_project_task_api_20260723 import (  # noqa: F401
+    _create_project,
+    _create_tables,
+    _create_task,
+    _create_task_type,
+    admin_id,
+)
 
 
 async def _assigned_task(superuser_client, admin_id, record_id_factory):
-    project = (
-        await superuser_client.post(
-            "/api/entity/project",
-            json={"data": {"name": f"Project-{record_id_factory('proj')}", "manager_id": admin_id}},
-        )
-    ).json()["data"]
-    await superuser_client.post("/api/entity/project_member", json={"data": {"project_id": project["id"], "user_id": admin_id}})
-    task_type = (
-        await superuser_client.post(
-            "/api/entity/task_type",
-            json={"data": {"name": f"TaskType-{record_id_factory('tt')}", "unit": "per_task"}},
-        )
-    ).json()["data"]
+    project = await _create_project(superuser_client, admin_id, record_id_factory)
+    await superuser_client.post(
+        f"/api/project-tasks/projects/{project['id']}/members",
+        json={"user_id": admin_id, "role": "manager"},
+    )
+    task_type = await _create_task_type(superuser_client, record_id_factory)
     await superuser_client.post("/api/payroll/rates", json={"task_type_id": task_type["id"], "user_id": admin_id, "rate": "100.00"})
-    task_id = (
-        await superuser_client.post(
-            "/api/project-tasks/tasks",
-            json={
-                "project_id": project["id"],
-                "task_type_id": task_type["id"],
-                "title": f"Task-{record_id_factory('task')}",
-            },
-        )
-    ).json()["data"]["id"]
+    task = await _create_task(
+        superuser_client, project["id"], task_type["id"], record_id_factory
+    )
+    task_id = task["id"]
     await superuser_client.post(f"/api/project-tasks/tasks/{task_id}/assign", json={"user_id": admin_id})
     assignments = (
         await superuser_client.get(f"/api/project-tasks/tasks/{task_id}/assignments")
-    ).json()["data"]["data"]
+    ).json()["data"]
     return task_id, assignments[0]["id"]
 
 
@@ -69,16 +62,18 @@ async def test_submission_is_summarised_and_readable_as_deliverable(superuser_cl
         json={"task_assignment_id": assignment_id, "external_link": link},
     )
     deliverable = await superuser_client.get(f"/api/project-tasks/tasks/{task_id}/deliverable")
-    summaries = await superuser_client.post(
-        "/api/project-tasks/tasks/summaries", json={"task_ids": [task_id]}
-    )
+    listed = await superuser_client.get("/api/project-tasks/tasks")
 
     assert submitted.json()["status"] == "success"
     assert deliverable.json()["status"] == "success"
-    summary = summaries.json()["data"][task_id]
+    summary = deliverable.json()["data"]
     assert summary["assignee_user_id"] == admin_id
     assert summary["has_deliverable"] is True
     assert summary["deliverable_url"] == link
+
+    row = next(r for r in listed.json()["data"] if r["id"] == task_id)
+    assert row["assignee_user_id"] == admin_id
+    assert row["deliverable"]["deliverable_url"] == link
 
 
 @pytest.mark.asyncio
@@ -162,9 +157,9 @@ async def test_task_list_returns_summaries_in_the_same_response(superuser_client
 
     assert response.status_code == 200
     payload = response.json()
-    assert task_id in {row["id"] for row in payload["data"]}
-    assert payload["summaries"][task_id]["assignee_user_id"] == admin_id
-    assert "pay_amount" not in payload["data"][0]
+    row = next(r for r in payload["data"] if r["id"] == task_id)
+    assert row["assignee_user_id"] == admin_id
+    assert "pay_amount" not in row
 
 
 @pytest.mark.asyncio

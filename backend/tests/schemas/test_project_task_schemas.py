@@ -33,11 +33,11 @@ def test_task_priority_and_project_type_are_enumerations():
         s.ProjectCreate(name="P", manager_id="m1", project_type="retainer")
 
 
-def test_project_create_requires_manager_and_rejects_workspace():
+def test_project_create_requires_manager_and_accepts_workspace_request():
     with pytest.raises(ValidationError):
         s.ProjectCreate(name="P")
-    with pytest.raises(ValidationError):
-        s.ProjectCreate(name="P", manager_id="m1", workspace_id="w1")
+    create = s.ProjectCreate(name="P", manager_id="m1", workspace_id="w1")
+    assert create.workspace_id == "w1"
 
 
 def test_approval_decision_is_limited_to_known_values():

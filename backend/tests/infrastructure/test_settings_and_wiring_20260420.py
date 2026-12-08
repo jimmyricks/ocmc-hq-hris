@@ -9,14 +9,7 @@ from fastapi.routing import APIRoute
 from starlette.requests import Request
 from starlette.responses import Response
 
-from app.api import dependencies
-from app.application.services.access_control.rbac_service import RBACAppService
-from app.application.services.documents.document_service import DocumentAppService
-from app.application.services.entity_service import EntityService
 from app.core.config import Settings, settings
-from app.infrastructure.database.repositories.auth_repository import AuthRepository
-from app.infrastructure.database.repositories.document_repository import DocumentRepository
-from app.infrastructure.database.repositories.entity_repository import EntityRepository
 from app.main import TimingMiddleware, fastapi_app
 
 
@@ -46,26 +39,6 @@ async def test_timing_middleware_passes_through_response():
     response = await middleware.dispatch(request, call_next)
 
     assert response.status_code == 204
-
-
-def test_dependency_factories_return_expected_service_types(db_session):
-    """Assert that the API dependency builders wire infrastructure repositories into the expected application service types."""
-    entity_repo = EntityRepository(db_session)
-    document_repo = DocumentRepository(db_session)
-    auth_repo = AuthRepository(db_session)
-
-    entity_service = dependencies.get_entity_service(
-        entity_repo=entity_repo,
-        naming_repo=dependencies.get_naming_repo(db=db_session),
-        workflow_repo=dependencies.get_workflow_repo(db=db_session),
-        auth_repo=auth_repo,
-    )
-    document_service = dependencies.get_document_service(document_repo=document_repo)
-    rbac_service = dependencies.get_rbac_service(auth_repo=auth_repo)
-
-    assert isinstance(entity_service, EntityService)
-    assert isinstance(document_service, DocumentAppService)
-    assert isinstance(rbac_service, RBACAppService)
 
 
 def test_fastapi_app_mounts_uploads_and_api_routes():

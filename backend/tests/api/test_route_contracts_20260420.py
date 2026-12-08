@@ -13,7 +13,7 @@ def test_api_routes_are_registered_under_expected_prefixes():
     api_paths = [route.path for route in fastapi_app.routes if isinstance(route, APIRoute) and route.path.startswith("/api")]
 
     assert api_paths
-    assert any(path.startswith("/api/entity") for path in api_paths)
+    assert any(path.startswith("/api/project-tasks") for path in api_paths)
     assert any(path.startswith("/api/auth") for path in api_paths)
     assert any(path.startswith("/api/meta") for path in api_paths)
     assert any(path.startswith("/api/health") for path in api_paths)

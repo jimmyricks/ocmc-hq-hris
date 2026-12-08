@@ -20,4 +20,5 @@ PAIRS = [
 @pytest.mark.parametrize("schema, model", PAIRS, ids=lambda item: item.__name__)
 def test_schema_fields_exist_on_model(schema, model):
     columns = set(model.__table__.columns.keys())
-    assert set(schema.model_fields) <= columns
+    derived = {"workflow_state", "payroll_locked", "links"} if schema is s.TaskRead else set()
+    assert set(schema.model_fields) - derived <= columns

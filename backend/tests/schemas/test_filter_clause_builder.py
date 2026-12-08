@@ -1,8 +1,7 @@
 """
 Unit tests for the SQL filter builder (``clause_to_sqlalchemy`` / ``build_clause_list``).
 
-Uses the real ``Task`` model from the loaded entity registry against an
-in-memory SQLite session to verify that each operator produces correct SQL.
+Uses the explicit ``Task`` model to verify that each operator produces correct SQL.
 """
 from __future__ import annotations
 
@@ -26,11 +25,9 @@ class _StubUser:
 
 
 def _get_task_model():
-    """Import the dynamic Task model from the loaded entity registry."""
-    from app.infrastructure.database.repositories.entity_repository import get_entity_model
-    model = get_entity_model("task")
-    assert model is not None, "Task model not found — entities not loaded"
-    return model
+    """Return the explicit Task model."""
+    from app.modules.project_tasks.models.task import Task
+    return Task
 
 
 def _selectable_columns(model) -> set[str]:

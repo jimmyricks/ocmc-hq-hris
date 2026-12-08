@@ -6,7 +6,6 @@ import pytest
 from app.infrastructure.database.repositories.workflow_repository import (
     WorkflowRepository,
 )
-from app.api.entries.entity_workflow import _workflow_state_field
 
 
 @pytest.mark.asyncio
@@ -33,12 +32,3 @@ async def test_validate_transition_reuses_loaded_workflow_and_record():
         "Action 'submit' not available from state 'in_progress'",
     )
     db.execute.assert_not_awaited()
-
-
-def test_workflow_uses_status_when_model_has_no_workflow_state_column():
-    model = type("TaskModel", (), {"status": None})
-    meta = SimpleNamespace(
-        workflow=SimpleNamespace(state_field="workflow_state")
-    )
-
-    assert _workflow_state_field(meta, model) == "status"

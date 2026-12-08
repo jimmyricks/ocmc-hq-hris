@@ -491,7 +491,7 @@ async def test_my_tasks_filter_by_multiple_assignee_ids(
 
 
 @pytest.mark.asyncio
-async def test_generic_entity_list_is_bounded_and_detail_loads_record(
+async def test_project_list_is_bounded_and_detail_loads_record(
     superuser_client,
     db_session,
     record_id_factory,
@@ -519,13 +519,10 @@ async def test_generic_entity_list_is_bounded_and_detail_loads_record(
     await db_session.flush()
 
     response = await superuser_client.get(
-        "/api/entity/project/list",
+        "/api/project-tasks/projects",
         params={
-            "filter_field": "name",
-            "filter_value": prefix,
             "page": 3,
             "page_size": 2,
-            "fields": "all",
         },
         headers={"X-Workspace-ID": workspace.id},
     )
@@ -537,7 +534,7 @@ async def test_generic_entity_list_is_bounded_and_detail_loads_record(
     assert len(payload["data"]) == 1
 
     detail = await superuser_client.get(
-        f"/api/entity/project/detail/{projects[0].id}",
+        f"/api/project-tasks/projects/{projects[0].id}",
         headers={"X-Workspace-ID": workspace.id},
     )
     assert detail.status_code == 200
