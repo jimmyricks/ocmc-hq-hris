@@ -124,12 +124,12 @@
   const visibleRequests = $derived(
     requests.filter((request) =>
       `${request.id} ${request.status} ${request.lines.map((line) => line.item_name).join(" ")}`.toLowerCase().includes(search.toLowerCase()) &&
-      (!requestStatusFilters.length || requestStatusFilters.includes(request.status)) &&
-      (!requestProgressFilters.length || requestProgressFilters.includes(request.progress)),
+      (!requestStatusFilters.length || requestStatusFilters.includes(request.status ?? "")) &&
+      (!requestProgressFilters.length || requestProgressFilters.includes(request.progress ?? "")),
     ),
   );
   const groupFilterOptions = $derived(
-    groups.map((group) => ({ value: group.id, label: group.name })),
+    groups.map((group) => ({ value: group.id, label: group.name ?? "" })),
   );
   const itemStatusOptions = [
     { value: "active", label: "Active" },
@@ -140,13 +140,13 @@
     { value: "stocked", label: "Stocked" },
   ];
   const requestStatusOptions = $derived(
-    [...new Set(requests.map((request) => request.status))].map((value) => ({
+    [...new Set(requests.map((request) => request.status ?? ""))].map((value) => ({
       value,
       label: label(value),
     })),
   );
   const requestProgressOptions = $derived(
-    [...new Set(requests.map((request) => request.progress))].map((value) => ({
+    [...new Set(requests.map((request) => request.progress ?? ""))].map((value) => ({
       value,
       label: label(value),
     })),
@@ -338,12 +338,12 @@
   function openItem(item: InventoryItem) {
     itemId = item.id;
     itemForm = {
-      code: item.code,
-      name: item.name,
-      group_id: item.group_id,
-      unit: item.unit,
-      reorder_level: item.reorder_level,
-      is_active: item.is_active,
+      code: item.code ?? "",
+      name: item.name ?? "",
+      group_id: item.group_id ?? "",
+      unit: item.unit ?? "",
+      reorder_level: item.reorder_level ?? 0,
+      is_active: item.is_active ?? false,
     };
     itemMode = "details";
     showPanel("item");
@@ -387,8 +387,8 @@
     requestId = request.id;
     requestForm = { notes: request.notes ?? "" };
     requestLines = request.lines.map((line) => ({
-      item_id: line.item_id,
-      quantity: line.quantity,
+      item_id: line.item_id ?? "",
+      quantity: line.quantity ?? 0,
       note: line.note ?? "",
     }));
     showPanel("request-form");
@@ -400,7 +400,7 @@
     receiptLines = request.lines
       .map((line) => ({
         request_line_id: line.id,
-        quantity: Math.max(line.quantity - line.received_quantity, 0),
+        quantity: Math.max((line.quantity ?? 0) - line.received_quantity, 0),
         item_name: line.item_name ?? line.item_code ?? "Item",
       }))
       .filter((line) => line.quantity > 0);
@@ -444,7 +444,7 @@
     saving = true;
     try {
       const group = await inventoryApi.saveGroup(groupForm);
-      groups = [...groups, group].sort((a, b) => a.name.localeCompare(b.name));
+      groups = [...groups, group].sort((a, b) => (a.name ?? "").localeCompare(b.name ?? ""));
       itemForm.group_id = group.id;
       panel = "item";
       toast.success("Group saved");
@@ -562,19 +562,19 @@
     }
   }
 
-  function statusBadgeClass(status: string): string {
-    if (["approved", "confirmed", "fully_received"].includes(status)) {
+  function statusBadgeClass(status: string | null | undefined): string {
+    if (status && ["approved", "confirmed", "fully_received"].includes(status)) {
       return "badge-soft badge-success";
     }
-    if (["pending_approval", "pending_confirmation", "partially_received"].includes(status)) {
+    if (status && ["pending_approval", "pending_confirmation", "partially_received"].includes(status)) {
       return "badge-soft badge-warning";
     }
     if (status === "rejected") return "badge-soft badge-error";
     return "badge-soft badge-secondary";
   }
 
-  function label(value: string) {
-    return value.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+  function label(value: string | null | undefined) {
+    return (value ?? "").replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
   }
 
   function closePanel() {
@@ -796,7 +796,7 @@
                   <Select.Trigger>{groups.find((group) => group.id === itemForm.group_id)?.name ?? "Choose a group"}</Select.Trigger>
                   <Select.Content>
                     {#each groups as group (group.id)}
-                      <Select.Item value={group.id} label={group.name}>{group.name}</Select.Item>
+                      <Select.Item value={group.id} label={group.name ?? ""}>{group.name}</Select.Item>
                     {/each}
                   </Select.Content>
                 </Select.Root>
@@ -901,7 +901,7 @@
                         <Select.Trigger>{items.find((item) => item.id === line.item_id)?.name ?? "Choose item"}</Select.Trigger>
                         <Select.Content>
                           {#each items.filter((item) => item.is_active) as item (item.id)}
-                            <Select.Item value={item.id} label={item.name}>{item.name} · {item.code}</Select.Item>
+                            <Select.Item value={item.id} label={item.name ?? ""}>{item.name} · {item.code}</Select.Item>
                           {/each}
                         </Select.Content>
                       </Select.Root>
@@ -1040,7 +1040,7 @@
             </button>
             <div class="flex items-center justify-between gap-3">
               <div class={`badge ${statusBadgeClass(selectedReceipt.status)}`}>{label(selectedReceipt.status)}</div>
-              <span class="text-sm text-base-content/60">Request {selectedReceipt.request_id.slice(0, 8)}</span>
+              <span class="text-sm text-base-content/60">Request {(selectedReceipt.request_id ?? "").slice(0, 8)}</span>
             </div>
             {#if selectedReceipt.notes}<p class="whitespace-pre-wrap text-sm">{selectedReceipt.notes}</p>{/if}
             <DataTableFrame caption="Receipt Items">

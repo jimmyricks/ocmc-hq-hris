@@ -1,94 +1,102 @@
-import { apiJSON } from "$lib/api/index.js";
+import { apiClient, unwrap } from "$lib/api/client";
+import type { components } from "$lib/api/schema";
 import { invalidateQueryKey } from "$lib/api/query-keys.js";
-import type {
-  InventoryGroup,
-  InventoryItem,
-  PurchaseReceipt,
-  PurchaseRequest,
-} from "./types.js";
+
+type ItemWrite = components["schemas"]["ItemWrite"];
+type ItemGroupWrite = components["schemas"]["ItemGroupWrite"];
+type PurchaseRequestWrite = components["schemas"]["PurchaseRequestWrite"];
+type PurchaseReceiptWrite = components["schemas"]["PurchaseReceiptWrite"];
 
 export const inventoryApi = {
-  async items(activeOnly = false): Promise<InventoryItem[]> {
-    const params = activeOnly ? "?active_only=true" : "";
-    const response = await apiJSON(`/api/inventory/items${params}`);
-    return response.data as InventoryItem[];
+  async items(activeOnly = false) {
+    const res = await apiClient
+      .GET("/api/inventory/items", { params: { query: { active_only: activeOnly } } })
+      .then(unwrap);
+    return res.data;
   },
 
-  async groups(): Promise<InventoryGroup[]> {
-    const response = await apiJSON("/api/inventory/groups");
-    return response.data as InventoryGroup[];
+  async groups() {
+    return (await apiClient.GET("/api/inventory/groups").then(unwrap)).data;
   },
 
-  async saveGroup(payload: Partial<InventoryGroup>, id?: string): Promise<InventoryGroup> {
-    const response = await apiJSON(
-      id ? `/api/inventory/groups/${id}` : "/api/inventory/groups",
-      { method: id ? "PUT" : "POST", body: JSON.stringify(payload) },
-    );
+  async saveGroup(payload: ItemGroupWrite, id?: string) {
+    const res = id
+      ? await apiClient
+          .PUT("/api/inventory/groups/{group_id}", { params: { path: { group_id: id } }, body: payload })
+          .then(unwrap)
+      : await apiClient.POST("/api/inventory/groups", { body: payload }).then(unwrap);
     invalidateQueryKey(["inventory"]);
-    return response.data as InventoryGroup;
+    return res.data;
   },
 
-  async saveItem(payload: Partial<InventoryItem>, id?: string): Promise<InventoryItem> {
-    const response = await apiJSON(
-      id ? `/api/inventory/items/${id}` : "/api/inventory/items",
-      { method: id ? "PUT" : "POST", body: JSON.stringify(payload) },
-    );
+  async saveItem(payload: ItemWrite, id?: string) {
+    const res = id
+      ? await apiClient
+          .PUT("/api/inventory/items/{item_id}", { params: { path: { item_id: id } }, body: payload })
+          .then(unwrap)
+      : await apiClient.POST("/api/inventory/items", { body: payload }).then(unwrap);
     invalidateQueryKey(["inventory"]);
-    return response.data as InventoryItem;
+    return res.data;
   },
 
-  async setOpeningBalance(itemId: string, quantity: number, reason: string): Promise<InventoryItem> {
-    const response = await apiJSON(`/api/inventory/items/${itemId}/opening-balance`, {
-      method: "POST",
-      body: JSON.stringify({ quantity, reason }),
-    });
+  async setOpeningBalance(itemId: string, quantity: number, reason: string) {
+    const res = await apiClient
+      .POST("/api/inventory/items/{item_id}/opening-balance", {
+        params: { path: { item_id: itemId } },
+        body: { quantity, reason },
+      })
+      .then(unwrap);
     invalidateQueryKey(["inventory"]);
-    return response.data as InventoryItem;
+    return res.data;
   },
 
-  async requests(): Promise<PurchaseRequest[]> {
-    const response = await apiJSON("/api/inventory/purchase-requests");
-    return response.data as PurchaseRequest[];
+  async requests() {
+    return (await apiClient.GET("/api/inventory/purchase-requests").then(unwrap)).data;
   },
 
-  async saveRequest(payload: Record<string, unknown>, id?: string): Promise<PurchaseRequest> {
-    const response = await apiJSON(
-      id ? `/api/inventory/purchase-requests/${id}` : "/api/inventory/purchase-requests",
-      { method: id ? "PUT" : "POST", body: JSON.stringify(payload) },
-    );
+  async saveRequest(payload: PurchaseRequestWrite, id?: string) {
+    const res = id
+      ? await apiClient
+          .PUT("/api/inventory/purchase-requests/{request_id}", { params: { path: { request_id: id } }, body: payload })
+          .then(unwrap)
+      : await apiClient.POST("/api/inventory/purchase-requests", { body: payload }).then(unwrap);
     invalidateQueryKey(["inventory"]);
-    return response.data as PurchaseRequest;
+    return res.data;
   },
 
-  async requestAction(id: string, action: string, reason = ""): Promise<PurchaseRequest> {
-    const response = await apiJSON(`/api/inventory/purchase-requests/${id}/action`, {
-      method: "POST",
-      body: JSON.stringify({ action, reason }),
-    });
+  async requestAction(id: string, action: string, reason = "") {
+    const res = await apiClient
+      .POST("/api/inventory/purchase-requests/{request_id}/action", {
+        params: { path: { request_id: id } },
+        body: { action, reason },
+      })
+      .then(unwrap);
     invalidateQueryKey(["inventory"]);
-    return response.data as PurchaseRequest;
+    return res.data;
   },
 
-  async receipts(): Promise<PurchaseReceipt[]> {
-    const response = await apiJSON("/api/inventory/receipts");
-    return response.data as PurchaseReceipt[];
+  async receipts() {
+    return (await apiClient.GET("/api/inventory/receipts").then(unwrap)).data;
   },
 
-  async saveReceipt(payload: Record<string, unknown>, id?: string): Promise<PurchaseReceipt> {
-    const response = await apiJSON(
-      id ? `/api/inventory/receipts/${id}` : "/api/inventory/receipts",
-      { method: id ? "PUT" : "POST", body: JSON.stringify(payload) },
-    );
+  async saveReceipt(payload: PurchaseReceiptWrite, id?: string) {
+    const res = id
+      ? await apiClient
+          .PUT("/api/inventory/receipts/{receipt_id}", { params: { path: { receipt_id: id } }, body: payload })
+          .then(unwrap)
+      : await apiClient.POST("/api/inventory/receipts", { body: payload }).then(unwrap);
     invalidateQueryKey(["inventory"]);
-    return response.data as PurchaseReceipt;
+    return res.data;
   },
 
-  async receiptAction(id: string, action: string, reason = ""): Promise<PurchaseReceipt> {
-    const response = await apiJSON(`/api/inventory/receipts/${id}/action`, {
-      method: "POST",
-      body: JSON.stringify({ action, reason }),
-    });
+  async receiptAction(id: string, action: string, reason = "") {
+    const res = await apiClient
+      .POST("/api/inventory/receipts/{receipt_id}/action", {
+        params: { path: { receipt_id: id } },
+        body: { action, reason },
+      })
+      .then(unwrap);
     invalidateQueryKey(["inventory"]);
-    return response.data as PurchaseReceipt;
+    return res.data;
   },
 };

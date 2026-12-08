@@ -5539,6 +5539,28 @@ export interface components {
             message?: string | null;
             data: components["schemas"]["DepartmentListItem"];
         };
+        /** DataResponse[ItemGroupRead] */
+        DataResponse_ItemGroupRead_: {
+            /**
+             * Status
+             * @default success
+             */
+            status: string;
+            /** Message */
+            message?: string | null;
+            data: components["schemas"]["ItemGroupRead"];
+        };
+        /** DataResponse[ItemRead] */
+        DataResponse_ItemRead_: {
+            /**
+             * Status
+             * @default success
+             */
+            status: string;
+            /** Message */
+            message?: string | null;
+            data: components["schemas"]["ItemRead"];
+        };
         /** DataResponse[ItemsPage[AuditLogRead]] */
         DataResponse_ItemsPage_AuditLogRead__: {
             /**
@@ -5582,6 +5604,28 @@ export interface components {
             /** Message */
             message?: string | null;
             data: components["schemas"]["ProjectRead"];
+        };
+        /** DataResponse[PurchaseReceiptRead] */
+        DataResponse_PurchaseReceiptRead_: {
+            /**
+             * Status
+             * @default success
+             */
+            status: string;
+            /** Message */
+            message?: string | null;
+            data: components["schemas"]["PurchaseReceiptRead"];
+        };
+        /** DataResponse[PurchaseRequestRead] */
+        DataResponse_PurchaseRequestRead_: {
+            /**
+             * Status
+             * @default success
+             */
+            status: string;
+            /** Message */
+            message?: string | null;
+            data: components["schemas"]["PurchaseRequestRead"];
         };
         /** DataResponse[TaskApprovalRead] */
         DataResponse_TaskApprovalRead_: {
@@ -5659,6 +5703,54 @@ export interface components {
             /** Message */
             message?: string | null;
             data: components["schemas"]["TaskTypeListItem"];
+        };
+        /** DataResponse[list[ItemGroupRead]] */
+        DataResponse_list_ItemGroupRead__: {
+            /**
+             * Status
+             * @default success
+             */
+            status: string;
+            /** Message */
+            message?: string | null;
+            /** Data */
+            data: components["schemas"]["ItemGroupRead"][];
+        };
+        /** DataResponse[list[ItemRead]] */
+        DataResponse_list_ItemRead__: {
+            /**
+             * Status
+             * @default success
+             */
+            status: string;
+            /** Message */
+            message?: string | null;
+            /** Data */
+            data: components["schemas"]["ItemRead"][];
+        };
+        /** DataResponse[list[PurchaseReceiptRead]] */
+        DataResponse_list_PurchaseReceiptRead__: {
+            /**
+             * Status
+             * @default success
+             */
+            status: string;
+            /** Message */
+            message?: string | null;
+            /** Data */
+            data: components["schemas"]["PurchaseReceiptRead"][];
+        };
+        /** DataResponse[list[PurchaseRequestRead]] */
+        DataResponse_list_PurchaseRequestRead__: {
+            /**
+             * Status
+             * @default success
+             */
+            status: string;
+            /** Message */
+            message?: string | null;
+            /** Data */
+            data: components["schemas"]["PurchaseRequestRead"][];
         };
         /** DataResponse[list[TaskSubmissionListItem]] */
         DataResponse_list_TaskSubmissionListItem__: {
@@ -5777,6 +5869,62 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** ItemGroupRead */
+        ItemGroupRead: {
+            /** Id */
+            id: string;
+            /** Name */
+            name?: string | null;
+            /** Description */
+            description?: string | null;
+        };
+        /** ItemGroupWrite */
+        ItemGroupWrite: {
+            /** Name */
+            name?: string | null;
+            /** Description */
+            description?: string | null;
+        };
+        /** ItemRead */
+        ItemRead: {
+            /** Id */
+            id: string;
+            /** Code */
+            code?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Group Id */
+            group_id?: string | null;
+            /** Group Name */
+            group_name?: string | null;
+            /** Unit */
+            unit?: string | null;
+            /** On Hand */
+            on_hand: number;
+            /** Reorder Level */
+            reorder_level?: number | null;
+            /** Reorder Alert */
+            reorder_alert: boolean;
+            /** Is Active */
+            is_active?: boolean | null;
+            /** Opening Balance Recorded */
+            opening_balance_recorded?: boolean | null;
+        };
+        /** ItemWrite */
+        ItemWrite: {
+            /** Code */
+            code?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Group Id */
+            group_id?: string | null;
+            /** Unit */
+            unit?: string | null;
+            /** Reorder Level */
+            reorder_level?: number | null;
+            /** Is Active */
+            is_active?: boolean | null;
         };
         /** ItemsPage[AuditLogRead] */
         ItemsPage_AuditLogRead_: {
@@ -5956,6 +6104,13 @@ export interface components {
             status?: ("scheduled" | "cancelled") | null;
             /** Title Override */
             title_override?: string | null;
+        };
+        /** OpeningBalanceWrite */
+        OpeningBalanceWrite: {
+            /** Quantity */
+            quantity?: number | null;
+            /** Reason */
+            reason?: string | null;
         };
         /** OverrideIn */
         OverrideIn: {
@@ -6287,6 +6442,114 @@ export interface components {
             status?: ("active" | "archived" | "closed") | null;
             /** Team Id */
             team_id?: string | null;
+        };
+        /** PurchaseReceiptLineRead */
+        PurchaseReceiptLineRead: {
+            /** Id */
+            id: string;
+            /** Request Line Id */
+            request_line_id?: string | null;
+            /** Item Id */
+            item_id?: string | null;
+            /** Item Name */
+            item_name?: string | null;
+            /** Quantity */
+            quantity?: number | null;
+        };
+        /** PurchaseReceiptLineWrite */
+        PurchaseReceiptLineWrite: {
+            /** Request Line Id */
+            request_line_id?: string | null;
+            /** Quantity */
+            quantity?: number | null;
+            /** Note */
+            note?: string | null;
+        };
+        /** PurchaseReceiptRead */
+        PurchaseReceiptRead: {
+            /** Id */
+            id: string;
+            /** Request Id */
+            request_id?: string | null;
+            /** Request Status */
+            request_status?: string | null;
+            /** Status */
+            status?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Rejection Reason */
+            rejection_reason?: string | null;
+            /** Submitted At */
+            submitted_at?: string | null;
+            /** Confirmed At */
+            confirmed_at?: string | null;
+            /** Lines */
+            lines: components["schemas"]["PurchaseReceiptLineRead"][];
+        };
+        /** PurchaseReceiptWrite */
+        PurchaseReceiptWrite: {
+            /** Request Id */
+            request_id?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Lines */
+            lines?: components["schemas"]["PurchaseReceiptLineWrite"][] | null;
+        };
+        /** PurchaseRequestLineRead */
+        PurchaseRequestLineRead: {
+            /** Id */
+            id: string;
+            /** Item Id */
+            item_id?: string | null;
+            /** Item Name */
+            item_name?: string | null;
+            /** Item Code */
+            item_code?: string | null;
+            /** Unit */
+            unit?: string | null;
+            /** Quantity */
+            quantity?: number | null;
+            /** Received Quantity */
+            received_quantity: number;
+            /** Note */
+            note?: string | null;
+        };
+        /** PurchaseRequestLineWrite */
+        PurchaseRequestLineWrite: {
+            /** Item Id */
+            item_id?: string | null;
+            /** Quantity */
+            quantity?: number | null;
+            /** Note */
+            note?: string | null;
+        };
+        /** PurchaseRequestRead */
+        PurchaseRequestRead: {
+            /** Id */
+            id: string;
+            /** Requester Id */
+            requester_id?: string | null;
+            /** Status */
+            status?: string | null;
+            /** Progress */
+            progress?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Rejection Reason */
+            rejection_reason?: string | null;
+            /** Submitted At */
+            submitted_at?: string | null;
+            /** Approved At */
+            approved_at?: string | null;
+            /** Lines */
+            lines: components["schemas"]["PurchaseRequestLineRead"][];
+        };
+        /** PurchaseRequestWrite */
+        PurchaseRequestWrite: {
+            /** Notes */
+            notes?: string | null;
+            /** Lines */
+            lines?: components["schemas"]["PurchaseRequestLineWrite"][] | null;
         };
         /**
          * QueryOptionsRequest
@@ -7235,6 +7498,13 @@ export interface components {
         VisualConfigUpdate: {
             /** Visual Config */
             visual_config?: Record<string, never> | null;
+        };
+        /** WorkflowActionWrite */
+        WorkflowActionWrite: {
+            /** Action */
+            action?: string | null;
+            /** Reason */
+            reason?: string | null;
         };
         /** WorkflowCreate */
         WorkflowCreate: {
@@ -16573,7 +16843,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataResponse_list_ItemRead__"];
                 };
             };
             /** @description Validation Error */
@@ -16598,7 +16868,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": Record<string, never>;
+                "application/json": components["schemas"]["ItemWrite"];
             };
         };
         responses: {
@@ -16608,7 +16878,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataResponse_ItemRead_"];
                 };
             };
             /** @description Validation Error */
@@ -16639,7 +16909,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataResponse_list_ItemRead__"];
                 };
             };
             /** @description Validation Error */
@@ -16666,7 +16936,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": Record<string, never>;
+                "application/json": components["schemas"]["ItemWrite"];
             };
         };
         responses: {
@@ -16676,7 +16946,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataResponse_ItemRead_"];
                 };
             };
             /** @description Validation Error */
@@ -16703,7 +16973,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": Record<string, never>;
+                "application/json": components["schemas"]["OpeningBalanceWrite"];
             };
         };
         responses: {
@@ -16713,7 +16983,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataResponse_ItemRead_"];
                 };
             };
             /** @description Validation Error */
@@ -16744,7 +17014,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataResponse_list_ItemGroupRead__"];
                 };
             };
             /** @description Validation Error */
@@ -16769,7 +17039,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": Record<string, never>;
+                "application/json": components["schemas"]["ItemGroupWrite"];
             };
         };
         responses: {
@@ -16779,7 +17049,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataResponse_ItemGroupRead_"];
                 };
             };
             /** @description Validation Error */
@@ -16806,7 +17076,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": Record<string, never>;
+                "application/json": components["schemas"]["ItemGroupWrite"];
             };
         };
         responses: {
@@ -16816,7 +17086,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataResponse_ItemGroupRead_"];
                 };
             };
             /** @description Validation Error */
@@ -16847,7 +17117,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataResponse_list_PurchaseRequestRead__"];
                 };
             };
             /** @description Validation Error */
@@ -16872,7 +17142,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": Record<string, never>;
+                "application/json": components["schemas"]["PurchaseRequestWrite"];
             };
         };
         responses: {
@@ -16882,7 +17152,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataResponse_PurchaseRequestRead_"];
                 };
             };
             /** @description Validation Error */
@@ -16915,7 +17185,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataResponse_PurchaseRequestRead_"];
                 };
             };
             /** @description Validation Error */
@@ -16942,7 +17212,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": Record<string, never>;
+                "application/json": components["schemas"]["PurchaseRequestWrite"];
             };
         };
         responses: {
@@ -16952,7 +17222,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataResponse_PurchaseRequestRead_"];
                 };
             };
             /** @description Validation Error */
@@ -16979,7 +17249,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": Record<string, never>;
+                "application/json": components["schemas"]["WorkflowActionWrite"];
             };
         };
         responses: {
@@ -16989,7 +17259,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataResponse_PurchaseRequestRead_"];
                 };
             };
             /** @description Validation Error */
@@ -17020,7 +17290,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataResponse_list_PurchaseReceiptRead__"];
                 };
             };
             /** @description Validation Error */
@@ -17045,7 +17315,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": Record<string, never>;
+                "application/json": components["schemas"]["PurchaseReceiptWrite"];
             };
         };
         responses: {
@@ -17055,7 +17325,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataResponse_PurchaseReceiptRead_"];
                 };
             };
             /** @description Validation Error */
@@ -17088,7 +17358,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataResponse_PurchaseReceiptRead_"];
                 };
             };
             /** @description Validation Error */
@@ -17115,7 +17385,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": Record<string, never>;
+                "application/json": components["schemas"]["PurchaseReceiptWrite"];
             };
         };
         responses: {
@@ -17125,7 +17395,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataResponse_PurchaseReceiptRead_"];
                 };
             };
             /** @description Validation Error */
@@ -17152,7 +17422,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": Record<string, never>;
+                "application/json": components["schemas"]["WorkflowActionWrite"];
             };
         };
         responses: {
@@ -17162,7 +17432,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DataResponse_PurchaseReceiptRead_"];
                 };
             };
             /** @description Validation Error */

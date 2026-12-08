@@ -1,22 +1,7 @@
-export type InventoryGroup = {
-  id: string;
-  name: string;
-  description?: string | null;
-};
+import type { components } from '$lib/api/schema';
+export type InventoryGroup = components['schemas']['ItemGroupRead'];
 
-export type InventoryItem = {
-  id: string;
-  code: string;
-  name: string;
-  group_id: string;
-  group_name: string | null;
-  unit: string;
-  on_hand: number;
-  reorder_level: number;
-  reorder_alert: boolean;
-  is_active: boolean;
-  opening_balance_recorded: boolean;
-};
+export type InventoryItem = components['schemas']['ItemRead'];
 
 export type PurchaseRequestLine = {
   id: string;
@@ -29,32 +14,6 @@ export type PurchaseRequestLine = {
   note?: string | null;
 };
 
-export type PurchaseRequest = {
-  id: string;
-  requester_id: string;
-  status: string;
-  progress: "awaiting_receipt" | "partially_received" | "fully_received";
-  notes?: string | null;
-  rejection_reason?: string | null;
-  submitted_at?: string | null;
-  approved_at?: string | null;
-  lines: PurchaseRequestLine[];
-};
+export type PurchaseRequest = components['schemas']['PurchaseRequestRead'];
 
-export type PurchaseReceipt = {
-  id: string;
-  request_id: string;
-  request_status: string | null;
-  status: string;
-  notes?: string | null;
-  rejection_reason?: string | null;
-  submitted_at?: string | null;
-  confirmed_at?: string | null;
-  lines: {
-    id: string;
-    request_line_id: string;
-    item_id: string;
-    item_name: string | null;
-    quantity: number;
-  }[];
-};
+export type PurchaseReceipt = components['schemas']['PurchaseReceiptRead'];
