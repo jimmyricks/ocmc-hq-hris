@@ -13,15 +13,14 @@ Source of truth for migration status. The phase plan itself lives outside the re
 
 Resume with: "Resume the migration per docs/migration/RULES.md and docs/migration/tracker.md."
 
-Commits this session: `efd29b5` (RULES.md), `cab2a21` (list rows carry assignee and deliverable; summaries side-channel and `POST /tasks/summaries` removed; due_date normalizer shared with PATCH).
-Checks on `cab2a21`: `import app.main` OK, `alembic check` clean, `pnpm run check` 0 errors, `gen:api` regenerated. Full suite NOT run (rule 3). Browser smoke test NOT run.
+Queue: `docs/migration/queue.md` (checked items are done). Decisions: `docs/migration/decisions.md`.
 
-Next, in order:
-1. Item A remainder: `assign`, `submissions`, `approve` routes: `require_permission` on each, `previous_submission_id` derived on the server (currently accepted from the client in `submitWork`). Keep transition rules as they are. Link titles: join `TaskLink` in the list query (currently a batched query in `_build_task_summaries`).
-2. Item A frontend: create `lib/api/project-tasks.ts` on `apiClient` (generated types). Move `task-manager/api.ts` task calls onto it. `task-manager/types.ts` hand-written task types still to replace with `components["schemas"]`.
-3. Item B: rest of identity_hr and workspaces, collaboration_audit, utils/assistant, procurement and inventory, DTR, payroll last. Write `scripts/payroll_baseline.py` and run it on the old code before touching payroll.
-4. Items C and D, then the final step in RULES.md.
+Commits this run: `efd29b5` RULES, `cab2a21` list rows (A0), `2926d97` tracker, `2e858bd` queue and DONE gate, `ef3c2dc` server-derived previous submission (A1), `57d6af8` decisions, `5ece71d` submission route gate (A2).
+Checks on the latest code: `import app.main` OK, `alembic check` clean, `pnpm run check` 0 errors. Full suite NOT run (rule 3).
 
+Next exact step: queue A3 (link titles). Current state: `_build_task_summaries` in `backend/app/api/app/project_tasks.py` runs a separate batched query for `TaskLink.url`. Decide whether the list row gets a link title (no current UI shows one, so this is a new field: justify in decisions.md) or whether only the URL fallback moves into a correlated subquery in the list query. Then A4 and A5.
+
+Blocking: the live `oc_hq` tree (branch `migration/phase-2`, uncommitted edits by another session) fails `start.sh`: its router imports `TaskSummariesRequest`, which its schemas no longer define. Not touched here. Finish or revert that tree before running `start.sh` from it; this worktree runs clean.
 Decisions so far: `docs/migration/decisions.md`.
 
 Branch: `migration/phase-2`, cut from `main` at `647c2f6` (Phase 1 merged).
