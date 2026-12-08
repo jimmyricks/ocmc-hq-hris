@@ -19,10 +19,18 @@ Each item must finish and commit in one session. Per item: run `import app.main`
 - [x] A4b (`DELETE` route added, `deleteTask` moved). Was: explicit `DELETE /api/project-tasks/tasks/{id}` (service check for payroll lock and audit, `require_permission`), then move `deleteTask` off the generic entity helper.
 - [x] A5. (Done for task records; workflow, user, comment, and union types belong to later modules.) Replace hand-written types in `task-manager/types.ts` with `components["schemas"]` types. Task and TaskSummary are generated already (`dead169`); Project, TaskAssignment, TaskSubmission, TaskApproval, TaskCategory, TaskType, ProjectMember, and TaskLink remain. No `any` casts.
 
+## Item A6: finish project_tasks generic calls (found after A4)
+
+- [ ] A6a. Explicit project list and detail (`GET /project-tasks/projects`, `GET /project-tasks/projects/{id}`) and update (`PATCH /project-tasks/projects/{id}`, keeping `_validate_project_data`). Move `taskApi.getProjects`, `getProject`, and `project-form-modal` create and update off `/api/entity/project`.
+- [ ] A6b. Project members: explicit list, add, update, and remove (`DELETE /project-tasks/project-members/{id}`). Move `getProjectMembers`, `addProjectMember`, `removeProjectMember` off the generic helpers.
+- [ ] A6c. Submissions list: `GET /project-tasks/assignments/{id}/submissions` (explicit). Move `getSubmissionsForAssignment` and `getSubmissionsForTask` off `listFiltered`.
+- [ ] A6d. Task links: use the explicit `/tasks/{id}/links` routes. Move `getTaskLinks` off `listFiltered`.
+- [ ] A6e. Remove the remaining generic helper imports from `task-manager/api.ts` that no longer have callers.
+
 ## Item B: remaining modules (one per item, in this order)
 
 - [x] B1. identity_hr: rest of the module (departments explicit; attendance already explicit) (schemas, router, services, `lib/api/<module>.ts`). Unregister its generic routes and delete its entity JSON once unread.
-- [ ] B2. workspaces: same steps as B1.
+- [x] B2. workspaces: teams refused on the generic route; explicit list and create already exist (decision logged).
 - [ ] B3. collaboration_audit: same steps. Keep one small explicit audit-log endpoint.
 - [ ] B4. utils and assistant: same steps.
 - [ ] B5. procurement and inventory: same steps.

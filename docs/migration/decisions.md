@@ -31,3 +31,4 @@ description: One line per non-obvious migration decision (what, why). Append-onl
 - 2026-12-08: Department routes (`/api/departments`: list, create, update) are explicit, `require_permission` gated, audited. The generic `department` entity is refused with 404. Why: explicit-by-default; the module has no owner or workspace scope, so no row-scope service.
 - 2026-12-08: Department's code declaration in `identity_hr/catalog.py` stays until item C (registry removal). Its only UI consumer was a route mapping, which is removed. No entity JSON exists for identity_hr.
 - 2026-12-08: The sidebar lists department with no frontend page. Pre-existing; unchanged.
+- 2026-12-08: `workspace_team` is refused on the generic route. Explicit routes cover its UI use (`GET` and `POST /workspaces/{id}/teams`). The generic update and delete of teams are not reintroduced: no UI calls them and the code declaration grants admins read only. Logged as an intentional narrowing.
