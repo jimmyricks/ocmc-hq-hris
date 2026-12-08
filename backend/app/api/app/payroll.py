@@ -28,6 +28,13 @@ from app.core.exceptions import BadRequestError, ConflictError, ForbiddenError, 
 from app.core.framework.models.auth import User
 from app.api.dependencies import require_permission
 from app.modules.payroll.schemas import (
+    DeletedRef,
+    HrPayrollSummary,
+    PeriodOverviewRow,
+    PeriodsOverviewPage,
+    RateOptions,
+    PayrollTaskTypeListItem,
+    UserTaskRateRead,
     PayrollGenerateActionResponse,
     PayrollPeriodActionResponse,
     PayrollPeriodRead,
@@ -35,7 +42,13 @@ from app.modules.payroll.schemas import (
     PayrollSettingsSaved,
     PayrollSettingsUpdate,
 )
-from app.api.schemas.envelope import DataEnvelope, PagedEnvelope
+from app.api.schemas.envelope import DataEnvelope, ListPage, PagedEnvelope
+from app.modules.identity_hr.schemas import (
+    AttendanceCorrectionRead,
+    AttendanceEmployeeGroupRead,
+    AttendancePeriodApprovalResult,
+    AttendanceRecordWithCorrection,
+)
 from app.core.security import require_authenticated_user, CurrentUser
 from app.core.serialization import record_to_dict
 from app.modules.payroll.models import (
@@ -153,7 +166,7 @@ async def _validate_employee_rate(db: AsyncSession, payload: EmployeeRateRequest
         raise BadRequestError("Employee must have an active workspace membership")
 
 
-@router.get("/task-types")
+@router.get("/task-types", response_model=PagedEnvelope[PayrollTaskTypeListItem])
 async def list_payroll_task_types(
     search: str | None = Query(None),
     page: int = Query(1, ge=1),
@@ -200,7 +213,7 @@ async def list_payroll_task_types(
     }
 
 
-@router.get("/rates")
+@router.get("/rates", response_model=PagedEnvelope[UserTaskRateRead])
 async def list_employee_rates(
     workspace_id: list[str] | None = Query(None),
     user_id: str | None = None,
@@ -260,7 +273,7 @@ async def list_employee_rates(
     }
 
 
-@router.get("/rate-options")
+@router.get("/rate-options", response_model=DataEnvelope[RateOptions])
 async def employee_rate_options(
     workspace_id: str | None = None,
     current_user: CurrentUser = Depends(require_authenticated_user),
@@ -325,7 +338,7 @@ async def employee_rate_options(
     }
 
 
-@router.post("/rates")
+@router.post("/rates", response_model=DataEnvelope[UserTaskRateRead])
 async def create_employee_rate(
     payload: EmployeeRateRequest,
     current_user: CurrentUser = Depends(require_authenticated_user),
@@ -366,7 +379,7 @@ async def create_employee_rate(
     return {"status": "success", "data": record_to_dict(rate)}
 
 
-@router.put("/rates/{rate_id}")
+@router.put("/rates/{rate_id}", response_model=DataEnvelope[UserTaskRateRead])
 async def update_employee_rate(
     rate_id: str,
     payload: EmployeeRateRequest,
@@ -407,7 +420,7 @@ async def update_employee_rate(
     return {"status": "success", "data": record_to_dict(rate)}
 
 
-@router.delete("/rates/{rate_id}")
+@router.delete("/rates/{rate_id}", response_model=DataEnvelope[DeletedRef])
 async def delete_employee_rate(
     rate_id: str,
     current_user: CurrentUser = Depends(require_authenticated_user),
@@ -432,7 +445,7 @@ async def delete_employee_rate(
     return {"status": "success", "data": {"id": rate_id}}
 
 
-@router.get("/hr/summary")
+@router.get("/hr/summary", response_model=DataEnvelope[HrPayrollSummary])
 async def get_hr_payroll_summary(
     current_user: CurrentUser = Depends(require_authenticated_user),
     db: AsyncSession = Depends(get_db),
@@ -474,7 +487,7 @@ async def get_hr_payroll_summary(
     }
 
 
-@router.get("/hr/periods/overview")
+@router.get("/hr/periods/overview", response_model=PeriodsOverviewPage)
 async def get_hr_payroll_periods_overview(
     page: int = Query(1, ge=1),
     page_size: int = Query(25, ge=1, le=100),
@@ -866,5 +879,40 @@ async def approve_payroll_period(
         data=record_to_dict(record),
     )
 
+
+# Period review is the payroll workflow's canonical surface. Keep the existing
+# attendance URLs as compatibility aliases while both clients migrate.
+router.add_api_route(
+    "/periods/{payroll_period_id}/employees",
+    list_period_attendance_employees,
+    methods=["GET"],
+    name="payroll_period_attendance_employees",
+    operation_id="payroll_period_attendance_employees",
+    response_model=ListPage[AttendanceEmployeeGroupRead],
+)
+router.add_api_route(
+    "/periods/{payroll_period_id}/employees/{user_id}/attendance",
+    list_employee_period_attendance,
+    methods=["GET"],
+    name="payroll_employee_period_attendance",
+    operation_id="payroll_employee_period_attendance",
+    response_model=DataEnvelope[list[AttendanceRecordWithCorrection]],
+)
+router.add_api_route(
+    "/periods/{payroll_period_id}/employees/{user_id}/attendance/approve",
+    approve_employee_period_attendance,
+    methods=["POST"],
+    name="payroll_approve_employee_period_attendance",
+    operation_id="payroll_approve_employee_period_attendance",
+    response_model=DataEnvelope[AttendancePeriodApprovalResult],
+)
+router.add_api_route(
+    "/attendance/corrections/{correction_id}/decision",
+    review_correction,
+    methods=["POST"],
+    name="payroll_review_attendance_correction",
+    operation_id="payroll_review_attendance_correction",
+    response_model=DataEnvelope[AttendanceCorrectionRead],
+)
 
 router.include_router(payroll_runs_router)

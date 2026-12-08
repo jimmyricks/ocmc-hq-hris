@@ -99,7 +99,8 @@
     }).format(Number(value) || 0);
   }
 
-  function formatDate(value: string) {
+  function formatDate(value: string | null | undefined) {
+    if (!value) return "—";
     const [year, month, day] = value.slice(0, 10).split("-").map(Number);
     if (!year || !month || !day) return value.slice(0, 10);
     return new Intl.DateTimeFormat("en-PH", {
@@ -203,8 +204,8 @@
         if (
           !periods.some(
             (period) =>
-              period.start_date.slice(0, 10) === range.start_date &&
-              period.end_date.slice(0, 10) === range.end_date,
+              period.start_date?.slice(0, 10) === range.start_date &&
+              period.end_date?.slice(0, 10) === range.end_date,
           )
         ) {
           candidate = { month, half };

@@ -14,18 +14,18 @@ class PayrollSettingsRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: str
-    currency: Optional[str] = None
-    cutoff_rule: Optional[str] = None
-    default_period_start_day: Optional[int] = None
-    default_period_end_day: Optional[int] = None
-    auto_approve_threshold: Optional[Decimal] = None
-    require_hr_approval: Optional[bool] = None
-    notify_users_on_payment: Optional[bool] = None
-    shift_start: Optional[str] = None
-    shift_end: Optional[str] = None
-    grace_minutes: Optional[int] = None
-    overtime_multiplier: Optional[Decimal] = None
-    work_week: Optional[str] = None
+    currency: Optional[str]
+    cutoff_rule: Optional[str]
+    default_period_start_day: Optional[int]
+    default_period_end_day: Optional[int]
+    auto_approve_threshold: Optional[Decimal]
+    require_hr_approval: Optional[bool]
+    notify_users_on_payment: Optional[bool]
+    shift_start: Optional[str]
+    shift_end: Optional[str]
+    grace_minutes: Optional[int]
+    overtime_multiplier: Optional[Decimal]
+    work_week: Optional[str]
 
 
 class PayrollSettingsUpdate(BaseModel):
@@ -55,27 +55,27 @@ class _RecordBase(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: str
-    created_by: Optional[str] = None
+    created_by: Optional[str]
     created_at: datetime
-    last_modified_by: Optional[str] = None
+    last_modified_by: Optional[str]
     updated_at: datetime
 
 
 class PayrollPeriodRead(_RecordBase):
-    label: Optional[str] = None
-    period_type: Optional[str] = None
-    start_date: Optional[date] = None
-    end_date: Optional[date] = None
-    cutoff: Optional[date] = None
+    label: Optional[str]
+    period_type: Optional[str]
+    start_date: Optional[date]
+    end_date: Optional[date]
+    cutoff: Optional[date]
     status: str
-    is_auto_generated: Optional[bool] = None
-    pay_date: Optional[date] = None
-    locked_at: Optional[datetime] = None
-    locked_by: Optional[str] = None
-    approved_at: Optional[datetime] = None
-    approved_by: Optional[str] = None
-    paid_at: Optional[datetime] = None
-    paid_by: Optional[str] = None
+    is_auto_generated: Optional[bool]
+    pay_date: Optional[date]
+    locked_at: Optional[datetime]
+    locked_by: Optional[str]
+    approved_at: Optional[datetime]
+    approved_by: Optional[str]
+    paid_at: Optional[datetime]
+    paid_by: Optional[str]
 
 
 class PayrollRunRead(_RecordBase):
@@ -83,18 +83,18 @@ class PayrollRunRead(_RecordBase):
     employee_id: str
     is_monthly: bool
     is_task_based: bool
-    base_rate_snapshot: Optional[Money] = None
+    base_rate_snapshot: Optional[Money]
     rate_divisor_snapshot: int
     hours_per_day_snapshot: Money
     status: str
     dtr_status: str
-    dtr_approved_by: Optional[str] = None
-    dtr_approved_at: Optional[datetime] = None
-    anomaly_acknowledged_by: Optional[str] = None
-    anomaly_acknowledged_at: Optional[datetime] = None
-    anomaly_acknowledgement_reason: Optional[str] = None
-    approved_by: Optional[str] = None
-    approved_at: Optional[datetime] = None
+    dtr_approved_by: Optional[str]
+    dtr_approved_at: Optional[datetime]
+    anomaly_acknowledged_by: Optional[str]
+    anomaly_acknowledged_at: Optional[datetime]
+    anomaly_acknowledgement_reason: Optional[str]
+    approved_by: Optional[str]
+    approved_at: Optional[datetime]
 
 
 class PayrollRunLockBody(BaseModel):
@@ -135,23 +135,23 @@ class DtrAdjustmentRead(_RecordBase):
     employee_id: str
     work_date: date
     adjustment_type: str
-    minutes: Optional[int] = None
-    punch_in_override: Optional[datetime] = None
-    punch_out_override: Optional[datetime] = None
+    minutes: Optional[int]
+    punch_in_override: Optional[datetime]
+    punch_out_override: Optional[datetime]
     reason: str
 
 
 class DtrAdjustmentEntry(BaseModel):
-    id: Optional[str] = None
-    adjustment_type: Optional[str] = None
-    minutes: Optional[int] = None
-    reason: Optional[str] = None
+    id: Optional[str]
+    adjustment_type: Optional[str]
+    minutes: Optional[int]
+    reason: Optional[str]
 
 
 class DtrDay(BaseModel):
     work_date: str
-    punch_in: Optional[str] = None
-    punch_out: Optional[str] = None
+    punch_in: Optional[str]
+    punch_out: Optional[str]
     worked_minutes: int
     late_minutes: int
     undertime_minutes: int
@@ -175,15 +175,15 @@ class DtrBody(BaseModel):
 class RunTaskRow(BaseModel):
     task_id: str
     task_name: str
-    project_name: Optional[str] = None
-    approved_by: Optional[str] = None
-    approved_at: Optional[datetime] = None
+    project_name: Optional[str]
+    approved_by: Optional[str]
+    approved_at: Optional[datetime]
     amount: str
     included: bool
     carried_over: bool
-    included_by: Optional[str] = None
-    included_at: Optional[datetime] = None
-    inclusion_reason: Optional[str] = None
+    included_by: Optional[str]
+    included_at: Optional[datetime]
+    inclusion_reason: Optional[str]
 
 
 class PayrollRunLineRead(_RecordBase):
@@ -192,9 +192,9 @@ class PayrollRunLineRead(_RecordBase):
     source: str
     description: str
     amount: Money
-    reference_type: Optional[str] = None
-    reference_id: Optional[str] = None
-    override_reason: Optional[str] = None
+    reference_type: Optional[str]
+    reference_id: Optional[str]
+    override_reason: Optional[str]
 
 
 class PayslipRead(_RecordBase):
@@ -213,8 +213,8 @@ class PayslipLineRead(_RecordBase):
     source: str
     description: str
     amount: Money
-    reference_type: Optional[str] = None
-    reference_id: Optional[str] = None
+    reference_type: Optional[str]
+    reference_id: Optional[str]
 
 
 class FinalLineRead(_RecordBase):
@@ -238,13 +238,13 @@ class FinalBody(BaseModel):
     gross_pay: str
     total_deductions: str
     net_pay: str
-    payslip: Optional[PayslipRead] = None
+    payslip: Optional[PayslipRead]
 
 
 class PayslipListItem(PayslipRead):
-    period_label: Optional[str] = None
-    period_start_date: Optional[date] = None
-    period_end_date: Optional[date] = None
+    period_label: Optional[str]
+    period_start_date: Optional[date]
+    period_end_date: Optional[date]
     period_status: str
     status: Literal["paid", "approved"]
     line_items: list[PayslipLineRead]
@@ -257,7 +257,7 @@ class PayProfile(BaseModel):
     full_name: str
     is_monthly: bool
     is_task_based: bool
-    base_rate: Optional[str] = None
+    base_rate: Optional[str]
     rate_divisor: int
     hours_per_day: str
 
@@ -270,17 +270,102 @@ class PayrollPeriodActionResponse(BaseModel):
     status: str
     message: str
     data: PayrollPeriodRead
-    errors: Optional[dict[str, str]] = None
+    errors: Optional[dict[str, str]]
 
 
 class PayrollGenerateActionResponse(BaseModel):
     status: str
     message: str
     data: PayrollRunLockBody
-    errors: Optional[dict[str, str]] = None
+    errors: Optional[dict[str, str]]
 
 
 class PayrollSettingsSaved(BaseModel):
     status: str
     message: str
     data: PayrollSettingsRead
+
+
+class UserTaskRateRead(_RecordBase):
+    task_type_id: str
+    user_id: str
+    rate: Money
+    is_assigned: bool
+
+
+class PayrollTaskTypeListItem(_RecordBase):
+    name: Optional[str]
+    description: Optional[str]
+    unit: Optional[str]
+    requires_approval: Optional[bool]
+    submission_mode: Optional[str]
+    superseded_by: Optional[str]
+    employee_rate_count: int
+
+
+class RateOptionWorkspace(BaseModel):
+    id: str
+    name: Optional[str]
+
+
+class RateOptionUser(BaseModel):
+    id: str
+    full_name: str
+    email: str
+    workspace_ids: list[str]
+
+
+class RateOptionTaskType(BaseModel):
+    id: str
+    name: Optional[str]
+    unit: Optional[str]
+
+
+class RateOptions(BaseModel):
+    workspaces: list[RateOptionWorkspace]
+    users: list[RateOptionUser]
+    task_types: list[RateOptionTaskType]
+
+
+class DeletedRef(BaseModel):
+    id: str
+
+
+class HrPayrollSummary(BaseModel):
+    period_count: int
+    run_count: int
+    approved_submission_count: int
+    payroll_total: Money
+    payslip_total: Money
+
+
+class PeriodOverviewRow(PayrollPeriodRead):
+    run_count: int
+    task_count: int
+    review_run_count: int
+    awaiting_payment_run_count: int
+    paid_run_count: int
+    payroll_total: str
+    awaiting_payment_total: str
+    paid_total: str
+
+
+class PeriodOverviewSummary(BaseModel):
+    period_count: int
+    open_period_count: int
+    paid_period_count: int
+    review_run_count: int
+    awaiting_payment_run_count: int
+    paid_run_count: int
+    payroll_total: str
+    awaiting_payment_total: str
+    paid_total: str
+
+
+class PeriodsOverviewPage(BaseModel):
+    status: str
+    data: list[PeriodOverviewRow]
+    total: int
+    page: int
+    page_size: int
+    summary: PeriodOverviewSummary

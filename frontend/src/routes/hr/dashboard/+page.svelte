@@ -86,7 +86,8 @@
     }).format(Number(value) || 0);
   }
 
-  function formatDate(value: string) {
+  function formatDate(value: string | null | undefined) {
+    if (!value) return "—";
     const [year, month, day] = value.slice(0, 10).split("-").map(Number);
     if (!year || !month || !day) return value.slice(0, 10);
 

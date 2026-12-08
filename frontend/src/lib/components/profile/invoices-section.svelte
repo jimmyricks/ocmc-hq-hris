@@ -26,7 +26,7 @@
     }).format(Number(value ?? 0));
   }
 
-  function formatDate(value?: string): string {
+  function formatDate(value?: string | null): string {
     return value ? value.split("T")[0] : "—";
   }
 

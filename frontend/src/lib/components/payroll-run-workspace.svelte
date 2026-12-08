@@ -12,6 +12,7 @@
     PayrollRunFinal,
     PayrollRunSummary,
     PayrollTaskRow,
+    PayrollAdjustmentType,
   } from "$lib/payroll/types.js";
   import { useAppState } from "$lib/app-state.svelte.js";
   import { OFFICIAL_CURRENCY } from "$lib/constants.js";
@@ -240,7 +241,7 @@
     try {
       await payrollApi.addDtrAdjustment(selectedRunId, {
         work_date: adjustmentDate,
-        adjustment_type: adjustmentType,
+        adjustment_type: adjustmentType as PayrollAdjustmentType,
         minutes:
           adjustmentType === "mark_present" || adjustmentType === "mark_absent"
             ? undefined
