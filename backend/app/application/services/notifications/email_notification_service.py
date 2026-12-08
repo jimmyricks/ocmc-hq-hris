@@ -16,9 +16,6 @@ from app.domain.protocols.email_service import (
     EmailResult,
 )
 from app.application.services.notifications.notification_subscription_service import NotificationSubscriptionService
-from app.application.services.documents.document_service import DocumentAppService
-from app.infrastructure.database.repositories.document_repository import DocumentRepository
-from app.meta.registry import MetaRegistry
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +41,6 @@ class EmailNotificationService:
         self,
         entity_name: str,
         record: dict[str, Any],
-        db,
         recipients: Optional[list[str]] = None,
         event_type: str = "created",
         custom_message: Optional[str] = None,
@@ -70,25 +66,17 @@ class EmailNotificationService:
         if not resolved_recipients:
             return EmailResult(success=False, message="No recipients provided", recipient_count=0)
 
-        meta = MetaRegistry.get(entity_name)
-        entity_label = meta.label if meta else entity_name.replace("_", " ").title()
+        entity_label = entity_name.replace("_", " ").title()
 
         record_id = record.get("id", "N/A")
-        # Handle case where db is None (e.g., test emails)
-        if db is not None:
-            document_repo = DocumentRepository(db)
-            document_service = DocumentAppService(document_repo)
-            record_display = await document_service.get_record_display_name(entity_name, record)
-            visible_name = record_display or str(record_id)
-        else:
-            visible_name = str(record_id)
+        visible_name = str(record.get("title") or record.get("name") or record_id)
         subject = self._build_subject(entity_label, visible_name, event_type)
         greeting = "Hello,"
         message = custom_message or self._build_default_message(
             entity_label, visible_name, event_type
         )
 
-        record_fields = self._format_record_fields(entity_name, record, meta)
+        record_fields = self._format_record_fields(record)
 
         html_body = self._template_renderer.render(
             "record_notification.html",
@@ -175,7 +163,6 @@ class EmailNotificationService:
         return await self.send_record_notification(
             entity_name="purchase_request",
             record=sample_record,
-            db=None,
             recipients=[recipient],
             event_type="created",
             custom_message=(
@@ -253,44 +240,20 @@ class EmailNotificationService:
         )
 
     @staticmethod
-    def _format_record_fields(
-        entity_name: str,
-        record: dict[str, Any],
-        meta: Any,
-    ) -> list[dict[str, str]]:
+    def _format_record_fields(record: dict[str, Any]) -> list[dict[str, str]]:
         """Build a list of {name, label, value} dicts for template rendering."""
         skip_fields = {"hashed_password", "updated_at"}
         fields = []
-
-        if meta and meta.fields:
-            for f in meta.fields:
-                name = f.name
-                if name in skip_fields:
-                    continue
-                value = record.get(name)
-                if value is None:
-                    continue
-                if isinstance(value, (datetime, date)):
-                    value = value.isoformat()
-                fields.append({
-                    "name": name,
-                    "label": f.label or name.replace("_", " ").title(),
-                    "value": str(value),
-                })
-        else:
-            for key, value in record.items():
-                if key in skip_fields:
-                    continue
-                if value is None:
-                    continue
-                if isinstance(value, (datetime, date)):
-                    value = value.isoformat()
-                fields.append({
-                    "name": key,
-                    "label": key.replace("_", " ").title(),
-                    "value": str(value),
-                })
-
+        for key, value in record.items():
+            if key in skip_fields or value is None:
+                continue
+            if isinstance(value, (datetime, date)):
+                value = value.isoformat()
+            fields.append({
+                "name": key,
+                "label": key.replace("_", " ").title(),
+                "value": str(value),
+            })
         return fields
 
     @staticmethod

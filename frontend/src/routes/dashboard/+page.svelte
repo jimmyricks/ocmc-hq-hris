@@ -8,7 +8,6 @@
     formatAttendanceHours,
   } from "$lib/attendance/format";
   import type { AttendanceRecord } from "$lib/attendance/types";
-  import { listFiltered } from "$lib/api/index.js";
   import { getToken, getUser, isProjectManager } from "$lib/auth";
   import { OFFICIAL_CURRENCY } from "$lib/constants.js";
   import { toast } from "$lib/notifications";
@@ -18,12 +17,8 @@
   import * as Card from "$lib/components/ui/card/index.js";
   import * as Stats from "$lib/components/ui/stat/index.js";
   import { Spinner } from "$lib/components/ui/spinner/index.js";
-  import { listAllProjects, listTasks } from "$lib/api/project-tasks";
-  import type {
-    Project,
-    Task,
-    TaskAssignment,
-  } from "$lib/task-manager/types.js";
+  import { listAllProjects, listMyTasks, listTasks } from "$lib/api/project-tasks";
+  import type { Project, Task } from "$lib/task-manager/types.js";
   import {
     formatDueDate,
     PRIORITY_META,
@@ -47,7 +42,7 @@
 
   let projects = $state<Project[]>([]);
   let tasks = $state<Task[]>([]);
-  let assignments = $state<TaskAssignment[]>([]);
+  let myTaskIds = $state<string[]>([]);
   let payrollPaidTotal = $state(0);
   let loading = $state(true);
   let currentUser = $state(getUser());
@@ -69,11 +64,7 @@
   );
 
   let isPM = $derived(isProjectManager(currentUser));
-  let assignedTaskIds = $derived(
-    new Set(
-      assignments.filter((a) => a.is_active !== false).map((a) => a.task_id),
-    ),
-  );
+  let assignedTaskIds = $derived(new Set(myTaskIds));
   let myTasks = $derived(
     tasks.filter((task) => {
       const state = taskState(task);
@@ -234,20 +225,18 @@
     loadError = "";
     try {
       const user = getUser();
-      const [projectData, taskData, assignmentData] = await Promise.all([
+      const [projectData, taskData, myTaskIdList] = await Promise.all([
         listAllProjects(),
         listTasks({ page_size: 100 }).then((res) => res.data),
         user
-          ? listFiltered("task_assignment", [
-              { field: "user_id", op: "eq", value: user.id },
-            ])
-              .then((response) => (response.data ?? []) as TaskAssignment[])
-              .catch(() => [] as TaskAssignment[])
-          : Promise.resolve([] as TaskAssignment[]),
+          ? listMyTasks({ status: "all", page_size: 100 })
+              .then((res) => res.data.map((task) => task.id))
+              .catch(() => [] as string[])
+          : Promise.resolve([] as string[]),
       ]);
       projects = projectData;
       tasks = taskData;
-      assignments = assignmentData;
+      myTaskIds = myTaskIdList;
 
       if (canManagePayroll) {
         const overview = await payrollApi.getPeriodsOverviewPage(1, 100);

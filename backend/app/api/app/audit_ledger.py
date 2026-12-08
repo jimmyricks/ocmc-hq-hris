@@ -19,8 +19,9 @@ from app.application.services.access_control.rbac_service import RBACAppService
 from app.core.exceptions import ForbiddenError
 from app.core.security import require_authenticated_user, CurrentUser
 from app.core.serialization import record_to_dict
-from app.infrastructure.database.repositories.entity_repository import get_entity_model
 from app.api.schemas.envelope import DataResponse, ItemsPage
+from app.modules.collaboration_audit.models.ledger import Ledger
+from app.modules.collaboration_audit.models.oc_audit_log import OcAuditLog
 from app.modules.collaboration_audit.schemas import AuditLogRead, LedgerRead
 from app.schemas.base import ActionResponse
 
@@ -70,7 +71,7 @@ async def list_audit_logs(
 ):
     await _check_read_permission(current_user, rbac, "oc_audit_log")
 
-    model = get_entity_model("oc_audit_log")
+    model = OcAuditLog
     q = select(model)
     if reference_entity:
         q = q.where(model.reference_entity == reference_entity)
@@ -113,7 +114,7 @@ async def audit_log_report(
 ):
     await _check_read_permission(current_user, rbac, "oc_audit_log")
 
-    model = get_entity_model("oc_audit_log")
+    model = OcAuditLog
     q = select(model)
     if date_from:
         q = q.where(model.timestamp >= datetime.combine(date_from, time.min))
@@ -165,7 +166,7 @@ async def list_ledger(
 ):
     await _check_read_permission(current_user, rbac, "ledger")
 
-    model = get_entity_model("ledger")
+    model = Ledger
     q = select(model)
     if user_id:
         q = q.where(model.user_id == user_id)
@@ -211,7 +212,7 @@ async def ledger_report(
 ):
     await _check_read_permission(current_user, rbac, "ledger")
 
-    model = get_entity_model("ledger")
+    model = Ledger
     q = select(model)
     if user_id:
         q = q.where(model.user_id == user_id)

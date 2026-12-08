@@ -44,20 +44,17 @@ async def send_record_notification(
     Send an email notification about a specific entity record.
     Fetches the record from the database and formats it into an email.
     """
-    from app.infrastructure.database.repositories.entity_repository import EntityRepository
+    from app.application.record_models import RECORD_MODELS
+    from app.core.serialization import record_to_dict
 
-    repo = EntityRepository(db)
-    record = await repo.get_by_id(entity_name, record_id)
+    model = RECORD_MODELS.get(entity_name)
+    record = await db.get(model, record_id) if model else None
     if not record:
         return {"status": "error", "message": f"Record {record_id} not found in {entity_name}"}
 
-    from app.core.serialization import record_to_dict
-    record_dict = record_to_dict(record)
-
     result = await service.send_record_notification(
         entity_name=entity_name,
-        record=record_dict,
-        db=db,
+        record=record_to_dict(record),
         recipients=recipients or [],
         event_type=event_type,
         custom_message=custom_message,

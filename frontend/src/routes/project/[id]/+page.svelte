@@ -5,9 +5,8 @@
   import { goto } from "$app/navigation";
   import { toast } from "$lib/notifications";
   import { taskApi } from "$lib/task-manager/api.js";
-  import { listAllProjectMembers, listMyTasks, listTasks } from "$lib/api/project-tasks";
+  import { listAllProjectMembers, listMyTasks, listTasks, updateProject } from "$lib/api/project-tasks";
   import { toPaginatedResult } from "$lib/api/index.js";
-  import { saveEntity } from "$lib/api/index.js";
   import { queryKeys } from "$lib/api/query-keys.js";
   import { refCache } from "$lib/task-manager/ref-cache.js";
   import { lookupUsers } from "$lib/api/users";
@@ -353,14 +352,7 @@
     )
       return;
     try {
-      await saveEntity(
-        "project",
-        {
-          ...selectedProject,
-          status: "closed",
-        },
-        selectedProject.id,
-      );
+      await updateProject(selectedProject.id, { status: "closed" });
       toast.success("Project closed");
       await loadData();
     } catch (err: any) {

@@ -23,14 +23,14 @@ from qrcode.image.svg import SvgPathImage
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.application.services.documents.naming_service import NamingAppService
+from app.application.services.documents.naming_service import NamingAppService, NamingMeta
 from app.core.config import settings
 from app.core.database import async_session_maker
 from app.core.exceptions import BadRequestError, ForbiddenError, NotFoundError
 from app.core.security import hash_password, verify_password
 from app.core.serialization import record_to_dict
+from app.infrastructure.database.coercion import coerce_column_values
 from app.infrastructure.database.repositories.naming_repository import NamingRepository
-from app.meta.registry import MetaRegistry
 from app.modules.collaboration_audit.services import AuditLogService, NotificationService
 from app.modules.utils.models import QrCode, ShortLink, ShortLinkClick
 from app.modules.utils.rate_limiter import utils_rate_limiter
@@ -145,8 +145,7 @@ def _is_owner_or_admin(record: Any, user: Any) -> bool:
 
 
 def _coerce_short_link_data(data: dict[str, Any]) -> dict[str, Any]:
-    from app.application.services.entity_service import EntityService
-    return EntityService.coerce_incoming_types(ShortLink, data)
+    return coerce_column_values(ShortLink, data)
 
 
 async def _unique_slug(db: AsyncSession, custom: str | None = None) -> str:
@@ -167,10 +166,13 @@ async def _unique_slug(db: AsyncSession, custom: str | None = None) -> str:
     raise BadRequestError("Unable to generate a unique slug")
 
 
-async def _generate_id(db: AsyncSession, entity: str) -> str:
-    meta = MetaRegistry.get(entity)
-    naming_service = NamingAppService(NamingRepository(db))
-    return await naming_service.generate_id(meta.naming, entity) if meta and meta.naming else None
+SHORT_LINK_NAMING = NamingMeta(enabled=True, prefix="SL", digits=5)
+SHORT_LINK_CLICK_NAMING = NamingMeta(enabled=True, prefix="SLC", digits=5)
+QR_CODE_NAMING = NamingMeta(enabled=True, prefix="QR", digits=5)
+
+
+async def _generate_id(db: AsyncSession, naming: NamingMeta, model: type) -> str | None:
+    return await NamingAppService(NamingRepository(db)).generate_id(naming, model)
 
 
 async def _check_rate(key: str, limit: int, window: int) -> None:
@@ -215,7 +217,7 @@ class UtilsService:
 
         payload["show_preview"] = bool(payload.get("show_preview", False))
 
-        generated_id = await _generate_id(db, "short_link")
+        generated_id = await _generate_id(db, SHORT_LINK_NAMING, ShortLink)
         payload["id"] = generated_id
 
         record = ShortLink(**payload)
@@ -384,7 +386,7 @@ class UtilsService:
         if (record.show_preview or GLOBAL_PREVIEW_ENABLED) and not confirm:
             return _preview_response(record)
 
-        click_id = await _generate_id(db, "short_link_click")
+        click_id = await _generate_id(db, SHORT_LINK_CLICK_NAMING, ShortLinkClick)
         click = ShortLinkClick(
             id=click_id,
             short_link_id=record.id,
@@ -450,7 +452,7 @@ class UtilsService:
         if not HEX_COLOR_RE.match(fg_color) or not HEX_COLOR_RE.match(bg_color):
             raise BadRequestError("Colors must be valid hex codes")
 
-        qr_id = await _generate_id(db, "qr_code")
+        qr_id = await _generate_id(db, QR_CODE_NAMING, QrCode)
         record = QrCode(
             id=qr_id,
             source_type=source_type,

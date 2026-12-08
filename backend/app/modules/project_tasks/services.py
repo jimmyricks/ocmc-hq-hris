@@ -15,18 +15,10 @@ from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.application.services.documents.naming_service import NamingAppService
-from app.application.services.entity_service import EntityService
 from app.core.exceptions import BadRequestError, ConflictError, ForbiddenError, NotFoundError
 from app.core.constants import DEFAULT_TASK_PRIORITY
 from app.core.framework.models.auth import User
 from app.core.serialization import record_to_dict
-from app.infrastructure.database.repositories.entity_repository import (
-    EntityRepository,
-    get_entity_model,
-)
-from app.infrastructure.database.repositories.naming_repository import NamingRepository
-from app.meta.registry import MetaRegistry
 from fastapi.encoders import jsonable_encoder
 from app.modules.collaboration_audit.services import AuditLogService, LedgerService, NotificationService
 from app.modules.project_tasks.models import (
@@ -46,9 +38,12 @@ from app.application.services.workflows.workflow_ledger_service import log_workf
 from app.application.utils.doc_utils import get_user_id
 
 
-def _id_or_uuid(generated_id: str | None) -> str:
-    """Return the generated naming id, or a UUID when naming is disabled."""
-    return generated_id or str(uuid4())
+async def _insert(db: AsyncSession, model: type, data: dict[str, Any]) -> Any:
+    """Add one explicit model row and flush it so generated columns are readable."""
+    record = model(**data)
+    db.add(record)
+    await db.flush()
+    return record
 
 
 async def _find_task_transition(
@@ -194,6 +189,27 @@ class ProjectTaskService:
         await db.commit()
 
     @staticmethod
+    async def delete_task_type(db: AsyncSession, user: Any, record: TaskType) -> None:
+        """Delete a task type that no task, rate, or other record references, and audit it."""
+        old_values = record_to_dict(record)
+        try:
+            await db.delete(record)
+            await db.flush()
+        except IntegrityError as error:
+            await db.rollback()
+            raise ConflictError("This task type is in use and cannot be deleted") from error
+        await AuditLogService.log_event(
+            db,
+            entity="task_type",
+            record_id=old_values["id"],
+            action="delete",
+            actor_id=user.id,
+            old_values=old_values,
+            new_values=None,
+        )
+        await db.commit()
+
+    @staticmethod
     async def update_task(db: AsyncSession, user: Any, record: Task, changes: dict[str, Any]) -> Task:
         old_values = jsonable_encoder({key: getattr(record, key) for key in changes})
         for key, value in changes.items():
@@ -229,12 +245,7 @@ class ProjectTaskService:
             raise BadRequestError("Task workspace is derived from its project")
         data["workspace_id"] = project.workspace_id
 
-        model = get_entity_model("task")
-        data = EntityService.coerce_incoming_types(model, data)
-
-        naming_service = NamingAppService(NamingRepository(db))
-        meta = MetaRegistry.get("task")
-        data["id"] = _id_or_uuid(await naming_service.generate_id(meta.naming, "task"))
+        data["id"] = str(uuid4())
         workflow_initial = await WorkflowRepository(db).get_initial_state(
             "task", workspace_id=project.workspace_id
         )
@@ -243,7 +254,7 @@ class ProjectTaskService:
         data["created_by"] = user.id
         data["last_modified_by"] = user.id
 
-        record = await EntityRepository(db).create("task", data)
+        record = await _insert(db, Task, data)
         await AuditLogService.log_event(
             db,
             entity="task",
@@ -380,16 +391,11 @@ class ProjectTaskService:
         if not membership:
             raise BadRequestError("Assignees must be active members of the project")
 
-        meta = MetaRegistry.get("task_assignment")
-        naming_service = NamingAppService(NamingRepository(db))
-        assignment_id = _id_or_uuid(
-            await naming_service.generate_id(meta.naming, "task_assignment")
-        )
         idx = await ProjectTaskService.next_assignment_index(db, task_id)
         now = datetime.utcnow()
 
         data = {
-            "id": assignment_id,
+            "id": str(uuid4()),
             "task_id": task_id,
             "user_id": user_id,
             "idx": idx,
@@ -401,7 +407,7 @@ class ProjectTaskService:
             "last_modified_by": user.id,
         }
 
-        record = await EntityRepository(db).create("task_assignment", data)
+        record = await _insert(db, TaskAssignment, data)
         await ProjectTaskService.post_create_assignment(
             record, db, user, task=task
         )
@@ -549,18 +555,10 @@ class TaskSubmissionService:
 
         version = await TaskSubmissionService.next_submission_version(db, assignment_id)
 
-        meta = MetaRegistry.get("task_submission")
-        naming_service = NamingAppService(NamingRepository(db))
-        submission_id = _id_or_uuid(
-            await naming_service.generate_id(meta.naming, "task_submission")
-        )
-
         now = datetime.utcnow()
-        model = get_entity_model("task_submission")
-        data = EntityService.coerce_incoming_types(model, data)
         data.update(
             {
-                "id": submission_id,
+                "id": str(uuid4()),
                 "task_assignment_id": assignment_id,
                 "version": version,
                 "previous_submission_id": previous_submission_id,
@@ -572,7 +570,7 @@ class TaskSubmissionService:
             }
         )
 
-        record = await EntityRepository(db).create("task_submission", data)
+        record = await _insert(db, TaskSubmission, data)
         if submission_mode != "text" and external_link:
             await TaskSubmissionService._upsert_task_link(
                 db, task.id, external_link, user.id
@@ -662,17 +660,11 @@ class TaskSubmissionService:
             link.last_modified_by = user_id
             return link
 
-        meta = MetaRegistry.get("task_link")
-        naming_service = NamingAppService(NamingRepository(db))
-        link_id = _id_or_uuid(
-            await naming_service.generate_id(
-                getattr(meta, "naming", None), "task_link"
-            )
-        )
-        return await EntityRepository(db).create(
-            "task_link",
+        return await _insert(
+            db,
+            TaskLink,
             {
-                "id": link_id,
+                "id": str(uuid4()),
                 "task_id": task_id,
                 "url": url,
                 "label": "Submitted deliverable",
@@ -758,15 +750,10 @@ class TaskApprovalService:
         )
 
         idx = await TaskApprovalService.next_approval_index(db, submission_id)
-        meta = MetaRegistry.get("task_approval")
-        naming_service = NamingAppService(NamingRepository(db))
-        approval_id = _id_or_uuid(
-            await naming_service.generate_id(meta.naming, "task_approval")
-        )
         now = datetime.utcnow()
 
         data = {
-            "id": approval_id,
+            "id": str(uuid4()),
             "task_submission_id": submission_id,
             "idx": idx,
             "approver_id": user.id,
@@ -776,7 +763,7 @@ class TaskApprovalService:
             "created_by": user.id,
             "last_modified_by": user.id,
         }
-        record = await EntityRepository(db).create("task_approval", data)
+        record = await _insert(db, TaskApproval, data)
         press_payload = None
         if decision == "approved" and task.integration_kind == "press_release":
             project = await db.get(Project, task.project_id)

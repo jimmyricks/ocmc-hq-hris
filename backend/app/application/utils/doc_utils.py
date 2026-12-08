@@ -9,8 +9,6 @@ Responsibility: Provide utility functions for document data extraction and forma
 """
 from typing import Any
 
-from app.meta.registry import MetaRegistry
-
 
 def get_id(doc: Any) -> str | None:
     """Extract ID from doc (model instance or dict)."""
@@ -57,19 +55,6 @@ def display_label(*values: Any) -> str:
         if value not in (None, "", False):
             return str(value)
     return "Unknown"
-
-
-def meta_title_value(entity: str, doc: Any, fallback: Any = None) -> str:
-    """Get the title field value from an entity document."""
-    if doc is None:
-        return display_label(fallback)
-    meta = MetaRegistry.get(entity)
-    title_field = meta.title_field if meta and getattr(meta, "title_field", None) else None
-    if title_field:
-        title_value = doc.get(title_field) if title_field and isinstance(doc, dict) else getattr(doc, title_field, None) if title_field else None
-        doc_id = doc.get("id") if isinstance(doc, dict) else getattr(doc, "id", None)
-        return display_label(title_value, doc_id, fallback)
-    return display_label(fallback)
 
 
 def fmt_qty(value: Any) -> str:

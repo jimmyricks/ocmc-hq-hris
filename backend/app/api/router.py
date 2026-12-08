@@ -4,9 +4,8 @@ Master API Router - Consolidated API Layer
 Central hub connecting all routes in the consolidated API structure.
 
 Route groups:
-  ENTRY   (/api/entity/*)    — generic entity CRUD kernel
-  SYSTEM  (/api/*)           — infrastructure: auth, meta, workflow, import-export, admin,
-                               profile, setup, health, version, attachments, feature-flags,
+  SYSTEM  (/api/*)           — infrastructure: auth, meta, workflow, admin,
+                               profile, setup, health, version, feature-flags,
                                audit-log
   SERVICE (/api/*)           — shared utilities: notifications, email
   FEATURE (/api/features/*)  — product features: diagram, pm-calendar, search, comments,
@@ -19,27 +18,14 @@ from collections.abc import Sequence
 from enum import Enum
 from typing import cast
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends
 from fastapi.routing import APIRoute
 
 from app.api.public_routes import PUBLIC_ROUTES, SELF_AUTHENTICATED_ROUTES
-from app.core.permissions import EXPLICIT_ENTITIES
 from app.core.security import require_authenticated_user
 
 # Create master router
 api_router = APIRouter()
-
-# Register per-entity business APIs before entry routes are mounted
-import app.modules.collaboration_audit.entities  # noqa: E402, F401
-import app.modules.project_tasks.entities  # noqa: E402, F401
-import app.modules.utils.entities  # noqa: E402, F401
-
-
-def _refuse_explicit_entities(request: Request) -> None:
-    """Generic entity routes do not serve entities that have explicit module routes."""
-    if request.path_params.get("entity") in EXPLICIT_ENTITIES:
-        raise HTTPException(status_code=404, detail="Not found")
-
 
 def _include_route_modules(
     module_paths: Sequence[str],
@@ -55,18 +41,6 @@ def _include_route_modules(
         )
 
 
-# Generic entity CRUD kernel — all routes served under /api/entity/
-ENTRY_ROUTE_MODULES = [
-    "app.api.entries.entity_crud",
-    "app.api.entries.entity_list",
-    "app.api.entries.entity_actions",
-    "app.api.entries.entity_audit",
-    "app.api.entries.entity_options",
-    "app.api.entries.entity_prefill",
-    "app.api.entries.entity_children",
-    "app.api.entries.entity_tree",
-    "app.api.entries.entity_fetch_from",
-]
 
 # Infrastructure concerns — routes served at their own prefixes under /api/
 SYSTEM_ROUTE_MODULES = [
@@ -116,7 +90,6 @@ FEATURE_ROUTE_MODULES = [
     "app.api.features.user_settings",
 ]
 
-_include_route_modules(ENTRY_ROUTE_MODULES, prefix="/entity", tags=["Entities"], dependencies=[Depends(_refuse_explicit_entities)])
 _include_route_modules(SYSTEM_ROUTE_MODULES, tags=["System"])
 # SERVICE modules are NOW shims; they re-export from features/ — included without prefix
 _include_route_modules(SERVICE_ROUTE_MODULES, tags=["Services"])

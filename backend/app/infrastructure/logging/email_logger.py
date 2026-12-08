@@ -10,6 +10,7 @@ from datetime import datetime
 from typing import Optional
 
 from app.core.database import async_session_maker
+from app.core.framework.models.infrastructure import EmailLog
 from app.domain.protocols.email_service import EmailMessage, EmailResult
 
 logger = logging.getLogger(__name__)
@@ -25,16 +26,9 @@ async def log_email_send(
     error_traceback: Optional[str] = None,
 ) -> None:
     """Persist an email send attempt to the email_log table."""
-    from app.infrastructure.database.repositories.entity_repository import get_entity_model
-
     try:
         async with async_session_maker() as db:
-            model = get_entity_model("email_log")
-            if not model:
-                logger.warning("email_log model not found — skipping email logging")
-                return
-
-            log_entry = model(
+            log_entry = EmailLog(
                 subject=message.subject,
                 recipients=", ".join(message.to),
                 cc=", ".join(message.cc) if message.cc else None,

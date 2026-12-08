@@ -1,27 +1,14 @@
 """
-Fire catalog emails after document insert (new_doc/save_doc path).
-Entity CRUD uses SQLAlchemy directly; this covers the document service path.
+Catalog emails for workflow state transitions.
 """
 import logging
 import re
-from typing import Any
 
-from app.application.email_notifications.catalog import (
-    CATALOG_ID_CREATED,
-    catalog_id_for_routing,
-    get_catalog_entry,
-)
+from app.application.email_notifications.catalog import catalog_id_for_routing
 from app.infrastructure.email.notification_factory import build_email_notification_dispatcher
 from app.core.config import settings
-from app.core.serialization import record_to_dict
-from app.meta.registry import MetaRegistry
 
 logger = logging.getLogger(__name__)
-
-
-def _entity_table_name(doc: Any) -> str | None:
-    table = getattr(doc.__class__, "__table__", None)
-    return table.name if table is not None else None
 
 
 def _action_url(entity: str, record_id: str | None) -> str | None:
@@ -29,38 +16,6 @@ def _action_url(entity: str, record_id: str | None) -> str | None:
     if not base or not record_id:
         return None
     return f"{base}/{entity}/{record_id}"
-
-
-async def notify_after_document_insert(db, doc: Any) -> None:
-    """If this row is a catalog-backed entity on first insert, send the \"created\" notification."""
-    entity = _entity_table_name(doc)
-    if not entity or entity not in CATALOG_ID_CREATED:
-        return
-
-    if entity == "maintenance_request":
-        meta = MetaRegistry.get("maintenance_request")
-        initial = (
-            (meta.workflow.initial_state or "").strip()
-            if meta and meta.workflow
-            else "Draft"
-        )
-        current = (getattr(doc, "workflow_state", None) or "").strip()
-        if current != initial:
-            return
-
-    catalog_id = CATALOG_ID_CREATED[entity]
-    if not get_catalog_entry(catalog_id):
-        return
-
-    try:
-        d = record_to_dict(doc)
-        dispatch = build_email_notification_dispatcher(db)
-        url = _action_url(entity, d.get("id"))
-        await dispatch.notify(catalog_id, d, action_url=url)
-    except Exception:
-        logger.warning(
-            "document insert email notification failed entity=%s", entity, exc_info=True
-        )
 
 
 async def notify_after_workflow_transition(

@@ -24,7 +24,6 @@ class EmailNotificationDispatcher:
         return await self._email.send_record_notification(
             entity_name=entry.entity_type,
             record=record,
-            db=None,
             recipients=None,
             event_type=entry.event,
             custom_message=custom_message,
@@ -45,7 +44,6 @@ class EmailNotificationDispatcher:
         return await self._email.send_record_notification(
             entity_name=entity_type,
             record=record,
-            db=None,
             recipients=recipients,
             event_type=event,
             custom_message=custom_message,

@@ -33,8 +33,6 @@ from app.core.config import settings  # noqa: E402
 from app.core.database import Base  # noqa: E402
 from app.core.framework.models.auth import User  # noqa: E402
 from app.core.loader import load_modules  # noqa: E402
-from app.entities import load_all_entities  # noqa: E402
-from app.infrastructure.database.repositories.entity_repository import register_core_models  # noqa: E402
 from app.modules.payroll.calculations import calculate_payroll  # noqa: E402
 from app.modules.payroll.core_service import PayrollCoreService  # noqa: E402
 from app.modules.payroll.models import PayrollPeriod, PayrollRun, Payslip, PayslipLine, TimePunch  # noqa: E402
@@ -344,8 +342,6 @@ async def main() -> None:
         raise SystemExit("TEST_DATABASE_URL must name a disposable database ending in '_test'")
     with contextlib.redirect_stdout(sys.stderr):
         load_modules()
-        load_all_entities()
-        register_core_models()
     engine = create_async_engine(DATABASE_URL, echo=False)
     async with engine.begin() as conn:
         await truncate_all(conn)

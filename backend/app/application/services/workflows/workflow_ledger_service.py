@@ -11,7 +11,6 @@ from datetime import datetime
 from typing import Any, Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.application.services.documents.document import save_doc
 from app.application.utils.doc_utils import get_user_id
 from app.core.framework.models.infrastructure import WorkflowLedger
 
@@ -23,6 +22,15 @@ class WorkflowLedgerService:
 
     def __init__(self, db: AsyncSession):
         self.db = db
+
+    async def _save(self, record: Any, commit: bool) -> None:
+        if record not in self.db:
+            self.db.add(record)
+        if commit:
+            await self.db.commit()
+            await self.db.refresh(record)
+        else:
+            await self.db.flush()
 
     async def log_transition(
         self,
@@ -49,7 +57,7 @@ class WorkflowLedgerService:
                 triggered_by_record_id=triggered_by_record_id,
                 notes=notes,
             )
-            await save_doc(ledger_entry, self.db, commit=False)
+            await self._save(ledger_entry, commit=False)
             return ledger_entry
         except Exception:
             logger.exception("Failed to log workflow transition for %s/%s", entity_type, record_id)
@@ -77,7 +85,7 @@ class WorkflowLedgerService:
         """
         previous_state = getattr(doc, 'workflow_state', None)
         doc.workflow_state = new_state
-        await save_doc(doc, self.db, commit=commit)
+        await self._save(doc, commit=commit)
         await self.log_transition(
             entity_type=entity_type,
             record_id=getattr(doc, 'id', None),

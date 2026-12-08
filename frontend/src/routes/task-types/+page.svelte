@@ -1,7 +1,12 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { toast } from "$lib/notifications";
-  import { saveEntity, deleteEntity } from "$lib/api/index.js";
+  import {
+    createTaskType,
+    deleteTaskType,
+    updateTaskType,
+    type TaskTypeCreateBody,
+  } from "$lib/api/project-tasks";
   import { payrollApi } from "$lib/payroll/api.js";
   import type { PayrollTaskType } from "$lib/payroll/types.js";
   import { refCache } from "$lib/task-manager/ref-cache.js";
@@ -43,9 +48,9 @@
   let saving = $state(false);
   let name = $state("");
   let description = $state("");
-  let unit = $state("per_task");
+  let unit = $state<TaskTypeCreateBody["unit"]>("per_task");
   let requiresApproval = $state(true);
-  let submissionMode = $state("link");
+  let submissionMode = $state<TaskTypeCreateBody["submission_mode"]>("link");
 
   const canManageCatalog = $derived(
     Boolean(appState.workspaceContext?.capabilities?.can_manage_payroll),
@@ -153,14 +158,25 @@
     modalOpen = true;
   }
 
+  const UNIT_VALUES: TaskTypeCreateBody["unit"][] = ["per_task", "per_hour", "per_deliverable", "per_unit"];
+  const SUBMISSION_MODE_VALUES: TaskTypeCreateBody["submission_mode"][] = ["link", "text"];
+
+  function asUnit(value: string | null | undefined): TaskTypeCreateBody["unit"] {
+    return UNIT_VALUES.find((option) => option === value) ?? "per_task";
+  }
+
+  function asSubmissionMode(value: string | null | undefined): TaskTypeCreateBody["submission_mode"] {
+    return SUBMISSION_MODE_VALUES.find((option) => option === value) ?? "link";
+  }
+
   function openEdit(record: PayrollTaskType) {
     isEdit = true;
     editingId = record.id;
     name = record.name ?? "";
     description = record.description ?? "";
-    unit = record.unit ?? "per_task";
+    unit = asUnit(record.unit);
     requiresApproval = record.requires_approval ?? true;
-    submissionMode = record.submission_mode ?? "link";
+    submissionMode = asSubmissionMode(record.submission_mode);
     modalOpen = true;
   }
 
@@ -171,7 +187,7 @@
     }
     saving = true;
     try {
-      const data: Record<string, any> = {
+      const data: TaskTypeCreateBody = {
         name: name.trim(),
         description: description.trim() || null,
         unit,
@@ -179,9 +195,9 @@
         submission_mode: submissionMode,
       };
       if (isEdit && editingId) {
-        await saveEntity("task_type", data, editingId);
+        await updateTaskType(editingId, data);
       } else {
-        await saveEntity("task_type", data);
+        await createTaskType(data);
       }
       toast.success(isEdit ? "Task type updated" : "Task type created");
       await loadData(recordsPage);
@@ -198,7 +214,7 @@
     if (!editingId || !confirm("Delete this task type?")) return;
     saving = true;
     try {
-      await deleteEntity("task_type", editingId);
+      await deleteTaskType(editingId);
       toast.success("Task type deleted");
       await loadData(recordsPage);
       refCache.invalidate("task_types");

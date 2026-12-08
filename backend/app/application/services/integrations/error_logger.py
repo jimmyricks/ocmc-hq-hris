@@ -8,9 +8,8 @@ from typing import Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import async_session_maker
-from app.meta.registry import MetaRegistry
 from app.core.framework.models.infrastructure import ErrorLog
-from app.application.services.documents.naming_service import NamingAppService
+from app.application.services.documents.naming_service import NamingAppService, NamingMeta
 from app.infrastructure.database.repositories.naming_repository import NamingRepository
 
 logger = logging.getLogger(__name__)
@@ -22,13 +21,10 @@ async def _build_error_log_instance(
     title: Optional[str],
     message: Optional[str],
 ) -> ErrorLog:
-    meta = MetaRegistry.get("error_log")
-    generated_id: Optional[str] = None
-
-    if meta and meta.naming and meta.naming.enabled:
-        naming_repo = NamingRepository(db)
-        naming_service = NamingAppService(naming_repo)
-        generated_id = await naming_service.generate_id(meta.naming, entity="error_log")
+    naming_service = NamingAppService(NamingRepository(db))
+    generated_id = await naming_service.generate_id(
+        NamingMeta(enabled=True, prefix="ERR", digits=5), model=ErrorLog
+    )
 
     return ErrorLog(
         id=generated_id or f"ERR-{uuid.uuid4()}",

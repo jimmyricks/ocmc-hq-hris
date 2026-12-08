@@ -3,8 +3,8 @@ Naming Repository
 ==================
 Concrete SQLAlchemy implementation for naming series data access.
 """
-from typing import Optional
-from sqlalchemy import select
+from typing import Any, Optional
+from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.framework.models.series import Series
@@ -49,20 +49,12 @@ class NamingRepository:
             series.current = value
         await self.db.flush()
 
-    async def get_latest_id_for_prefix(self, entity: str, prefix: str) -> Optional[str]:
-        """Return the highest existing ID for *entity* that starts with *prefix*.
+    async def get_latest_id_for_prefix(self, model: Any, prefix: str) -> Optional[str]:
+        """Return the highest existing ID in *model*'s table that starts with *prefix*.
 
         Queries the entity's own table so the naming series stays in sync with
         actual data even after manual imports or DB restores.
-        Returns None when the entity model is not found or has no rows yet.
         """
-        # Late import to avoid circular dependency at module load time.
-        from app.infrastructure.database.repositories.entity_repository import get_entity_model
-        from sqlalchemy import desc, text
-
-        model = get_entity_model(entity)
-        if model is None or not hasattr(model, "id"):
-            return None
         try:
             result = await self.db.execute(
                 select(model.id)
@@ -74,13 +66,8 @@ class NamingRepository:
         except Exception:
             return None
 
-    async def id_exists(self, entity: str, id: str) -> bool:
-        """Check if a specific ID already exists in the entity's table."""
-        from app.infrastructure.database.repositories.entity_repository import get_entity_model
-
-        model = get_entity_model(entity)
-        if model is None or not hasattr(model, "id"):
-            return False
+    async def id_exists(self, model: Any, id: str) -> bool:
+        """Check if a specific ID already exists in *model*'s table."""
         try:
             result = await self.db.execute(select(model.id).where(model.id == id))
             return result.scalar_one_or_none() is not None

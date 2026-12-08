@@ -200,24 +200,11 @@ export async function login(username: string, password: string) {
 	return apiJSON('/api/auth/login', { method: 'POST', body });
 }
 
-export type EntityFilter = {
-	field: string;
-	op: string;
-	value: any;
-};
-
 export interface PaginatedResult<T> {
 	items: T[];
 	total: number;
 	page: number;
 	page_size: number;
-}
-
-export interface EntityListOptions {
-	filterField?: string;
-	filterValue?: string;
-	sortField?: string;
-	sortOrder?: 'asc' | 'desc';
 }
 
 export function toPaginatedResult<T>(
@@ -240,97 +227,3 @@ export function toPaginatedResult<T>(
 	};
 }
 
-function entityListQuery(
-	page: number,
-	pageSize: number,
-	options: EntityListOptions = {},
-	filters: EntityFilter[] = [],
-): string {
-	const params = new URLSearchParams({
-		page: String(page),
-		page_size: String(pageSize),
-	});
-	if (filters.length) params.set('filters', JSON.stringify(filters));
-	if (options.filterField && options.filterValue !== undefined) {
-		params.set('filter_field', options.filterField);
-		params.set('filter_value', options.filterValue);
-	}
-	if (options.sortField) {
-		params.set('sort_field', options.sortField);
-		params.set('sort_order', options.sortOrder ?? 'desc');
-	}
-	return params.toString();
-}
-
-export async function listEntityPage<T = Record<string, any>>(
-	entity: string,
-	page = 1,
-	pageSize = 20,
-	options: EntityListOptions = {},
-): Promise<PaginatedResult<T>> {
-	const normalized = normalizeEntity(entity);
-	const response = await apiJSON(`/api/entity/${normalized}/list?${entityListQuery(page, pageSize, options)}`);
-	return toPaginatedResult<T>(response, page, pageSize);
-}
-
-export async function listFilteredPage<T = Record<string, any>>(
-	entity: string,
-	filters: EntityFilter[],
-	page = 1,
-	pageSize = 100,
-	options: EntityListOptions = {},
-): Promise<PaginatedResult<T>> {
-	const normalized = normalizeEntity(entity);
-	const response = await apiJSON(
-		`/api/entity/${normalized}/list?${entityListQuery(page, pageSize, options, filters)}`,
-	);
-	return toPaginatedResult<T>(response, page, pageSize);
-}
-
-export async function listEntity(entity: string, page = 1, pageSize = 20) {
-	const normalized = normalizeEntity(entity);
-	return apiJSON(`/api/entity/${normalized}/list?page=${page}&page_size=${pageSize}`);
-}
-
-export async function listFiltered(entity: string, filters: EntityFilter[], page = 1, pageSize = 100) {
-	const normalized = normalizeEntity(entity);
-	const filtersParam = encodeURIComponent(JSON.stringify(filters));
-	return apiJSON(`/api/entity/${normalized}/list?filters=${filtersParam}&page=${page}&page_size=${pageSize}`);
-}
-
-export async function getEntityRecord(entity: string, id: string) {
-	const normalized = normalizeEntity(entity);
-	return apiJSON(`/api/entity/${normalized}/detail/${id}`);
-}
-
-export async function saveEntity(entity: string, data: Record<string, any>, id?: string) {
-	const normalized = normalizeEntity(entity);
-	const body = JSON.stringify({ data });
-	if (id) {
-		// Update existing record via PUT (RESTful)
-		return apiJSON(`/api/entity/${normalized}/${id}`, { method: 'PUT', body });
-	}
-	// Create new record via POST (RESTful) -> 201 Created
-	return apiJSON(`/api/entity/${normalized}`, { method: 'POST', body });
-}
-
-export async function deleteEntity(entity: string, id: string) {
-	const normalized = normalizeEntity(entity);
-	return apiJSON(`/api/entity/${normalized}/${id}`, { method: 'DELETE' });
-}
-
-function normalizeEntity(entity: string): string {
-	const mappings: Record<string, string> = {
-		tasks: "task",
-		users: "user",
-		projects: "project",
-		"task-types": "task_type",
-		"payroll-periods": "payroll_period",
-		"payroll-entries": "payroll_entry",
-		"payroll-line-items": "payroll_line_item",
-		"task-assignments": "task_assignment",
-		"task-submissions": "task_submission",
-		"task-approvals": "task_approval",
-	};
-	return mappings[entity] || entity.replace(/-/g, "_");
-}

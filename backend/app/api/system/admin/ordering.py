@@ -11,7 +11,7 @@ from sqlalchemy import select
 from app.core.database import get_db
 from app.core.security import get_current_user_from_token, CurrentUser
 from app.core.framework.models.ordering import ModuleOrder, EntityOrder
-from app.meta.registry import MetaRegistry
+from app.core.navigation import NAV_ITEMS
 from app.api.system.meta import _module_order_key
 from app.application.services.notifications.socketio import socket_manager
 from .common import api_response
@@ -65,8 +65,7 @@ async def get_module_entities(
     if not current_user.is_superuser:
         raise HTTPException(status_code=403, detail="Access denied: Superuser required")
     
-    all_entities = MetaRegistry.list_all()
-    module_entities = [e for e in all_entities if _module_order_key(e.module) == _module_order_key(module)]
+    module_entities = [e for e in NAV_ITEMS if _module_order_key(e.module) == _module_order_key(module)]
     
     module_order_key = _module_order_key(module)
     entity_orders_result = await db.execute(
@@ -108,8 +107,7 @@ async def update_entity_order(
         entity_names = order_data.get("entity_names", [])
         module_order_key = _module_order_key(module_name)
         
-        all_entities = MetaRegistry.list_all()
-        module_entities = {e.name: e for e in all_entities if _module_order_key(e.module) == module_order_key}
+        module_entities = {e.name: e for e in NAV_ITEMS if _module_order_key(e.module) == module_order_key}
         
         if not module_entities:
             return api_response(

@@ -19,13 +19,8 @@ def load_modules():
     """
     Dynamically load all modules in app/modules.
     This ensures SQLAlchemy models are registered with the Base metadata
-    before the database is initialized.
+    before the database is initialized, and that scheduled-job hooks register.
     """
-    # Initialize core framework FIRST before loading any modules
-    from app.core.framework import initialize_core_framework
-    initialize_core_framework()
-    print("  Core framework initialized")
-
     modules_path = Path(app.modules.__file__).parent
 
     # Get all available modules

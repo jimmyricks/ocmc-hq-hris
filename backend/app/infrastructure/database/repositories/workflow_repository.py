@@ -118,9 +118,9 @@ class WorkflowRepository:
     async def _get_doc(self, entity: str, record_id: str | None, doc: Any = None) -> Any:
         if doc is not None or not record_id:
             return doc
-        from app.infrastructure.database.repositories.entity_repository import get_entity_model
+        from app.application.record_models import RECORD_MODELS
 
-        model = get_entity_model(entity)
+        model = RECORD_MODELS.get(entity)
         if not model:
             return None
         result = await self.db.execute(select(model).where(model.id == record_id))

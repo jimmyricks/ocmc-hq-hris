@@ -55,7 +55,7 @@ Each C item is one vertical slice: backend files, router include, dependency wir
 - [x] C-j. Search: explicit router and service; frontend callers. Result: projects and tasks only; no frontend caller existed. See decisions.md.
 - [x] C-k. User activity: explicit router and service; frontend callers. Result: no frontend caller existed; `recent-records` and `home-data` removed (MetaRegistry, no caller). See decisions.md.
 - [x] C-l. Comments: explicit router and service; task modal callers. Result: task-only routes at the existing paths; `lib/api/comments.ts`; the generic comment routes removed. See decisions.md.
-- [ ] C-m. Delete the generic layer module by module: `api/features`, `api/system` leftovers, `api/entries`, `application/services` that use `EntityRepository`/`EntityService`, `app/entities`, registry, schema cache, generated catalog, caches, generic frontend helpers, and all remaining entity JSON. Keep one explicit audit-log endpoint. One commit per directory (C-m1 `api/entries`, C-m2 `app/entities`, and so on; split further as needed).
+- [x] C-m. (Done as one commit; see tracker.md and decisions.md.) Delete the generic layer module by module: `api/features`, `api/system` leftovers, `api/entries`, `application/services` that use `EntityRepository`/`EntityService`, `app/entities`, registry, schema cache, generated catalog, caches, generic frontend helpers, and all remaining entity JSON. Keep one explicit audit-log endpoint. One commit per directory (C-m1 `api/entries`, C-m2 `app/entities`, and so on; split further as needed).
 - [ ] C-n. B4a: resolve the assistant tools' imports of the generic CRUD classes with explicit services.
 
 ## Item D: docs

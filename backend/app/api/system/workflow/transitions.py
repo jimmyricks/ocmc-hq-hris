@@ -15,7 +15,7 @@ from app.application.services.workflows.workflow_service import WorkflowAppServi
 from app.api.dependencies import get_row_scope_service, get_workflow_service
 from app.api.schemas.workflow import VisualConfigUpdate, TransitionInput
 from app.application.services.access_control.row_scope_service import RowScopeService
-from app.infrastructure.database.repositories.entity_repository import get_entity_model
+from app.application.record_models import RECORD_MODELS
 from app.api.system.workflow.common import (
     api_response,
     _workflow_scope_context,
@@ -52,7 +52,7 @@ async def get_workflow_transitions(
     record = None
     record_workspace_id = None
     if record_id:
-        model = get_entity_model(entity)
+        model = RECORD_MODELS.get(entity)
         record = await db.get(model, record_id) if model else None
         if not record or not await row_scope_service.can_access_record(
             record,

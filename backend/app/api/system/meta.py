@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from typing import Any, Optional
@@ -188,27 +188,3 @@ async def get_meta_list(
     """List all entities the user has access to."""
     user: CurrentUser = await get_current_user_from_token(authorization, db)
     return await get_meta_list_for_user(db, user)
-
-
-@router.post("/reload", name="reload_meta")
-async def reload_meta(
-    authorization: Optional[str] = Header(None),
-    db: AsyncSession = Depends(get_db),
-):
-    """Reload all entity metadata into the registry.
-
-    Superuser-only helper for development: uvicorn does not watch entity
-    JSON files, so hand-edited UI config needs an explicit reload (model
-    changes still require a process restart, same as before).
-    """
-    user: CurrentUser = await get_current_user_from_token(authorization, db)
-    if not is_system_admin_user(user):
-        raise HTTPException(status_code=403, detail="Superuser access required")
-
-    from app.entities import reload_all_entities
-
-    count = reload_all_entities()
-    return {
-        "status": "success",
-        "data": {"entity_count": count},
-    }

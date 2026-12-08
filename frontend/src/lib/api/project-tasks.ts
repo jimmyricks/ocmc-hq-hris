@@ -27,6 +27,9 @@ export type MyTasksQuery = TaskListQuery & {
   assignee_ids?: string[];
 };
 
+export type TaskTypeCreateBody = components["schemas"]["TaskTypeCreate"];
+export type TaskTypeUpdateBody = components["schemas"]["TaskTypeUpdate"];
+
 export type ProjectCreateBody = components["schemas"]["ProjectCreate"];
 export type ProjectUpdateBody = components["schemas"]["ProjectUpdate"];
 
@@ -94,6 +97,24 @@ export function listTaskSubmissions(taskId: string) {
 
 export function listTaskTypes(query: { page?: number; page_size?: number } = {}) {
   return apiClient.GET("/api/project-tasks/task-types", { params: { query } }).then(unwrap);
+}
+
+export function createTaskType(body: TaskTypeCreateBody) {
+  return apiClient.POST("/api/project-tasks/task-types", { body }).then(unwrap);
+}
+
+export function updateTaskType(taskTypeId: string, body: TaskTypeUpdateBody) {
+  return apiClient
+    .PATCH("/api/project-tasks/task-types/{task_type_id}", { params: { path: { task_type_id: taskTypeId } }, body })
+    .then(unwrap);
+}
+
+export function deleteTaskType(taskTypeId: string) {
+  return mutated(
+    apiClient
+      .DELETE("/api/project-tasks/task-types/{task_type_id}", { params: { path: { task_type_id: taskTypeId } } })
+      .then(unwrap),
+  );
 }
 
 export function listTaskCategories(query: { page?: number; page_size?: number } = {}) {

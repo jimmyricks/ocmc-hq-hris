@@ -10,6 +10,7 @@ from datetime import datetime
 from typing import Optional
 
 from app.core.database import async_session_maker
+from app.core.framework.models.infrastructure import ScheduledJobLog
 
 logger = logging.getLogger(__name__)
 
@@ -30,16 +31,9 @@ async def log_job_execution(
     cron_expression: Optional[str] = None,
 ) -> None:
     """Persist a scheduled job execution to the scheduled_job_log table."""
-    from app.infrastructure.database.repositories.entity_repository import get_entity_model
-
     try:
         async with async_session_maker() as db:
-            model = get_entity_model("scheduled_job_log")
-            if not model:
-                logger.warning("scheduled_job_log model not found — skipping job logging")
-                return
-
-            log_entry = model(
+            log_entry = ScheduledJobLog(
                 job_id=job_id,
                 job_name=job_name,
                 status=status,

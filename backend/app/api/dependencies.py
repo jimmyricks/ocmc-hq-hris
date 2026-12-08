@@ -12,27 +12,20 @@ from app.core.exceptions import ForbiddenError
 from app.core.security import CurrentUser, get_current_user_from_token, require_authenticated_user
 
 # Infrastructure
-from app.infrastructure.database.repositories.entity_repository import EntityRepository
 from app.infrastructure.database.repositories.auth_repository import AuthRepository
 from app.infrastructure.database.repositories.workflow_repository import WorkflowRepository
 from app.infrastructure.database.repositories.naming_repository import NamingRepository
-from app.infrastructure.database.repositories.fetch_from_repository import FetchFromRepository
 from app.infrastructure.database.repositories.notification_subscription_repository import NotificationSubscriptionRepository
 from app.infrastructure.database.repositories.dashboard_repository import DashboardRepository
-from app.infrastructure.database.repositories.document_repository import DocumentRepository
 from app.infrastructure.database.repositories.user_settings_repository import UserSettingsRepository
-from app.application.services.notifications.socketio import socket_manager
 
 # Application services
-from app.application.services.entity_service import EntityService
 from app.application.services.access_control.rbac_service import RBACAppService
 from app.application.services.access_control.row_scope_service import RowScopeService
 from app.application.services.workflows.workflow_service import WorkflowAppService
 from app.application.services.workflows.workflow_progress_service import WorkflowProgressService
 from app.application.services.dashboards.orchestrator import DashboardOrchestrator
-from app.application.services.fetch_from_service import FetchFromService
 from app.application.services.documents.naming_service import NamingAppService
-from app.application.services.documents.document_service import DocumentAppService
 from app.application.services.notifications.notification_subscription_service import NotificationSubscriptionService
 from app.application.services.notifications.email_notification_service import EmailNotificationService
 from app.application.email_notifications.dispatcher import EmailNotificationDispatcher
@@ -42,10 +35,6 @@ from app.application.services.user_settings_service import UserSettingsService
 # ---------------------------------------------------------------------------
 # Repository factories
 # ---------------------------------------------------------------------------
-
-def get_entity_repo(db: AsyncSession = Depends(get_db)) -> EntityRepository:
-    return EntityRepository(db)
-
 
 def get_auth_repo(db: AsyncSession = Depends(get_db)) -> AuthRepository:
     return AuthRepository(db)
@@ -59,10 +48,6 @@ def get_naming_repo(db: AsyncSession = Depends(get_db)) -> NamingRepository:
     return NamingRepository(db)
 
 
-def get_fetch_from_repo(db: AsyncSession = Depends(get_db)) -> FetchFromRepository:
-    return FetchFromRepository(db)
-
-
 def get_notification_subscription_repo(
     db: AsyncSession = Depends(get_db),
 ) -> NotificationSubscriptionRepository:
@@ -73,37 +58,13 @@ def get_dashboard_repo(db: AsyncSession = Depends(get_db)) -> DashboardRepositor
     return DashboardRepository(db)
 
 
-def get_document_repo(db: AsyncSession = Depends(get_db)) -> DocumentRepository:
-    return DocumentRepository(db)
-
-
 def get_user_settings_repo(db: AsyncSession = Depends(get_db)) -> UserSettingsRepository:
     return UserSettingsRepository(db)
-
-
-def get_naming_repo(db: AsyncSession = Depends(get_db)) -> NamingRepository:
-    return NamingRepository(db)
 
 
 # ---------------------------------------------------------------------------
 # Application service factories
 # ---------------------------------------------------------------------------
-
-def get_entity_service(
-    entity_repo: EntityRepository = Depends(get_entity_repo),
-    naming_repo: NamingRepository = Depends(get_naming_repo),
-    workflow_repo: WorkflowRepository = Depends(get_workflow_repo),
-    auth_repo: AuthRepository = Depends(get_auth_repo),
-) -> EntityService:
-    rbac = RBACAppService(auth_repo)
-    return EntityService(
-        entity_repo=entity_repo,
-        naming_repo=naming_repo,
-        rbac_service=rbac,
-        workflow_repo=workflow_repo,
-        socket_manager=socket_manager,
-    )
-
 
 def get_rbac_service(
     auth_repo: AuthRepository = Depends(get_auth_repo),
@@ -169,18 +130,6 @@ def get_naming_service(
     naming_repo: NamingRepository = Depends(get_naming_repo),
 ) -> NamingAppService:
     return NamingAppService(naming_repo)
-
-
-def get_document_service(
-    document_repo: DocumentRepository = Depends(get_document_repo),
-) -> DocumentAppService:
-    return DocumentAppService(document_repo)
-
-
-def get_fetch_from_service(
-    repo: FetchFromRepository = Depends(get_fetch_from_repo),
-) -> FetchFromService:
-    return FetchFromService(repo)
 
 
 def get_notification_subscription_service(

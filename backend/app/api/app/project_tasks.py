@@ -20,7 +20,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.dependencies import get_db, get_rbac_service, get_row_scope_service, require_permission
 from app.application.services.access_control.rbac_service import RBACAppService
 from app.application.services.access_control.row_scope_service import RowScopeService
-from app.infrastructure.database.repositories.entity_repository import EntityRepository
 from app.modules.collaboration_audit.services import AuditLogService
 from app.core.exceptions import BadRequestError, ConflictError, ForbiddenError, NotFoundError
 from app.core.framework.models.auth import User
@@ -357,14 +356,13 @@ async def list_my_tasks(
             if requested_id
         )
     ) or [current_user.id]
-    query = (
-        select(Task)
-        .join(TaskAssignment, TaskAssignment.task_id == Task.id)
-        .where(
-            TaskAssignment.user_id.in_(target_assignee_ids),
-            TaskAssignment.is_active.is_(True),
+    query = select(Task).where(
+        Task.id.in_(
+            select(TaskAssignment.task_id).where(
+                TaskAssignment.user_id.in_(target_assignee_ids),
+                TaskAssignment.is_active.is_(True),
+            )
         )
-        .distinct()
     )
     if any(assignee_id != current_user.id for assignee_id in target_assignee_ids):
         query = await row_scope_service.apply_scope_to_query(
@@ -556,7 +554,9 @@ async def create_project(
     data = await row_scope_service.prepare_create_data("project", data, current_user)
     data["id"] = str(uuid4())
     data["created_by"] = current_user.id
-    record = await EntityRepository(db).create("project", data)
+    record = Project(**data)
+    db.add(record)
+    await db.flush()
     await AuditLogService.log_event(
         db,
         entity="project",
@@ -1146,6 +1146,18 @@ async def update_task_type(
     await db.commit()
     await db.refresh(record)
     return {"status": "success", "data": TaskTypeListItem.model_validate(record).model_dump(mode="json")}
+
+
+@router.delete("/task-types/{task_type_id}", status_code=204)
+async def delete_task_type(
+    task_type_id: str,
+    current_user: CurrentUser = Depends(require_permission("task_type", "delete")),
+    db: AsyncSession = Depends(get_db),
+):
+    record = await db.get(TaskType, task_type_id)
+    if not record:
+        raise NotFoundError("Task type", task_type_id)
+    await ProjectTaskService.delete_task_type(db, current_user, record)
 
 
 @router.get("/task-categories", response_model=ListPage[TaskCategoryListItem])

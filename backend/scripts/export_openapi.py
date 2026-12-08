@@ -16,20 +16,13 @@ if str(BACKEND_ROOT) not in sys.path:
 def main() -> None:
     with redirect_stdout(sys.stderr):
         from app.core.loader import load_modules
-        from app.entities import load_all_entities
-        from app.infrastructure.database.repositories.entity_repository import (
-            register_core_models,
-        )
 
         load_modules()
-        load_all_entities()
-        register_core_models()
 
         from app.main import fastapi_app
         from fastapi.openapi.utils import get_openapi
 
-        # Use the runtime route templates instead of the Swagger-only concrete
-        # entity expansion; generated clients need one generic path per route.
+        # Use the runtime route templates; generated clients need one path per route.
         schema = get_openapi(
             title=fastapi_app.title,
             version=fastapi_app.version,

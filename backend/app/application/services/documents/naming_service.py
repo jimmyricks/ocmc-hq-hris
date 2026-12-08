@@ -6,10 +6,24 @@ CLEAN architecture-compliant naming service.
 Orchestrates ID generation using NamingRepository.
 Delegates data access to infrastructure layer.
 """
-from typing import Optional
+from dataclasses import dataclass
+from typing import Any, Optional
 
 from app.infrastructure.database.repositories.naming_repository import NamingRepository
-from app.meta.registry import NamingMeta
+
+
+@dataclass
+class NamingMeta:
+    """
+    Naming configuration for entity IDs.
+    
+    With the new strategy, the ID IS the naming code (e.g., AST-0001).
+    The 'field' attribute is kept for backward compatibility but defaults to 'id'.
+    """
+    enabled: bool = False
+    prefix: str = ""
+    digits: int = 4
+    field: str = "id"  # Changed from "code" - ID is now the naming field
 
 
 class NamingAppService:
@@ -22,15 +36,15 @@ class NamingAppService:
     def __init__(self, naming_repo: NamingRepository):
         self._naming_repo = naming_repo
 
-    async def generate_id(self, naming: NamingMeta, entity: str | None = None) -> Optional[str]:
+    async def generate_id(self, naming: NamingMeta, model: Any = None) -> Optional[str]:
         """
         Generate a new ID based on the naming configuration.
 
         This ID becomes the primary key of the record.
 
         Args:
-            naming: Naming configuration from entity metadata
-            entity: Entity name to check for existing IDs
+            naming: Naming configuration for the record
+            model: SQLAlchemy model whose table is checked for existing IDs
 
         Returns:
             Generated ID (e.g., "AST-0001") or None if naming disabled
@@ -39,8 +53,8 @@ class NamingAppService:
             return None
 
         existing_current = 0
-        if entity:
-            latest_id = await self._naming_repo.get_latest_id_for_prefix(entity, naming.prefix)
+        if model:
+            latest_id = await self._naming_repo.get_latest_id_for_prefix(model, naming.prefix)
             if latest_id:
                 try:
                     existing_current = int(str(latest_id).split("-")[-1])
@@ -59,7 +73,7 @@ class NamingAppService:
         max_attempts = 100
         for _ in range(max_attempts):
             generated_id = await self._naming_repo.get_next_id(naming.prefix, naming.digits)
-            if entity and await self._naming_repo.id_exists(entity, generated_id):
+            if model and await self._naming_repo.id_exists(model, generated_id):
                 # ID collision - continue to next attempt
                 continue
             return generated_id
