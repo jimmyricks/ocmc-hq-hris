@@ -7,12 +7,10 @@ entity CRUD kernel; this module exposes the task-specific workflow helpers.
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
 from typing import Any
 from uuid import uuid4
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, Query
-from pydantic import BaseModel, ConfigDict, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -28,7 +26,17 @@ from app.core.serialization import record_to_dict
 from app.application.email_notifications.task_assignment import (
     send_task_assignment_email,
 )
-from app.modules.project_tasks.schemas import ProjectCreateRequest, ProjectRead, TaskRead, TaskUpdateRequest
+from app.modules.project_tasks.schemas import (
+    ProjectCreate,
+    ProjectRead,
+    TaskApprovalCreate,
+    TaskAssignmentCreate,
+    TaskCreate,
+    TaskRead,
+    TaskSubmissionCreate,
+    TaskSummariesRequest,
+    TaskUpdate,
+)
 from app.modules.project_tasks.services import (
     ProjectTaskService,
     TaskApprovalService,
@@ -49,54 +57,6 @@ from app.modules.workspaces.services import WorkspaceService
 from app.schemas.base import ActionResponse
 
 router = APIRouter(prefix="/project-tasks", tags=["project-tasks"])
-
-
-class CreateTaskRequest(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-
-    project_id: str
-    task_type_id: str
-    title: str
-    description: str | None = None
-    priority: str = "medium"
-    due_date: datetime | None = None
-    status: str = "draft"
-
-    @field_validator("due_date")
-    @classmethod
-    def _due_date_as_naive_utc(cls, value: datetime | None) -> datetime | None:
-        if value is None or value.tzinfo is None:
-            return value
-        return value.astimezone(timezone.utc).replace(tzinfo=None)
-
-
-class AssignTaskRequest(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-
-    user_id: str
-
-
-class CreateSubmissionRequest(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-
-    task_assignment_id: str
-    notes: str | None = None
-    external_link: str | None = None
-    content: str | None = None
-    previous_submission_id: str | None = None
-
-
-class CreateApprovalRequest(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-
-    decision: str
-    remarks: str | None = None
-
-
-class TaskSummariesRequest(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-
-    task_ids: list[str]
 
 
 async def _check_permission(
@@ -503,7 +463,7 @@ async def list_tasks(
 
 @router.post("/projects", status_code=201)
 async def create_project(
-    payload: ProjectCreateRequest,
+    payload: ProjectCreate,
     current_user: CurrentUser = Depends(require_permission("project", "create")),
     db: AsyncSession = Depends(get_db),
     row_scope_service: RowScopeService = Depends(get_row_scope_service),
@@ -551,7 +511,7 @@ async def get_task(
 @router.patch("/tasks/{task_id}")
 async def update_task(
     task_id: str,
-    payload: TaskUpdateRequest,
+    payload: TaskUpdate,
     current_user: CurrentUser = Depends(require_permission("task", "update")),
     db: AsyncSession = Depends(get_db),
     row_scope_service: RowScopeService = Depends(get_row_scope_service),
@@ -575,7 +535,7 @@ async def update_task(
 
 @router.post("/tasks")
 async def create_task(
-    payload: CreateTaskRequest,
+    payload: TaskCreate,
     current_user: CurrentUser = Depends(require_authenticated_user),
     db: AsyncSession = Depends(get_db),
     rbac: RBACAppService = Depends(get_rbac_service),
@@ -606,7 +566,7 @@ async def create_task(
 @router.post("/tasks/{task_id}/assign")
 async def assign_task(
     task_id: str,
-    payload: AssignTaskRequest,
+    payload: TaskAssignmentCreate,
     background_tasks: BackgroundTasks,
     current_user: CurrentUser = Depends(require_authenticated_user),
     db: AsyncSession = Depends(get_db),
@@ -911,7 +871,7 @@ async def get_task_deliverable(
 
 @router.post("/submissions")
 async def create_submission(
-    payload: CreateSubmissionRequest,
+    payload: TaskSubmissionCreate,
     current_user: CurrentUser = Depends(require_authenticated_user),
     db: AsyncSession = Depends(get_db),
     rbac: RBACAppService = Depends(get_rbac_service),
@@ -956,7 +916,7 @@ async def create_submission(
 @router.post("/submissions/{submission_id}/approve")
 async def approve_submission(
     submission_id: str,
-    payload: CreateApprovalRequest,
+    payload: TaskApprovalCreate,
     current_user: CurrentUser = Depends(require_authenticated_user),
     db: AsyncSession = Depends(get_db),
     rbac: RBACAppService = Depends(get_rbac_service),

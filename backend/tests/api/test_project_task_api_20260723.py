@@ -227,11 +227,9 @@ async def test_create_task_via_project_tasks_endpoint(
         json={
             "project_id": project_id,
             "task_type_id": task_type_id,
-            "workspace_id": project_resp.json()["data"]["workspace_id"],
             "title": title,
             "description": "A test task",
             "priority": "high",
-            "status": "pending",
             "due_date": "2026-07-25T10:00:00Z",
         },
     )
@@ -297,7 +295,6 @@ async def test_assign_task_and_list_assignments(
             "task_type_id": task_type_id,
             "title": f"Task-{record_id_factory('task')}",
             "priority": "medium",
-            "status": "pending",
         },
     )
     task_id = task_resp.json()["data"]["id"]
@@ -361,7 +358,6 @@ async def test_task_status_update(
             "project_id": project_id,
             "task_type_id": task_type_id,
             "title": f"Task-{record_id_factory('task')}",
-            "status": "pending",
         },
     )
     task_id = task_resp.json()["data"]["id"]
@@ -992,3 +988,12 @@ async def test_project_member_candidates_support_cross_workspace_users(
     assert [user["id"] for user in project_directory.json()["data"]] == [
         collaborator.id
     ]
+
+
+@pytest.mark.asyncio
+async def test_create_task_rejects_server_controlled_fields(superuser_client):
+    response = await superuser_client.post(
+        "/api/project-tasks/tasks",
+        json={"project_id": "p", "task_type_id": "t", "title": "x", "status": "done"},
+    )
+    assert response.status_code == 422

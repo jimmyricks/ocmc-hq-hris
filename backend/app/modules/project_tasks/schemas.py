@@ -1,8 +1,18 @@
-"""Explicit request and response schemas for project_tasks (Phase 1).
+"""Explicit request and response schemas for project_tasks.
 
-Responses expose only the fields the UI needs. Pay amounts, payroll links,
-approved rates, and integration internals are deliberately absent.
+Convention per entity: XBase (shared fields), XCreate and XUpdate (client-writable fields only),
+XRead (response), and XListItem where a list row needs joined summaries.
+
+Server-controlled fields never appear in Create or Update: ids, workspace_id (set from the
+project), created_by, timestamps, and any state set by an action (assignment, submission,
+approval, approved pay). Responses omit pay amounts, payroll links, approved rates, and
+integration internals.
+
+Entities whose state changes only through actions (assignment, submission, approval) have
+no XUpdate: their changes go through explicit action endpoints, not generic edits.
 """
+
+from __future__ import annotations
 
 from datetime import date, datetime
 from typing import Literal, Optional
@@ -10,11 +20,60 @@ from typing import Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 TaskPriority = Literal["low", "medium", "high", "urgent"]
+TaskStatus = Literal[
+    "draft", "pending", "in_progress", "for_approval", "for_review", "submitted",
+    "needs_revision", "approved", "done", "closed", "cancelled",
+]
+ProjectType = Literal["album_ep", "event", "general"]
+ProjectStatus = Literal["active", "archived", "closed"]
+ProjectMemberRole = Literal["manager", "member"]
+AssignmentStatus = Literal["active", "completed", "reassigned"]
+SubmissionStatus = Literal["draft", "submitted", "under_review", "needs_revision", "approved", "rejected"]
+ApprovalDecision = Literal["approved", "rejected", "needs_revision"]
+TaskUnit = Literal["per_task", "per_hour", "per_deliverable", "per_unit"]
+SubmissionMode = Literal["link", "text"]
 
 
-class ProjectRead(BaseModel):
+class _Orm(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
+
+# ---- project ---------------------------------------------------------------
+
+class ProjectBase(BaseModel):
+    name: str = Field(..., min_length=1, max_length=255)
+    description: Optional[str] = None
+    project_type: ProjectType = "general"
+    color: Optional[str] = None
+    icon: Optional[str] = None
+    start_date: Optional[date] = None
+    end_date: Optional[date] = None
+    is_continuous: bool = False
+
+
+class ProjectCreate(ProjectBase):
+    model_config = ConfigDict(extra="forbid")
+
+    manager_id: str
+    status: ProjectStatus = "active"
+
+
+class ProjectUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: Optional[str] = Field(None, min_length=1, max_length=255)
+    description: Optional[str] = None
+    project_type: Optional[ProjectType] = None
+    color: Optional[str] = None
+    icon: Optional[str] = None
+    start_date: Optional[date] = None
+    end_date: Optional[date] = None
+    is_continuous: Optional[bool] = None
+    manager_id: Optional[str] = None
+    status: Optional[ProjectStatus] = None
+
+
+class ProjectRead(_Orm):
     id: str
     name: Optional[str] = None
     description: Optional[str] = None
@@ -29,9 +88,40 @@ class ProjectRead(BaseModel):
     icon: Optional[str] = None
 
 
-class TaskRead(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
+class ProjectListItem(ProjectRead):
+    """Row shape for project lists. Same fields as ProjectRead."""
 
+
+# ---- task ------------------------------------------------------------------
+
+class TaskBase(BaseModel):
+    title: str = Field(..., min_length=1, max_length=255)
+    description: Optional[str] = None
+    priority: TaskPriority = "medium"
+    due_date: Optional[datetime] = None
+    category_id: Optional[str] = None
+
+
+class TaskCreate(TaskBase):
+    model_config = ConfigDict(extra="forbid")
+
+    project_id: str
+    task_type_id: str
+
+
+class TaskUpdate(BaseModel):
+    """Editable task fields. Status changes go through the workflow endpoints."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    title: Optional[str] = Field(None, min_length=1, max_length=255)
+    description: Optional[str] = None
+    priority: Optional[TaskPriority] = None
+    due_date: Optional[datetime] = None
+    category_id: Optional[str] = None
+
+
+class TaskRead(_Orm):
     id: str
     workspace_id: Optional[str] = None
     project_id: Optional[str] = None
@@ -45,30 +135,105 @@ class TaskRead(BaseModel):
     updated_at: Optional[datetime] = None
 
 
-class TaskUpdateRequest(BaseModel):
-    """Editable task fields. Status changes go through the workflow route."""
+class DeliverableSummary(BaseModel):
+    submission_mode: str
+    deliverable_url: Optional[str] = None
+    deliverable_content: Optional[str] = None
+    deliverable_version: Optional[int] = None
+    has_deliverable: bool
 
+
+class TaskListItem(TaskRead):
+    """Row for the task table: the task plus its assignee and deliverable summary."""
+
+    assignee_user_id: Optional[str] = None
+    assignee_name: Optional[str] = None
+    deliverable: Optional[DeliverableSummary] = None
+
+
+# Kept under its previous name for existing imports.
+TaskUpdateRequest = TaskUpdate
+
+
+# ---- task_category -----------------------------------------------------------
+
+class TaskCategoryBase(BaseModel):
+    name: str = Field(..., min_length=1, max_length=255)
+    color: Optional[str] = None
+    icon: Optional[str] = None
+
+
+class TaskCategoryCreate(TaskCategoryBase):
     model_config = ConfigDict(extra="forbid")
 
-    title: Optional[str] = Field(None, min_length=1, max_length=255)
-    description: Optional[str] = None
-    priority: Optional[TaskPriority] = None
-    due_date: Optional[datetime] = None
-    category_id: Optional[str] = None
+
+class TaskCategoryUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: Optional[str] = Field(None, min_length=1, max_length=255)
+    color: Optional[str] = None
+    icon: Optional[str] = None
 
 
-class TaskCategoryRead(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
+class TaskCategoryRead(_Orm):
     id: str
     name: Optional[str] = None
     color: Optional[str] = None
     icon: Optional[str] = None
 
 
-class TaskAssignmentRead(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
+class TaskCategoryListItem(TaskCategoryRead):
+    """Row shape for category lists. Same fields as TaskCategoryRead."""
 
+
+# ---- task_type ---------------------------------------------------------------
+
+class TaskTypeBase(BaseModel):
+    name: str = Field(..., min_length=1, max_length=255)
+    description: Optional[str] = None
+    unit: TaskUnit
+    requires_approval: bool = True
+    submission_mode: SubmissionMode = "link"
+
+
+class TaskTypeCreate(TaskTypeBase):
+    model_config = ConfigDict(extra="forbid")
+
+
+class TaskTypeUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: Optional[str] = Field(None, min_length=1, max_length=255)
+    description: Optional[str] = None
+    unit: Optional[TaskUnit] = None
+    requires_approval: Optional[bool] = None
+    submission_mode: Optional[SubmissionMode] = None
+
+
+class TaskTypeRead(_Orm):
+    id: str
+    name: Optional[str] = None
+    description: Optional[str] = None
+    unit: Optional[str] = None
+    requires_approval: Optional[bool] = None
+    submission_mode: Optional[str] = None
+
+
+class TaskTypeListItem(TaskTypeRead):
+    """Row shape for task type lists. Same fields as TaskTypeRead."""
+
+
+# ---- task_assignment (action-driven: no Update) ------------------------------
+
+class TaskAssignmentBase(BaseModel):
+    user_id: str
+
+
+class TaskAssignmentCreate(TaskAssignmentBase):
+    model_config = ConfigDict(extra="forbid")
+
+
+class TaskAssignmentRead(_Orm):
     id: str
     task_id: Optional[str] = None
     idx: Optional[int] = None
@@ -80,9 +245,23 @@ class TaskAssignmentRead(BaseModel):
     status: Optional[str] = None
 
 
-class TaskSubmissionRead(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
+class TaskAssignmentListItem(TaskAssignmentRead):
+    """Row shape for assignment lists. Same fields as TaskAssignmentRead."""
 
+
+# ---- task_submission (action-driven: no Update) ------------------------------
+
+class TaskSubmissionBase(BaseModel):
+    notes: Optional[str] = None
+    external_link: Optional[str] = Field(None, max_length=255)
+    content: Optional[str] = None
+
+
+class TaskSubmissionCreate(TaskSubmissionBase):
+    model_config = ConfigDict(extra="forbid")
+
+
+class TaskSubmissionRead(_Orm):
     id: str
     task_assignment_id: Optional[str] = None
     version: Optional[int] = None
@@ -95,9 +274,22 @@ class TaskSubmissionRead(BaseModel):
     content: Optional[str] = None
 
 
-class TaskApprovalRead(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
+class TaskSubmissionListItem(TaskSubmissionRead):
+    """Row shape for submission lists. Same fields as TaskSubmissionRead."""
 
+
+# ---- task_approval (action-driven: no Update) --------------------------------
+
+class TaskApprovalBase(BaseModel):
+    decision: ApprovalDecision
+    remarks: Optional[str] = None
+
+
+class TaskApprovalCreate(TaskApprovalBase):
+    model_config = ConfigDict(extra="forbid")
+
+
+class TaskApprovalRead(_Orm):
     id: str
     task_submission_id: Optional[str] = None
     idx: Optional[int] = None
@@ -107,24 +299,74 @@ class TaskApprovalRead(BaseModel):
     decided_at: Optional[datetime] = None
 
 
-class TaskLinkRead(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
+class TaskApprovalListItem(TaskApprovalRead):
+    """Row shape for approval lists. Same fields as TaskApprovalRead."""
 
+
+# ---- task_link ---------------------------------------------------------------
+
+class TaskLinkBase(BaseModel):
+    url: str = Field(..., min_length=1, max_length=255)
+    label: Optional[str] = Field(None, max_length=255)
+
+
+class TaskLinkCreate(TaskLinkBase):
+    model_config = ConfigDict(extra="forbid")
+
+
+class TaskLinkUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    url: Optional[str] = Field(None, min_length=1, max_length=255)
+    label: Optional[str] = Field(None, max_length=255)
+
+
+class TaskLinkRead(_Orm):
     id: str
     task_id: Optional[str] = None
     url: Optional[str] = None
     label: Optional[str] = None
 
 
-class ProjectMemberRead(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
+class TaskLinkListItem(TaskLinkRead):
+    """Row shape for link lists. Same fields as TaskLinkRead."""
 
+
+# ---- project_member ----------------------------------------------------------
+
+class ProjectMemberBase(BaseModel):
+    user_id: str
+    role: ProjectMemberRole = "member"
+
+
+class ProjectMemberCreate(ProjectMemberBase):
+    model_config = ConfigDict(extra="forbid")
+
+
+class ProjectMemberUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    role: Optional[ProjectMemberRole] = None
+    is_active: Optional[bool] = None
+
+
+class ProjectMemberRead(_Orm):
     id: str
     project_id: Optional[str] = None
     user_id: Optional[str] = None
     role: Optional[str] = None
     joined_at: Optional[datetime] = None
     is_active: Optional[bool] = None
+
+
+class ProjectMemberListItem(ProjectMemberRead):
+    """Row shape for member lists. Same fields as ProjectMemberRead."""
+
+
+# ---- existing request models kept for current routes -------------------------
+
+class ProjectCreateRequest(ProjectCreate):
+    """Alias kept for the current project create route."""
 
 
 class TaskSummaryRead(BaseModel):
@@ -136,18 +378,3 @@ class TaskSummaryRead(BaseModel):
     deliverable_content: Optional[str] = None
     deliverable_version: Optional[int] = None
     has_deliverable: bool
-
-
-class ProjectCreateRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    name: str = Field(..., min_length=1, max_length=255)
-    manager_id: str
-    project_type: Literal["album_ep", "event", "general"] = "general"
-    status: Literal["active", "archived", "closed"] = "active"
-    description: Optional[str] = None
-    color: Optional[str] = None
-    icon: Optional[str] = None
-    start_date: Optional[date] = None
-    end_date: Optional[date] = None
-    is_continuous: bool = False
