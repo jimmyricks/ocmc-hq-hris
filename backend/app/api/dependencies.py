@@ -289,7 +289,6 @@ def require_entity_permission(action: str):
     from app.core.database import get_db as _get_db
     from app.core.security import get_current_user_from_token as _get_user
     from app.core.exceptions import ForbiddenError as _ForbiddenError
-    from app.meta.registry import MetaRegistry as _MetaRegistry
 
     async def _check(
         entity: str,
@@ -308,8 +307,7 @@ def require_entity_permission(action: str):
             is_superuser=user.is_superuser,
         )
         if not allowed:
-            meta = _MetaRegistry.get(entity)
-            label = meta.label if meta else entity.replace("_", " ").title()
+            label = entity.replace("_", " ").title()
             raise _ForbiddenError(f"You don't have permission to {action} {label}")
 
     return _check

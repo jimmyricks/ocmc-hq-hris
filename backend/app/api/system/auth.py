@@ -7,12 +7,12 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException, status, Header, Response, Request
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, text
+from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from app.core.database import get_db
 from app.core.config import settings
-from app.core.framework.models.auth import EntityPermission, User
+from app.core.framework.models.auth import User
 from app.core.exceptions import APIException
 from app.core.security import (
     CurrentUser,
@@ -28,14 +28,15 @@ from app.core.security import (
 from app.infrastructure.rate_limit import limiter
 from app.modules.workspaces.services import WorkspaceService
 from app.api.system.meta import (
+    _aggregate_permissions,
     MODULE_ICONS,
     MODULE_LABELS,
-    _aggregate_permissions,
     _module_order_key,
     get_meta_list_for_user,
 )
-from app.core.constants.permissions import PERMISSION_FLAGS, ROW_SCOPE_ALL
-from app.core.permissions import ROLE_ACCESS
+from app.core.constants.permissions import PERMISSION_FLAGS, ROW_SCOPE_ALL, merge_scope
+from app.core.permissions import ROLE_ACCESS, entity_permissions_for
+from app.core.framework.models.auth import EntityPermission
 from app.core.roles import RoleCode
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -199,15 +200,22 @@ async def _permission_map_for_user(
             for entity_name, access in ROLE_ACCESS[RoleCode.ADMINISTRATOR].items()
         }
 
-    if not current_user.role_ids:
-        return {}
-
-    result = await db.execute(
-        select(EntityPermission).where(
-            EntityPermission.role_id.in_(current_user.role_ids)
+    payload = entity_permissions_for(current_user.roles)
+    custom_role_ids = [
+        role_id
+        for role_id, code in zip(current_user.role_ids, current_user.roles)
+        if code not in ROLE_ACCESS
+    ]
+    if custom_role_ids:
+        result = await db.execute(
+            select(EntityPermission).where(EntityPermission.role_id.in_(custom_role_ids))
         )
-    )
-    return _aggregate_permissions(result.scalars().all())
+        for entity_name, entry in _aggregate_permissions(result.scalars().all()).items():
+            merged = payload.setdefault(entity_name, {**{flag: False for flag in PERMISSION_FLAGS}, "row_scope": []})
+            for flag in PERMISSION_FLAGS:
+                merged[flag] = merged[flag] or entry[flag]
+            merged["row_scope"] = merge_scope(merged["row_scope"] or ["all"], entry["row_scope"])
+    return payload
 
 
 async def _build_boot_payload(

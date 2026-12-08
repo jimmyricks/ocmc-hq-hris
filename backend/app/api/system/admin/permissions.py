@@ -21,7 +21,7 @@ from app.core.constants.permissions import (
     ROW_SCOPE_ALL,
     PERMISSION_FLAGS,
 )
-from app.meta.registry import MetaRegistry
+from app.core.entity_catalog import ENTITY_CATALOG
 from app.schemas.base import ActionResponse
 from .common import api_response
 
@@ -136,7 +136,7 @@ async def get_entities_by_module(
     
     from app.core.framework.models.ordering import ModuleOrder, EntityOrder
     
-    entities = MetaRegistry.list_all()
+    entities = ENTITY_CATALOG
     
     module_orders_result = await db.execute(select(ModuleOrder))
     module_orders = {mo.module_name: mo.sort_order for mo in module_orders_result.scalars().all()}
@@ -190,7 +190,7 @@ async def get_permission_matrix(
     if not is_system_admin_user(current_user):
         raise HTTPException(status_code=403, detail="Access denied")
     
-    entities = MetaRegistry.list_all()
+    entities = ENTITY_CATALOG
     entity_names = [e.name for e in entities]
     
     result = await db.execute(
@@ -240,7 +240,7 @@ async def get_role_permissions(
     if not role:
         return {"status": "error", "message": "Role not found"}
     
-    entities = MetaRegistry.list_all()
+    entities = ENTITY_CATALOG
     entity_names = [e.name for e in entities]
 
     is_admin_role = role.code == RoleCode.ADMINISTRATOR
@@ -305,7 +305,7 @@ async def update_role_permissions(
         await db.delete(perm)
 
     permissions = permissions_data.get("permissions", {})
-    all_entities = [e.name for e in MetaRegistry.list_all()]
+    all_entities = [e.name for e in ENTITY_CATALOG]
     entities = _normalize_entities_input(permissions, all_entities)
 
     for entity_name, perm_data in entities.items():

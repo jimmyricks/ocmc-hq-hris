@@ -153,3 +153,33 @@ ROLE_ACCESS: dict[RoleCode, dict[str, Access]] = {
         "user_task_rate": READ_HIDDEN,
     },
 }
+
+
+PAYLOAD_FLAGS = ("can_read", "can_create", "can_update", "can_delete", "can_select", "can_export", "can_import", "in_sidebar")
+
+
+def entity_permissions_for(role_codes) -> dict[str, dict]:
+    """Login permission payload for a set of role codes, read from the code map.
+
+    Flags use the same mapping as the seed: read grants read, select, and export;
+    import grants import. Roles combine with logical OR.
+    """
+    payload: dict[str, dict] = {}
+    for code in role_codes:
+        for entity, access in ROLE_ACCESS.get(code, {}).items():
+            entry = payload.setdefault(
+                entity, {**{flag: False for flag in PAYLOAD_FLAGS}, "row_scope": ["all"]}
+            )
+            granted = {
+                "can_read": access.read,
+                "can_select": access.read,
+                "can_export": access.read,
+                "can_create": access.create,
+                "can_update": access.update,
+                "can_delete": access.delete,
+                "can_import": access.import_,
+                "in_sidebar": access.in_sidebar,
+            }
+            for flag, value in granted.items():
+                entry[flag] = entry[flag] or value
+    return payload
