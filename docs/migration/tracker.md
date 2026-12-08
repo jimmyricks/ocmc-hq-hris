@@ -9,7 +9,7 @@ description: Status of the move from the metadata-driven entity layer to explici
 
 Source of truth for migration status. The phase plan itself lives outside the repo; this file records what is actually done.
 
-Last full suite run: 443 passed, 7 skipped (PostgreSQL `oc_hq_test`).
+Last full suite run: 449 passed, 7 skipped (default order and random order) (PostgreSQL `oc_hq_test`).
 
 ## Done
 
@@ -51,6 +51,6 @@ Last full suite run: 443 passed, 7 skipped (PostgreSQL `oc_hq_test`).
 - **Live `oc_hq` database.** Migrated to `b3e9a1c7d2f4`. Backup at `backend/backups/oc_hq_pre_migration_2026-12-07.dump`.
 - **Login roles changed to codes.** The `roles` field now sends role codes (for example `administrator`), not display names. The plan's rule 6 says the payload shape must not change. Needs an explicit yes or a revert.
 - **Browser auth smoke test not run.** Login, reload, refresh, and logout have only been checked by types, build, and backend tests.
-- **Unexplained single failure.** `test_login_payload_snapshot_per_role` failed once in a full run after the catalog change. It did not reproduce on re-run, and the fixtures match the committed versions. Watch for recurrence.
+- **Snapshot flake (investigated).** `test_login_payload_snapshot_per_role` failed once in a full run after the catalog change. Not reproduced in 30 isolated runs, or in two random-order full runs. Fixed the unordered reads it could depend on (role list in the test, custom-role permission rows) and added a byte-identical sign-in test. Recurrence would be new evidence.
 - **Git branch.** Commits are on `migration/phase-1`, 27 ahead of `main`. `main` has none of them. An earlier status message said `main`; that was wrong. Decide whether to merge, or to keep the branch.
 - **Original plan file.** `~/.devin/plans/plan-95ad3d573d4bed91.md` still exists outside the repo. Superseded by this file. Deleting it needs confirmation.

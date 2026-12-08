@@ -60,7 +60,7 @@ async def test_seeded_permission_matrix_snapshot(seeded_session: AsyncSession):
     await seed_roles(seeded_session)
     await seed_entity_permissions(seeded_session)
 
-    roles = (await seeded_session.scalars(select(Role))).all()
+    roles = (await seeded_session.scalars(select(Role).order_by(Role.code))).all()
     role_names = {role.id: role.name for role in roles}
     rows = sorted(
         (
@@ -82,7 +82,7 @@ async def test_login_payload_snapshot_per_role(seeded_session: AsyncSession):
 
     await seed_roles(seeded_session)
     await seed_entity_permissions(seeded_session)
-    roles = (await seeded_session.scalars(select(Role))).all()
+    roles = (await seeded_session.scalars(select(Role).order_by(Role.code))).all()
     for role in roles:
         seeded_session.add(User(
             id=f"snap-user-{role.name.lower()}",

@@ -71,6 +71,7 @@ class AuthRepository:
         result = await self.db.execute(
             select(EntityPermission)
             .where(EntityPermission.role_id.in_(role_ids))
+            .order_by(EntityPermission.entity_name, EntityPermission.id)
         )
         return list(result.scalars().all())
 
