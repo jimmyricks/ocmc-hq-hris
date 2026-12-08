@@ -113,7 +113,6 @@ FEATURE_ROUTE_MODULES = [
     "app.api.features.search",
     "app.api.features.comments",
     "app.api.features.tags",
-    "app.api.features.timeline",
     "app.api.features.user_activity",
     "app.api.features.user_settings",
     # notifications served at /api/notifications via SERVICE_ROUTE_MODULES for backward compat
