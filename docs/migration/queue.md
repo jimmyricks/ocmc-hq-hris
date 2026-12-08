@@ -1,0 +1,48 @@
+---
+date_created: 2026-12-08
+date_modified: 2026-12-08
+title: Migration queue
+description: Ordered, session-sized items for the backend migration. Work top to bottom; check off, commit, continue.
+---
+
+# Migration queue
+
+Each item must finish and commit in one session. Per item: run `import app.main`, `alembic check`, `npm run check` (rule 3). No full suite until the FINAL STEP.
+
+## Item A: project_tasks
+
+- [x] A0. List rows carry assignee and deliverable; summaries key and `POST /tasks/summaries` removed; due_date normalizer shared with PATCH (`cab2a21`).
+- [ ] A1. Submissions: remove `previous_submission_id` from the client schema; derive it server-side from the latest submission on the assignment.
+- [ ] A2. Assign, submit, approve routes: add the `require_permission` gate on each. Keep row-level checks in services. Read the permission matrix first; log any change in decisions.md.
+- [ ] A3. Link titles: join `TaskLink` in the task list query instead of the separate batched query in `_build_task_summaries`.
+- [ ] A4. `lib/api/project-tasks.ts` on `apiClient`. Move the task calls out of `task-manager/api.ts`.
+- [ ] A5. Replace hand-written task types in `task-manager/types.ts` with `components["schemas"]` types. No `any` casts.
+
+## Item B: remaining modules (one per item, in this order)
+
+- [ ] B1. identity_hr: rest of the module (schemas, router, services, `lib/api/<module>.ts`). Unregister its generic routes and delete its entity JSON once unread.
+- [ ] B2. workspaces: same steps as B1.
+- [ ] B3. collaboration_audit: same steps. Keep one small explicit audit-log endpoint.
+- [ ] B4. utils and assistant: same steps.
+- [ ] B5. procurement and inventory: same steps.
+- [ ] B6. DTR (time in and out): same steps.
+- [ ] B7. payroll: write `scripts/payroll_baseline.py`, run it on the old code, save `docs/migration/payroll_baseline.json`. Then migrate payroll. Then run the script on the new code and diff. Never edit the baseline. Never rewrite stored payslip or payroll rows.
+
+## Item C: delete the generic layer
+
+- [ ] C1. Delete `api/entries/`, `app/entities/`, `app/meta/registry.py`, `schema_cache.py`, `.schema_cache/`, `entity_catalog.py` (replace with a hand-written resource list in `core/` if still needed), TTLCache and PermissionCache.
+- [ ] C2. Delete the generic frontend entity helpers, `user.json`, `role.json`, and any remaining entity JSON. Move login snapshot and seed code to read only `core/permissions.py`.
+
+## Item D: docs
+
+- [ ] D1. Replace the "Frappe-like" rule in `docs/DEVIN.md` with the short convention.
+- [ ] D2. Update `docs/erd/ERD.md`. Fix the broken link in `backend/app/application/docs/README.md`.
+
+## FINAL STEP
+
+- [ ] F1. Full suite, once. Triage failures per RULES.md.
+- [ ] F2. Investigate the 7 skipped tests. Fix and enable them, or delete with a one-line reason in decisions.md.
+- [ ] F3. Role tests for every explicit route, transition tests for assignment, submission, and approval.
+- [ ] F4. Run `payroll_baseline.py` and diff against the saved baseline.
+- [ ] F5. Exit checks (see RULES.md). Only when all pass, create `docs/migration/DONE` with the exit-check output.
+- [ ] F6. Update tracker.md. Reply in at most 8 lines.

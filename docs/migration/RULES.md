@@ -21,15 +21,20 @@ Staging: stage by file name only. Never `git add -A`. `backend/.venv` and `.env`
 7. **Employee data** stays as user fields (no employee table).
 8. **Roles are hybrid.** Built-in roles come from `core/permissions.py` (read-only in admin); custom roles live in the DB. All permission decisions go through `effective_permissions()`.
 9. **Commit** after each module or sub-item with a clear message. Keep committing on this branch.
-10. **Context budget.** If context runs low: commit, update `docs/migration/tracker.md` with the exact next step, end the session with a short note. Never leave uncommitted work.
-11. **Replies** are at most 8 lines: commits made, what is next, anything blocking. No per-item reports.
+10. **Sessions are disposable.** Progress lives in git and `docs/migration/tracker.md`. Never stop to ask, never stop because a slice is "big", never stop to avoid sprawl. Work through `docs/migration/queue.md` top to bottom. Each queue item must finish and commit in one session. After finishing an item, check it off in `queue.md`, commit, and start the next. If context runs low: commit what you have, write the exact next step in `tracker.md`, and end. Never leave uncommitted work.
+11. **Final reply** is at most 3 lines. Do not summarize unless the queue is empty.
 12. **Hard stops** (the only reasons to stop and wait): data loss outside disposable dev data, or anything that would change how stored payroll amounts are computed in a way `payroll_baseline.json` cannot reconcile.
+13. **DONE gate.** Create `docs/migration/DONE` only when every FINAL STEP exit check passes, containing the exit-check output. Never create it earlier.
 
 ## Work order
+
+The ordered, checkable list is `docs/migration/queue.md`. The summary below mirrors it.
 
 A. Finish `project_tasks` (explicit assignments, submissions, approvals; link titles joined in list query; frontend `lib/api/project-tasks.ts`; remove `summaries` key and `POST /tasks/summaries`; generated types; fix due_date bug; no `any` casts).
 B. Remaining modules in order: rest of identity_hr and workspaces, collaboration_audit, utils/assistant, procurement and inventory, DTR, payroll last (rule 5).
 C. Delete the generic layer (see rule 1 end state). Keep one small explicit audit-log endpoint. Login snapshot and seed read only from `core/permissions.py`.
 D. Docs: replace the "Frappe-like" rule in `docs/DEVIN.md`; update `docs/erd/ERD.md`; fix `backend/app/application/docs/README.md`.
 
-Final step: full suite once, triage failures, investigate 7 skips, role and transition tests, payroll baseline diff, exit checks, tracker update.
+Final step: full suite once, triage failures, investigate 7 skips, role and transition tests, payroll baseline diff, exit checks, tracker update, then DONE (rule 13).
+
+Exit checks (FINAL STEP): `grep -rn "MetaRegistry\|app.entities\|schema_cache" backend/app` has no lines; no entity JSON files remain; full pytest green in random order; `alembic check` clean; `npm run check` 0 errors; `npm run build` succeeds; the existing route-walking test passes.
