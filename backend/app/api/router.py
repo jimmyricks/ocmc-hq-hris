@@ -62,7 +62,6 @@ ENTRY_ROUTE_MODULES = [
     "app.api.entries.entity_workflow",
     "app.api.entries.entity_actions",
     "app.api.entries.entity_audit",
-    "app.api.entries.entity_print",
     "app.api.entries.entity_options",
     "app.api.entries.entity_prefill",
     "app.api.entries.entity_children",

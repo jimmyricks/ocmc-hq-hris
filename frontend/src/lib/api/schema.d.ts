@@ -262,46 +262,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/entity/{entity}/{record_id}/print": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Print Preview
-         * @description Return printable HTML for an entity record.
-         */
-        get: operations["print_preview_api_entity__entity___record_id__print_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/entity/{entity}/{record_id}/print/pdf": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Print Pdf
-         * @description Generate and return a PDF for an entity record.
-         */
-        get: operations["print_pdf_api_entity__entity___record_id__print_pdf_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/entity/{child_entity}/grouped-options": {
         parameters: {
             query?: never;
@@ -8821,74 +8781,6 @@ export interface operations {
                 page?: number;
                 page_size?: number;
             };
-            header?: {
-                authorization?: string | null;
-            };
-            path: {
-                entity: string;
-                record_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    print_preview_api_entity__entity___record_id__print_get: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-            };
-            path: {
-                entity: string;
-                record_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    print_pdf_api_entity__entity___record_id__print_pdf_get: {
-        parameters: {
-            query?: never;
             header?: {
                 authorization?: string | null;
             };

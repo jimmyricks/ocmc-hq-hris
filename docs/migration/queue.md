@@ -46,7 +46,7 @@ Each C item is one vertical slice: backend files, router include, dependency wir
 - [x] C-a. Remove attachments (`api/system/attachments.py`, `api/entries/entity_attachments.py`, `Attachment` model and `core_attachment` table, timeline's attachment events).
 - [x] C-b. Remove favorites (`api/features/favorites.py`, model and table).
 - [x] C-c. Remove import/export (`api/system/import_export.py`, `application/services/import_export_service.py`).
-- [ ] C-d. Remove print (`api/entries/entity_print.py`).
+- [x] C-d. Remove print (`api/entries/entity_print.py`, and its print-only services, templates, and Playwright pin).
 - [ ] C-e. Remove timeline API (`api/features/timeline.py`); leave the CSS class.
 - [ ] C-f. Workflow part 1: add explicit task-scoped workflow routes (progress and transition) to the existing `/api/workflow` router, with typed schemas and `require_permission`; move `task-detail-modal` onto them via `lib/api`. Keep the old generic workflow routes until C-h.
 - [ ] C-g. Workflow part 2: refactor `application/services/workflows/*` to stop using `MetaRegistry` and generic entity lookups; pass models or resource names explicitly.
@@ -62,6 +62,7 @@ Each C item is one vertical slice: backend files, router include, dependency wir
 
 - [ ] D1. Replace the "Frappe-like" rule in `docs/DEVIN.md` with the short convention.
 - [ ] D2. Update `docs/erd/ERD.md`. Fix the broken link in `backend/app/application/docs/README.md`.
+- [ ] D3. Remove the removed features from layer READMEs: print (`app/api/README.md`, `app/infrastructure/README.md`, `app/domain/README.md`), and attachments, favorites, import/export, and timeline wherever they are described.
 
 ## FINAL STEP
 
