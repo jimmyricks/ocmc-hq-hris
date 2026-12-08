@@ -11,9 +11,15 @@ Source of truth for migration status. The phase plan itself lives outside the re
 
 ## Resume point (`oc_hq`, branch `main`)
 
+**MIGRATION COMPLETE.** `docs/migration/DONE` records the exit checks; the queue is fully checked except C-n (assistant tools, skipped by the user — known lazy-import break, logged in `decisions.md`). If new work resumes, start a new plan; do not reopen the migration queue.
+
 Resume with: "Resume the migration per docs/migration/RULES.md and docs/migration/tracker.md."
 
 Queue: `docs/migration/queue.md` (checked items are done). Decisions: `docs/migration/decisions.md`.
+
+CURRENT STATE (FINAL, latest first):
+- DONE: D1-D3 docs (`865af7c`), FINAL F1-F2 test triage (`a763a4a` — suite 530 passed), FINAL F3-F5 (`e25e480` — role/transition tests, payroll baseline identical, `docs/migration/DONE`). Exit checks all pass: no `MetaRegistry`/`app.entities`/`schema_cache` in `backend/app`, no entity JSON, full suite 660 passed / 0 skipped, `alembic check` clean, `npm run check` 0 errors, `npm run build` OK, route-walking test passes.
+- OPEN (known, by decision): C-n assistant tools lazy-import deleted `app.api.entries` (skipped by user). `frontend/e2e/critical-flows.spec.ts` still calls `/api/entity` in its own code — test-only, not run in the migration.
 
 CURRENT STATE (C run, latest first):
 - DONE: C-m (one commit on `main`, no branch). The generic layer is gone: `app/meta`, `app/entities`, `forge.py`, framework contracts and entity JSON, `entity_catalog`, `EntityService`, `EntityRepository`, the document service family, `tree`, `fetch_from`, `base_entity_api`, the `modules/*/entities` packages, and `.schema_cache`. `/api/entity/*` and `/api/meta/reload` return 404. Live generic users were rewritten (`RECORD_MODELS`, `NAV_ITEMS`, explicit inserts, `NamingAppService.generate_id(naming, model)`). Frontend: dashboard, project close, and task-types pages are on explicit clients; the generic helpers are removed. New route: `DELETE /api/project-tasks/task-types/{id}`. Bug fixed (present at HEAD): `GET /api/project-tasks/my-tasks` returned 500. Decisions: `decisions.md` (C-m lines). Checks green: `import app.main`, `alembic check` (`oc_hq_test`), `npm run check` 0 errors, `gen:api` and `gen:api:check`, payroll baseline identical, uvicorn probes on `oc_hq_test`.

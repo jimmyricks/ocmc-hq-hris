@@ -70,5 +70,5 @@ Each C item is one vertical slice: backend files, router include, dependency wir
 - [x] F2. Investigate the 7 skipped tests. Fix and enable them, or delete with a one-line reason in decisions.md. (0 skipped remain; the Phase-0 skips were removed with the generic layer — decisions.md)
 - [x] F3. Role tests for every explicit route, transition tests for assignment, submission, and approval. (20-route × 6-role matrix + 10 transition tests; see decisions.md)
 - [x] F4. Run `payroll_baseline.py` and diff against the saved baseline. (identical)
-- [ ] F5. Exit checks (see RULES.md). Only when all pass, create `docs/migration/DONE` with the exit-check output.
-- [ ] F6. Update tracker.md. Reply in at most 8 lines.
+- [x] F5. Exit checks (see RULES.md). Only when all pass, create `docs/migration/DONE` with the exit-check output. (all passed; DONE created)
+- [x] F6. Update tracker.md. Reply in at most 8 lines.
