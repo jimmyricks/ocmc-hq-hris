@@ -5,7 +5,7 @@
   import { goto } from "$app/navigation";
   import { toast } from "$lib/notifications";
   import { taskApi } from "$lib/task-manager/api.js";
-  import { listMyTasks, listTasks } from "$lib/api/project-tasks";
+  import { listAllProjectMembers, listMyTasks, listTasks } from "$lib/api/project-tasks";
   import { toPaginatedResult } from "$lib/api/index.js";
   import { saveEntity } from "$lib/api/index.js";
   import { queryKeys } from "$lib/api/query-keys.js";
@@ -244,7 +244,7 @@
       canManageWorkspace = Boolean(boot?.workspace_context?.can_manage);
       const projectMembersRequest =
         projectId !== "all" && canManageWorkspace
-          ? taskApi.getProjectMembers(projectId).catch(() => [])
+          ? listAllProjectMembers(projectId).catch(() => [])
           : Promise.resolve([]);
       // Categories and user directories load only when needed.
       refCache

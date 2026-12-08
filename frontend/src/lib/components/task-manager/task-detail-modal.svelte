@@ -3,6 +3,7 @@
   import { toast } from "$lib/notifications";
   import { taskApi } from "$lib/task-manager/api.js";
   import * as projectTasks from "$lib/api/project-tasks";
+  import { listAllProjectMembers } from "$lib/api/project-tasks";
   import { refCache } from "$lib/task-manager/ref-cache.js";
   import { lookupUsers } from "$lib/api/users";
   import type {
@@ -321,9 +322,7 @@
       if (project?.id) {
         const projectMembers = membersProp.length
           ? membersProp
-          : await taskApi
-              .getProjectMembers(project.id)
-              .catch(() => [] as ProjectMember[]);
+          : await listAllProjectMembers(project.id).catch(() => [] as ProjectMember[]);
         members = projectMembers;
       }
       dueDateInput = t.due_date ? t.due_date.split("T")[0] : "";

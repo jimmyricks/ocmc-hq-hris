@@ -54,6 +54,32 @@ export function updateProject(projectId: string, body: ProjectUpdateBody) {
     .then(unwrap);
 }
 
+export type ProjectMemberCreateBody = components["schemas"]["ProjectMemberCreate"];
+
+export function listProjectMembers(projectId: string, query: { page?: number; page_size?: number } = {}) {
+  return apiClient
+    .GET("/api/project-tasks/projects/{project_id}/members", {
+      params: { path: { project_id: projectId }, query },
+    })
+    .then(unwrap);
+}
+
+export async function listAllProjectMembers(projectId: string) {
+  return (await listProjectMembers(projectId, { page_size: 200 })).data;
+}
+
+export function addProjectMember(projectId: string, body: ProjectMemberCreateBody) {
+  return apiClient
+    .POST("/api/project-tasks/projects/{project_id}/members", { params: { path: { project_id: projectId } }, body })
+    .then(unwrap);
+}
+
+export function removeProjectMember(memberId: string) {
+  return apiClient
+    .DELETE("/api/project-tasks/project-members/{member_id}", { params: { path: { member_id: memberId } } })
+    .then(unwrap);
+}
+
 export function listTasks(query: TaskListQuery = {}) {
   return apiClient.GET("/api/project-tasks/tasks", { params: { query } }).then(unwrap);
 }

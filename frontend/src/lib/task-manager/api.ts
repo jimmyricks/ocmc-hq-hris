@@ -39,29 +39,9 @@ export const taskApi = {
 	},
 
 	// --- Project members (security boundary: only members can be assigned tasks) ---
-	async getProjectMembers(projectId: string): Promise<ProjectMember[]> {
-		const res = await listFiltered('project_member', [
-			{ field: 'project_id', op: 'eq', value: projectId },
-		], 1, 100);
-		return (res.data ?? []) as ProjectMember[];
-	},
-
 	async getProjectMemberCandidates(projectId: string): Promise<User[]> {
 		const res = await apiJSON(`/api/project-tasks/projects/${projectId}/member-candidates`);
 		return (res.data ?? []) as User[];
-	},
-
-	async addProjectMember(projectId: string, userId: string, role?: string): Promise<ProjectMember> {
-		const res = await saveEntity('project_member', {
-			project_id: projectId,
-			user_id: userId,
-			role: role ?? 'member',
-		});
-		return res.data as ProjectMember;
-	},
-
-	async removeProjectMember(memberId: string): Promise<void> {
-		await deleteEntity('project_member', memberId);
 	},
 
 	// --- Comments (per-task conversation thread) ---

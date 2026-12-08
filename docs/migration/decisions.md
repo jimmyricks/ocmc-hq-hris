@@ -35,3 +35,4 @@ description: One line per non-obvious migration decision (what, why). Append-onl
 - 2026-12-08: Project create accepts a requested `workspace_id` and `team_id`. Why: the UI lets the user pick a workspace and team. Both are validated server-side by the existing row-scope rules (membership, supervisor role, team in workspace), so the client choice is a request, not an authority.
 - 2026-12-08: Project list, detail, and PATCH are explicit (`require_permission`, row scope, `authorize_record_write`). Update reuses create's manager and date rules. The generic `project` entity is refused with 404.
 - 2026-12-08: The form's `action` attribute (generic route) is removed; the form submits through the typed client.
+- 2026-12-08: `DELETE /api/project-tasks/project-members/{id}` (204) replaces the generic delete. Same permission (`project_member` delete) and project visibility check. Foreign-key failures return 409. Deletes are audited.

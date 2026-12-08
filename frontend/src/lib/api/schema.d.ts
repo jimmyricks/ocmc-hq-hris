@@ -2593,7 +2593,8 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete?: never;
+        /** Remove Project Member */
+        delete: operations["remove_project_member_api_project_tasks_project_members__member_id__delete"];
         options?: never;
         head?: never;
         /** Update Project Member */
@@ -12672,6 +12673,37 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DataResponse_ProjectMemberListItem_"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_project_member_api_project_tasks_project_members__member_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                member_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

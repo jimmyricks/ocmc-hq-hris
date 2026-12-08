@@ -148,6 +148,27 @@ class ProjectTaskService:
         return record
 
     @staticmethod
+    async def remove_project_member(db: AsyncSession, user: Any, record: ProjectMember) -> None:
+        """Remove a project member and audit it. Foreign-key failures become a conflict."""
+        old_values = jsonable_encoder(record_to_dict(record))
+        try:
+            await db.delete(record)
+            await db.flush()
+        except IntegrityError as error:
+            await db.rollback()
+            raise ConflictError("This project member is referenced and cannot be removed") from error
+        await AuditLogService.log_event(
+            db,
+            entity="project_member",
+            record_id=old_values["id"],
+            action="delete",
+            actor_id=user.id,
+            old_values=old_values,
+            new_values=None,
+        )
+        await db.commit()
+
+    @staticmethod
     async def delete_task(db: AsyncSession, user: Any, record: Task) -> None:
         """Delete a task that is not payroll-locked and has no dependent records, and audit it."""
         if record.payroll_period_id:

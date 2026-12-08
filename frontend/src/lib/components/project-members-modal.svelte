@@ -6,6 +6,7 @@
   import { Separator } from "$lib/components/ui/separator/index.js";
   import { toast } from "$lib/notifications";
   import { taskApi } from "$lib/task-manager/api.js";
+  import { addProjectMember, listAllProjectMembers, removeProjectMember } from "$lib/api/project-tasks";
   import type {
     Project,
     ProjectMember,
@@ -27,7 +28,7 @@
   let loadingCandidates = $state(false);
   let candidateError = $state("");
   let selectedUserId = $state("");
-  let selectedRole = $state("member");
+  let selectedRole = $state<"member" | "manager">("member");
   let searchQuery = $state("");
   let adding = $state(false);
   let lastLoadedProjectId = "";
@@ -51,7 +52,7 @@
     loadingCandidates = true;
     try {
       const [projectMembers, projectCandidates] = await Promise.all([
-        taskApi.getProjectMembers(id),
+        listAllProjectMembers(id),
         taskApi.getProjectMemberCandidates(id),
       ]);
       members = projectMembers;
@@ -67,7 +68,7 @@
   }
 
   async function loadMembers(id: string): Promise<ProjectMember[]> {
-    members = await taskApi.getProjectMembers(id);
+    members = await listAllProjectMembers(id);
     return members;
   }
 
@@ -136,7 +137,7 @@
     if (!selectedUserId || !projectId) return;
     adding = true;
     try {
-      await taskApi.addProjectMember(projectId, selectedUserId, selectedRole);
+      await addProjectMember(projectId, { user_id: selectedUserId, role: selectedRole });
       selectedUserId = "";
       selectedRole = "member";
       searchQuery = "";
@@ -152,7 +153,7 @@
 
   async function handleRemove(member: ProjectMember) {
     try {
-      await taskApi.removeProjectMember(member.id);
+      await removeProjectMember(member.id);
       const updatedMembers = await loadMembers(projectId);
       onChanged?.(updatedMembers);
       toast.success("Member removed");
@@ -230,7 +231,7 @@
             <Select.Root
               type="single"
               value={selectedRole}
-              onValueChange={(v) => (selectedRole = v)}
+              onValueChange={(v) => (selectedRole = v === "manager" ? "manager" : "member")}
             >
               <Select.Trigger id="member-role" class="w-full">
                 {selectedRole === "manager" ? "Manager" : "Member"}

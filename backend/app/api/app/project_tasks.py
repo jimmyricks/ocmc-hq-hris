@@ -1198,6 +1198,20 @@ async def add_project_member(
     return {"status": "success", "data": ProjectMemberListItem.model_validate(record).model_dump(mode="json")}
 
 
+@router.delete("/project-members/{member_id}", status_code=204)
+async def remove_project_member(
+    member_id: str,
+    current_user: CurrentUser = Depends(require_permission("project_member", "delete")),
+    db: AsyncSession = Depends(get_db),
+    row_scope_service: RowScopeService = Depends(get_row_scope_service),
+):
+    member = await db.get(ProjectMember, member_id)
+    if not member:
+        raise NotFoundError("Project member", member_id)
+    await _visible_project(db, row_scope_service, current_user, member.project_id)
+    await ProjectTaskService.remove_project_member(db, current_user, member)
+
+
 @router.patch("/project-members/{member_id}", response_model=DataResponse[ProjectMemberListItem])
 async def update_project_member(
     member_id: str,
