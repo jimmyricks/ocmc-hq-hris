@@ -136,3 +136,18 @@ class TaskSummaryRead(BaseModel):
     deliverable_content: Optional[str] = None
     deliverable_version: Optional[int] = None
     has_deliverable: bool
+
+
+class ProjectCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(..., min_length=1, max_length=255)
+    manager_id: str
+    project_type: Literal["album_ep", "event", "general"] = "general"
+    status: Literal["active", "archived", "closed"] = "active"
+    description: Optional[str] = None
+    color: Optional[str] = None
+    icon: Optional[str] = None
+    start_date: Optional[date] = None
+    end_date: Optional[date] = None
+    is_continuous: bool = False

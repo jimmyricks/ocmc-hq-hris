@@ -18,6 +18,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.dependencies import get_db, get_rbac_service, get_row_scope_service, require_permission
 from app.application.services.access_control.rbac_service import RBACAppService
 from app.application.services.access_control.row_scope_service import RowScopeService
+from app.infrastructure.database.repositories.entity_repository import EntityRepository
+from app.modules.collaboration_audit.services import AuditLogService
 from app.core.exceptions import BadRequestError, ConflictError, ForbiddenError, NotFoundError
 from app.core.framework.models.auth import User
 from app.core.security import require_authenticated_user, CurrentUser
@@ -25,7 +27,7 @@ from app.core.serialization import record_to_dict
 from app.application.email_notifications.task_assignment import (
     send_task_assignment_email,
 )
-from app.modules.project_tasks.schemas import TaskRead, TaskUpdateRequest
+from app.modules.project_tasks.schemas import ProjectCreateRequest, ProjectRead, TaskRead, TaskUpdateRequest
 from app.modules.project_tasks.services import (
     ProjectTaskService,
     TaskApprovalService,
@@ -495,6 +497,37 @@ async def list_tasks(
         "total": total or 0,
         "page": page,
         "page_size": page_size,
+    }
+
+
+@router.post("/projects", status_code=201)
+async def create_project(
+    payload: ProjectCreateRequest,
+    current_user: CurrentUser = Depends(require_permission("project", "create")),
+    db: AsyncSession = Depends(get_db),
+    row_scope_service: RowScopeService = Depends(get_row_scope_service),
+):
+    """Create a project in the caller's workspace context."""
+    data = payload.model_dump(exclude_unset=True)
+    if data.get("end_date") and data.get("start_date") and data["end_date"] < data["start_date"]:
+        raise BadRequestError("Project end date cannot be before its start date")
+    data = await row_scope_service.prepare_create_data("project", data, current_user)
+    record = await EntityRepository(db).create("project", data)
+    await AuditLogService.log_event(
+        db,
+        entity="project",
+        record_id=record.id,
+        action="create",
+        actor_id=current_user.id,
+        old_values=None,
+        new_values=record_to_dict(record),
+    )
+    await db.commit()
+    await db.refresh(record)
+    return {
+        "status": "success",
+        "message": "Project created",
+        "data": ProjectRead.model_validate(record).model_dump(mode="json"),
     }
 
 
