@@ -88,6 +88,7 @@ async def list_roles(
         data=[
             {
                 "id": r.id,
+                "code": r.code,
                 "name": r.name,
                 "description": r.description,
                 "is_active": r.is_active,

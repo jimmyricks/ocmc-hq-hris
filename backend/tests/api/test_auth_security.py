@@ -129,7 +129,7 @@ async def test_password_change_revokes_existing_sessions(client, authenticated_u
 @pytest.mark.asyncio
 async def test_generic_user_list_never_returns_password_hashes(superuser_client):
     """Assert the generic user entity omits hashed_password from every row."""
-    response = await superuser_client.get("/api/entity/user/list")
+    response = await superuser_client.get("/api/admin/users")
 
     assert response.status_code == 200
     rows = response.json()["data"]
