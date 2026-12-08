@@ -1,0 +1,35 @@
+---
+date_created: 2026-12-08
+date_modified: 2026-12-08
+title: Migration standing rules
+description: Standing rules for every session of the backend migration off the generic entity layer. Re-read at the start of each session.
+---
+
+# Migration standing rules
+
+Resume with: "Resume the migration per docs/migration/RULES.md and docs/migration/tracker.md."
+
+Worktree: `../repo-phase2`, branch `migration/phase-2-clean`. Never merge to `main` without confirmation.
+Staging: stage by file name only. Never `git add -A`. `backend/.venv` and `.env` stay uncommitted.
+
+1. **Goal.** Remove the generic entity layer completely. End state: no `MetaRegistry`, `app.entities`, `schema_cache`, `.schema_cache`, generic `/api/entity` routes, entity JSON files, generated `entity_catalog`, or generic frontend entity helpers. Every module has explicit SQLAlchemy models, hand-written Pydantic v2 schemas (Base/Create/Update/Read/ListItem), one router, services for permission and row scope, `require_permission` by default, generated frontend types, and a `lib/api/<module>.ts` client.
+2. **Decide for yourself.** Pick the option that is best long-term and consistent with `docs/DEVIN.md`. No stopgaps, "for now" shims, compatibility layers, TODOs, or temporary duplicate metadata. Log each non-obvious decision in `docs/migration/decisions.md` as one line (what, why). Do not ask the user.
+3. **Tests during migration.** Do NOT run the full suite until the final step. Per module run only: (a) `python -c "import app.main"` from `backend`, (b) `alembic check`, (c) `npm run check`. Fix failures before moving on. A single targeted test may be run only to debug something actively being changed.
+4. **No new test files** while migrating. Tests are handled in the final step.
+5. **Payroll safety.** Before touching payroll code, write `scripts/payroll_baseline.py` seeding fixed inputs (full-time, part-time tasks-only, approved vs unapproved tasks, a locked period) and printing payslip results as JSON. Run it on OLD code, save output to `docs/migration/payroll_baseline.json`. After migrating payroll, run on new code and diff. Any difference is fixed in code, never by editing the baseline. Never modify stored payslip or payroll rows; never write an Alembic migration that rewrites them.
+6. **Behavior is preserved** unless recorded in `decisions.md`. Approval, submission, and assignment transitions keep their exact rules; read existing logic before moving it into services.
+7. **Employee data** stays as user fields (no employee table).
+8. **Roles are hybrid.** Built-in roles come from `core/permissions.py` (read-only in admin); custom roles live in the DB. All permission decisions go through `effective_permissions()`.
+9. **Commit** after each module or sub-item with a clear message. Keep committing on this branch.
+10. **Context budget.** If context runs low: commit, update `docs/migration/tracker.md` with the exact next step, end the session with a short note. Never leave uncommitted work.
+11. **Replies** are at most 8 lines: commits made, what is next, anything blocking. No per-item reports.
+12. **Hard stops** (the only reasons to stop and wait): data loss outside disposable dev data, or anything that would change how stored payroll amounts are computed in a way `payroll_baseline.json` cannot reconcile.
+
+## Work order
+
+A. Finish `project_tasks` (explicit assignments, submissions, approvals; link titles joined in list query; frontend `lib/api/project-tasks.ts`; remove `summaries` key and `POST /tasks/summaries`; generated types; fix due_date bug; no `any` casts).
+B. Remaining modules in order: rest of identity_hr and workspaces, collaboration_audit, utils/assistant, procurement and inventory, DTR, payroll last (rule 5).
+C. Delete the generic layer (see rule 1 end state). Keep one small explicit audit-log endpoint. Login snapshot and seed read only from `core/permissions.py`.
+D. Docs: replace the "Frappe-like" rule in `docs/DEVIN.md`; update `docs/erd/ERD.md`; fix `backend/app/application/docs/README.md`.
+
+Final step: full suite once, triage failures, investigate 7 skips, role and transition tests, payroll baseline diff, exit checks, tracker update.
