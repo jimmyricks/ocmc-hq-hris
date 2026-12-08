@@ -131,7 +131,19 @@ class TaskUpdate(BaseModel):
     category_id: Optional[str] = None
 
 
+class TaskLinkRead(_Orm):
+    id: str
+    task_id: Optional[str] = None
+    url: Optional[str] = None
+    label: Optional[str] = None
+
+
 class TaskRead(_Orm):
+    """The task as returned to clients. Derived fields are server-computed and read-only.
+
+    Pay amounts, payslip data, and payroll fields other than the period id never appear here.
+    """
+
     id: str
     workspace_id: Optional[str] = None
     project_id: Optional[str] = None
@@ -141,7 +153,13 @@ class TaskRead(_Orm):
     description: Optional[str] = None
     priority: Optional[str] = None
     status: Optional[str] = None
+    workflow_state: Optional[str] = None
     due_date: Optional[datetime] = None
+    payroll_period_id: Optional[str] = None
+    payroll_locked: bool = False
+    links: list[TaskLinkRead] = []
+    created_by: Optional[str] = None
+    created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
 
 
@@ -332,13 +350,6 @@ class TaskLinkUpdate(BaseModel):
 
     url: Optional[str] = Field(None, min_length=1, max_length=255)
     label: Optional[str] = Field(None, max_length=255)
-
-
-class TaskLinkRead(_Orm):
-    id: str
-    task_id: Optional[str] = None
-    url: Optional[str] = None
-    label: Optional[str] = None
 
 
 class TaskLinkListItem(TaskLinkRead):

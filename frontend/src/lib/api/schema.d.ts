@@ -6100,6 +6100,17 @@ export interface components {
             /** Label */
             label?: string | null;
         };
+        /** TaskLinkRead */
+        TaskLinkRead: {
+            /** Id */
+            id: string;
+            /** Task Id */
+            task_id?: string | null;
+            /** Url */
+            url?: string | null;
+            /** Label */
+            label?: string | null;
+        };
         /** TaskLinkUpdate */
         TaskLinkUpdate: {
             /** Url */
@@ -6130,8 +6141,26 @@ export interface components {
             priority?: string | null;
             /** Status */
             status?: string | null;
+            /** Workflow State */
+            workflow_state?: string | null;
             /** Due Date */
             due_date?: string | null;
+            /** Payroll Period Id */
+            payroll_period_id?: string | null;
+            /**
+             * Payroll Locked
+             * @default false
+             */
+            payroll_locked: boolean;
+            /**
+             * Links
+             * @default []
+             */
+            links: components["schemas"]["TaskLinkRead"][];
+            /** Created By */
+            created_by?: string | null;
+            /** Created At */
+            created_at?: string | null;
             /** Updated At */
             updated_at?: string | null;
             /** Assignee User Id */

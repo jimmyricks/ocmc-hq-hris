@@ -70,3 +70,13 @@ class Task(BaseModel):
     payslip_id: Mapped[str | None] = mapped_column(
         String(50), ForeignKey("payslips.id"), nullable=True, index=True
     )
+
+    @property
+    def workflow_state(self) -> str | None:
+        """Workflow state is the task status (single field)."""
+        return self.status
+
+    @property
+    def payroll_locked(self) -> bool:
+        """A task attached to a payroll period cannot be edited or re-assigned."""
+        return self.payroll_period_id is not None

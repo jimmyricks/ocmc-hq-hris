@@ -135,7 +135,7 @@ export interface TaskCategory {
 
 export interface Task {
 	id: string;
-	payroll_period_id?: string | null;
+	payroll_locked?: boolean;
 	project_id: string;
 	task_type_id: string;
 	category_id?: string;
@@ -144,7 +144,6 @@ export interface Task {
 	priority: Priority;
 	status: TaskStatus;
 	workflow_state?: WorkflowState;
-	task_key?: string;
 	created_by?: string;
 	due_date?: string;
 	links?: TaskLink[];

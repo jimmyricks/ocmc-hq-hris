@@ -190,7 +190,7 @@
   let isClosed = $derived(
     stateValue === "closed" || stateValue === "cancelled",
   );
-  let isPayrollLocked = $derived(Boolean(task?.payroll_period_id));
+  let isPayrollLocked = $derived(Boolean(task?.payroll_locked));
   let fieldsLocked = $derived(isForReview || isClosed || isPayrollLocked);
   let taskTypeLocked = $derived(isClosed || stateValue === "approved");
   let submissionMode = $derived(
@@ -606,11 +606,6 @@
                 </div>
               {/if}
 
-              {#if task!.task_key}
-                <span class="shrink-0 font-mono text-sm text-base-content/60"
-                  >{task!.task_key}</span
-                >
-              {/if}
               <DropdownMenu.DropdownMenu>
                 <DropdownMenu.DropdownMenuTrigger
                   class="btn btn-outline border-base-300 btn-sm gap-2 px-3 font-medium"
