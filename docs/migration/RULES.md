@@ -9,8 +9,10 @@ description: Standing rules for every session of the backend migration off the g
 
 Resume with: "Resume the migration per docs/migration/RULES.md and docs/migration/tracker.md."
 
-Worktree: `../repo-phase2`, branch `migration/phase-2-clean`. Never merge to `main` without confirmation.
-Staging: stage by file name only. Never `git add -A`. `backend/.venv` and `.env` stay uncommitted.
+Work directly in the main repository (`oc_hq`) on branch `main`. No worktrees, no feature branches.
+Commit directly to `main` after each queue item. Stage by file name only. Never `git add -A`. `backend/.venv` and `.env` stay uncommitted.
+If `main` breaks the app import, fix it before starting the next queue item.
+Nothing deploys from `main` while the migration runs.
 
 1. **Goal.** Remove the generic entity layer completely. End state: no `MetaRegistry`, `app.entities`, `schema_cache`, `.schema_cache`, generic `/api/entity` routes, entity JSON files, generated `entity_catalog`, or generic frontend entity helpers. Every module has explicit SQLAlchemy models, hand-written Pydantic v2 schemas (Base/Create/Update/Read/ListItem), one router, services for permission and row scope, `require_permission` by default, generated frontend types, and a `lib/api/<module>.ts` client.
 2. **Decide for yourself.** Pick the option that is best long-term and consistent with `docs/DEVIN.md`. No stopgaps, "for now" shims, compatibility layers, TODOs, or temporary duplicate metadata. Log each non-obvious decision in `docs/migration/decisions.md` as one line (what, why). Do not ask the user.
@@ -20,7 +22,7 @@ Staging: stage by file name only. Never `git add -A`. `backend/.venv` and `.env`
 6. **Behavior is preserved** unless recorded in `decisions.md`. Approval, submission, and assignment transitions keep their exact rules; read existing logic before moving it into services.
 7. **Employee data** stays as user fields (no employee table).
 8. **Roles are hybrid.** Built-in roles come from `core/permissions.py` (read-only in admin); custom roles live in the DB. All permission decisions go through `effective_permissions()`.
-9. **Commit** after each module or sub-item with a clear message. Keep committing on this branch.
+9. **Commit** after each module or sub-item with a clear message, directly on `main`.
 10. **Sessions are disposable.** Progress lives in git and `docs/migration/tracker.md`. Never stop to ask, never stop because a slice is "big", never stop to avoid sprawl. Work through `docs/migration/queue.md` top to bottom. Each queue item must finish and commit in one session. After finishing an item, check it off in `queue.md`, commit, and start the next. If context runs low: commit what you have, write the exact next step in `tracker.md`, and end. Never leave uncommitted work.
 11. **Final reply** is at most 3 lines. Do not summarize unless the queue is empty.
 12. **Hard stops** (the only reasons to stop and wait): data loss outside disposable dev data, or anything that would change how stored payroll amounts are computed in a way `payroll_baseline.json` cannot reconcile.
@@ -30,7 +32,7 @@ Staging: stage by file name only. Never `git add -A`. `backend/.venv` and `.env`
     b. If a rule conflicts with a real requirement, narrow the rule to the smallest form that satisfies both (for example, "never writable by clients" instead of "never in responses"). Do not break the requirement, and do not abandon the rule's purpose.
     c. When two rules conflict, the higher one wins. Precedence: (1) stored payroll and payslip data is never modified, and payroll computation matches `payroll_baseline.json`; (2) security: least privilege, server-controlled fields never client-writable, `require_permission` by default; (3) existing UI and API behavior is preserved unless logged as intended; (4) long-term convention in `docs/DEVIN.md`; (5) speed and effort.
     d. Choose the option that is best long-term, not a shim. If two options are equal, choose the one with the smaller response surface and the stronger typing. Implement it fully in the same session.
-    e. If a tool or environment fails (package manager, DB, generator, import cycle), diagnose the cause, try at least three different fixes, and pick the proper one. Do not skip the step. pnpm is the package manager, and the DB is the worktree's dev database.
+    e. If a tool or environment fails (package manager, DB, generator, import cycle), diagnose the cause, try at least three different fixes, and pick the proper one. Do not skip the step. pnpm is the package manager. Use the disposable `oc_hq_test` database for migration checks. Never the live `oc_hq` database.
     f. Only stop for the rule 12 hard stops. "I need a decision from you" is not a valid stop; make the decision using this protocol.
 
 ## Work order
