@@ -23,6 +23,7 @@ Use this index to find the right document for your question.
 | Plain-language end-to-end user journey and feature status | [`features/USER_JOURNEY.md`](features/USER_JOURNEY.md) |
 | Product roles and feature access | [`features/ROLES.md`](features/ROLES.md) |
 | Local isolated user-testing environment | [`local-user-testing.md`](local-user-testing.md) |
+| Production Docker deployment and GitHub Actions | [`operations/deployment.md`](operations/deployment.md) |
 | Browser-tested per-module action tracker | [`user-journeys/README.md`](user-journeys/README.md) |
 | Dated Monday–Friday sprint schedules | [`sprints/`](sprints/) |
 | Product epics and backlog | [`../epics/README.md`](../epics/README.md) |
@@ -65,6 +66,7 @@ docs/
 ├── DEVIN.md
 ├── payroll.md
 ├── local-user-testing.md
+├── operations/
 ├── architecture/
 ├── auth/
 ├── design/
