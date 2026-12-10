@@ -1,33 +1,40 @@
 ---
 date_created: 2026-11-25
-date_modified: 2026-11-30
+date_modified: 2026-12-10
 title: Attendance Review
-description: Client-facing guide to the HR attendance review queue in OCMC HQ
+description: Client-facing guide to HR DTR review inside payroll periods in OCMC HQ
 ---
 
 # Attendance review
 
-HR and system administrators use **Attendance Review** to review regular DTRs
-for a Payroll period, grouped by employee. Open the page from a selected
-Payroll period or choose an existing period directly on `/hr/attendance`.
+HR and system administrators review attendance inside the payroll period
+workflow. The old `/hr/attendance` address redirects to **Payroll**.
 
-## Review an employee-period
+## Review period DTRs
 
-Choose an employee to open a table containing every DTR for that employee
-within the selected period. Pending regular DTRs can have their time-in and
-time-out adjusted. The server validates all changed rows and recalculates
-credited hours using the existing regular DTR rules.
+1. Open **Payroll** and select a period.
+2. Lock the period so it enters review.
+3. Select a monthly employee pay run, then open the **DTR** tab.
+4. Review each working day's time-in, time-out, worked time, late minutes,
+   undertime, potential overtime, absence, and open-punch flags.
+5. Correct missing or mistaken times where needed. If times were changed or
+   open punches were acknowledged, enter the required review reason.
+6. Choose **Approve DTR**. Monthly employees need approved DTR before their
+   payslip can be approved.
 
-Pending correction requests appear on their associated DTR row with the
-employee's proposed times and reason. The row inputs start with those proposed
-times and may be adjusted before submission. The single **Approve** action
-approves all pending regular DTRs and accepts all pending correction requests
-for that employee and period in one transaction. If any row fails validation,
-the entire review remains unchanged.
+Potential overtime is shown in the DTR table but is unpaid unless HR adds an
+**Approve overtime** payroll adjustment. There is no separate overtime time
+clock.
 
-Approved and rejected DTRs without a pending correction remain read-only.
-There is no note field or per-correction reject choice in this batch flow;
-pressing **Approve** accepts every pending correction request shown. The
-separate individual correction queue remains available for standalone
-approve/reject decisions. Overtime review remains unsupported. Each updated DTR
-and correction request is recorded in the audit log.
+## Correction requests
+
+Employees can submit attendance correction requests from **DTR / Logs**, and
+the backend has individual approve/reject endpoints for them. The current
+payroll DTR workspace does not expose those pending correction requests in the
+visible UI, so they cannot yet be reviewed end to end from a normal HR screen.
+Treat this as a known product gap rather than a completed employee-facing flow.
+
+**Status today:** payroll-period DTR review, time corrections, open-punch
+acknowledgement, reasons, and DTR approval are implemented for monthly employee
+pay runs. Employee correction submission is implemented; the HR correction
+review UI is not currently connected.

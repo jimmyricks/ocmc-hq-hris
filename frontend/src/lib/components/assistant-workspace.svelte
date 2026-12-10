@@ -11,7 +11,6 @@
     type AssistantUsage,
   } from "$lib/assistant/api.js";
   import { useAppState } from "$lib/app-state.svelte.js";
-  import { Textarea } from "$lib/components/ui/textarea/index.js";
   import { toast } from "$lib/notifications";
 
   import ArrowUpIcon from "@lucide/svelte/icons/arrow-up";
@@ -406,16 +405,17 @@
         void send();
       }}
     >
-      <Textarea
-        bind:ref={textareaRef}
+      <textarea
+        bind:this={textareaRef}
         bind:value={draft}
         onkeydown={handleKeydown}
         rows={2}
         maxlength={4000}
         placeholder={composerDisabled ? "Assistant is unavailable" : "Ask the assistant to do something…"}
         aria-label="Message the Assistant"
+        class="textarea border-base-300 w-full textarea-sm"
         disabled={composerDisabled}
-      />
+      ></textarea>
       <div class="composer-footer">
         <span>Enter to send · Shift+Enter for a new line</span>
         <button type="submit" aria-label="Send Message" disabled={composerDisabled || !draft.trim()} class="btn btn-primary btn-sm btn-square">

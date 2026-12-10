@@ -1,4 +1,5 @@
 import { apiClient, unwrap } from "./client";
+import { apiFetch } from "$lib/api/index";
 import { invalidateQueryKey } from "./query-keys";
 import type { components } from "./schema";
 
@@ -133,6 +134,32 @@ export function getTask(taskId: string) {
   return apiClient
     .GET("/api/project-tasks/tasks/{task_id}", { params: { path: { task_id: taskId } } })
     .then(unwrap);
+}
+
+export type TaskActivityEntry = {
+  id: string;
+  previous_state: string | null;
+  next_state: string;
+  action: string | null;
+  changed_by: string | null;
+  actor_name: string;
+  changed_at: string | null;
+  notes: string | null;
+};
+
+export type TaskActivity = {
+  entries: TaskActivityEntry[];
+  revision_count: number;
+};
+
+export function getTaskActivity(taskId: string): Promise<TaskActivity> {
+  return apiFetch(`/api/project-tasks/tasks/${encodeURIComponent(taskId)}/activity`).then(
+    async (res) => {
+      if (!res.ok) throw new Error(`Failed to load task activity (${res.status})`);
+      const body = await res.json();
+      return body.data as TaskActivity;
+    },
+  );
 }
 
 export function createTask(body: TaskCreateBody) {

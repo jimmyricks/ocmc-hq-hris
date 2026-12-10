@@ -3,12 +3,15 @@
   import DataTableFrame from "$lib/components/data-table-frame.svelte";
   import Pagination from "$lib/components/pagination.svelte";
   import type { Task, TaskType } from "$lib/task-manager/types.js";
+  import { viewSettings } from "$lib/task-manager/view-settings.svelte.js";
   import {
     formatDueDate,
     initials,
     PRIORITY_META,
     priorityOf,
     stateBadge,
+    stateIcon,
+    taskState,
   } from "$lib/task-manager/utils.js";
 
   import AlertTriangleIcon from "@lucide/svelte/icons/alert-triangle";
@@ -40,6 +43,10 @@
     onPageSizeChange,
   }: Props = $props();
 
+  let visibleColumns = $derived(
+    Object.values(viewSettings.table).filter(Boolean).length,
+  );
+
   function handleRowKeydown(event: KeyboardEvent, task: Task) {
     if (event.target !== event.currentTarget) return;
     if (event.key === "Enter" || event.key === " ") {
@@ -56,12 +63,24 @@
       <thead class="text-sm font-semibold leading-normal">
         <tr class="h-14">
           <th scope="col"><div class="flex items-center">Task</div></th>
-          <th scope="col"><div class="flex items-center">Type</div></th>
-          <th scope="col"><div class="flex items-center">Assignee</div></th>
-          <th scope="col"><div class="flex items-center">Priority</div></th>
-          <th scope="col"><div class="flex items-center">State</div></th>
-          <th scope="col"><div class="flex items-center">Due</div></th>
-          <th scope="col">Link</th>
+          {#if viewSettings.table.type}
+            <th scope="col"><div class="flex items-center">Type</div></th>
+          {/if}
+          {#if viewSettings.table.assignee}
+            <th scope="col"><div class="flex items-center">Assignee</div></th>
+          {/if}
+          {#if viewSettings.table.priority}
+            <th scope="col"><div class="flex items-center">Priority</div></th>
+          {/if}
+          {#if viewSettings.table.state}
+            <th scope="col"><div class="flex items-center">State</div></th>
+          {/if}
+          {#if viewSettings.table.due}
+            <th scope="col"><div class="flex items-center">Due</div></th>
+          {/if}
+          {#if viewSettings.table.link}
+            <th scope="col">Link</th>
+          {/if}
           <th scope="col" class="details-column">
             <span class="sr-only">Details</span>
           </th>
@@ -98,7 +117,7 @@
                   ></div>
                 </div>
               </td>
-              {#each Array.from({ length: 7 }) as _, columnIndex (columnIndex)}
+              {#each Array.from({ length: visibleColumns + 1 }) as _, columnIndex (columnIndex)}
                 <td>
                   <div
                     class="skeleton h-4 w-full max-w-32"
@@ -110,7 +129,7 @@
           {/each}
         {:else if tasks.length === 0}
           <tr>
-            <td colspan={8} class="empty-cell">
+            <td colspan={visibleColumns + 2} class="empty-cell">
               <DataTableEmptyState
                 title="No tasks yet"
                 description="Add a task to get started."
@@ -123,6 +142,7 @@
               workflow_state: task.workflow_state,
               status: task.status,
             })}
+            {@const StateIcon = stateIcon(task.workflow_state ?? task.status)}
             {@const priority = PRIORITY_META[priorityOf(task.priority)]}
             {@const due = formatDueDate(task.due_date)}
             {@const taskTypeName =
@@ -186,6 +206,9 @@
                       <div
                         class={`badge badge-sm badge-soft text-sm ${badge.badgeClass} task-mobile-status shrink-0 gap-1`}
                       >
+                        {#if StateIcon}
+                          <StateIcon class="size-3.5" aria-hidden="true" />
+                        {/if}
                         <span class="sr-only">Status: </span>
                         {badge.label}
                       </div>
@@ -193,86 +216,101 @@
                   </div>
                 </div>
               </td>
-              <td>
-                <span class="block truncate">{taskTypeName}</span>
-              </td>
-              <td>
-                {#if task.assignee_name}
-                  <div class="flex min-w-0 items-center gap-2">
-                    <div class="avatar avatar-placeholder" aria-hidden="true">
-                      <div
-                        class="w-7 rounded-full bg-primary/10 text-xs font-semibold text-primary"
-                      >
-                        <span>{initials(task.assignee_name)}</span>
+              {#if viewSettings.table.type}
+                <td>
+                  <span class="block truncate">{taskTypeName}</span>
+                </td>
+              {/if}
+              {#if viewSettings.table.assignee}
+                <td>
+                  {#if task.assignee_name}
+                    <div class="flex min-w-0 items-center gap-2">
+                      <div class="avatar avatar-placeholder" aria-hidden="true">
+                        <div
+                          class="w-7 rounded-full bg-primary/10 text-xs font-semibold text-primary"
+                        >
+                          <span>{initials(task.assignee_name)}</span>
+                        </div>
                       </div>
+                      <span class="min-w-0 truncate">
+                        {task.assignee_name}
+                      </span>
                     </div>
-                    <span class="min-w-0 truncate">
-                      {task.assignee_name}
-                    </span>
+                  {:else}
+                    <span class="text-base-content/60">Unassigned</span>
+                  {/if}
+                </td>
+              {/if}
+              {#if viewSettings.table.priority}
+                <td>
+                  <div
+                    class={`badge badge-sm badge-soft text-sm ${priority.badgeClass}`}
+                  >
+                    {priority.label}
                   </div>
-                {:else}
-                  <span class="text-base-content/60">Unassigned</span>
-                {/if}
-              </td>
-              <td>
-                <div
-                  class={`badge badge-sm badge-soft text-sm ${priority.badgeClass}`}
-                >
-                  {priority.label}
-                </div>
-              </td>
-              <td>
-                <div
-                  class={`badge badge-sm badge-soft text-sm ${badge.badgeClass}`}
-                >
-                  {badge.label}
-                </div>
-              </td>
-              <td>
-                {#if due?.isOverdue}
-                  <span class="inline-flex items-center gap-1 text-error">
-                    <AlertTriangleIcon class="size-3.5" />
-                    {due.relative}
-                  </span>
-                {:else if task.due_date}
-                  <span>{due?.relative}</span>
-                {:else}
-                  <span class="text-base-content/60">—</span>
-                {/if}
-              </td>
-              <td>
-                {#if deliverableUrl}
-                  <button
-                    type="button"
-                    class="inline-flex items-center gap-2"
-                    aria-label={`Open ${linkCount} link for ${task.title} in a new tab`}
-                    onclick={(event) => {
-                      event.stopPropagation();
-                      window.open(
-                        deliverableUrl,
-                        "_blank",
-                        "noopener,noreferrer",
-                      );
-                    }}
+                </td>
+              {/if}
+              {#if viewSettings.table.state}
+                <td>
+                  <div
+                    class={`badge badge-sm badge-soft text-sm ${badge.badgeClass} gap-1`}
                   >
-                    <div
-                      class="badge badge-sm badge-error rounded-full text-sm font-bold text-white"
+                    {#if StateIcon}
+                      <StateIcon class="size-3.5" aria-hidden="true" />
+                    {/if}
+                    {badge.label}
+                  </div>
+                </td>
+              {/if}
+              {#if viewSettings.table.due}
+                <td>
+                  {#if due?.isOverdue}
+                    <span class="inline-flex items-center gap-1 text-error">
+                      <AlertTriangleIcon class="size-3.5" />
+                      {due.relative}
+                    </span>
+                  {:else if task.due_date}
+                    <span>{due?.relative}</span>
+                  {:else}
+                    <span class="text-base-content/60">—</span>
+                  {/if}
+                </td>
+              {/if}
+              {#if viewSettings.table.link}
+                <td>
+                  {#if deliverableUrl}
+                    <button
+                      type="button"
+                      class="inline-flex items-center gap-2"
+                      aria-label={`Open ${linkCount} link for ${task.title} in a new tab`}
+                      onclick={(event) => {
+                        event.stopPropagation();
+                        window.open(
+                          deliverableUrl,
+                          "_blank",
+                          "noopener,noreferrer",
+                        );
+                      }}
                     >
-                      {linkCount}
-                    </div>
-                    <ExternalLinkIcon class="size-4" aria-hidden="true" />
-                  </button>
-                {:else if task.deliverable?.has_deliverable}
-                  <span
-                    class="inline-flex items-center text-base-content/70"
-                    title="Text Deliverable Submitted"
-                  >
-                    <FileTextIcon class="size-4" />
-                  </span>
-                {:else}
-                  <span class="text-base-content/40">—</span>
-                {/if}
-              </td>
+                      <div
+                        class="badge badge-sm badge-error rounded-full text-sm font-bold text-white"
+                      >
+                        {linkCount}
+                      </div>
+                      <ExternalLinkIcon class="size-4" aria-hidden="true" />
+                    </button>
+                  {:else if task.deliverable?.has_deliverable}
+                    <span
+                      class="inline-flex items-center text-base-content/70"
+                      title="Text Deliverable Submitted"
+                    >
+                      <FileTextIcon class="size-4" />
+                    </span>
+                  {:else}
+                    <span class="text-base-content/40">—</span>
+                  {/if}
+                </td>
+              {/if}
               <td class="details-column">
                 <ArrowUpRightIcon
                   class="size-4 text-base-content/60"

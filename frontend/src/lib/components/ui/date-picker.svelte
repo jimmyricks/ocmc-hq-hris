@@ -16,6 +16,8 @@
     disabled?: boolean;
     class?: string;
     onValueChange?: (value: string) => void;
+    invalid?: boolean;
+    ariaDescribedby?: string;
   }
 
   let {
@@ -28,6 +30,8 @@
     placeholder = "Select date",
     disabled = false,
     class: className,
+    invalid = false,
+    ariaDescribedby,
     onValueChange,
   }: Props = $props();
 
@@ -80,13 +84,15 @@
     {id}
     type="button"
     class={cn(
-      "input input-sm border-base-300 flex w-full items-center text-start pe-16",
+      "input border-base-300 flex w-full items-center text-start pe-16",
+      invalid && "border-error text-error",
       className,
     )}
     {...{ popovertarget: popoverId } as any}
     aria-haspopup="dialog"
     aria-controls={popoverId}
     aria-expanded={isOpen}
+    aria-describedby={ariaDescribedby}
     disabled={disabled || !calendarReady}
   >
     <span

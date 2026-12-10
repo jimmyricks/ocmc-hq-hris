@@ -2,9 +2,6 @@
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import * as Tabs from "$lib/components/ui/tabs/index.js";
-  import * as Stats from "$lib/components/ui/stat/index.js";
-  import * as Field from "$lib/components/ui/field/index.js";
-  import { Input } from "$lib/components/ui/input/index.js";
   import DatePicker from "$lib/components/ui/date-picker.svelte";
   import { getToken } from "$lib/auth";
   import { auditApi } from "$lib/audit/api.js";
@@ -152,30 +149,48 @@
 
     <Tabs.Content value="audit" class="flex flex-col gap-4 pt-4">
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        <Field.Field class="gap-1">
-          <Field.Label for="audit-entity">Entity</Field.Label>
-          <Input
+        <div class="fieldset min-w-0 gap-1">
+          <label class="label font-semibold text-base-content" for="audit-entity"
+            >Entity</label
+          >
+          <input
             id="audit-entity"
+            class="input border-base-300 w-full input-sm"
             bind:value={auditFilters.reference_entity}
             placeholder="e.g. task"
           />
-        </Field.Field>
-        <Field.Field class="gap-1">
-          <Field.Label for="audit-ref">Reference ID</Field.Label>
-          <Input id="audit-ref" bind:value={auditFilters.reference_id} />
-        </Field.Field>
-        <Field.Field class="gap-1">
-          <Field.Label for="audit-action">Action</Field.Label>
-          <Input
+        </div>
+        <div class="fieldset min-w-0 gap-1">
+          <label class="label font-semibold text-base-content" for="audit-ref"
+            >Reference ID</label
+          >
+          <input
+            id="audit-ref"
+            class="input border-base-300 w-full input-sm"
+            bind:value={auditFilters.reference_id}
+          />
+        </div>
+        <div class="fieldset min-w-0 gap-1">
+          <label class="label font-semibold text-base-content" for="audit-action"
+            >Action</label
+          >
+          <input
             id="audit-action"
+            class="input border-base-300 w-full input-sm"
             bind:value={auditFilters.action}
             placeholder="e.g. create"
           />
-        </Field.Field>
-        <Field.Field class="gap-1">
-          <Field.Label for="audit-actor">Actor ID</Field.Label>
-          <Input id="audit-actor" bind:value={auditFilters.actor_id} />
-        </Field.Field>
+        </div>
+        <div class="fieldset min-w-0 gap-1">
+          <label class="label font-semibold text-base-content" for="audit-actor"
+            >Actor ID</label
+          >
+          <input
+            id="audit-actor"
+            class="input border-base-300 w-full input-sm"
+            bind:value={auditFilters.actor_id}
+          />
+        </div>
         <div class="flex items-end">
           <button type="button" onclick={() => setAuditPage(1)} disabled={loading}
             class="btn btn-primary btn-sm">Search</button>
@@ -183,24 +198,28 @@
       </div>
 
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field.Field class="gap-1">
-          <Field.Label for="audit-from">From</Field.Label>
+        <div class="fieldset min-w-0 gap-1">
+          <label class="label font-semibold text-base-content" for="audit-from"
+            >From</label
+          >
           <DatePicker
             id="audit-from"
             label="From Date"
             value={auditFilters.date_from}
             onValueChange={(value) => (auditFilters.date_from = value)}
           />
-        </Field.Field>
-        <Field.Field class="gap-1">
-          <Field.Label for="audit-to">To</Field.Label>
+        </div>
+        <div class="fieldset min-w-0 gap-1">
+          <label class="label font-semibold text-base-content" for="audit-to"
+            >To</label
+          >
           <DatePicker
             id="audit-to"
             label="To Date"
             value={auditFilters.date_to}
             onValueChange={(value) => (auditFilters.date_to = value)}
           />
-        </Field.Field>
+        </div>
       </div>
 
       <p class="text-sm text-base-content/60">Total: {auditResult.total}</p>
@@ -294,26 +313,38 @@
 
     <Tabs.Content value="ledger" class="flex flex-col gap-4 pt-4">
       <div class="grid grid-cols-2 md:grid-cols-5 gap-4">
-        <Field.Field class="gap-1">
-          <Field.Label for="ledger-user">User ID</Field.Label>
-          <Input id="ledger-user" bind:value={ledgerFilters.user_id} />
-        </Field.Field>
-        <Field.Field class="gap-1">
-          <Field.Label for="ledger-type">Type</Field.Label>
-          <Input
+        <div class="fieldset min-w-0 gap-1">
+          <label class="label font-semibold text-base-content" for="ledger-user"
+            >User ID</label
+          >
+          <input
+            id="ledger-user"
+            class="input border-base-300 w-full input-sm"
+            bind:value={ledgerFilters.user_id}
+          />
+        </div>
+        <div class="fieldset min-w-0 gap-1">
+          <label class="label font-semibold text-base-content" for="ledger-type"
+            >Type</label
+          >
+          <input
             id="ledger-type"
+            class="input border-base-300 w-full input-sm"
             bind:value={ledgerFilters.entry_type}
             placeholder="credit or debit"
           />
-        </Field.Field>
-        <Field.Field class="gap-1">
-          <Field.Label for="ledger-entity">Entity</Field.Label>
-          <Input
+        </div>
+        <div class="fieldset min-w-0 gap-1">
+          <label class="label font-semibold text-base-content" for="ledger-entity"
+            >Entity</label
+          >
+          <input
             id="ledger-entity"
+            class="input border-base-300 w-full input-sm"
             bind:value={ledgerFilters.reference_entity}
             placeholder="e.g. payroll_entry"
           />
-        </Field.Field>
+        </div>
         <div class="flex items-end">
           <button type="button" onclick={() => setLedgerPage(1)} disabled={loading}
             class="btn btn-primary btn-sm">Search</button>
@@ -321,53 +352,58 @@
       </div>
 
       <div class="grid grid-cols-2 gap-4">
-        <Field.Field class="gap-1">
-          <Field.Label for="ledger-from">Period From</Field.Label>
+        <div class="fieldset min-w-0 gap-1">
+          <label
+            class="label font-semibold text-base-content"
+            for="ledger-from">Period From</label
+          >
           <DatePicker
             id="ledger-from"
             label="Period From"
             value={ledgerFilters.period_from}
             onValueChange={(value) => (ledgerFilters.period_from = value)}
           />
-        </Field.Field>
-        <Field.Field class="gap-1">
-          <Field.Label for="ledger-to">Period To</Field.Label>
+        </div>
+        <div class="fieldset min-w-0 gap-1">
+          <label
+            class="label font-semibold text-base-content"
+            for="ledger-to">Period To</label
+          >
           <DatePicker
             id="ledger-to"
             label="Period To"
             value={ledgerFilters.period_to}
             onValueChange={(value) => (ledgerFilters.period_to = value)}
           />
-        </Field.Field>
+        </div>
       </div>
 
-      <Stats.Root
-        class="w-full stats-vertical border border-base-300 bg-base-100 lg:stats-horizontal"
+      <div
+        class="stats w-full stats-vertical border border-base-300 bg-base-100 lg:stats-horizontal"
       >
-        <Stats.Item>
-          <Stats.Title>Count</Stats.Title>
-          <Stats.Value class="tabular-nums">{ledgerSummary().count}</Stats.Value
-          >
-        </Stats.Item>
-        <Stats.Item>
-          <Stats.Title>Credits</Stats.Title>
-          <Stats.Value class="tabular-nums text-success">
+        <div class="stat">
+          <div class="stat-title">Count</div>
+          <div class="stat-value tabular-nums">{ledgerSummary().count}</div>
+        </div>
+        <div class="stat">
+          <div class="stat-title">Credits</div>
+          <div class="stat-value tabular-nums text-success">
             {ledgerSummary().credits}
-          </Stats.Value>
-        </Stats.Item>
-        <Stats.Item>
-          <Stats.Title>Debits</Stats.Title>
-          <Stats.Value class="tabular-nums text-error">
+          </div>
+        </div>
+        <div class="stat">
+          <div class="stat-title">Debits</div>
+          <div class="stat-value tabular-nums text-error">
             {ledgerSummary().debits}
-          </Stats.Value>
-        </Stats.Item>
-        <Stats.Item>
-          <Stats.Title>Balance</Stats.Title>
-          <Stats.Value class="tabular-nums"
-            >{ledgerSummary().balance}</Stats.Value
+          </div>
+        </div>
+        <div class="stat">
+          <div class="stat-title">Balance</div>
+          <div class="stat-value tabular-nums"
+            >{ledgerSummary().balance}</div
           >
-        </Stats.Item>
-      </Stats.Root>
+        </div>
+      </div>
 
       <p class="text-sm text-base-content/60">Total: {ledgerResult.total}</p>
 

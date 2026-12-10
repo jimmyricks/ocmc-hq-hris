@@ -249,7 +249,7 @@ class ProjectTaskService:
         workflow_initial = await WorkflowRepository(db).get_initial_state(
             "task", workspace_id=project.workspace_id
         )
-        data["status"] = workflow_initial or "draft"
+        data["status"] = workflow_initial or "to_do"
         data.setdefault("priority", DEFAULT_TASK_PRIORITY)
         data["created_by"] = user.id
         data["last_modified_by"] = user.id
@@ -314,7 +314,7 @@ class ProjectTaskService:
                 "task", workspace_id=task.workspace_id
             )
         )
-        if old_status == "draft" and not has_configured_workflow:
+        if old_status == "to_do" and not has_configured_workflow:
             new_status = "in_progress"
             task.status = new_status
 
@@ -506,9 +506,9 @@ class TaskSubmissionService:
         workflow, transition = await _find_task_transition(
             db, user, task, ("submit_for_review", "submit")
         )
-        if not workflow and task.status not in {"in_progress", "needs_revision"}:
+        if not workflow and task.status not in {"in_progress"}:
             raise BadRequestError(
-                "Work can only be submitted while the task is in progress or needs revision"
+                "Work can only be submitted while the task is in progress"
             )
         if not getattr(user, "is_superuser", False):
             project_membership = await db.scalar(
@@ -692,7 +692,7 @@ class TaskApprovalService:
         if decision == "approved":
             return "approved"
         if decision == "needs_revision":
-            return "needs_revision"
+            return "in_progress"
         if decision == "rejected":
             return "in_progress"
         raise BadRequestError("Invalid approval decision")
@@ -742,8 +742,8 @@ class TaskApprovalService:
 
         review_actions = {
             "approved": ("approve",),
-            "needs_revision": ("request_changes", "revise"),
-            "rejected": ("reject",),
+            "needs_revision": ("revise",),
+            "rejected": ("revise",),
         }
         workflow, transition = await _find_task_transition(
             db, user, task, review_actions[decision]

@@ -512,11 +512,37 @@ class PayrollCoreService:
                 reference_type=line.reference_type, reference_id=line.reference_id,
                 created_by=actor_id,
             ))
+        from app.application.services.workflows.workflow_ledger_service import log_workflow_transition
+
         for task, included in task_rows:
             if included:
                 task.payslip_id = payslip.id
             task.payroll_period_id = period.id
+            previous_status = task.status
             task.status = "closed"
+            task.last_modified_by = actor_id
+            if previous_status != "closed":
+                await log_workflow_transition(
+                    entity_type="task",
+                    record_id=task.id,
+                    previous_state=previous_status,
+                    next_state="closed",
+                    action="close",
+                    changed_by=actor_id,
+                    db=db,
+                    triggered_by_entity_type="payroll_run",
+                    triggered_by_record_id=run.id,
+                    notes="Closed automatically on payslip approval",
+                )
+                await AuditLogService.log_event(
+                    db,
+                    entity="task",
+                    record_id=task.id,
+                    action="update",
+                    actor_id=actor_id,
+                    old_values={"status": previous_status},
+                    new_values={"status": "closed"},
+                )
         run.status = "APPROVED"
         run.approved_by = actor_id
         run.approved_at = datetime.now(timezone.utc)

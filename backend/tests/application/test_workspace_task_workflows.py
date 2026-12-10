@@ -1,3 +1,4 @@
+from datetime import datetime
 from decimal import Decimal
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -158,18 +159,17 @@ async def test_default_task_workflow_is_seeded_per_workspace(seeded_workspace, d
     assert workflow is not None
     assert workflow.is_default is True
     assert workflow.name == "Standard Task Lifecycle"
-    assert await repository.get_initial_state("task", workspace.id) == "draft"
+    assert await repository.get_initial_state("task", workspace.id) == "to_do"
 
     states = {link.state.slug for link in workflow.state_links}
     assert {
-        "draft",
-        "pending",
-        "for_approval",
+        "to_do",
+        "in_progress",
+        "for_review",
         "approved",
-        "needs_revision",
         "closed",
     }.issubset(states)
-    assert "done" not in states
+    assert "draft" not in states
 
     second_result = await seed_workflows(db_session)
     assert second_result.created == 0
@@ -229,41 +229,99 @@ async def test_member_and_supervisor_transition_permissions(seeded_workspace, db
     repository = WorkflowRepository(db_session)
 
     member_start = await repository.get_available_actions(
-        "task", "draft", actor(member), task.id, doc=task
+        "task", "to_do", actor(member), task.id, doc=task
     )
     supervisor_start = await repository.get_available_actions(
-        "task", "draft", actor(supervisor), task.id, doc=task
+        "task", "to_do", actor(supervisor), task.id, doc=task
     )
     assert {item["action_slug"] for item in member_start} == {"start"}
     assert {item["action_slug"] for item in supervisor_start} == {"start"}
 
-    member_pending = await repository.get_available_actions(
-        "task", "pending", actor(member), task.id, doc=task
+    member_in_progress = await repository.get_available_actions(
+        "task", "in_progress", actor(member), task.id, doc=task
     )
-    supervisor_pending = await repository.get_available_actions(
-        "task", "pending", actor(supervisor), task.id, doc=task
+    supervisor_in_progress = await repository.get_available_actions(
+        "task", "in_progress", actor(supervisor), task.id, doc=task
     )
-    assert {item["action_slug"] for item in member_pending} == {"submit_for_review"}
-    assert supervisor_pending == []
+    assert {item["action_slug"] for item in member_in_progress} == {"submit"}
+    assert supervisor_in_progress == []
 
     member_review = await repository.get_available_actions(
-        "task", "for_approval", actor(member), task.id, doc=task
+        "task", "for_review", actor(member), task.id, doc=task
     )
     supervisor_review = await repository.get_available_actions(
-        "task", "for_approval", actor(supervisor), task.id, doc=task
+        "task", "for_review", actor(supervisor), task.id, doc=task
     )
     assert member_review == []
     assert {item["action_slug"] for item in supervisor_review} == {
         "approve",
-        "request_changes",
-        "reject",
+        "revise",
     }
 
     valid, _, error = await repository.validate_transition(
-        "task", "for_approval", "approve", actor(member), task.id, doc=task
+        "task", "for_review", "approve", actor(member), task.id, doc=task
     )
     assert valid is False
     assert "permission" in error.lower()
+
+
+@pytest.mark.asyncio
+async def test_start_requires_assignee_and_due_date(seeded_workspace, db_session):
+    member = await make_user(db_session, "member", "member")
+    supervisor = await make_user(db_session, "supervisor", "supervisor")
+    project, task_type = await make_project(db_session, supervisor)
+    await make_project_member(db_session, project, member)
+    db_session.add(
+        UserTaskRate(id=str(uuid4()), task_type_id=task_type.id, user_id=member.id, rate=Decimal("100.00"))
+    )
+    await db_session.flush()
+
+    task = await ProjectTaskService.create_task(
+        db_session,
+        actor(supervisor),
+        {
+            "project_id": project.id,
+            "task_type_id": task_type.id,
+            "title": "Unguarded task",
+        },
+    )
+    repository = WorkflowRepository(db_session)
+
+    # No assignee and no due date: start is hidden and blocked.
+    actions = await repository.get_available_actions(
+        "task", task.status, actor(member), task.id, doc=task
+    )
+    assert "start" not in {item["action_slug"] for item in actions}
+    transition, error = await repository.find_transition(
+        "task", task.status, "start", actor(member), task.id, doc=task
+    )
+    assert transition is None
+    assert "assignee" in error
+    assert "due date" in error
+
+    # Assignee but no due date: still blocked, only the due date is missing.
+    await ProjectTaskService.assign_task(
+        db_session, actor(supervisor), task.id, member.id
+    )
+    await db_session.refresh(task)
+    transition, error = await repository.find_transition(
+        "task", task.status, "start", actor(member), task.id, doc=task
+    )
+    assert transition is None
+    assert "assignee" not in error
+    assert "due date" in error
+
+    # Both requirements met: start becomes available.
+    task.due_date = datetime(2026, 12, 20)
+    await db_session.flush()
+    actions = await repository.get_available_actions(
+        "task", task.status, actor(member), task.id, doc=task
+    )
+    assert "start" in {item["action_slug"] for item in actions}
+    transition, error = await repository.find_transition(
+        "task", task.status, "start", actor(member), task.id, doc=task
+    )
+    assert transition is not None
 
 
 @pytest.mark.asyncio
@@ -286,9 +344,10 @@ async def test_task_lifecycle_uses_workspace_workflow(
             "project_id": project.id,
             "task_type_id": task_type.id,
             "title": "Workspace workflow task",
+            "due_date": datetime(2026, 12, 20),
         },
     )
-    assert task.status == "draft"
+    assert task.status == "to_do"
     assert task.workspace_id == WORKSPACE_ID
 
     assignment = await ProjectTaskService.assign_task(
@@ -296,7 +355,7 @@ async def test_task_lifecycle_uses_workspace_workflow(
     )
     assert assignment.is_active is True
     await db_session.refresh(task)
-    assert task.status == "draft"
+    assert task.status == "to_do"
 
     repository = WorkflowRepository(db_session)
     start, error = await repository.find_transition(
@@ -304,7 +363,7 @@ async def test_task_lifecycle_uses_workspace_workflow(
     )
     assert error is None
     await _apply_task_workflow_transition(db_session, actor(member), task, start)
-    assert task.status == "pending"
+    assert task.status == "in_progress"
 
     submission = await TaskSubmissionService.create_submission(
         db_session,
@@ -313,7 +372,7 @@ async def test_task_lifecycle_uses_workspace_workflow(
     )
     assert submission.status == "submitted"
     await db_session.refresh(task)
-    assert task.status == "for_approval"
+    assert task.status == "for_review"
 
     with pytest.raises(Exception, match="permission"):
         await TaskApprovalService.create_approval(
@@ -328,10 +387,11 @@ async def test_task_lifecycle_uses_workspace_workflow(
     assert task.status == "approved"
     assert submission.approved_amount == 100
 
-    complete, error = await repository.find_transition(
-        "task", task.status, "complete", actor(supervisor), task.id, doc=task
+    close, error = await repository.find_transition(
+        "task", task.status, "close", actor(supervisor), task.id, doc=task
     )
-    assert complete is None
+    assert close is None
+    assert "system-only" in (error or "")
 
 
 @pytest.mark.asyncio
@@ -349,7 +409,7 @@ async def test_approved_pay_keeps_its_snapshot_after_employee_rate_edit(
     task = await ProjectTaskService.create_task(
         db_session,
         actor(supervisor),
-        {"project_id": project.id, "task_type_id": task_type.id, "title": "Snapshot task"},
+        {"project_id": project.id, "task_type_id": task_type.id, "title": "Snapshot task", "due_date": datetime(2026, 12, 20)},
     )
     assignment = await ProjectTaskService.assign_task(
         db_session, actor(supervisor), task.id, member.id
@@ -408,6 +468,7 @@ async def test_cross_workspace_project_members_can_work_and_review(
             "project_id": project.id,
             "task_type_id": task_type.id,
             "title": "Cross-workspace task",
+            "due_date": datetime(2026, 12, 20),
         },
     )
     assignment = await ProjectTaskService.assign_task(
@@ -427,7 +488,7 @@ async def test_cross_workspace_project_members_can_work_and_review(
         {"task_assignment_id": assignment.id, "external_link": "https://example.com/deliverable", "notes": "Cross-workspace work"},
     )
     await db_session.refresh(task)
-    assert task.status == "for_approval"
+    assert task.status == "for_review"
 
     approval = await TaskApprovalService.create_approval(
         db_session, actor(reviewer), submission.id, "approved"

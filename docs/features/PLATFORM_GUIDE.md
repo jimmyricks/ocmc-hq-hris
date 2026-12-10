@@ -1,6 +1,6 @@
 ---
 date_created: 2026-11-25
-date_modified: 2026-11-28
+date_modified: 2026-12-10
 title: OCMC HQ — Product Guide
 description: Client-facing overview of OCMC HQ and index of per-feature guides, organized like the app sidebar
 ---
@@ -50,8 +50,8 @@ link shortener and QR generator.
 | Sidebar item | Guide | Covers | Who can use it |
 | ------------ | ----- | ------ | ------ |
 | Dashboard | [`hr-dashboard/GUIDE.md`](hr-dashboard/GUIDE.md) | Payroll totals, recent periods, attendance queues, and directory size | HR administrators |
-| Payroll, Task Rates | [`payroll-management/GUIDE.md`](payroll-management/GUIDE.md) | Periods, rates, payroll review, invoices, payment records | HR administrators and system administrators |
-| Attendance review | [`attendance-review/GUIDE.md`](attendance-review/GUIDE.md) | Review of completed time records | HR administrators and system administrators |
+| Payroll, Task Rates | [`payroll-management/GUIDE.md`](payroll-management/GUIDE.md) | Periods, employee pay runs, DTR, task pay, payslips, payment records | HR administrators and system administrators |
+| Attendance review | [`attendance-review/GUIDE.md`](attendance-review/GUIDE.md) | Payroll-period DTR review for monthly employees | HR administrators and system administrators |
 | User directory | [`user-directory/GUIDE.md`](user-directory/GUIDE.md) | Searchable employee contact list | HR administrators and system administrators |
 
 ### Admin config *(system administrator)*
@@ -68,13 +68,13 @@ link shortener and QR generator.
 
 | Sidebar item | Guide | Covers | Who can use it |
 | ------------ | ----- | ------ | ------ |
-| Profile | [`profile/GUIDE.md`](profile/GUIDE.md) | Your details, attendance records, and invoices | Everyone; personal records only |
+| Profile | [`profile/GUIDE.md`](profile/GUIDE.md) | Your details, attendance records, and payslips | Everyone; personal records only |
 
 ### Everywhere
 
 | Item | Guide | Covers | Who can use it |
 | ---- | ----- | ------ | ------ |
-| Assistant chat | [`assistant/GUIDE.md`](assistant/GUIDE.md) | Chat helper shown on signed-in pages | Everyone; answers are not available yet |
+| Assistant chat | [`assistant/GUIDE.md`](assistant/GUIDE.md) | Chat helper shown on signed-in pages | Everyone; experimental |
 
 For the full end-to-end flow, start with [Your Journey](USER_JOURNEY.md).
 Technical setup notes for maintainers are in [`UTILS.md`](UTILS.md) and
@@ -97,11 +97,12 @@ Technical setup notes for maintainers are in [`UTILS.md`](UTILS.md) and
 
 The core screens and journeys for projects, attendance, payroll, inventory,
 planner scheduling, short links, QR codes, and administration are implemented.
-There are three known limitations clients should be aware of: adding or
-editing users from **Admin → Users** is not available; the assistant cannot
-answer questions yet; and automatic project structures based on project type
-are not available. Attendance currently records regular time-in/time-out, not
-overtime. Payroll records a payment after it has happened elsewhere; it does
-not transfer money.
+Known limitations: adding or editing users from **Admin → Users** is not
+available; assistant project/task tools are experimental; automatic project
+structures based on project type are not available; and the HR review screen
+for employee attendance correction requests is not connected yet. Attendance
+records regular time-in/time-out; overtime pay is approved through payroll DTR
+adjustments rather than a separate overtime time clock. Payroll records a
+payment after it has happened elsewhere; it does not transfer money.
 
 See [current status by feature](USER_JOURNEY.md#current-status-at-a-glance).

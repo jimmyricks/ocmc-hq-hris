@@ -15,6 +15,22 @@ export const inventoryApi = {
     return res.data;
   },
 
+  async searchItems(search: string, pageSize = 5) {
+    const res = await apiClient
+      .GET("/api/inventory/items", {
+        params: {
+          query: {
+            active_only: true,
+            search: search.trim() || undefined,
+            page: 1,
+            page_size: pageSize,
+          },
+        },
+      })
+      .then(unwrap);
+    return res.data ?? [];
+  },
+
   async groups() {
     return (await apiClient.GET("/api/inventory/groups").then(unwrap)).data;
   },

@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, Header, Query
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import and_, exists, false, func, literal, or_, select, union_all
+from sqlalchemy import and_, exists, false, func, literal, or_, select, true, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_db, get_row_scope_service
@@ -16,6 +16,7 @@ from app.core.security import CurrentUser, require_authenticated_user
 from app.core.serialization import record_to_dict
 from app.modules.collaboration_audit.services import AuditLogService
 from app.modules.project_tasks.models import Project, Task
+from app.modules.project_tasks.queries import active_assignee_display_lateral
 from app.modules.workspaces.models import (
     PlannerEvent,
     ResourceBooking,
@@ -186,6 +187,8 @@ def _activity_dict(row, resources: list[dict] | None = None) -> dict:
             else None
         ),
         "resources": resources or [],
+        "assignee_user_id": getattr(row, "assignee_user_id", None),
+        "assignee_name": getattr(row, "assignee_name", None),
     }
 
 
@@ -475,6 +478,7 @@ async def list_planner_activities(
     row_scope: RowScopeService = Depends(get_row_scope_service),
 ):
     start_utc, end_utc = _validate_planner_range(start, end)
+    active_assignees = active_assignee_display_lateral(Task.id)
 
     task_query = (
         select(
@@ -493,10 +497,13 @@ async def list_planner_activities(
             Project.name.label("project_name"),
             Project.team_id.label("team_id"),
             WorkspaceTeam.name.label("team_name"),
+            active_assignees.c.assignee_user_id.label("assignee_user_id"),
+            active_assignees.c.assignee_name.label("assignee_name"),
         )
         .join(Project, Project.id == Task.project_id)
         .join(Workspace, Workspace.id == Project.workspace_id)
         .outerjoin(WorkspaceTeam, WorkspaceTeam.id == Project.team_id)
+        .outerjoin(active_assignees, true())
         .where(
             Task.due_date.is_not(None),
             Task.due_date >= start_utc,
@@ -536,6 +543,8 @@ async def list_planner_activities(
             Project.name.label("project_name"),
             PlannerEvent.team_id.label("team_id"),
             WorkspaceTeam.name.label("team_name"),
+            literal(None).label("assignee_user_id"),
+            literal(None).label("assignee_name"),
         )
         .join(Workspace, Workspace.id == PlannerEvent.workspace_id)
         .outerjoin(Project, Project.id == PlannerEvent.project_id)
@@ -580,6 +589,8 @@ async def list_planner_activities(
             Project.name.label("project_name"),
             ScheduleSeries.team_id.label("team_id"),
             WorkspaceTeam.name.label("team_name"),
+            literal(None).label("assignee_user_id"),
+            literal(None).label("assignee_name"),
         )
         .join(ScheduleSeries, ScheduleSeries.id == ScheduleOccurrence.series_id)
         .join(Workspace, Workspace.id == ScheduleSeries.workspace_id)
@@ -737,6 +748,8 @@ async def list_planner_activities(
                     project_name=project_row.project_name,
                     team_id=project_row.team_id,
                     team_name=project_row.team_name,
+                    assignee_user_id=None,
+                    assignee_name=None,
                 )
             )
     all_rows.extend(project_activities)

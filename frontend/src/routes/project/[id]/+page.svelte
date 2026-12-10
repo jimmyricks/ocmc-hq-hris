@@ -5,7 +5,12 @@
   import { goto } from "$app/navigation";
   import { toast } from "$lib/notifications";
   import { taskApi } from "$lib/task-manager/api.js";
-  import { listAllProjectMembers, listMyTasks, listTasks, updateProject } from "$lib/api/project-tasks";
+  import {
+    listAllProjectMembers,
+    listMyTasks,
+    listTasks,
+    updateProject,
+  } from "$lib/api/project-tasks";
   import { toPaginatedResult } from "$lib/api/index.js";
   import { queryKeys } from "$lib/api/query-keys.js";
   import { refCache } from "$lib/task-manager/ref-cache.js";
@@ -21,17 +26,22 @@
   } from "$lib/task-manager/types.js";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
   import ProjectTaskTable from "$lib/components/task-manager/project-task-table.svelte";
+  import ProjectKanban from "$lib/components/task-manager/project-kanban.svelte";
   import TaskDetailModal from "$lib/components/task-manager/task-detail-modal.svelte";
   import { useAppState } from "$lib/app-state.svelte.js";
   import ProjectFormModal from "$lib/components/project-form-modal.svelte";
-  import ProjectMembersModal from "$lib/components/project-members-modal.svelte";
+  import ViewSettingsDialog from "$lib/components/task-manager/view-settings-dialog.svelte";
   import DataTableToolbar from "$lib/components/data-table-toolbar.svelte";
-  import { PROJECT_TYPE_LABELS, projectTypeOf } from "$lib/task-manager/project-types.js";
+  import {
+    PROJECT_TYPE_LABELS,
+    projectTypeOf,
+  } from "$lib/task-manager/project-types.js";
 
   import MoreVerticalIcon from "@lucide/svelte/icons/more-vertical";
   import PlusIcon from "@lucide/svelte/icons/plus";
   import SettingsIcon from "@lucide/svelte/icons/settings";
   import UserPlusIcon from "@lucide/svelte/icons/user-plus";
+  import SlidersHorizontalIcon from "@lucide/svelte/icons/sliders-horizontal";
   import XIcon from "@lucide/svelte/icons/x";
 
   const appState = useAppState();
@@ -52,9 +62,11 @@
   let statusPopoverOpen = $state(false);
   let tasksPage = $state(1);
   let tasksPageSize = $state(25);
+  let viewMode = $state<"table" | "kanban">("table");
   let detailOpen = $state(false);
   let configOpen = $state(false);
-  let membersOpen = $state(false);
+  let configInitialTab = $state<"details" | "members">("details");
+  let viewSettingsOpen = $state(false);
   let canManageWorkspace = $state(false);
   const tasksQuery = createQuery(() => ({
     queryKey: queryKeys.tasks.project(
@@ -76,12 +88,60 @@
         page_size: tasksPageSize,
       };
       const response = assigneeFilter.length
-        ? await listMyTasks({ ...query, status: "all", assignee_ids: assigneeFilter })
+        ? await listMyTasks({
+            ...query,
+            status: "all",
+            assignee_ids: assigneeFilter,
+          })
         : await listTasks(query);
       return toPaginatedResult<Task>(response, tasksPage, tasksPageSize);
     },
-    enabled: browser && Boolean(appState.user?.id),
+    enabled: browser && viewMode === "table" && Boolean(appState.user?.id),
   }));
+  // Kanban needs every matching task, not just the current table page.
+  const kanbanTasksQuery = createQuery(() => ({
+    queryKey: [
+      "tasks",
+      "kanban",
+      appState.user?.id ?? "anonymous",
+      appState.workspaceContext?.active_workspace_id ?? "global",
+      projectId,
+      appliedSearch,
+      statusFilters.join(","),
+      assigneeFilter.join(","),
+    ],
+    queryFn: async () => {
+      const pageSize = 100;
+      const all: Task[] = [];
+      let page = 1;
+      for (let guard = 0; guard < 10; guard += 1) {
+        const query = {
+          project_id: projectId === "all" ? undefined : projectId,
+          states: statusFilters.length ? statusFilters : undefined,
+          search: appliedSearch.trim() || undefined,
+          page,
+          page_size: pageSize,
+        };
+        const response = assigneeFilter.length
+          ? await listMyTasks({
+              ...query,
+              status: "all",
+              assignee_ids: assigneeFilter,
+            })
+          : await listTasks(query);
+        const result = toPaginatedResult<Task>(response, page, pageSize);
+        all.push(...result.items);
+        if (result.items.length < pageSize || all.length >= result.total) break;
+        page += 1;
+      }
+      return all;
+    },
+    enabled: browser && viewMode === "kanban" && Boolean(appState.user?.id),
+  }));
+  const kanbanTasks = $derived(kanbanTasksQuery.data ?? []);
+  const kanbanLoading = $derived(
+    kanbanTasksQuery.isPending || kanbanTasksQuery.isFetching,
+  );
   const projectAssigneesQuery = createQuery(() => ({
     queryKey: [
       "project-assignees",
@@ -153,10 +213,9 @@
         },
   );
   const STATUS_FILTERS: { value: string; label: string }[] = [
-    { value: "draft_assigned", label: "Draft" },
+    { value: "to_do", label: "To Do" },
     { value: "in_progress", label: "In Progress" },
     { value: "for_review", label: "For Review" },
-    { value: "needs_revision", label: "Needs Revision" },
     { value: "approved", label: "Approved" },
     { value: "closed", label: "Closed" },
   ];
@@ -316,7 +375,7 @@
       project_id: defaultProject,
       task_type_id: "",
       title: "",
-      status: "draft",
+      status: "to_do",
       priority: "medium",
       payroll_locked: false,
       links: [],
@@ -336,11 +395,13 @@
   }
 
   function configureProject() {
+    configInitialTab = "details";
     configOpen = true;
   }
 
   function addMember() {
-    membersOpen = true;
+    configInitialTab = "members";
+    configOpen = true;
   }
 
   async function closeProject() {
@@ -434,6 +495,10 @@
               <UserPlusIcon class="size-4" />
               Add Member
             </DropdownMenu.Item>
+            <DropdownMenu.Item onclick={() => (viewSettingsOpen = true)}>
+              <SlidersHorizontalIcon class="size-4" />
+              View Settings
+            </DropdownMenu.Item>
             <DropdownMenu.Separator />
             <DropdownMenu.Item onclick={closeProject} class="text-error">
               <XIcon class="size-4" />
@@ -457,6 +522,54 @@
       }}
     >
       <div class="flex flex-wrap items-center gap-2">
+        <select
+          class="select select-sm select-bordered w-40"
+          bind:value={viewMode}
+          aria-label="Task view"
+        >
+          <option value="table">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-sheet preview-icon"
+            >
+              <rect width="18" height="18" x="3" y="3" rx="2" ry="2" /><line
+                x1="3"
+                x2="21"
+                y1="9"
+                y2="9"
+              /><line x1="3" x2="21" y1="15" y2="15" /><line
+                x1="9"
+                x2="9"
+                y1="9"
+                y2="21"
+              /><line x1="15" x2="15" y1="9" y2="21" />
+            </svg>Table
+          </option>
+          <option value="kanban">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-kanban preview-icon"
+            >
+              <path d="M5 3v14" /><path d="M12 3v8" /><path d="M19 3v18" />
+            </svg>Kanban
+          </option>
+        </select>
         <button
           type="button"
           class="btn btn-sm btn-soft"
@@ -605,26 +718,50 @@
         </div>
       </div>
     </DataTableToolbar>
-    <ProjectTaskTable
-      {tasks}
-      {loading}
-      {taskTypes}
-      onOpen={openTask}
-      page={tasksPage}
-      pageSize={tasksPageSize}
-      total={tasksTotal}
-      onPageChange={setTasksPage}
-      onPageSizeChange={(size) => {
-        tasksPageSize = size;
-        setTasksPage(1);
-      }}
-    />
+    {#if viewMode === "kanban"}
+      {#if kanbanTasksQuery.isError}
+        <div
+          class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-error/20 bg-error/5 px-4 py-3 text-error"
+          role="alert"
+        >
+          <p>Tasks could not be loaded.</p>
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm"
+            onclick={() => void kanbanTasksQuery.refetch()}
+          >
+            Try Again
+          </button>
+        </div>
+      {:else}
+        <ProjectKanban
+          tasks={kanbanTasks}
+          loading={kanbanLoading}
+          {taskTypes}
+          onOpen={openTask}
+        />
+      {/if}
+    {:else}
+      <ProjectTaskTable
+        {tasks}
+        {loading}
+        {taskTypes}
+        onOpen={openTask}
+        page={tasksPage}
+        pageSize={tasksPageSize}
+        total={tasksTotal}
+        onPageChange={setTasksPage}
+        onPageSizeChange={(size) => {
+          tasksPageSize = size;
+          setTasksPage(1);
+        }}
+      />
+    {/if}
   </div>
 </div>
 
 <TaskDetailModal
   bind:open={detailOpen}
-  presentation="drawer"
   taskId={detailTaskId}
   newTask={newTaskDraft}
   {projects}
@@ -643,17 +780,15 @@
     bind:open={configOpen}
     project={selectedProject}
     {users}
+    initialTab={configInitialTab}
     onSaved={onProjectSaved}
-  />
-  <ProjectMembersModal
-    bind:open={membersOpen}
-    project={selectedProject}
-    onChanged={(updatedMembers) => {
+    onMembersChanged={(updatedMembers) => {
       members = updatedMembers;
       void projectAssigneesQuery.refetch();
       void loadData();
     }}
   />
+  <ViewSettingsDialog bind:open={viewSettingsOpen} />
 {/if}
 
 <style>

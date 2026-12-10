@@ -243,7 +243,7 @@ async def test_create_task_via_project_tasks_endpoint(
     assert payload["status"] == "success"
     task_id = payload["data"]["id"]
     assert payload["data"]["title"] == title
-    assert payload["data"]["status"] == "draft"
+    assert payload["data"]["status"] == "to_do"
     assert payload["data"]["priority"] == "high"
     assert payload["data"]["workspace_id"] == "workspace-oc-music-school"
 
@@ -326,7 +326,8 @@ async def test_task_status_update(
         superuser_client, record_id_factory, requires_approval=False
     )
     task = await _create_task(
-        superuser_client, project["id"], task_type["id"], record_id_factory
+        superuser_client, project["id"], task_type["id"], record_id_factory,
+        due_date="2026-12-20T00:00:00Z",
     )
     task_id = task["id"]
 
@@ -336,6 +337,29 @@ async def test_task_status_update(
     )
     assert update_resp.status_code == 422
 
+    # Starting requires an active assignee; without one the action is rejected.
+    blocked_resp = await superuser_client.post(
+        f"/api/workflow/tasks/{task_id}/transition",
+        json={"action": "start"},
+    )
+    assert blocked_resp.status_code == 400
+    assert "assignee" in blocked_resp.json()["message"]
+
+    member_resp = await superuser_client.post(
+        f"/api/project-tasks/projects/{project['id']}/members",
+        json={"user_id": admin_id, "role": "member"},
+    )
+    assert member_resp.status_code == 201
+    await superuser_client.post(
+        "/api/payroll/rates",
+        json={"task_type_id": task_type["id"], "user_id": admin_id, "rate": "100.00"},
+    )
+    assign_resp = await superuser_client.post(
+        f"/api/project-tasks/tasks/{task_id}/assign",
+        json={"user_id": admin_id},
+    )
+    assert assign_resp.status_code == 200
+
     workflow_resp = await superuser_client.post(
         f"/api/workflow/tasks/{task_id}/transition",
         json={"action": "start"},
@@ -344,11 +368,11 @@ async def test_task_status_update(
     assert workflow_resp.json()["status"] == "success"
 
     detail_resp = await superuser_client.get(f"/api/project-tasks/tasks/{task_id}")
-    assert detail_resp.json()["data"]["status"] == "pending"
+    assert detail_resp.json()["data"]["status"] == "in_progress"
 
     lifecycle_resp = await superuser_client.post(
         f"/api/workflow/tasks/{task_id}/transition",
-        json={"action": "submit_for_review"},
+        json={"action": "submit"},
     )
     assert lifecycle_resp.status_code == 400
     assert "submission/review endpoints" in lifecycle_resp.json()["message"]

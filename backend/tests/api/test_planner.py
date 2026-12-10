@@ -6,7 +6,8 @@ import pytest_asyncio
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.core.database import Base
-from app.modules.project_tasks.models import Project, Task
+from app.core.framework.models.auth import User
+from app.modules.project_tasks.models import Project, Task, TaskAssignment
 from app.modules.workspaces.models import PlannerEvent, Workspace, WorkspaceMembership
 from app.modules.workspaces.services import WorkspaceService
 
@@ -440,3 +441,89 @@ async def test_planner_range_limit_and_pagination_are_preserved(superuser_client
         },
     )
     assert too_long.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_planner_and_task_list_use_the_same_assignee_display_name(
+    superuser_client, db_session
+):
+    suffix = uuid4().hex[:8]
+    assignee = User(
+        id=f"assignee-{suffix}",
+        username=f"planner-user-{suffix}",
+        email=f"planner-user-{suffix}@example.com",
+        full_name="",
+        hashed_password="unused",
+        is_active=True,
+    )
+    current_assignee = User(
+        id=f"current-assignee-{suffix}",
+        username=f"planner-current-{suffix}",
+        email=f"planner-current-{suffix}@example.com",
+        full_name="",
+        hashed_password="unused",
+        is_active=True,
+    )
+    project = Project(
+        id=f"display-project-{suffix}",
+        workspace_id="workspace-oc-music-school",
+        name="Display name project",
+        project_type="general",
+        status="active",
+    )
+    task = Task(
+        id=f"display-task-{suffix}",
+        project_id=project.id,
+        workspace_id=project.workspace_id,
+        title="Display name task",
+        due_date=datetime(2026, 10, 21, 12),
+        status="in_progress",
+    )
+    assignment = TaskAssignment(
+        id=f"display-assignment-{suffix}",
+        task_id=task.id,
+        user_id=assignee.id,
+        idx=0,
+        is_active=True,
+        status="active",
+    )
+    current_assignment = TaskAssignment(
+        id=f"display-current-assignment-{suffix}",
+        task_id=task.id,
+        user_id=current_assignee.id,
+        idx=1,
+        is_active=True,
+        status="active",
+    )
+    db_session.add_all(
+        [assignee, current_assignee, project, task, assignment, current_assignment]
+    )
+    await db_session.commit()
+
+    task_list_response = await superuser_client.get(
+        "/api/project-tasks/tasks", params={"page_size": 100}
+    )
+    assert task_list_response.status_code == 200
+    task_row = next(
+        row for row in task_list_response.json()["data"] if row["id"] == task.id
+    )
+    assert task_row["assignee_user_id"] == current_assignee.id
+    assert task_row["assignee_name"] == current_assignee.username
+
+    planner_response = await superuser_client.get(
+        "/api/planner/activities",
+        params={
+            "start": "2026-10-20T00:00:00Z",
+            "end": "2026-10-23T00:00:00Z",
+        },
+    )
+    assert planner_response.status_code == 200
+    planner_rows = [
+        row
+        for row in planner_response.json()["data"]
+        if row["source_type"] == "task" and row["source_id"] == task.id
+    ]
+    assert len(planner_rows) == 1
+    planner_row = planner_rows[0]
+    assert planner_row["assignee_user_id"] == current_assignee.id
+    assert planner_row["assignee_name"] == task_row["assignee_name"]

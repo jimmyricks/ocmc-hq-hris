@@ -1,19 +1,28 @@
+import ListTodoIcon from '$lib/components/icons/hero/queue-list.svelte';
+import HourglassIcon from '$lib/components/icons/hero/clock.svelte';
+import EyeIcon from '$lib/components/icons/hero/eye.svelte';
+import BadgeCheckIcon from '$lib/components/icons/hero/check-badge.svelte';
+import LockIcon from '$lib/components/icons/hero/lock-closed.svelte';
+import XIcon from '$lib/components/icons/hero/x-mark.svelte';
+
 import type { Priority, TaskStatus, WorkflowState, SubmissionMode } from './types.js';
 
 export const STATUS_META: Record<
 	string,
 	{ label: string; badgeClass: string; color: string }
 > = {
-	draft: { label: 'Draft', badgeClass: 'badge-secondary', color: 'var(--color-base-content)' },
-	pending: { label: 'Pending', badgeClass: 'badge-secondary', color: 'var(--color-base-content)' },
+	to_do: { label: 'To Do', badgeClass: 'badge-neutral', color: 'var(--color-base-content)' },
 	in_progress: { label: 'In Progress', badgeClass: 'badge-primary', color: 'var(--color-primary)' },
 	for_review: { label: 'For Review', badgeClass: 'badge-warning', color: 'var(--color-warning)' },
-	for_approval: { label: 'For Approval', badgeClass: 'badge-warning', color: 'var(--color-warning)' },
-	submitted: { label: 'Submitted', badgeClass: 'badge-warning', color: 'var(--color-warning)' },
-	needs_revision: { label: 'Needs Revision', badgeClass: 'badge-error', color: 'var(--color-error)' },
 	approved: { label: 'Approved', badgeClass: 'badge-success', color: 'var(--color-success)' },
 	closed: { label: 'Closed', badgeClass: 'badge-success', color: 'var(--color-success)' },
-	cancelled: { label: 'Cancelled', badgeClass: 'badge-secondary', color: 'var(--color-base-content)' },
+	cancelled: { label: 'Cancelled', badgeClass: 'badge-neutral', color: 'var(--color-base-content)' },
+	draft: { label: 'To Do', badgeClass: 'badge-neutral', color: 'var(--color-base-content)' },
+	pending: { label: 'In Progress', badgeClass: 'badge-primary', color: 'var(--color-primary)' },
+	for_approval: { label: 'For Review', badgeClass: 'badge-warning', color: 'var(--color-warning)' },
+	submitted: { label: 'For Review', badgeClass: 'badge-warning', color: 'var(--color-warning)' },
+	needs_revision: { label: 'In Progress', badgeClass: 'badge-primary', color: 'var(--color-primary)' },
+	done: { label: 'Closed', badgeClass: 'badge-success', color: 'var(--color-success)' },
 };
 
 // workflow_state IS the task status. See user-journey.md Journey 7.
@@ -21,20 +30,21 @@ export const WORKFLOW_STATE_META: Record<
 	string,
 	{ label: string; badgeClass: string; color: string }
 > = {
-	draft: { label: 'Draft', badgeClass: 'badge-secondary', color: 'var(--color-base-content)' },
-	draft_assigned: { label: 'Draft', badgeClass: 'badge-secondary', color: 'var(--color-base-content)' },
-	pending: { label: 'Pending', badgeClass: 'badge-secondary', color: 'var(--color-base-content)' },
+	to_do: { label: 'To Do', badgeClass: 'badge-neutral', color: 'var(--color-base-content)' },
 	in_progress: { label: 'In Progress', badgeClass: 'badge-primary', color: 'var(--color-primary)' },
 	for_review: { label: 'For Review', badgeClass: 'badge-warning', color: 'var(--color-warning)' },
-	for_approval: { label: 'For Approval', badgeClass: 'badge-warning', color: 'var(--color-warning)' },
-	needs_revision: { label: 'Needs Revision', badgeClass: 'badge-error', color: 'var(--color-error)' },
 	approved: { label: 'Approved', badgeClass: 'badge-success', color: 'var(--color-success)' },
 	closed: { label: 'Closed', badgeClass: 'badge-success', color: 'var(--color-success)' },
+	draft: { label: 'To Do', badgeClass: 'badge-neutral', color: 'var(--color-base-content)' },
+	draft_assigned: { label: 'To Do', badgeClass: 'badge-neutral', color: 'var(--color-base-content)' },
+	pending: { label: 'In Progress', badgeClass: 'badge-primary', color: 'var(--color-primary)' },
+	for_approval: { label: 'For Review', badgeClass: 'badge-warning', color: 'var(--color-warning)' },
+	needs_revision: { label: 'In Progress', badgeClass: 'badge-primary', color: 'var(--color-primary)' },
 };
 
 // Map a task record to its effective workflow state, falling back to legacy `status`.
 export function taskState(task: { workflow_state?: string | null; status?: string | null }): WorkflowState | TaskStatus {
-	const state = task.workflow_state ?? task.status ?? 'draft';
+	const state = task.workflow_state ?? task.status ?? 'to_do';
 	return state === 'submitted' ? 'for_review' : state;
 }
 
@@ -89,17 +99,19 @@ export function prioritySort(a: Priority, b: Priority): number {
 
 export function statusSort(a: TaskStatus, b: TaskStatus): number {
 	const order = [
-		'draft',
-		'draft_assigned',
-		'pending',
+		'to_do',
 		'in_progress',
-		'for_approval',
 		'for_review',
-		'submitted',
-		'needs_revision',
 		'approved',
 		'closed',
 		'cancelled',
+		'draft',
+		'draft_assigned',
+		'pending',
+		'for_approval',
+		'submitted',
+		'needs_revision',
+		'done',
 	];
 	return order.indexOf(a) - order.indexOf(b);
 }
@@ -196,4 +208,25 @@ export function addDays(days: number): string {
 	const d = new Date();
 	d.setDate(d.getDate() + days);
 	return d.toISOString().split('T')[0];
+}
+
+// Canonical workflow-state icons (legacy states fold into their canonical shape).
+export const STATE_ICONS: Record<string, typeof HourglassIcon> = {
+	to_do: ListTodoIcon,
+	in_progress: HourglassIcon,
+	for_review: EyeIcon,
+	approved: BadgeCheckIcon,
+	closed: LockIcon,
+	cancelled: XIcon,
+	draft: ListTodoIcon,
+	draft_assigned: ListTodoIcon,
+	pending: HourglassIcon,
+	for_approval: EyeIcon,
+	submitted: EyeIcon,
+	needs_revision: HourglassIcon,
+	done: LockIcon,
+};
+
+export function stateIcon(state: string | null | undefined) {
+	return (state && STATE_ICONS[state]) || null;
 }

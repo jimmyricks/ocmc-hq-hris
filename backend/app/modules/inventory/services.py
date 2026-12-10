@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from uuid import uuid4
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.services.workflows.workflow_ledger_service import log_workflow_transition
@@ -85,8 +85,13 @@ def _item_dict(item: InventoryItem, balance: int, group: ItemGroup | None = None
 
 
 async def list_items(
-    db: AsyncSession, user: CurrentUser, active_only: bool = False
-) -> list[dict]:
+    db: AsyncSession,
+    user: CurrentUser,
+    active_only: bool = False,
+    search: str | None = None,
+    page: int = 1,
+    page_size: int | None = None,
+) -> list[dict] | dict:
     await require_inventory_access(db, user)
     balance = (
         select(func.coalesce(func.sum(StockMovement.quantity_delta), 0))
@@ -101,6 +106,25 @@ async def list_items(
     )
     if active_only:
         query = query.where(InventoryItem.is_active.is_(True))
+    if search and search.strip():
+        pattern = f"%{search.strip()}%"
+        query = query.where(
+            or_(
+                InventoryItem.name.ilike(pattern),
+                InventoryItem.code.ilike(pattern),
+                ItemGroup.name.ilike(pattern),
+            )
+        )
+    if page_size is not None:
+        total = await db.scalar(
+            select(func.count()).select_from(query.order_by(None).subquery())
+        )
+        query = query.offset((page - 1) * page_size).limit(page_size)
+        rows = (await db.execute(query)).all()
+        return {
+            "items": [_item_dict(item, int(stock), group) for item, group, stock in rows],
+            "total": total or 0,
+        }
     return [
         _item_dict(item, int(stock), group)
         for item, group, stock in (await db.execute(query)).all()

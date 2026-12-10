@@ -4,6 +4,7 @@
   import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import UsersIcon from "@lucide/svelte/icons/users";
   import type { User } from "$lib/task-manager/types.js";
+  import { cn } from "$lib/utils.js";
 
   let {
     value = $bindable(""),
@@ -19,6 +20,10 @@
     showAvatars = false,
     ariaLabel,
     name,
+    size = "sm",
+    invalid = false,
+    ariaDescribedby,
+    clearOnInput = false,
   }: {
     value?: string;
     selectedLabel?: string;
@@ -33,6 +38,10 @@
     showAvatars?: boolean;
     ariaLabel?: string;
     name?: string;
+    size?: "sm" | "md";
+    invalid?: boolean;
+    ariaDescribedby?: string;
+    clearOnInput?: boolean;
   } = $props();
 
   let query = $state("");
@@ -42,10 +51,32 @@
   let searching = $state(false);
   let lookupError = $state(false);
   let syncedValue = $state("");
+  let selectedUser = $state<User | null>(null);
+  let selectedInputName = $derived(
+    selectedUser?.id === value
+      ? selectedUser.full_name || selectedUser.username || selectedUser.email
+      : "",
+  );
+  let effectiveSelectedLabel = $derived(selectedLabel || selectedInputName);
+  let showSelectedAvatar = $derived(
+    Boolean(
+      showAvatars && value && query && query === effectiveSelectedLabel,
+    ),
+  );
   let optionOffset = $derived(includeAllOption ? 1 : 0);
   let optionCount = $derived(options.length + optionOffset);
   let requestId = 0;
   let debounceTimer: ReturnType<typeof setTimeout> | undefined;
+  const instanceId = $props.id();
+  const anchorName = `--user-combobox-${instanceId}`;
+  let listEl = $state<HTMLUListElement>() as HTMLUListElement;
+  let inputEl = $state<HTMLInputElement>() as HTMLInputElement;
+
+  $effect(() => {
+    const el = listEl;
+    if (!el) return;
+    if (open && !el.matches(":popover-open")) el.showPopover();
+  });
 
   onDestroy(() => {
     clearTimeout(debounceTimer);
@@ -54,9 +85,10 @@
 
   $effect(() => {
     const currentValue = value;
-    const label = selectedLabel;
+    const label = effectiveSelectedLabel;
     if (currentValue !== syncedValue) {
       syncedValue = currentValue;
+      selectedUser = null;
       query = label;
     } else if (!open && query !== label) {
       query = label;
@@ -97,6 +129,11 @@
 
   function handleInput(event: Event) {
     query = (event.currentTarget as HTMLInputElement).value;
+    selectedUser = null;
+    if (clearOnInput && value) {
+      value = "";
+      syncedValue = "";
+    }
     requestId += 1;
     options = [];
     activeIndex = -1;
@@ -108,6 +145,7 @@
   function selectOption(user: User) {
     clearTimeout(debounceTimer);
     requestId += 1;
+    selectedUser = user;
     query = user.full_name || user.username || user.email;
     syncedValue = user.id;
     value = user.id;
@@ -118,6 +156,7 @@
   function selectAll() {
     clearTimeout(debounceTimer);
     requestId += 1;
+    selectedUser = null;
     options = [];
     activeIndex = -1;
     query = allLabel;
@@ -130,13 +169,17 @@
   function openOptions() {
     if (disabled) return;
     open = true;
-    const search = value && query === selectedLabel ? "" : query;
+    const search = value && query === effectiveSelectedLabel ? "" : query;
     void loadOptions(search);
   }
 
   function handleKeydown(event: KeyboardEvent) {
     if (event.isComposing) return;
     if (event.key === "Escape") {
+      if (open) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
       open = false;
       return;
     }
@@ -180,8 +223,23 @@
   class="dropdown dropdown-bottom relative w-full"
   class:dropdown-open={open}
 >
-  <div class="input input-sm w-full border-base-300">
+  <div
+    class={cn(
+      "input w-full border-base-300",
+      size === "sm" && "input-sm",
+      invalid && "border-error text-error",
+    )}
+    style={`anchor-name:${anchorName}`}
+  >
+    {#if showSelectedAvatar}
+      <div class="avatar avatar-placeholder shrink-0">
+        <div class="w-6 rounded-full bg-primary/10 text-[10px] text-primary">
+          <span>{initials(query)}</span>
+        </div>
+      </div>
+    {/if}
     <input
+      bind:this={inputEl}
       {id}
       type="text"
       {name}
@@ -194,6 +252,8 @@
       aria-activedescendant={open && activeIndex >= 0
         ? `${id}-option-${activeIndex}`
         : undefined}
+      aria-invalid={invalid}
+      aria-describedby={ariaDescribedby}
       autocomplete="off"
       autocorrect="off"
       autocapitalize="none"
@@ -211,20 +271,37 @@
         setTimeout(() => (open = false), 100);
       }}
     />
-    <ChevronDownIcon
-      size={16}
-      class={`pointer-events-none shrink-0 opacity-60 transition-transform duration-150 ${
-        open ? "rotate-180" : ""
-      }`}
-      aria-hidden="true"
-    />
+    <button
+      type="button"
+      tabindex="-1"
+      class="grid size-5 shrink-0 place-items-center opacity-60 transition-opacity hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      aria-label={open ? "Close user options" : "Open user options"}
+      aria-expanded={open}
+      aria-controls="{id}-options"
+      {disabled}
+      onmousedown={(event) => event.preventDefault()}
+      onclick={() => {
+        inputEl?.focus();
+        open = !open;
+        if (open) openOptions();
+      }}
+    >
+      <ChevronDownIcon
+        size={16}
+        class={`transition-transform duration-150 ${open ? "rotate-180" : ""}`}
+        aria-hidden="true"
+      />
+    </button>
   </div>
   {#if open}
     <ul
       id="{id}-options"
       role="listbox"
       tabindex="-1"
-      class="dropdown-content menu z-50 mt-1 max-h-60 w-full flex-nowrap overflow-y-auto rounded-box border border-base-300 bg-base-100 p-1 shadow-lg"
+      bind:this={listEl}
+      class="user-combobox-listbox dropdown-content menu z-50 mt-1 max-h-60 w-full flex-nowrap overflow-y-auto rounded-box border border-base-300 bg-base-100 p-1 shadow-lg"
+      style={`position-anchor:${anchorName}`}
+      {...{ popover: "manual" } as any}
     >
       {#if includeAllOption}
         <li>
@@ -320,3 +397,29 @@
     </ul>
   {/if}
 </div>
+
+<style>
+  .user-combobox-listbox {
+    width: 20rem;
+    max-width: calc(100vw - 2rem);
+    z-index: 50;
+  }
+
+  .user-combobox-listbox:not(:popover-open) {
+    display: none;
+  }
+
+  @supports (position-area: block-end) {
+    .user-combobox-listbox {
+      inset: auto;
+      margin: 0;
+      margin-block-start: 4px;
+      position-area: block-end span-inline-end;
+      width: anchor-size(width);
+      position-try-fallbacks:
+        flip-block,
+        flip-inline,
+        flip-block flip-inline;
+    }
+  }
+</style>

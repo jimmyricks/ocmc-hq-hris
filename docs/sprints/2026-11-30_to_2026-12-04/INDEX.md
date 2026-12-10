@@ -1,6 +1,6 @@
 ---
 date_created: 2026-11-29
-date_modified: 2026-12-05
+date_modified: 2026-12-10
 title: Sprint - November 30 to December 4, 2026
 description: Weekly sprint goal, daily schedule index, ownership, and guardrails
 ---
@@ -52,9 +52,9 @@ Eligible task assignment moved from next week into this week's Thursday.
 
 ## Dependencies and guardrails
 
-- The earlier payroll core plan is kept for reference at
-  [docs/planning/payroll-core-plan.md](../../planning/payroll-core-plan.md). It
-  is not a daily plan.
+- The current payroll reference is [docs/payroll.md](../../payroll.md). The
+  earlier payroll core planning document was removed after the payroll workflow
+  was consolidated there.
 
 - Monday's attendance flow now groups DTRs by employee and Payroll period,
   includes pending corrections in one atomic review, and has an updated

@@ -341,7 +341,23 @@ async def _authenticate(db: AsyncSession, username: str, password: str) -> User:
     return user
 
 
+_LEGACY_REFRESH_COOKIE_PATH = "/"
+
+
+def _expire_legacy_refresh_cookie(response: Response) -> None:
+    # Cookies issued before the path narrowed to /api/auth still live under "/"
+    # and shadow the current cookie on refresh requests.
+    response.delete_cookie(
+        key=settings.REFRESH_TOKEN_COOKIE_NAME,
+        path=_LEGACY_REFRESH_COOKIE_PATH,
+        secure=settings.REFRESH_TOKEN_COOKIE_SECURE,
+        httponly=True,
+        samesite=settings.REFRESH_TOKEN_COOKIE_SAMESITE,
+    )
+
+
 def _set_refresh_cookie(response: Response, refresh_token: str) -> None:
+    _expire_legacy_refresh_cookie(response)
     response.set_cookie(
         key=settings.REFRESH_TOKEN_COOKIE_NAME,
         value=refresh_token,
@@ -354,6 +370,7 @@ def _set_refresh_cookie(response: Response, refresh_token: str) -> None:
 
 
 def _clear_refresh_cookie(response: Response) -> None:
+    _expire_legacy_refresh_cookie(response)
     response.delete_cookie(
         key=settings.REFRESH_TOKEN_COOKIE_NAME,
         path=_REFRESH_COOKIE_PATH,

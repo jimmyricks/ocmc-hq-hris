@@ -1,6 +1,6 @@
 ---
 date_created: 2026-07-23
-date_modified: 2026-11-26
+date_modified: 2026-12-10
 title: Utils - Link Shortener and QR Generator
 description: Design for the self-hosted link shortener with click logs and QR code generator, including data model and security model.
 ---
@@ -115,8 +115,8 @@ graph TD
 ```
 
 - Creation/management endpoints are authenticated; the `/{slug}` redirect endpoint is public.
-- The generic entity query service handles list/detail reads; dedicated endpoints handle create/redirect/QR-generate to keep validation and side effects explicit.
-- A scheduled background job re-scans live destinations against blocklists and auto-deactivates newly malicious links.
+- Explicit `/api/utils` routes handle list/detail reads, creation, redirect, and QR generation. Validation and side effects live in `UtilsService`.
+- The utils scheduler hook re-scans live destinations against blocklists and auto-deactivates newly malicious links.
 
 ## Security Model
 

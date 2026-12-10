@@ -1,6 +1,6 @@
 ---
 date_created: 2026-11-25
-date_modified: 2026-11-26
+date_modified: 2026-12-10
 title: Projects & Tasks
 description: Client-facing guide to projects, tasks, and the review workflow in OCMC HQ
 ---
@@ -32,14 +32,14 @@ the kind of work, but do not create a special checklist or automatic schedule.
 2. Give the task a title and, if useful, a description, category, priority,
    and due date.
 3. Choose a task type. It determines whether the finished work is submitted
-   as text or a link, and which standard rate is used.
+   as text or a link, and which employee rate applies.
 4. Assign the task to someone who belongs to the project.
 5. The person sees the assignment in their task list. Project task lists start
    with **Assigned to me** selected. People with permission can switch to
    **All assignees** to see the rest of the project.
 
 Task lists can be searched and filtered by status. The usual statuses include
-Draft, Pending, For Approval, Needs Revision, Approved, and Closed. The exact
+To Do, In Progress, For Review, Approved, and Closed. The exact
 actions shown on a task depend on its stage, your role, and the workflow set
 for the company.
 
@@ -47,8 +47,9 @@ for the company.
 
 1. The assignee opens the task, reads the instructions, and uses comments to
    discuss the work with the project team.
-2. If the task is in **Draft**, choose **Start** first. When the work is ready,
-   choose the available submit-for-review action.
+2. If the task is in **To Do**, choose **Start** first. Starting needs an
+   assignee and a due date on the task. When the work is ready,
+   choose the available submit action.
 3. The task type tells the assignee whether to paste text or provide a link.
    Add an optional note if it helps explain the submission.
 4. A project manager or supervisor reviews the submission. They can approve

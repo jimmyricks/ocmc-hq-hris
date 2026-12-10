@@ -4,13 +4,9 @@ import type { ProjectType } from './project-types.js';
 export type { ProjectType } from './project-types.js';
 export type ProjectStatus = 'active' | 'archived' | 'closed';
 export type TaskStatus =
-	| 'draft'
-	| 'pending'
+	| 'to_do'
 	| 'in_progress'
 	| 'for_review'
-	| 'for_approval'
-	| 'submitted'
-	| 'needs_revision'
 	| 'approved'
 	| 'closed'
 	| 'cancelled'

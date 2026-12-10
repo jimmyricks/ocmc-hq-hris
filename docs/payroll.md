@@ -1,78 +1,99 @@
+---
+date_created: 2026-12-05
+date_modified: 2026-12-10
+title: Payroll Workflow
+description: Technical source of truth for payroll periods, runs, DTR, task pay, and payslip snapshots
+---
+
 # Payroll Workflow
+
+This is the technical payroll reference. The client-facing workflow is in
+[`features/payroll-management/GUIDE.md`](features/payroll-management/GUIDE.md).
 
 ## Period states
 
-Payroll uses one period state machine:
+Payroll periods move in one direction:
 
 `OPEN -> LOCKED -> IN_REVIEW -> APPROVED -> PAID`
 
-- `OPEN`: punches may be recorded and supervisors may approve task submissions.
-- `LOCKED`: a scheduled or HR-triggered operation snapshots eligible work; editing is closed.
-- `IN_REVIEW`: HR reviews DTR, task inclusion, adjustments, overrides, and net pay.
-- `APPROVED`: every employee run is approved and its payslip snapshot is immutable.
-- `PAID`: Finance or HR records the payment.
+- `OPEN`: attendance and task approvals can still be recorded.
+- `LOCKED`: the system snapshots eligible work while payroll runs are created.
+- `IN_REVIEW`: HR reviews DTR, task inclusion, overrides, and net pay.
+- `APPROVED`: every employee run is approved and payslip snapshots are immutable.
+- `PAID`: payment has been recorded outside the system and marked in OC HQ.
 
-Periods cover days 1-14 and 15-month-end. The pay dates are the 15th and the
-last day of the month. Each period is created and locked at the end of its last
-day, which is the 14th and the last day of the month. Scheduled period creation and locking use `PAYROLL_TIMEZONE`;
-stored timestamps are UTC.
+Periods cover the 1st–14th and the 15th through month-end. Scheduled creation
+runs on the 14th and the last day of the month. Due open periods lock at the
+end of their final day in `PAYROLL_TIMEZONE`; stored timestamps are UTC.
 
-## Eligibility
+## Locking and eligibility
 
-- Full-time profiles require a positive monthly base rate and have DTR review.
-- Part-time profiles have no base rate and no DTR; eligible task pay is their
-  base payroll input.
-- The employee type, base rate, rate divisor, and hours/day are copied to the
-  payroll run at lock, so editing a profile cannot silently change an active
-  review.
-- A task is included in a locked period only when it is approved, has a fixed
-  `pay_amount`, has no `payroll_period_id`, and its approval timestamp is no
-  later than the period lock.
-- HR must record a reason for each eligible task inclusion or exclusion.
-- HR task-inclusion decisions, DTR adjustments, anomaly acknowledgements,
-  overrides, and carry-overs record an actor, timestamp, and reason where
-  applicable.
-- Excluded tasks remain assigned to their locked period until HR explicitly
-  carries them over. A task can be associated with only one payslip.
+Locking is transactional and idempotent. A period already in `IN_REVIEW` can be
+re-read without duplicating runs.
+
+A task becomes a payroll candidate when it:
+
+- is in the canonical `approved` state,
+- has a fixed `pay_amount`,
+- has no `payroll_period_id`,
+- has an active assignment,
+- was approved inside the period in the company timezone, and
+- was approved no later than the lock time.
+
+Candidates are attached to the employee's `PayrollRun` as `PayrollRunTask`
+rows with `included=false`. HR explicitly includes or excludes each task during
+review. Excluded tasks remain attached to the locked period unless HR carries
+them over after payslip approval.
+
+Every active monthly employee must have a positive base rate before locking.
+Employee type, base rate, divisor, and hours per day are copied onto the run so
+later profile edits do not change the in-progress payroll calculation.
 
 ## Computation
 
-All money calculations use `Decimal` and round each pay line to two decimal
-places using half-up rounding.
+Money uses `Decimal`; each pay line rounds to two decimal places with half-up
+rounding.
 
-- Semi-monthly full-time base pay: `monthly_base_rate / 2`.
+- Semi-monthly monthly base pay: `monthly_base_rate / 2`.
 - Daily rate: `monthly_base_rate * 12 / rate_divisor` (default divisor `313`).
 - Hourly rate: `daily_rate / hours_per_day` (default `8`).
 - Absence deduction: `daily_rate * absent_work_days`.
 - Late or undertime deduction: `hourly_rate * adjusted_minutes / 60`.
-- Approved overtime: `hourly_rate * overtime_multiplier * approved_minutes / 60`;
-  overtime defaults to `1.25` and potential overtime is not paid without an
-  explicit HR approval adjustment.
-- Part-time earnings: fixed amounts from included, approved tasks, plus
-  documented earning overrides. Part-time employees do not receive a base-pay
-  or DTR calculation.
-- A deduction override is recorded as a positive amount with its line type
-  supplying the deduction sign.
+- Approved overtime: `hourly_rate * overtime_multiplier * approved_minutes / 60`.
+- Task pay: included fixed `pay_amount` values.
+- Overrides: documented positive or negative-signed line types with a reason.
 
-At payslip approval, the system stores the pay lines and a snapshot of the
-employee rates, divisor, hours, shift/work-week settings, DTR summary,
-adjustments, and included task IDs and amounts. Later profile changes do not
-recompute an approved payslip.
+Potential overtime is not paid unless HR explicitly approves it through the
+payroll adjustment flow. Employees who are not monthly do not receive base-pay
+or DTR calculations; their pay comes from included tasks and overrides.
 
-## Legacy payroll archive
+## Review and approval
 
-`PayrollEntry`, `PayrollLineItem`, and `Invoice` rows are retained only for
-historical reads. They are excluded from active payroll totals and employee
-self-service payslips. Legacy per-entry preview, rate adjustment, approval,
-payment, and generic CRUD/workflow writes are rejected; new payroll must use
-period locks, `PayrollRun`, and `Payslip`.
+1. HR reviews and corrects DTR. `set_punch` adjustments replace the effective
+   in/out times for calculation while raw punches remain unchanged.
+2. Open-punch anomalies must be acknowledged with a reason before DTR approval.
+3. HR chooses the included tasks and may add documented earning or deduction
+   overrides.
+4. Monthly runs require approved DTR before payslip approval.
+5. Payslip approval stores an immutable snapshot of rates, settings, DTR
+   summary, adjustments, included task IDs, amounts, and pay lines.
+6. Payslip approval closes every task attached to that run, including excluded
+   tasks. Excluded tasks can later be carried over, which returns the released
+   task to `approved` so it can be considered in a later period.
+7. The period can be approved only after every employee payslip is approved.
+8. Marking the period paid records actor and timestamp only; OC HQ does not
+   initiate a bank transfer.
 
-Periods containing legacy entries cannot be locked automatically. Reconcile
-those records explicitly before moving the period into the canonical workflow;
-the system does not guess whether an old entry was already paid or duplicate
-task amounts during conversion.
+## Data integrity
+
+- Payroll period, run, payslip, and task state changes are transactional.
+- Payslips and payslip lines cannot be updated or deleted after approval.
+- Payroll-locked tasks reject ordinary edits and reassignment.
+- Financially significant changes write audit or ledger records where required.
 
 ## Deferred
 
-- TODO next sprint: leave and holiday rules, correction requests after lock,
-  statutory contributions and tax, loans/cash advances, and 13th-month pay.
+Leave and holiday rules, statutory contributions and tax, loans/cash advances,
+13th-month pay, and real payment-provider integration are not implemented.
+Employee correction requests exist in the backend, but the visible HR review
+screen for them is not connected yet.

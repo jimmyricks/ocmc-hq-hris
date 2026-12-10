@@ -1,25 +1,29 @@
 ---
+date_created: 2026-11-27
+date_modified: 2026-12-10
 title: OCMC Workspace Assistant
+description: Technical setup, safety boundaries, and current maintenance state of the assistant feature
 ---
 
 # OCMC Workspace Assistant
 
-> Maintainer reference: this file covers technical setup. For what signed-in
-> clients can currently do, see [Assistant Chat](assistant/GUIDE.md).
+> Maintainer reference: this file covers technical setup. For the client-facing
+> page, see [Assistant Chat](assistant/GUIDE.md).
 
-## Current Setup
+## Current state
 
-- The authenticated AI Chatbot page lives at `/assistant` and is linked in the sidebar below Tools.
-- `POST /api/features/assistant/chat` uses GROQ tool calling with server-side conversation history.
-- The assistant covers project and task reads, the user's assigned tasks, assignment lookup, pending submission reviews, CRUD, task assignment, task submission, submission review, task-type lookup, and scoped project-member lookup.
-- Reads use the existing authenticated API handlers. Before a change, the assistant asks for missing details that matter (project manager, task assignee, priority, due date) and proceeds with defaults when the user does not specify them. Create, update, assign, submit, and review writes execute immediately through the existing APIs; only project/task deletes still return a proposal that waits for a separate `yes`.
-- Conversations are stored per user with their workspace context, messages, and provider usage counters. Each new user message renews a seven-day inactivity expiry; an hourly job and opportunistic cleanup delete expired conversations, their messages, and pending confirmations.
-- `GET /api/features/assistant/conversations` lists the signed-in user's non-expired conversations across workspaces. `GET /api/features/assistant/conversations/{id}` returns one transcript. `GET /api/features/assistant/usage` returns the current daily quota.
-- Each user can send `ASSISTANT_DAILY_MESSAGE_LIMIT` chat messages per day (default 20), including confirmation replies. Groq organization RPM/TPM limits are handled with provider headers, usage accounting, a conservative process-local request/token guard, and `429` responses with `Retry-After`.
+The authenticated assistant page exists at `/assistant`, and the backend keeps
+conversation history, retention, provider usage accounting, and daily message
+limits. The project/task tool implementation is **under repair**: it still has
+legacy lazy imports from the removed generic entity layer, so tool-backed
+project and task operations can fail at runtime. Do not describe those write
+operations as reliable until the tools are rewritten against explicit module
+services.
 
-## Backend Configuration
+## Backend configuration
 
-Set the key in the backend environment or a secret manager. The model setting is optional:
+Set the provider key in the backend environment or secret manager. Other
+settings are optional:
 
 ```env
 GROQ_API_KEY=
@@ -32,16 +36,32 @@ ASSISTANT_PROVIDER_REQUESTS_PER_MINUTE=20
 ASSISTANT_PROVIDER_TOKENS_PER_MINUTE=6000
 ```
 
-The provider key is only read by the backend and is never sent to the browser. `GET /api/features/assistant/status` reports whether the key is configured.
+The provider key is read only by the backend and is never sent to the browser.
+`GET /api/features/assistant/status` reports whether it is configured.
 
-## Agent Boundaries
+## Data and limits
 
-1. Derive user identity and roles from the authenticated request, never from chat text.
-2. Expose only the project/task tool allowlist; do not accept arbitrary entity names, URLs, or database operations from the model.
-3. Use existing project/task endpoints so RBAC, row scope, and active workspace rules are preserved.
-4. Bind proposals to the authenticated user and conversation, expire them after five minutes, and consume them atomically before execution.
-5. Re-check authorization when a user confirms a write. Task status transitions remain on existing workflow paths.
+- Conversations are stored per user with workspace context, messages, and
+  provider usage counters.
+- A new user message renews the conversation's seven-day inactivity expiry.
+- Expired conversations, messages, and pending confirmations are removed by
+  cleanup jobs.
+- Each user has a daily message limit, including confirmation replies.
+- Provider rate limits use response headers plus conservative local guards and
+  return `429` with `Retry-After` when exhausted.
 
-Available operations include `list_projects`, `get_project`, `create_project`, `update_project`, `delete_project`, `list_tasks`, `get_task`, `create_task`, `update_task`, `delete_task`, `find_project_members`, `find_users`, `find_task_types`, `list_my_tasks`, `list_task_assignments`, `list_pending_reviews`, `assign_task`, `submit_task`, and `review_submission`.
+## Required tool boundaries
 
-HR/payroll calculations and unrestricted workspace/entity search are not part of this release. Submission and approval requests route through the existing task workflow services so assignment, review, audit, notification, and payroll side effects are preserved.
+When the assistant is repaired or extended:
+
+1. Derive identity, roles, and workspace from the authenticated request, never
+   from chat text.
+2. Use an explicit tool allowlist; never accept arbitrary entity names, URLs,
+   SQL, or database operations from the model.
+3. Call explicit module services or typed route handlers so RBAC, row scope,
+   validation, workflow, audit, and notification behavior remain intact.
+4. Bind destructive confirmations to the authenticated user and conversation,
+   expire them quickly, and consume them atomically.
+5. Re-check authorization when a confirmed write executes.
+6. Keep HR/payroll calculations and unrestricted workspace search outside the
+   assistant unless separately designed and reviewed.

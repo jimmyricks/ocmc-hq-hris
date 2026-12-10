@@ -6,7 +6,6 @@
   import type { AttendanceRecord } from "$lib/attendance/types";
   import { toast } from "$lib/notifications";
   import Pagination from "$lib/components/pagination.svelte";
-  import { Spinner } from "$lib/components/ui/spinner/index.js";
   import DataTable from "$lib/components/attendance-data-table.svelte";
   import ClockIcon from "@lucide/svelte/icons/clock";
 
@@ -56,7 +55,7 @@
 
   {#if loading}
     <div class="flex min-h-40 items-center justify-center">
-      <Spinner class="size-7" />
+      <span class="loading loading-spinner loading-sm text-primary size-7" role="status" aria-label="Loading"></span>
     </div>
   {:else}
     <DataTable

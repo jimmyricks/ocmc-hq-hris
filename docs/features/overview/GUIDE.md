@@ -1,6 +1,6 @@
 ---
 date_created: 2026-11-25
-date_modified: 2026-11-28
+date_modified: 2026-12-10
 title: Overview (Dashboard)
 description: Client-facing guide to the OCMC HQ overview dashboard
 ---
@@ -17,14 +17,14 @@ picture of work that may need your attention.
 - Your closest task due dates and project progress.
 - A **DTR / Logs** card where you can record today's time in and time out.
 - A **Create a task** shortcut for people who can manage project work.
-- A paid-total card based on payroll entries shown for the latest listed
-  period.
+- A paid-total card. Payroll managers see the latest payroll overview total;
+  employees see the total across their recorded payslips.
 
 ## What to do
 
 Open a task in your work queue to read its details or continue working. Use
 the project list or **Planner** when you need more context. For your full
-attendance history or invoices, open **Profile**.
+attendance history or payslips, open **Profile**.
 
 HR administrators also have a separate **HRIS → Dashboard** for organization-
 wide payroll, attendance-review, and directory summaries. The standard

@@ -14,11 +14,7 @@
   import Pagination from "$lib/components/pagination.svelte";
   import DataTable from "$lib/components/data-table.svelte";
   import DataTableToolbar from "$lib/components/data-table-toolbar.svelte";
-  import { Checkbox } from "$lib/components/ui/checkbox/index.js";
-  import { Input as TextInput } from "$lib/components/ui/input/index.js";
   import * as Select from "$lib/components/ui/select/index.js";
-  import * as Stats from "$lib/components/ui/stat/index.js";
-  import { Textarea } from "$lib/components/ui/textarea/index.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import PlusIcon from "@lucide/svelte/icons/plus";
   import PencilIcon from "@lucide/svelte/icons/pencil";
@@ -255,30 +251,30 @@
     </div>
   </header>
 
-  <Stats.Root
-    class="w-full stats-vertical border border-base-300 bg-base-100 lg:stats-horizontal"
+  <div
+    class="stats w-full stats-vertical border border-base-300 bg-base-100 lg:stats-horizontal"
     aria-label="Task Type Summary"
   >
-    <Stats.Item>
-      <Stats.Title>Task Types</Stats.Title>
-      <Stats.Value class="tabular-nums">{recordsTotal}</Stats.Value>
-      <Stats.Desc>in the catalog</Stats.Desc>
-    </Stats.Item>
-    <Stats.Item>
-      <Stats.Title>Approval Required</Stats.Title>
-      <Stats.Value class="tabular-nums"
-        >{records.filter((record) => record.requires_approval).length}</Stats.Value
+    <div class="stat">
+      <div class="stat-title">Task Types</div>
+      <div class="stat-value tabular-nums">{recordsTotal}</div>
+      <div class="stat-desc">in the catalog</div>
+    </div>
+    <div class="stat">
+      <div class="stat-title">Approval Required</div>
+      <div class="stat-value tabular-nums"
+        >{records.filter((record) => record.requires_approval).length}</div
       >
-      <Stats.Desc>on this page</Stats.Desc>
-    </Stats.Item>
-    <Stats.Item>
-      <Stats.Title>Employee Rates Set</Stats.Title>
-      <Stats.Value class="tabular-nums"
-        >{records.reduce((total, record) => total + record.employee_rate_count, 0)}</Stats.Value
+      <div class="stat-desc">on this page</div>
+    </div>
+    <div class="stat">
+      <div class="stat-title">Employee Rates Set</div>
+      <div class="stat-value tabular-nums"
+        >{records.reduce((total, record) => total + record.employee_rate_count, 0)}</div
       >
-      <Stats.Desc>on this page</Stats.Desc>
-    </Stats.Item>
-  </Stats.Root>
+      <div class="stat-desc">on this page</div>
+    </div>
+  </div>
 
   <section class="flex flex-col gap-3" aria-labelledby="catalog-title">
     <header>
@@ -383,8 +379,9 @@
       <div class="flex flex-col gap-4">
         <label class="form-field">
           <span>Task Type Name <b>*</b></span>
-          <TextInput
+          <input
             id="tt-name"
+            class="input border-base-300 w-full input-sm"
             bind:value={name}
             placeholder="e.g. Audio mixing"
             required
@@ -394,14 +391,14 @@
 
         <label class="form-field">
           <span>Description <small>Optional</small></span>
-          <Textarea
+          <textarea
             id="tt-description"
-            class="min-h-20 resize-y"
+            class="textarea border-base-300 w-full textarea-sm min-h-20 resize-y"
             bind:value={description}
             placeholder="A short note to help the team choose the right type"
             rows={3}
             maxlength={1000}
-          />
+          ></textarea>
         </label>
 
         <label class="form-field">
@@ -454,7 +451,11 @@
         </label>
 
         <label class="approval-setting">
-          <Checkbox class="mt-0.5" bind:checked={requiresApproval} />
+          <input
+            type="checkbox"
+            class="checkbox checkbox-primary mt-0.5"
+            bind:checked={requiresApproval}
+          />
           <span>
             <strong>Require Approval</strong>
             <small

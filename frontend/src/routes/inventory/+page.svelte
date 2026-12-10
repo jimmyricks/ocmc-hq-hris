@@ -27,15 +27,11 @@
     PurchaseRequest,
   } from "$lib/inventory/types.js";
 
-  import * as Card from "$lib/components/ui/card/index.js";
-  import * as Empty from "$lib/components/ui/empty/index.js";
-  import * as Field from "$lib/components/ui/field/index.js";
   import * as Select from "$lib/components/ui/select/index.js";
-  import * as Table from "$lib/components/ui/table/index.js";
   import * as Tabs from "$lib/components/ui/tabs/index.js";
-  import { Input } from "$lib/components/ui/input/index.js";
-  import { Switch } from "$lib/components/ui/switch/index.js";
-  import { Textarea } from "$lib/components/ui/textarea/index.js";
+  import LookupCombobox, {
+    type LookupOption,
+  } from "$lib/components/lookup-combobox.svelte";
 
   import BoxesIcon from "@lucide/svelte/icons/boxes";
   import ChevronLeftIcon from "@lucide/svelte/icons/chevron-left";
@@ -374,6 +370,15 @@
     showPanel("request-detail");
   }
 
+  async function searchRequestItems(search: string): Promise<LookupOption[]> {
+    const results = await inventoryApi.searchItems(search, 5);
+    return results.map((item) => ({
+      id: item.id,
+      label: item.name ?? item.code ?? "Item",
+      description: item.code ?? undefined,
+    }));
+  }
+
   function newRequest() {
     requestEditingId = "";
     requestId = "";
@@ -637,7 +642,7 @@
       />
     </DataTableToolbar>
     {#if loading}
-      <Card.Root><Card.Content class="py-10 text-center text-sm text-base-content/60">Loading items…</Card.Content></Card.Root>
+      <section class="card bg-base-100 shadow-sm"><div class="px-5 pb-5 py-10 text-center text-sm text-base-content/60">Loading items…</div></section>
     {:else}
       <DataTable
         data={visibleItems}
@@ -675,7 +680,7 @@
       />
     </DataTableToolbar>
     {#if loading}
-      <Card.Root><Card.Content class="py-10 text-center text-sm text-base-content/60">Loading inventory…</Card.Content></Card.Root>
+      <section class="card bg-base-100 shadow-sm"><div class="px-5 pb-5 py-10 text-center text-sm text-base-content/60">Loading inventory…</div></section>
     {:else}
       <DataTable
         data={visibleStock}
@@ -715,7 +720,7 @@
       />
     </DataTableToolbar>
     {#if loading}
-      <Card.Root><Card.Content class="py-10 text-center text-sm text-base-content/60">Loading purchase requests…</Card.Content></Card.Root>
+      <section class="card bg-base-100 shadow-sm"><div class="px-5 pb-5 py-10 text-center text-sm text-base-content/60">Loading purchase requests…</div></section>
     {:else}
       <DataTable
         data={visibleRequests}
@@ -776,24 +781,24 @@
       <div class="min-h-0 space-y-5 pt-5">
         {#if panel === "item"}
           <form class="space-y-5" onsubmit={saveItem}>
-            <Field.Group class="grid gap-4">
-              <Field.Field>
-                <Field.Label for="item-code">Item Code</Field.Label>
-                <Input id="item-code" bind:value={itemForm.code} disabled={!isAdmin || itemMode !== "edit"} required />
-              </Field.Field>
-              <Field.Field>
-                <Field.Label for="item-name">Name</Field.Label>
-                <Input id="item-name" bind:value={itemForm.name} disabled={!isAdmin || itemMode !== "edit"} required />
-              </Field.Field>
-              <Field.Field>
-                <Field.Label>Group</Field.Label>
+            <div class="flex min-w-0 flex-col gap-4 grid gap-4">
+              <div class="fieldset min-w-0">
+                <label class="label font-semibold text-base-content" for="item-code">Item Code</label>
+                <input id="item-code" class="input border-base-300 w-full input-sm" bind:value={itemForm.code} disabled={!isAdmin || itemMode !== "edit"} required />
+              </div>
+              <div class="fieldset min-w-0">
+                <label class="label font-semibold text-base-content" for="item-name">Name</label>
+                <input id="item-name" class="input border-base-300 w-full input-sm" bind:value={itemForm.name} disabled={!isAdmin || itemMode !== "edit"} required />
+              </div>
+              <div class="fieldset min-w-0">
+                <label class="label font-semibold text-base-content" for="item-group">Group</label>
                 <Select.Root
                   type="single"
                   value={itemForm.group_id}
                   disabled={!isAdmin || itemMode !== "edit"}
                   onValueChange={(value) => (itemForm.group_id = value)}
                 >
-                  <Select.Trigger>{groups.find((group) => group.id === itemForm.group_id)?.name ?? "Choose a group"}</Select.Trigger>
+                  <Select.Trigger id="item-group">{groups.find((group) => group.id === itemForm.group_id)?.name ?? "Choose a group"}</Select.Trigger>
                   <Select.Content>
                     {#each groups as group (group.id)}
                       <Select.Item value={group.id} label={group.name ?? ""}>{group.name}</Select.Item>
@@ -803,34 +808,35 @@
                 {#if isAdmin && itemMode === "edit"}
                   <button type="button" class="btn btn-ghost btn-sm w-fit px-0" onclick={openGroup}>Add Group</button>
                 {/if}
-              </Field.Field>
-              <Field.Field>
-                <Field.Label for="item-unit">Unit</Field.Label>
-                <Input id="item-unit" bind:value={itemForm.unit} disabled={!isAdmin || itemMode !== "edit"} required />
-              </Field.Field>
-              <Field.Field>
-                <Field.Label for="item-reorder-level">Reorder Level</Field.Label>
-                <Input
+              </div>
+              <div class="fieldset min-w-0">
+                <label class="label font-semibold text-base-content" for="item-unit">Unit</label>
+                <input id="item-unit" class="input border-base-300 w-full input-sm" bind:value={itemForm.unit} disabled={!isAdmin || itemMode !== "edit"} required />
+              </div>
+              <div class="fieldset min-w-0">
+                <label class="label font-semibold text-base-content" for="item-reorder-level">Reorder Level</label>
+                <input
                   id="item-reorder-level"
                   type="number"
                   min="0"
                   step="1"
+                  class="input border-base-300 w-full input-sm"
                   bind:value={itemForm.reorder_level}
                   disabled={!isAdmin || itemMode !== "edit"}
                   required
                 />
-                <Field.Description>Show an alert at or below this stock level.</Field.Description>
-              </Field.Field>
+                <p class="label text-xs whitespace-normal">Show an alert at or below this stock level.</p>
+              </div>
               {#if selectedItem}
-                <Field.Field>
-                  <Field.Label for="item-on-hand">On Hand</Field.Label>
-                  <Input id="item-on-hand" value={`${selectedItem.on_hand} ${selectedItem.unit}`} disabled />
-                </Field.Field>
+                <div class="fieldset min-w-0">
+                  <label class="label font-semibold text-base-content" for="item-on-hand">On Hand</label>
+                  <input id="item-on-hand" class="input border-base-300 w-full input-sm" value={`${selectedItem.on_hand} ${selectedItem.unit}`} disabled />
+                </div>
               {/if}
               {#if isAdmin && itemMode === "edit"}
                 <label class="flex items-center justify-between gap-4 rounded-lg border border-base-300 px-3 py-2.5 text-sm">
                   <span>Available for New Requests</span>
-                  <Switch bind:checked={itemForm.is_active} aria-label="Available for New Requests" />
+                  <input type="checkbox" role="switch" aria-checked={itemForm.is_active} class="toggle toggle-primary" bind:checked={itemForm.is_active} aria-label="Available for New Requests" />
                 </label>
               {:else}
                 <div class="flex items-center justify-between text-sm">
@@ -838,7 +844,7 @@
                   <div class={`badge badge-soft ${itemForm.is_active ? "badge-success" : "badge-secondary"}`}>{itemForm.is_active ? "Active" : "Inactive"}</div>
                 </div>
               {/if}
-            </Field.Group>
+            </div>
             {#if isAdmin}
               <div class="flex flex-wrap justify-between gap-2 border-t border-base-300 pt-4">
                 {#if selectedItem && !selectedItem.opening_balance_recorded}
@@ -859,10 +865,10 @@
           </form>
         {:else if panel === "group"}
           <form class="space-y-5" onsubmit={saveGroup}>
-            <Field.Group class="grid gap-4">
-              <Field.Field><Field.Label for="group-name">Name</Field.Label><Input id="group-name" bind:value={groupForm.name} required /></Field.Field>
-              <Field.Field><Field.Label for="group-description">Description</Field.Label><Textarea id="group-description" bind:value={groupForm.description} rows={3} /></Field.Field>
-            </Field.Group>
+            <div class="flex min-w-0 flex-col gap-4 grid gap-4">
+              <div class="fieldset min-w-0"><label class="label font-semibold text-base-content" for="group-name">Name</label><input id="group-name" class="input border-base-300 w-full input-sm" bind:value={groupForm.name} required /></div>
+              <div class="fieldset min-w-0"><label class="label font-semibold text-base-content" for="group-description">Description</label><textarea id="group-description" class="textarea border-base-300 w-full textarea-sm" bind:value={groupForm.description} rows={3}></textarea></div>
+            </div>
             <div class="flex justify-end gap-2 border-t border-base-300 pt-4">
               <button type="button" onclick={() => (panel = "item")} class="btn btn-ghost btn-sm">Cancel</button>
               <button type="submit" disabled={saving} class="btn btn-primary btn-sm">Save Group</button>
@@ -871,10 +877,10 @@
         {:else if panel === "opening"}
           <form class="space-y-5" onsubmit={saveOpeningBalance}>
             <p class="text-sm font-medium">{selectedItem?.name}</p>
-            <Field.Group class="grid gap-4">
-              <Field.Field><Field.Label for="opening-quantity">Quantity</Field.Label><Input id="opening-quantity" type="number" min="0" step="1" bind:value={openingForm.quantity} required /></Field.Field>
-              <Field.Field><Field.Label for="opening-reason">Reason</Field.Label><Textarea id="opening-reason" bind:value={openingForm.reason} rows={3} /></Field.Field>
-            </Field.Group>
+            <div class="flex min-w-0 flex-col gap-4 grid gap-4">
+              <div class="fieldset min-w-0"><label class="label font-semibold text-base-content" for="opening-quantity">Quantity</label><input id="opening-quantity" type="number" min="0" step="1" class="input border-base-300 w-full input-sm" bind:value={openingForm.quantity} required /></div>
+              <div class="fieldset min-w-0"><label class="label font-semibold text-base-content" for="opening-reason">Reason</label><textarea id="opening-reason" class="textarea border-base-300 w-full textarea-sm" bind:value={openingForm.reason} rows={3}></textarea></div>
+            </div>
             <div class="flex justify-end gap-2 border-t border-base-300 pt-4">
               <button type="button" onclick={() => (panel = "item")} class="btn btn-ghost btn-sm">Cancel</button>
               <button type="submit" disabled={saving} class="btn btn-primary btn-sm">Record Balance</button>
@@ -882,37 +888,33 @@
           </form>
         {:else if panel === "request-form"}
           <form class="space-y-5" onsubmit={saveRequest}>
-            <Field.Field>
-              <Field.Label for="request-notes">Notes</Field.Label>
-              <Textarea id="request-notes" bind:value={requestForm.notes} rows={3} />
-            </Field.Field>
-            <Field.Field>
-              <Field.Label>Requested Items</Field.Label>
+            <div class="fieldset min-w-0">
+              <label class="label font-semibold text-base-content" for="request-notes">Notes</label>
+              <textarea id="request-notes" class="textarea border-base-300 w-full textarea-sm" bind:value={requestForm.notes} rows={3}></textarea>
+            </div>
+            <div class="fieldset min-w-0">
+              <span class="label font-semibold text-base-content">Requested Items</span>
               <div class="grid gap-3">
                 {#each requestLines as line, index (index)}
                   <div class="grid gap-3 rounded-lg border border-base-300 p-4 sm:grid-cols-[1fr_8rem_auto]">
-                    <Field.Field>
-                      <Field.Label>Item</Field.Label>
-                      <Select.Root
-                        type="single"
-                        value={line.item_id}
-                        onValueChange={(value) => (line.item_id = value)}
-                      >
-                        <Select.Trigger>{items.find((item) => item.id === line.item_id)?.name ?? "Choose item"}</Select.Trigger>
-                        <Select.Content>
-                          {#each items.filter((item) => item.is_active) as item (item.id)}
-                            <Select.Item value={item.id} label={item.name ?? ""}>{item.name} · {item.code}</Select.Item>
-                          {/each}
-                        </Select.Content>
-                      </Select.Root>
-                    </Field.Field>
-                    <Field.Field><Field.Label>Quantity</Field.Label><Input type="number" min="1" step="1" bind:value={line.quantity} required /></Field.Field>
+                    <div class="fieldset min-w-0">
+                      <label class="label font-semibold text-base-content" for={`request-line-${index}-item`}>Item</label>
+                      <LookupCombobox
+                        id={`request-line-${index}-item`}
+                        bind:value={line.item_id}
+                        selectedLabel={items.find((item) => item.id === line.item_id)?.name ?? ""}
+                        fetchOptions={searchRequestItems}
+                        placeholder="Search items..."
+                        ariaLabel="Request item"
+                      />
+                    </div>
+                    <div class="fieldset min-w-0"><label class="label font-semibold text-base-content" for={`request-line-${index}-quantity`}>Quantity</label><input id={`request-line-${index}-quantity`} type="number" min="1" step="1" class="input border-base-300 w-full input-sm" bind:value={line.quantity} required /></div>
                     <button type="button" class="btn btn-ghost btn-sm self-end" disabled={requestLines.length === 1} onclick={() => (requestLines = requestLines.filter((_, row) => row !== index))}>Remove</button>
                   </div>
                 {/each}
                 <button type="button" class="btn btn-outline border-base-300 btn-sm w-fit" onclick={() => (requestLines = [...requestLines, { item_id: "", quantity: 1, note: "" }])}><PlusIcon size={15} /> Add Item</button>
               </div>
-            </Field.Field>
+            </div>
             <div class="flex justify-end gap-2 border-t border-base-300 pt-4">
               <button type="button" onclick={closePanel} class="btn btn-ghost btn-sm">Cancel</button>
               <button type="submit" disabled={saving} class="btn btn-primary btn-sm">Save Draft</button>
@@ -943,22 +945,22 @@
                   {/if}
                 </div>
               </div>
-              <Field.Group class="grid gap-4 sm:grid-cols-2">
-                <Field.Field><Field.Label>Requester</Field.Label><p class="text-sm">{selectedRequest.requester_id}</p></Field.Field>
-                <Field.Field><Field.Label>Submitted</Field.Label><p class="text-sm">{selectedRequest.submitted_at ? new Date(selectedRequest.submitted_at).toLocaleString() : "—"}</p></Field.Field>
-                {#if selectedRequest.notes}<Field.Field class="sm:col-span-2"><Field.Label>Notes</Field.Label><p class="whitespace-pre-wrap text-sm">{selectedRequest.notes}</p></Field.Field>{/if}
-                {#if selectedRequest.rejection_reason}<Field.Field class="sm:col-span-2"><Field.Label>Rejection Reason</Field.Label><p class="text-sm">{selectedRequest.rejection_reason}</p></Field.Field>{/if}
-              </Field.Group>
+              <div class="flex min-w-0 flex-col gap-4 grid gap-4 sm:grid-cols-2">
+                <div class="fieldset min-w-0"><span class="label font-semibold text-base-content">Requester</span><p class="text-sm">{selectedRequest.requester_id}</p></div>
+                <div class="fieldset min-w-0"><span class="label font-semibold text-base-content">Submitted</span><p class="text-sm">{selectedRequest.submitted_at ? new Date(selectedRequest.submitted_at).toLocaleString() : "—"}</p></div>
+                {#if selectedRequest.notes}<div class="fieldset min-w-0 sm:col-span-2"><span class="label font-semibold text-base-content">Notes</span><p class="whitespace-pre-wrap text-sm">{selectedRequest.notes}</p></div>{/if}
+                {#if selectedRequest.rejection_reason}<div class="fieldset min-w-0 sm:col-span-2"><span class="label font-semibold text-base-content">Rejection Reason</span><p class="text-sm">{selectedRequest.rejection_reason}</p></div>{/if}
+              </div>
               <div>
                 <h3 class="mb-2 text-sm font-semibold">Requested Items</h3>
                 <DataTableFrame caption="Requested Items">
-                  <Table.Root class="table-zebra data-table-responsive">
-                    <Table.Caption class="sr-only">Requested Items</Table.Caption>
-                    <Table.Header><Table.Row><Table.Head>Item</Table.Head><Table.Head>Requested</Table.Head><Table.Head>Received</Table.Head></Table.Row></Table.Header>
-                    <Table.Body>
+                  <table class="table table-zebra data-table-responsive">
+                    <caption class="px-3 py-2 text-left text-xs text-base-content/60 sr-only">Requested Items</caption>
+                    <thead class="bg-base-200 text-xs font-semibold uppercase tracking-normal text-base-content/60"><tr><th class="h-9 px-3 text-left text-xs font-semibold uppercase tracking-normal text-base-content/60">Item</th><th class="h-9 px-3 text-left text-xs font-semibold uppercase tracking-normal text-base-content/60">Requested</th><th class="h-9 px-3 text-left text-xs font-semibold uppercase tracking-normal text-base-content/60">Received</th></tr></thead>
+                    <tbody>
                       {#each selectedRequest.lines as line (line.id)}
-                        <Table.Row>
-                          <Table.Cell>
+                        <tr class="border-base-300 hover:bg-base-200/50">
+                          <td class="px-3 py-2.5 align-middle">
                             <span class="data-table-desktop-value">{line.item_name ?? line.item_code}</span>
                             <div class="data-table-mobile-summary">
                               <span class="font-medium">{line.item_name ?? line.item_code}</span>
@@ -967,22 +969,22 @@
                                 <span>Received {line.received_quantity} {line.unit}</span>
                               </div>
                             </div>
-                          </Table.Cell>
-                          <Table.Cell>{line.quantity} {line.unit}</Table.Cell>
-                          <Table.Cell>{line.received_quantity} {line.unit}</Table.Cell>
-                        </Table.Row>
+                          </td>
+                          <td class="px-3 py-2.5 align-middle">{line.quantity} {line.unit}</td>
+                          <td class="px-3 py-2.5 align-middle">{line.received_quantity} {line.unit}</td>
+                        </tr>
                       {:else}
-                        <Table.Row>
-                          <Table.Cell colspan={3} class="text-center">
+                        <tr class="border-base-300 hover:bg-base-200/50">
+                          <td colspan={3} class="px-3 py-2.5 align-middle text-center">
                             <DataTableEmptyState
                               title="No requested items"
                               description="This request does not contain any items."
                             />
-                          </Table.Cell>
-                        </Table.Row>
+                          </td>
+                        </tr>
                       {/each}
-                    </Table.Body>
-                  </Table.Root>
+                    </tbody>
+                  </table>
                 </DataTableFrame>
               </div>
               {#if isAdmin && selectedRequest.status === "approved" && selectedRequest.progress !== "fully_received"}
@@ -1007,27 +1009,31 @@
                   {/each}
                 </div>
               {:else}
-                <Empty.Root>
-                  <Empty.Header><Empty.Media><PackageCheckIcon size={20} /></Empty.Media><Empty.Title>No receipts</Empty.Title><Empty.Description>Receipts for this request will appear here.</Empty.Description></Empty.Header>
-                </Empty.Root>
+                <div class="grid justify-items-center gap-3 p-9 text-center">
+                  <div class="grid justify-items-center gap-1">
+                    <div><PackageCheckIcon size={20} /></div>
+                    <h3 class="m-0 text-base font-semibold">No receipts</h3>
+                    <p class="m-0 max-w-md text-sm leading-5 text-base-content/60">Receipts for this request will appear here.</p>
+                  </div>
+                </div>
               {/if}
             </div>
           {/if}
         {:else if panel === "receipt-form" && selectedRequest}
           <form class="space-y-5" onsubmit={saveReceipt}>
             <p class="text-sm text-base-content/60">Request {selectedRequest.id.slice(0, 8)}</p>
-            <Field.Field>
-              <Field.Label>Received Quantities</Field.Label>
+            <div class="fieldset min-w-0">
+              <span class="label font-semibold text-base-content">Received Quantities</span>
               <div class="grid gap-3">
                 {#each receiptLines as line, index (line.request_line_id)}
                   <div class="grid items-end gap-3 rounded-lg border border-base-300 p-4 sm:grid-cols-[1fr_8rem]">
                     <p class="text-sm font-medium">{line.item_name}</p>
-                    <Field.Field><Field.Label>Quantity</Field.Label><Input type="number" min="1" step="1" bind:value={line.quantity} required /></Field.Field>
+                    <div class="fieldset min-w-0"><label class="label font-semibold text-base-content" for={`receipt-line-${index}-quantity`}>Quantity</label><input id={`receipt-line-${index}-quantity`} type="number" min="1" step="1" class="input border-base-300 w-full input-sm" bind:value={line.quantity} required /></div>
                   </div>
                 {/each}
               </div>
-            </Field.Field>
-            <Field.Field><Field.Label for="receipt-notes">Notes</Field.Label><Textarea id="receipt-notes" bind:value={receiptForm.notes} rows={2} /></Field.Field>
+            </div>
+            <div class="fieldset min-w-0"><label class="label font-semibold text-base-content" for="receipt-notes">Notes</label><textarea id="receipt-notes" class="textarea border-base-300 w-full textarea-sm" bind:value={receiptForm.notes} rows={2}></textarea></div>
             <div class="flex justify-end gap-2 border-t border-base-300 pt-4">
               <button type="button" onclick={() => (panel = "request-detail")} class="btn btn-ghost btn-sm">Cancel</button>
               <button type="submit" disabled={saving || receiptLines.length === 0} class="btn btn-primary btn-sm">Submit Receipt</button>
@@ -1044,33 +1050,33 @@
             </div>
             {#if selectedReceipt.notes}<p class="whitespace-pre-wrap text-sm">{selectedReceipt.notes}</p>{/if}
             <DataTableFrame caption="Receipt Items">
-              <Table.Root class="table-zebra data-table-responsive">
-                <Table.Caption class="sr-only">Receipt Items</Table.Caption>
-                <Table.Header><Table.Row><Table.Head>Item</Table.Head><Table.Head>Received</Table.Head></Table.Row></Table.Header>
-                <Table.Body>
+              <table class="table table-zebra data-table-responsive">
+                <caption class="px-3 py-2 text-left text-xs text-base-content/60 sr-only">Receipt Items</caption>
+                <thead class="bg-base-200 text-xs font-semibold uppercase tracking-normal text-base-content/60"><tr><th class="h-9 px-3 text-left text-xs font-semibold uppercase tracking-normal text-base-content/60">Item</th><th class="h-9 px-3 text-left text-xs font-semibold uppercase tracking-normal text-base-content/60">Received</th></tr></thead>
+                <tbody>
                   {#each selectedReceipt.lines as line (line.id)}
-                    <Table.Row>
-                      <Table.Cell>
+                    <tr class="border-base-300 hover:bg-base-200/50">
+                      <td class="px-3 py-2.5 align-middle">
                         <span class="data-table-desktop-value">{line.item_name ?? "Item"}</span>
                         <div class="data-table-mobile-summary">
                           <span class="font-medium">{line.item_name ?? "Item"}</span>
                           <span class="text-sm text-base-content/65">Received {line.quantity}</span>
                         </div>
-                      </Table.Cell>
-                      <Table.Cell>{line.quantity}</Table.Cell>
-                    </Table.Row>
+                      </td>
+                      <td class="px-3 py-2.5 align-middle">{line.quantity}</td>
+                    </tr>
                   {:else}
-                    <Table.Row>
-                      <Table.Cell colspan={2} class="text-center">
+                    <tr class="border-base-300 hover:bg-base-200/50">
+                      <td colspan={2} class="px-3 py-2.5 align-middle text-center">
                         <DataTableEmptyState
                           title="No received items"
                           description="No items have been recorded for this receipt."
                         />
-                      </Table.Cell>
-                    </Table.Row>
+                      </td>
+                    </tr>
                   {/each}
-                </Table.Body>
-              </Table.Root>
+                </tbody>
+              </table>
             </DataTableFrame>
             {#if isAdmin && selectedReceipt.status === "pending_confirmation"}
               <div class="flex justify-end gap-2 border-t border-base-300 pt-4">

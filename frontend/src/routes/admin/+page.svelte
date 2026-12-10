@@ -3,7 +3,6 @@
   import { listRoles } from "$lib/api/roles";
   import { onDestroy, onMount } from "svelte";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
-  import { Spinner } from "$lib/components/ui/spinner/index.js";
   import { apiJSON, toPaginatedResult } from "$lib/api/index.js";
   import { toast } from "$lib/notifications";
   import { useAppState } from "$lib/app-state.svelte.js";
@@ -175,7 +174,7 @@
   <div class="flex flex-col gap-3">
     {#if loading}
       <div class="flex min-h-48 items-center justify-center rounded-box border border-base-300 bg-base-100">
-        <Spinner class="size-8" />
+        <span class="loading loading-spinner loading-sm text-primary size-8" role="status" aria-label="Loading"></span>
       </div>
     {:else}
       <DataTableFrame caption="Admin Users">

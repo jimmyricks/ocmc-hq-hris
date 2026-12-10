@@ -14,9 +14,6 @@
   import { payrollApi } from "$lib/payroll/api.js";
   import { useAppState } from "$lib/app-state.svelte.js";
   import TaskDetailModal from "$lib/components/task-manager/task-detail-modal.svelte";
-  import * as Card from "$lib/components/ui/card/index.js";
-  import * as Stats from "$lib/components/ui/stat/index.js";
-  import { Spinner } from "$lib/components/ui/spinner/index.js";
   import { listAllProjects, listMyTasks, listTasks } from "$lib/api/project-tasks";
   import type { Project, Task } from "$lib/task-manager/types.js";
   import {
@@ -70,12 +67,7 @@
       const state = taskState(task);
       return (
         assignedTaskIds.has(task.id) &&
-        [
-          "draft_assigned",
-          "in_progress",
-          "needs_revision",
-          "for_review",
-        ].includes(state)
+        ["to_do", "in_progress", "for_review"].includes(state)
       );
     }),
   );
@@ -291,26 +283,26 @@
     </div>
   {/if}
 
-  <Stats.Root
-    class="w-full stats-vertical border border-base-300 bg-base-100 lg:stats-horizontal"
+  <div
+    class="stats w-full stats-vertical border border-base-300 bg-base-100 lg:stats-horizontal"
   >
     {#each stats as stat (stat.label)}
-      <Stats.Item>
-        <Stats.Figure
-          class="flex size-10 items-center justify-center {statTones[
+      <div class="stat">
+        <div
+          class="stat-figure flex size-10 items-center justify-center {statTones[
             stat.tone
           ]}"
         >
           <stat.icon class="size-[18px]" aria-hidden="true" />
-        </Stats.Figure>
-        <Stats.Title>{stat.label}</Stats.Title>
-        <Stats.Value class="tabular-nums"
-          >{loading ? "—" : stat.value}</Stats.Value
+        </div>
+        <div class="stat-title">{stat.label}</div>
+        <div class="stat-value tabular-nums"
+          >{loading ? "—" : stat.value}</div
         >
-        <Stats.Desc>{stat.note}</Stats.Desc>
-      </Stats.Item>
+        <div class="stat-desc">{stat.note}</div>
+      </div>
     {/each}
-  </Stats.Root>
+  </div>
 
   <div
     class="grid items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,1fr)]"
@@ -319,12 +311,12 @@
       <div
         class="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(300px,0.85fr)]"
       >
-        <Card.Root class="overflow-hidden">
-          <Card.Header
-            class="flex-row items-center justify-between gap-3 px-5 py-4 sm:px-6"
+        <section class="card bg-base-100 shadow-sm overflow-hidden">
+          <header
+            class="flex flex-col gap-2 p-5 pb-4 flex-row items-center justify-between gap-3 px-5 py-4 sm:px-6"
           >
             <div>
-              <Card.Title>Your Work Queue</Card.Title>
+              <h3 class="card-title text-base font-semibold">Your Work Queue</h3>
             </div>
             <a
               href="/project/all"
@@ -333,8 +325,8 @@
               All Tasks
               <ArrowUpRightIcon class="size-3.5" aria-hidden="true" />
             </a>
-          </Card.Header>
-          <Card.Content class="p-0">
+          </header>
+          <div class="px-5 pb-5 p-0">
             {#if loading}
               <div class="space-y-4 p-6">
                 {#each Array.from({ length: 4 }) as _, i (i)}
@@ -405,15 +397,15 @@
                 {/each}
               </div>
             {/if}
-          </Card.Content>
-        </Card.Root>
+          </div>
+        </section>
 
-        <Card.Root class="overflow-hidden">
-          <Card.Header class="flex-row items-center justify-between">
-            <Card.Title>Due Soon</Card.Title>
+        <section class="card bg-base-100 shadow-sm overflow-hidden">
+          <header class="flex flex-col gap-2 p-5 pb-4 flex-row items-center justify-between">
+            <h3 class="card-title text-base font-semibold">Due Soon</h3>
             <CalendarDaysIcon class="size-4 text-primary" aria-hidden="true" />
-          </Card.Header>
-          <Card.Content class="flex grow flex-col p-5">
+          </header>
+          <div class="px-5 pb-5 flex grow flex-col p-5">
             {#if loading}
               <div class="space-y-4">
                 {#each Array.from({ length: 3 }) as _, i (i)}
@@ -465,23 +457,23 @@
                 {/each}
               </div>
             {/if}
-            <Card.Action class="mt-auto justify-end">
+            <div class="card-actions flex-wrap items-center gap-2 mt-auto justify-end">
               <a href="/planner" class="btn btn-sm btn-primary">
                 Open Team Planner
                 <ArrowUpRightIcon class="size-4" aria-hidden="true" />
               </a>
-            </Card.Action>
-          </Card.Content>
-        </Card.Root>
+            </div>
+          </div>
+        </section>
       </div>
 
       <section>
-        <Card.Root>
-          <Card.Header
-            class="flex-row items-center justify-between gap-3 px-5 py-4 sm:px-6"
+        <section class="card bg-base-100 shadow-sm">
+          <header
+            class="flex flex-col gap-2 p-5 pb-4 flex-row items-center justify-between gap-3 px-5 py-4 sm:px-6"
           >
             <div>
-              <Card.Title>Active Projects</Card.Title>
+              <h3 class="card-title text-base font-semibold">Active Projects</h3>
             </div>
             <a
               href="/project/all"
@@ -490,8 +482,8 @@
               Browse Projects
               <ArrowUpRightIcon class="size-3.5" aria-hidden="true" />
             </a>
-          </Card.Header>
-          <Card.Content class="grid gap-3 px-5 pb-5 sm:grid-cols-2 sm:px-6">
+          </header>
+          <div class="px-5 pb-5 grid gap-3 px-5 pb-5 sm:grid-cols-2 sm:px-6">
             {#if loading}
               {#each Array.from({ length: 2 }) as _, i (i)}
                 <div class="skeleton h-24 w-full rounded-2xl" aria-hidden="true"></div>
@@ -547,8 +539,8 @@
                 </a>
               {/each}
             {/if}
-          </Card.Content>
-        </Card.Root>
+          </div>
+        </section>
       </section>
     </div>
 
@@ -556,18 +548,18 @@
       class="flex min-w-0 flex-col gap-4"
       aria-label="Time Clock and Announcements"
     >
-      <Card.Root class="overflow-hidden">
-        <Card.Header class="flex-row items-center justify-between">
-          <Card.Title>DTR / Logs</Card.Title>
+      <section class="card bg-base-100 shadow-sm overflow-hidden">
+        <header class="flex flex-col gap-2 p-5 pb-4 flex-row items-center justify-between">
+          <h3 class="card-title text-base font-semibold">DTR / Logs</h3>
           <ClockIcon class="size-4 text-primary" aria-hidden="true" />
-        </Card.Header>
+        </header>
 
         {#if attendanceLoading}
-          <Card.Content class="flex min-h-28 items-center justify-center">
-            <Spinner class="size-6" />
-          </Card.Content>
+          <div class="px-5 pb-5 flex min-h-28 items-center justify-center">
+            <span class="loading loading-spinner loading-sm text-primary size-6" role="status" aria-label="Loading"></span>
+          </div>
         {:else}
-          <Card.Content class="space-y-4">
+          <div class="px-5 pb-5 space-y-4">
             {#if regularAttendance}
               <dl class="grid gap-2 text-sm">
                 <div class="flex flex-col gap-0.5">
@@ -620,15 +612,15 @@
                 Time In
               </button>
             {/if}
-          </Card.Content>
+          </div>
         {/if}
-      </Card.Root>
-      <Card.Root class="overflow-hidden">
-        <Card.Header class="flex-row items-center justify-between">
-          <Card.Title>Team Pulse</Card.Title>
+      </section>
+      <section class="card bg-base-100 shadow-sm overflow-hidden">
+        <header class="flex flex-col gap-2 p-5 pb-4 flex-row items-center justify-between">
+          <h3 class="card-title text-base font-semibold">Team Pulse</h3>
           <SparklesIcon class="size-4 text-primary" aria-hidden="true" />
-        </Card.Header>
-        <Card.Content class="flex min-h-56 flex-col p-5 sm:p-6">
+        </header>
+        <div class="px-5 pb-5 flex min-h-56 flex-col p-5 sm:p-6">
           <h2 class="text-2xl font-semibold tracking-tight text-base-content">
             {#if isPM && reviewTasks.length > 0}
               {reviewTasks.length}
@@ -647,8 +639,8 @@
             {isPM && reviewTasks.length ? "Review submissions" : "View tasks"}
             <ArrowUpRightIcon class="size-3.5" aria-hidden="true" />
           </button>
-        </Card.Content>
-      </Card.Root>
+        </div>
+      </section>
     </aside>
   </div>
 </div>

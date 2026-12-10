@@ -8,7 +8,10 @@ from app.core.base_model import BaseModel
 class TaskAssignment(BaseModel):
     """Task Assignment entity model."""
     __tablename__ = "task_assignment"
-    __table_args__ = (Index("ix_task_assignment_user_id", "user_id"),)
+    __table_args__ = (
+        Index("ix_task_assignment_user_id", "user_id"),
+        Index("ix_task_assignment_task_id", "task_id"),
+    )
     
     task_id: Mapped[str] = mapped_column(String(50), ForeignKey("task.id"), nullable=True, default=None)
     idx: Mapped[int] = mapped_column(Integer, nullable=True, default=0)

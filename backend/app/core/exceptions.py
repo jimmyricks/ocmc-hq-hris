@@ -100,17 +100,33 @@ async def api_exception_handler(request: Request, exc: APIException) -> JSONResp
     )
 
 
+_BODY_LEVEL_ERROR_TYPES = {"missing", "model_attributes_type"}
+
+_BODY_LEVEL_MESSAGES = {
+    "missing": "The request didn't include the information needed to complete this action. Please try again.",
+    "model_attributes_type": "The request data was in an unexpected format. Please try again.",
+}
+
+
 async def validation_exception_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
     """Handle validation errors with clear messages."""
     errors = []
     for error in exc.errors():
-        field = ".".join(str(loc) for loc in error["loc"] if loc != "body")
+        loc = tuple(str(part) for part in error.get("loc") or ())
+        error_type = error.get("type", "")
+        if loc and loc[0] == "body":
+            field = ".".join(loc[1:]) or "body"
+        else:
+            field = ".".join(loc) or "body"
+        message = error.get("msg", "Invalid value")
+        if field == "body" and error_type in _BODY_LEVEL_ERROR_TYPES:
+            message = _BODY_LEVEL_MESSAGES[error_type]
         errors.append({
             "field": field,
-            "message": error["msg"],
-            "type": error["type"],
+            "message": message,
+            "type": error_type,
         })
-    
+
     if _should_log_error(status.HTTP_422_UNPROCESSABLE_ENTITY):
         await log_error(status.HTTP_422_UNPROCESSABLE_ENTITY, "ValidationError", str(errors))
     return JSONResponse(
@@ -118,7 +134,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
         content={
             "status": "error",
             "message": "Validation error",
-            "details": {"errors": errors},
+            "details": {"errors": errors, "path": request.url.path},
             "code": 422,
         }
     )

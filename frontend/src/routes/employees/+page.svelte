@@ -13,8 +13,6 @@
   import Pagination from "$lib/components/pagination.svelte";
   import DataTable from "$lib/components/data-table.svelte";
   import DataTableToolbar from "$lib/components/data-table-toolbar.svelte";
-  import { Checkbox } from "$lib/components/ui/checkbox/index.js";
-  import { Input } from "$lib/components/ui/input/index.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import PencilIcon from "@lucide/svelte/icons/pencil";
   import XIcon from "@lucide/svelte/icons/x";
@@ -370,10 +368,11 @@
       <div class="grid gap-4 sm:grid-cols-3">
         <label class="flex flex-col gap-1 text-sm font-medium">
           Monthly base (PHP)
-          <Input
+          <input
             type="number"
             min="0"
             step="0.01"
+            class="input border-base-300 w-full input-sm"
             bind:value={baseRate}
             placeholder="0.00"
             disabled={!isMonthly}
@@ -381,21 +380,23 @@
         </label>
         <label class="flex flex-col gap-1 text-sm font-medium">
           Rate divisor
-          <Input
+          <input
             type="number"
             min="1"
             max="366"
             step="1"
+            class="input border-base-300 w-full input-sm"
             bind:value={rateDivisor}
             disabled={!isMonthly}
           />
         </label>
         <label class="flex flex-col gap-1 text-sm font-medium">
           Hours per day
-          <Input
+          <input
             type="number"
             min="0.01"
             step="0.01"
+            class="input border-base-300 w-full input-sm"
             bind:value={hoursPerDay}
             disabled={!isMonthly}
           />
@@ -446,11 +447,12 @@
                     (taskType) => taskType.id === row.taskTypeId,
                   )?.name ?? row.taskTypeId}
                 </span>
-                <Input
+                <input
                   type="number"
                   min="0.01"
                   step="0.01"
                   aria-label="Rate"
+                  class="input border-base-300 w-full input-sm"
                   bind:value={assignedRows[index].rate}
                   placeholder="Rate (PHP)"
                 />

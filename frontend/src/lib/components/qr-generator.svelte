@@ -3,10 +3,6 @@
   import { toast } from "$lib/notifications";
   import DOMPurify from "dompurify";
   import * as Tabs from "$lib/components/ui/tabs/index.js";
-  import * as Card from "$lib/components/ui/card/index.js";
-  import * as Field from "$lib/components/ui/field/index.js";
-  import { Input } from "$lib/components/ui/input";
-  import { Textarea } from "$lib/components/ui/textarea";
   import * as Select from "$lib/components/ui/select/index.js";
   import { apiFetch, apiJSON, toPaginatedResult } from "$lib/api/index.js";
   import { useAppState } from "$lib/app-state.svelte.js";
@@ -169,29 +165,34 @@
 
 <Tabs.Content value="qr">
   <div class="grid gap-6 lg:grid-cols-2">
-    <Card.Root>
-      <Card.Header>
-        <Card.Title>Generate QR Code</Card.Title>
-      </Card.Header>
-      <Card.Content>
-        <Field.FieldGroup>
-          <Field.Field>
-            <Field.FieldLabel>Source Type</Field.FieldLabel>
+    <section class="card bg-base-100 shadow-sm">
+      <header class="flex flex-col gap-2 p-5 pb-4">
+        <h3 class="card-title text-base font-semibold">Generate QR Code</h3>
+      </header>
+      <div class="px-5 pb-5">
+        <div class="flex min-w-0 flex-col gap-4">
+          <div class="fieldset min-w-0">
+            <label class="label font-semibold text-base-content" for="qr-source-type"
+              >Source Type</label
+            >
             <Select.Root type="single" bind:value={sourceType}>
-              <Select.Trigger>{sourceType}</Select.Trigger>
+              <Select.Trigger id="qr-source-type">{sourceType}</Select.Trigger>
               <Select.Content>
                 <Select.Item value="url">URL</Select.Item>
                 <Select.Item value="text">Text</Select.Item>
                 <Select.Item value="short_link">Short Link</Select.Item>
               </Select.Content>
             </Select.Root>
-          </Field.Field>
+          </div>
 
           {#if sourceType === "short_link"}
-            <Field.Field>
-              <Field.FieldLabel>Short Link</Field.FieldLabel>
+            <div class="fieldset min-w-0">
+              <label class="label font-semibold text-base-content" for="qr-short-link"
+                >Short Link</label
+              >
               <Select.Root type="single" bind:value={shortLinkId}>
                 <Select.Trigger
+                  id="qr-short-link"
                   >{shortLinks.find((l) => l.id === shortLinkId)?.slug ||
                     "Select link"}</Select.Trigger
                 >
@@ -204,28 +205,40 @@
                   {/each}
                 </Select.Content>
               </Select.Root>
-            </Field.Field>
+            </div>
           {:else if sourceType === "text"}
-            <Field.Field>
-              <Field.FieldLabel for="qr-text">Text</Field.FieldLabel>
-              <Textarea id="qr-text" bind:value={sourceValue} rows={4} />
-            </Field.Field>
+            <div class="fieldset min-w-0">
+              <label class="label font-semibold text-base-content" for="qr-text"
+                >Text</label
+              >
+              <textarea
+                id="qr-text"
+                class="textarea border-base-300 w-full textarea-sm"
+                bind:value={sourceValue}
+                rows={4}
+              ></textarea>
+            </div>
           {:else}
-            <Field.Field>
-              <Field.FieldLabel for="qr-url">URL</Field.FieldLabel>
-              <Input
+            <div class="fieldset min-w-0">
+              <label class="label font-semibold text-base-content" for="qr-url"
+                >URL</label
+              >
+              <input
                 id="qr-url"
                 type="url"
+                class="input border-base-300 w-full input-sm"
                 bind:value={sourceValue}
                 placeholder="https://example.com"
               />
-            </Field.Field>
+            </div>
           {/if}
 
-          <Field.Field>
-            <Field.FieldLabel>Error Correction</Field.FieldLabel>
+          <div class="fieldset min-w-0">
+            <label class="label font-semibold text-base-content" for="qr-error-correction"
+              >Error Correction</label
+            >
             <Select.Root type="single" bind:value={ecLevel}>
-              <Select.Trigger>{ecLevel}</Select.Trigger>
+              <Select.Trigger id="qr-error-correction">{ecLevel}</Select.Trigger>
               <Select.Content>
                 <Select.Item value="L">L (Low)</Select.Item>
                 <Select.Item value="M">M (Medium)</Select.Item>
@@ -233,40 +246,57 @@
                 <Select.Item value="H">H (High)</Select.Item>
               </Select.Content>
             </Select.Root>
-          </Field.Field>
+          </div>
 
-          <Field.Field>
-            <Field.FieldLabel for="qr-size">Size (px)</Field.FieldLabel>
-            <Input
+          <div class="fieldset min-w-0">
+            <label class="label font-semibold text-base-content" for="qr-size"
+              >Size (px)</label
+            >
+            <input
               id="qr-size"
               type="number"
+              class="input border-base-300 w-full input-sm"
               bind:value={size}
               min={50}
               max={1000}
             />
-          </Field.Field>
+          </div>
 
-          <Field.Field>
-            <Field.FieldLabel>Format</Field.FieldLabel>
+          <div class="fieldset min-w-0">
+            <label class="label font-semibold text-base-content" for="qr-format">Format</label>
             <Select.Root type="single" bind:value={format}>
-              <Select.Trigger>{format.toUpperCase()}</Select.Trigger>
+              <Select.Trigger id="qr-format">{format.toUpperCase()}</Select.Trigger>
               <Select.Content>
                 <Select.Item value="svg">SVG</Select.Item>
                 <Select.Item value="png">PNG</Select.Item>
               </Select.Content>
             </Select.Root>
-          </Field.Field>
+          </div>
 
-          <Field.Field>
-            <Field.FieldLabel for="qr-fg">Foreground Color</Field.FieldLabel>
-            <Input id="qr-fg" type="color" bind:value={fgColor} />
-          </Field.Field>
+          <div class="fieldset min-w-0">
+            <label class="label font-semibold text-base-content" for="qr-fg"
+              >Foreground Color</label
+            >
+            <input
+              id="qr-fg"
+              type="color"
+              class="input border-base-300 w-full input-sm"
+              bind:value={fgColor}
+            />
+          </div>
 
-          <Field.Field>
-            <Field.FieldLabel for="qr-bg">Background Color</Field.FieldLabel>
-            <Input id="qr-bg" type="color" bind:value={bgColor} />
-          </Field.Field>
-        </Field.FieldGroup>
+          <div class="fieldset min-w-0">
+            <label class="label font-semibold text-base-content" for="qr-bg"
+              >Background Color</label
+            >
+            <input
+              id="qr-bg"
+              type="color"
+              class="input border-base-300 w-full input-sm"
+              bind:value={bgColor}
+            />
+          </div>
+        </div>
 
         <button
           type="button"
@@ -276,14 +306,14 @@
         >
           {generating ? "Generating..." : "Generate"}
         </button>
-      </Card.Content>
-    </Card.Root>
+      </div>
+    </section>
 
-    <Card.Root>
-      <Card.Header>
-        <Card.Title>Preview</Card.Title>
-      </Card.Header>
-      <Card.Content class="flex flex-col items-center gap-4">
+    <section class="card bg-base-100 shadow-sm">
+      <header class="flex flex-col gap-2 p-5 pb-4">
+        <h3 class="card-title text-base font-semibold">Preview</h3>
+      </header>
+      <div class="px-5 pb-5 flex flex-col items-center gap-4">
         {#if dataUrl}
           <img src={dataUrl} alt="QR Code" class="border rounded-md" />
           {#if recordId}
@@ -298,15 +328,15 @@
         {:else}
           <p class="text-base-content/60">Generated QR will appear here</p>
         {/if}
-      </Card.Content>
-    </Card.Root>
+      </div>
+    </section>
   </div>
 
-  <Card.Root class="mt-6">
-    <Card.Header>
-      <Card.Title>History</Card.Title>
-    </Card.Header>
-    <Card.Content>
+  <section class="card bg-base-100 shadow-sm mt-6">
+    <header class="flex flex-col gap-2 p-5 pb-4">
+      <h3 class="card-title text-base font-semibold">History</h3>
+    </header>
+    <div class="px-5 pb-5">
       {#if loading}
         <p class="text-base-content/60">Loading...</p>
       {:else}
@@ -371,6 +401,6 @@
           />
         {/if}
       {/if}
-    </Card.Content>
-  </Card.Root>
+    </div>
+  </section>
 </Tabs.Content>

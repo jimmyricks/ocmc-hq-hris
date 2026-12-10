@@ -1,77 +1,58 @@
 ---
 date_created: 2026-11-25
-date_modified: 2026-12-02
+date_modified: 2026-12-10
 title: Payroll Management
-description: Client-facing guide to payroll periods, entries, and pay rates in OCMC HQ
+description: Client-facing guide to payroll periods, employee pay runs, task pay, and payment recording in OCMC HQ
 ---
 
 # Payroll management
 
-HR administrators and system administrators use Payroll to turn completed,
-approved task work into employee invoices and payment records.
+HR administrators use Payroll to review attendance, choose payable task work,
+approve employee payslips, and record payment for each semi-monthly period.
 
-HR administrators can start at **HRIS → Dashboard** for summary totals and
-recent periods. Use **Payroll** for creating periods, reviewing entries, and
-recording payment.
+The technical calculation and locking rules are in
+[Payroll Workflow](../../payroll.md).
 
-## Set up rates
+## Payroll periods
 
-Before work is approved, HR should check **Task Types** for the submission
-format and approval rule. Then, on **Employees**, make sure every employee who
-will do that work has a rate for the task type. Approval is blocked until the
-rate exists.
+Periods cover the 1st–14th and the 15th through the end of the month. The
+scheduler creates due periods and locks open periods at the end of their final
+day in the company timezone. HR can also open a period manually and choose
+**Lock period** when it is ready.
 
-See [Task types and pay rates](../projects/TASK_TYPES.md) for how those
-amounts are used. After draft payroll is generated, HR can also adjust individual
-line rates in that entry. Each adjustment requires a reason and writes a ledger
-delta so the employee balance stays reconciled.
+Locking creates one employee pay run for each eligible employee. Approved,
+fixed-amount tasks from that period are attached to the correct employee's run
+for review; they are not automatically paid yet.
 
-## Generate and review payroll
+## Review an employee pay run
 
-The scheduler creates a period at the end of its last day: the 1st–14th period
-on the 14th, and the 15th–month-end period on the last day of the month. Pay
-dates are the 15th and the last day of the month. HR can still create a period
-manually from **Payroll** when needed.
+Open a period, then select an employee.
 
-1. Open the period and choose **Preview Eligible Work**. The preview shows
-   employee totals and blocks generation when required history or pay snapshots
-   need review.
-2. Choose **Generate Draft Entries** after the preview is clear. The system groups work by
-   employee and includes approved tasks that are not yet paid
-   during the period.
-3. Open each employee row to review its work and total. Use **Adjust Pay** to
-   change line rates for packages or deals; enter a reason and choose
-   **Save Rate Adjustments**. This updates the entry total and records the
-   ledger difference.
-4. Choose **Approve Employee Pay** for each reviewed entry. This records
-   employee-level approval but does not issue an invoice yet.
-5. When every employee entry is approved, choose the top-level **Approve Pay**.
-   Confirming closes the period and issues the invoices as a batch.
+1. **DTR** — monthly employees have attendance review. Correct missing or
+   mistaken times, enter a reason when required, acknowledge open-punch
+   anomalies, and choose **Approve DTR**.
+2. **Tasks** — review locked approved tasks. Tick the tasks that should be
+   paid, then choose **Approve tasks**. Tasks left unticked stay excluded.
+3. **Final Pay** — review base pay, attendance deductions or additions, task
+   pay, overrides, and net pay. Use **Add override** or **Edit override** for a
+   documented manual adjustment.
+4. Choose **Approve payslip** when the run is correct. Monthly employees must
+   have approved DTR first, and task decisions must be complete.
 
-If an entry is missing a saved rate or completion history, payroll may not be
-able to generate it. HR should resolve that information rather than estimate
-the amount. Once a rate is adjusted, the generated payroll snapshot cannot be
-regenerated.
+Approving a payslip stores an immutable snapshot. Later employee rate or
+profile changes do not recalculate it. Tasks attached to the run become
+**Closed**; excluded tasks can be carried over with a reason so they can be
+considered in a later period.
 
-## Record payment
+## Approve and pay the period
 
-After payment has been made outside OCMC HQ, open an approved employee entry
-and choose **Record Payment**. This records the payment and marks the entry
-Paid; it does not initiate a transfer. The period becomes Paid after every
-employee entry is paid. Employees can see their invoices and status in
-**Profile → My Invoices**.
+After every employee payslip is approved, choose **Approve period** on the
+period page. After payment is made outside OCMC HQ, choose **Mark paid**. This
+records who marked it and when; it does not send money or connect to a bank.
 
-A period is Closed after batch approval and remains Closed while payments are
-being recorded. The payroll page shows open periods, entries needing review,
-and approved payments that still need a payment record.
-Recording payment saves the timestamp and ledger event, but does not capture an
-external bank reference.
+Employees can check their approved payslips and payment state from
+**Profile → My Payslips**.
 
-**What to expect:** generating payroll prepares amounts; it does not send
-money to an employee or bank.
-
-**Status today:** period creation, payroll generation, audited line-rate
-adjustments, employee approval, batch period approval, invoice issuance, and
-external payment recording are implemented. Automatic payroll is based on one
-rate per approved task deliverable. Hourly calculations and actual money
-transfers are not provided.
+**What to expect:** payroll is a review and record-keeping workflow. It does
+not yet calculate statutory contributions, tax, leave, holidays, loans, or
+13th-month pay.

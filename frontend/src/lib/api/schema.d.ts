@@ -5793,6 +5793,25 @@ export interface components {
             /** Page Size */
             page_size?: number | null;
         };
+        /** PagedEnvelope[ItemRead] */
+        PagedEnvelope_ItemRead_: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "success" | "error";
+            /**
+             * Data
+             * @default []
+             */
+            data: components["schemas"]["ItemRead"][];
+            /** Total */
+            total?: number | null;
+            /** Page */
+            page?: number | null;
+            /** Page Size */
+            page_size?: number | null;
+        };
         /** PagedEnvelope[PayrollPeriodRead] */
         PagedEnvelope_PayrollPeriodRead_: {
             /**
@@ -15478,6 +15497,9 @@ export interface operations {
         parameters: {
             query?: {
                 active_only?: boolean;
+                search?: string | null;
+                page?: number;
+                page_size?: number | null;
             };
             header?: {
                 authorization?: string | null;
@@ -15493,7 +15515,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DataResponse_list_ItemRead__"];
+                    "application/json": components["schemas"]["PagedEnvelope_ItemRead_"];
                 };
             };
             /** @description Validation Error */

@@ -1,9 +1,6 @@
 <script lang="ts">
   import * as Dialog from "$lib/components/ui/dialog/index.js";
-  import * as Field from "$lib/components/ui/field/index.js";
   import * as Select from "$lib/components/ui/select/index.js";
-  import { Input } from "$lib/components/ui/input/index.js";
-  import { Separator } from "$lib/components/ui/separator/index.js";
   import { toast } from "$lib/notifications";
   import { taskApi } from "$lib/task-manager/api.js";
   import { addProjectMember, listAllProjectMembers, removeProjectMember } from "$lib/api/project-tasks";
@@ -175,18 +172,23 @@
     <div class="min-h-0 flex-1 space-y-4 overflow-y-auto py-2">
       <!-- Add member -->
       <div class="space-y-2">
-        <Field.Field class="gap-1">
-          <Field.Label for="member-search">Find User</Field.Label>
-          <Input
+        <div class="fieldset min-w-0 gap-1">
+          <label class="label font-semibold text-base-content" for="member-search"
+            >Find User</label
+          >
+          <input
             id="member-search"
+            class="input border-base-300 w-full input-sm"
             bind:value={searchQuery}
             placeholder="Search by name, email, or workspace..."
             disabled={loadingCandidates}
           />
-        </Field.Field>
+        </div>
         <div class="flex items-end gap-2">
-          <Field.Field class="flex-1 gap-1">
-            <Field.Label for="member-select">Add Member</Field.Label>
+          <div class="fieldset min-w-0 flex-1 gap-1">
+            <label class="label font-semibold text-base-content" for="member-select"
+              >Add Member</label
+            >
             <Select.Root
               type="single"
               value={selectedUserId}
@@ -225,9 +227,11 @@
                 {/each}
               </Select.Content>
             </Select.Root>
-          </Field.Field>
-          <Field.Field class="w-36 gap-1">
-            <Field.Label for="member-role">Project Role</Field.Label>
+          </div>
+          <div class="fieldset min-w-0 w-36 gap-1">
+            <label class="label font-semibold text-base-content" for="member-role"
+              >Project Role</label
+            >
             <Select.Root
               type="single"
               value={selectedRole}
@@ -243,7 +247,7 @@
                 </Select.Item>
               </Select.Content>
             </Select.Root>
-          </Field.Field>
+          </div>
           <button
             type="button"
             disabled={!selectedUserId || adding}
@@ -255,7 +259,7 @@
         </div>
       </div>
 
-      <Separator />
+      <hr class="my-2 h-px w-full border-0 bg-base-300" aria-orientation="horizontal" />
 
       <!-- Current members -->
       <div class="space-y-2">

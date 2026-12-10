@@ -1,6 +1,6 @@
 ---
 date_created: 2026-12-07
-date_modified: 2026-12-07
+date_modified: 2026-12-10
 title: Authentication and Authorization
 description: Sessions, tokens, roles, login protection, and route protection
 ---
@@ -8,8 +8,7 @@ description: Sessions, tokens, roles, login protection, and route protection
 # Authentication and authorization
 
 This document describes how users sign in, how sessions and tokens work, how
-roles are modeled, and what is still open. It is the reference for the next
-phase of the backend migration (see `docs/migration/`).
+roles are modeled, and what is still open.
 
 ## Summary
 
@@ -44,9 +43,8 @@ phase of the backend migration (see `docs/migration/`).
 
 - `core_roles.code` is the stable identifier used in code and in the permission
   map (`app/core/permissions.py`). `core_roles.name` is the display label.
-- Codes are derived from the name when a role is created through the API or the
-  entity endpoint (`role_code_from_name`). The code never changes after
-  creation.
+- Codes are derived from the name when a role is created through the admin API
+  (`role_code_from_name`). The code never changes after creation.
 - `Administrator` is protected: it cannot be renamed, edited, or deleted through
   the admin API.
 - A user is a superuser if `is_superuser` is set **or** they hold the
@@ -123,8 +121,8 @@ allowed origin (`CORS_ORIGINS`, or the localhost pattern when
 - Minimum length `PASSWORD_MIN_LENGTH` (12), enforced when a password is set:
   setup, user create and update, and the profile password change.
 - A password change or an admin reset revokes every session for that user.
-- The hash is never returned by the generic entity API (`record_to_dict`
-  excludes it) and cannot be written through it.
+- The hash is never returned in an API response and cannot be written through
+  user or profile update routes.
 
 ## Route protection
 
@@ -142,13 +140,14 @@ allowed origin (`CORS_ORIGINS`, or the localhost pattern when
 
 Authentication answers "who". Authorization answers "may they do this".
 
-- Generic entity routes check the entity permission from the role matrix
-  (`rbac.check_permission`). Superusers bypass it.
-- Record-level scope is enforced by `RowScopeService`.
-- Generic entity **updates** no longer skip the permission check for workspace
-  entities.
-- Generic `user` writes: `hashed_password` is dropped, and only system
-  administrators can change `is_superuser`.
+- Explicit module routes check the relevant role-matrix permission, capability,
+  or ownership rule in the router or service. Superusers bypass role-matrix
+  checks where the shared RBAC service is used.
+- Record-level and workspace scope are enforced by `RowScopeService` and
+  module services.
+- User create/update schemas do not accept `hashed_password`; password changes
+  go through dedicated controlled paths, and only system administrators can
+  change administrative user fields.
 
 ## Frontend session handling
 
@@ -191,12 +190,11 @@ the proxy, so the rate limiter sees the real client IP.
 `alembic/versions/b3e9a1c7d2f4_auth_role_codes_and_sessions.py` adds the role
 code, removes `SystemManager` (its users move to `administrator` and become
 superusers), adds the lockout and password-change columns, and renames
-`core_user_sessions.jti` to `refresh_jti`. The migration has been applied and
-reversed on the scratch database `oc_hq_test`.
+`core_user_sessions.jti` to `refresh_jti`.
 
-The live `oc_hq` database is not migrated. Its `alembic_version` still points
-at a deleted revision, and it has schema drift (see
-`docs/migration/phase0-findings.md`). Stamp and migrate it deliberately.
+The local `oc_hq` and scratch `oc_hq_test` databases are migrated to the current
+Alembic head. Apply future schema changes with a new revision; never edit an
+applied revision.
 
 ## Testing
 
@@ -210,29 +208,19 @@ at a deleted revision, and it has schema drift (see
 - `tests/api/test_permission_snapshots.py` snapshots the role matrix and login
   payloads. Regenerate with `UPDATE_SNAPSHOTS=1` only after reviewing the diff.
 
-## Open items (next phase)
+## Open items
 
-1. **Dead code.** These files still import `jose` and are unused:
-   `app/infrastructure/auth/jwt_service.py`,
-   `app/infrastructure/auth/password_service.py`,
-   `app/application/services/auth/auth_service.py`, and
-   `app/infrastructure/database/repositories/auth_repository_old.py`. Delete them
-   once confirmed. The stray `backend/test_confirm_receipt.py` also needs a
-   decision. `pytest.ini` already excludes it from the suite.
-2. **First-run admin.** `POST /api/setup/create-admin` requires the `SETUP_TOKEN`
+1. **First-run admin.** `POST /api/setup/create-admin` requires the `SETUP_TOKEN`
    environment value in the `X-Setup-Token` header. Without it the endpoint
    refuses every request. Remove `SETUP_TOKEN` from the environment once the
    first admin exists.
-3. **Create path.** Creates need the create permission. The only exception is a
+2. **Create path.** Creates need the create permission. The only exception is a
    workspace supervisor in the workspace they are working in, for the workspace
    entities in `WORKSPACE_SUPERVISOR_CREATES`.
-4. **Entity actions.** `entity_actions.py` skips the permission check for
-   workspace entities in the same way the update path did. Review each action.
-5. **Idle timeout and session list.** Add an idle timeout and expose the user's
+3. **Idle timeout and session list.** Add an idle timeout and expose the user's
    sessions in the profile.
-6. **Login audit log.** Record sign-in, lockout, and reuse events.
-7. **Multi-factor authentication** for administrators.
-8. **Shared rate-limit storage** (Redis) for multi-worker deployments.
-9. **Status-code consistency.** Some profile and admin endpoints return HTTP 200
+4. **Login audit log.** Record sign-in, lockout, and reuse events.
+5. **Multi-factor authentication** for administrators.
+6. **Shared rate-limit storage** (Redis) for multi-worker deployments.
+7. **Status-code consistency.** Some profile and admin endpoints return HTTP 200
    with `status: "error"`. They should return 4xx.
-10. **Live database.** Stamp, migrate, and verify drift on `oc_hq`.

@@ -1,23 +1,25 @@
 ---
 date_created: 2026-11-25
-date_modified: 2026-11-26
-title: My Invoices
-description: Client-facing guide to the employee invoice list in OCMC HQ
+date_modified: 2026-12-10
+title: My Payslips
+description: Client-facing guide to the employee payslip list in OCMC HQ
 ---
 
-# My invoices
+# My Payslips
 
-Open **Profile → My invoices** to see invoices HR has issued for your
-approved work.
+Open **Profile → My Payslips** to see payroll snapshots approved for you.
 
-Each invoice shows its pay period, the tasks included, the rate and amount
-saved for each task, and the total. Its status is **Issued** until HR records
-payment, then it changes to **Paid**.
+Each payslip shows its pay period, approval date, status, itemized earnings
+and deductions, gross pay, total deductions, and net pay. Its status is
+**Approved** until HR records payment for the payroll period, then it changes
+to **Paid**.
 
-An invoice appears after HR approves your payroll entry. It does not mean
-money has already been transferred. Ask HR if a task or amount is missing;
-see [Payroll management](../payroll-management/GUIDE.md) for the steps HR
-follows.
+A payslip appears after HR approves your employee pay run. It does not mean
+money has already been transferred. Ask HR if a task, attendance amount, or
+override is missing; see [Payroll management](../payroll-management/GUIDE.md)
+for the steps HR follows.
 
-**Status today:** employees can view their invoices and itemized task
-breakdowns. Payment is recorded by HR after it happens outside the app.
+**Status today:** employees can view their approved payslips and itemized pay
+lines. Payment is recorded by HR after it happens outside the app.
+
+The `/payroll/invoices` page is an older address and redirects here.

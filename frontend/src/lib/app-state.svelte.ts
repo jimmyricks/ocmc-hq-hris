@@ -1,6 +1,6 @@
 import { browser } from '$app/environment';
 import { getContext, setContext } from 'svelte';
-import { apiJSON, restoreSession } from '$lib/api/index.js';
+import { apiJSON, clearGetCache, restoreSession } from '$lib/api/index.js';
 import { clearAuth, getToken, getUser, setAuth, setUser, type User } from '$lib/auth';
 import { refCache } from '$lib/task-manager/ref-cache.js';
 import { setActiveWorkspaceId } from '$lib/workspaces/context';
@@ -136,6 +136,7 @@ export class AppState {
 	applyBoot(payload: BootPayload): void {
 		assertBootPayload(payload);
 		refCache.invalidate();
+		clearGetCache();
 		this.boot = payload;
 		this.bootLoading = false;
 		this.user = payload.user;

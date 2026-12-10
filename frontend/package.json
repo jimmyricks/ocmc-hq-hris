@@ -41,6 +41,7 @@
 		"cally": "^0.10.0",
 		"dompurify": "3.1.6",
 		"openapi-fetch": "^0.17.0",
+		"phosphor-svelte": "3.1.1",
 		"sveltekit-superforms": "^3.1.0",
 		"svelvet": "^11.0.5",
 		"zod": "^4.6.7"

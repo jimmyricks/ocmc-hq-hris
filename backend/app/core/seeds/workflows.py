@@ -2,11 +2,19 @@
 Seed: Workflows
 ===============
 
-Creates the standard workspace task workflow once for each workspace. The
-workflow intentionally includes review/revision transitions while keeping the
-primary path Draft -> Pending -> For Approval -> Approved -> Done.
+Creates the standard workspace task workflow once for each workspace, and
+realigns existing standard-lifecycle workflows to the canonical definition.
+
+The canonical task lifecycle is:
+
+    To Do -(Start)> In Progress -(Submit)> For Review -(Approve)> Approved -(Close)> Closed
+                                                         \-(Revise)> In Progress
+
+The Close transition is system-only: it carries the ``system:payroll`` role,
+which no user can hold, and payroll automation performs it when a payroll
+period is approved.
 """
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.framework.models.workflow import Workflow
@@ -20,27 +28,41 @@ from app.modules.workspaces.models import Workspace
 
 DEFAULT_TASK_STATES: list[tuple[str, str, int, int]] = [
     # (label, color, x, y)
-    ("Draft", "neutral", 0, 80),
-    ("Pending", "info", 280, 80),
-    ("For Approval", "warning", 560, 80),
+    ("To Do", "neutral", 0, 80),
+    ("In Progress", "primary", 280, 80),
+    ("For Review", "warning", 560, 80),
     ("Approved", "success", 840, 80),
-    ("Needs Revision", "error", 560, 280),
     ("Closed", "success", 1120, 80),
 ]
 
 DEFAULT_TASK_TRANSITIONS: list[tuple[str, str, str, list[str]]] = [
-    ("draft", "start", "pending", ["workspace:member", "workspace:supervisor"]),
-    ("pending", "submit_for_review", "for_approval", ["workspace:member"]),
-    ("for_approval", "approve", "approved", ["workspace:supervisor"]),
-    (
-        "for_approval",
-        "request_changes",
-        "needs_revision",
-        ["workspace:supervisor"],
-    ),
-    ("for_approval", "reject", "pending", ["workspace:supervisor"]),
-    ("needs_revision", "submit_for_review", "for_approval", ["workspace:member"]),
+    ("to_do", "start", "in_progress", ["workspace:member", "workspace:supervisor"]),
+    ("in_progress", "submit", "for_review", ["workspace:member"]),
+    ("for_review", "approve", "approved", ["workspace:supervisor"]),
+    ("for_review", "revise", "in_progress", ["workspace:supervisor"]),
+    ("approved", "close", "closed", ["system:payroll"]),
 ]
+
+ACTION_LABELS = {
+    "start": "Start",
+    "submit": "Submit",
+    "approve": "Approve",
+    "revise": "Revise",
+    "close": "Close",
+}
+
+# State slugs of the retired lifecycle. A task workflow whose links use only
+# these slugs (or the new canonical ones) is realigned to the canonical
+# definition; customized workflows are left untouched.
+_LEGACY_STATE_SLUGS = {
+    "draft",
+    "pending",
+    "for_approval",
+    "approved",
+    "needs_revision",
+    "closed",
+}
+_CANONICAL_STATE_SLUGS = {generate_slug(label) for label, _, _, _ in DEFAULT_TASK_STATES}
 
 
 async def _ensure_state(
@@ -70,6 +92,46 @@ async def _ensure_action(db: AsyncSession, slug: str, label: str) -> tuple[Workf
     return action, True
 
 
+async def _build_task_workflow_links(
+    db: AsyncSession, workflow: Workflow
+) -> int:
+    """(Re)create the canonical state links and transitions for a task workflow."""
+    created_catalog_entries = 0
+    state_links: dict[str, WorkflowStateLink] = {}
+    for index, (label, color, x, y) in enumerate(DEFAULT_TASK_STATES):
+        state, created = await _ensure_state(db, label, color)
+        created_catalog_entries += int(created)
+        link = WorkflowStateLink(
+            workflow_id=workflow.id,
+            state_id=state.id,
+            is_initial=state.slug == "to_do",
+            sort_order=index,
+        )
+        link.set_visual_config({"x": x, "y": y})
+        db.add(link)
+        await db.flush()
+        state_links[state.slug] = link
+
+    for index, (from_slug, action_slug, to_slug, roles) in enumerate(
+        DEFAULT_TASK_TRANSITIONS
+    ):
+        action, created = await _ensure_action(
+            db, action_slug, ACTION_LABELS[action_slug]
+        )
+        created_catalog_entries += int(created)
+        transition = WorkflowTransition(
+            from_state_link_id=state_links[from_slug].id,
+            action_id=action.id,
+            to_state_link_id=state_links[to_slug].id,
+            sort_order=index,
+        )
+        transition.set_allowed_roles(roles)
+        db.add(transition)
+
+    await db.flush()
+    return created_catalog_entries
+
+
 async def _create_default_task_workflow(
     db: AsyncSession, workspace: Workspace
 ) -> tuple[Workflow, int]:
@@ -82,52 +144,54 @@ async def _create_default_task_workflow(
     )
     db.add(workflow)
     await db.flush()
+    created = await _build_task_workflow_links(db, workflow)
+    return workflow, created
 
-    created_catalog_entries = 0
-    state_links: dict[str, WorkflowStateLink] = {}
-    for index, (label, color, x, y) in enumerate(DEFAULT_TASK_STATES):
-        state, created = await _ensure_state(db, label, color)
-        created_catalog_entries += int(created)
-        link = WorkflowStateLink(
-            workflow_id=workflow.id,
-            state_id=state.id,
-            is_initial=state.slug == "draft",
-            sort_order=index,
-        )
-        link.set_visual_config({"x": x, "y": y})
-        db.add(link)
-        await db.flush()
-        state_links[state.slug] = link
 
-    action_labels = {
-        "start": "Start",
-        "submit_for_review": "Submit for Review",
-        "approve": "Approve",
-        "request_changes": "Request Changes",
-        "reject": "Reject",
-        "complete": "Complete",
-    }
-    for index, (from_slug, action_slug, to_slug, roles) in enumerate(
-        DEFAULT_TASK_TRANSITIONS
-    ):
-        action, created = await _ensure_action(
-            db, action_slug, action_labels[action_slug]
-        )
-        created_catalog_entries += int(created)
-        transition = WorkflowTransition(
-            from_state_link_id=state_links[from_slug].id,
-            action_id=action.id,
-            to_state_link_id=state_links[to_slug].id,
-            sort_order=index,
-        )
-        transition.set_allowed_roles(roles)
-        db.add(transition)
+async def _workflow_state_slugs(db: AsyncSession, workflow: Workflow) -> set[str]:
+    rows = await db.execute(
+        select(WorkflowState.slug)
+        .join(WorkflowStateLink, WorkflowStateLink.state_id == WorkflowState.id)
+        .where(WorkflowStateLink.workflow_id == workflow.id)
+    )
+    return {row for row in rows.scalars().all()}
 
-    return workflow, created_catalog_entries
+
+async def _realign_task_workflow(db: AsyncSession, workflow: Workflow) -> bool:
+    """Replace a legacy standard lifecycle with the canonical one.
+
+    Returns True when the workflow was realigned. Workflows with custom states
+    are left untouched.
+    """
+    slugs = await _workflow_state_slugs(db, workflow)
+    if not slugs:
+        return False
+    if slugs == _CANONICAL_STATE_SLUGS:
+        return False
+    if not slugs.issubset(_LEGACY_STATE_SLUGS | _CANONICAL_STATE_SLUGS):
+        return False
+
+    link_ids = (
+        select(WorkflowStateLink.id)
+        .where(WorkflowStateLink.workflow_id == workflow.id)
+        .scalar_subquery()
+    )
+    await db.execute(
+        delete(WorkflowTransition).where(
+            (WorkflowTransition.from_state_link_id.in_(link_ids))
+            | (WorkflowTransition.to_state_link_id.in_(link_ids))
+        )
+    )
+    await db.execute(
+        delete(WorkflowStateLink).where(WorkflowStateLink.workflow_id == workflow.id)
+    )
+    await db.flush()
+    await _build_task_workflow_links(db, workflow)
+    return True
 
 
 async def seed_workflows(db: AsyncSession) -> SeedResult:
-    """Create each workspace's default task workflow idempotently."""
+    """Create or realign each workspace's default task workflow idempotently."""
     result = SeedResult(entity="Workflow")
     workspaces = (
         await db.execute(
@@ -161,7 +225,13 @@ async def seed_workflows(db: AsyncSession) -> SeedResult:
                 workflows[0].is_default = True
                 workflows[0].is_active = True
                 result.updated += 1
-        else:
+
+        realigned = False
+        for workflow in workflows:
+            if await _realign_task_workflow(db, workflow):
+                result.updated += 1
+                realigned = True
+        if not realigned:
             result.skipped += 1
 
     await db.commit()

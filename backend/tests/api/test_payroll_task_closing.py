@@ -111,6 +111,19 @@ async def test_payslip_approval_closes_every_run_task_and_carry_over_reopens_it(
     await db_session.refresh(excluded)
     assert included.status == "closed"
     assert excluded.status == "closed"
+
+    ledger_rows = (
+        await db_session.execute(
+            text(
+                "SELECT record_id, previous_state, next_state, action"
+                " FROM core_workflow_ledger"
+                " WHERE entity_type = 'task' AND record_id IN (:a, :b)"
+            ).bindparams(a=included_id, b=excluded_id)
+        )
+    ).all()
+    closed_entries = [row for row in ledger_rows if row.next_state == "closed"]
+    assert {row.record_id for row in closed_entries} == {included_id, excluded_id}
+    assert all(row.action == "close" for row in closed_entries)
     assert included.payroll_period_id == period_id
     assert excluded.payroll_period_id == period_id
     assert included.payslip_id == payslip_id

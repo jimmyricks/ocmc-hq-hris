@@ -7,8 +7,6 @@
   } from "$lib/attendance/format";
   import type { AttendanceRecord } from "$lib/attendance/types";
   import { toast } from "$lib/notifications";
-  import * as Card from "$lib/components/ui/card/index.js";
-  import { Spinner } from "$lib/components/ui/spinner/index.js";
   import ClockIcon from "@lucide/svelte/icons/clock";
 
   let records = $state<AttendanceRecord[]>([]);
@@ -56,18 +54,18 @@
   onMount(load);
 </script>
 
-<Card.Root class="overflow-hidden">
-  <Card.Header class="flex-row items-center justify-between">
-    <Card.Title>DTR / Logs</Card.Title>
+<section class="card bg-base-100 shadow-sm overflow-hidden">
+  <header class="flex flex-col gap-2 p-5 pb-4 flex-row items-center justify-between">
+    <h3 class="card-title text-base font-semibold">DTR / Logs</h3>
     <ClockIcon class="size-4" />
-  </Card.Header>
+  </header>
 
   {#if loading}
-    <Card.Content class="flex min-h-28 items-center justify-center">
-      <Spinner class="size-6" />
-    </Card.Content>
+    <div class="px-5 pb-5 flex min-h-28 items-center justify-center">
+      <span class="loading loading-spinner loading-sm text-primary size-6" role="status" aria-label="Loading"></span>
+    </div>
   {:else}
-    <Card.Content class="space-y-4">
+    <div class="px-5 pb-5 space-y-4">
       {#if regular}
         <dl class="grid gap-2 text-sm">
           <div class="flex flex-col gap-0.5">
@@ -112,6 +110,6 @@
           Time In
         </button>
       {/if}
-    </Card.Content>
+    </div>
   {/if}
-</Card.Root>
+</section>

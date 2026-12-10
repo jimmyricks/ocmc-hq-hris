@@ -1,6 +1,6 @@
 ---
 date_created: 2026-11-26
-date_modified: 2026-11-28
+date_modified: 2026-12-10
 title: Your Journey Through OCMC HQ
 description: A plain-language guide to what each person does in OCMC HQ and what the system does next
 ---
@@ -19,7 +19,7 @@ you have been given access to.
 3. Use the left menu to open the areas available to you. If you belong to more
    than one company, choose the correct company at the top before working.
 4. Open **Profile** from the account menu to check your account details,
-   attendance records, or invoices. Your account details are read-only.
+   attendance records, or payslips. Your account details are read-only.
 
 **What to expect:** pages and actions are limited by your access. If an area is
 missing or an action is unavailable, contact your supervisor or administrator.
@@ -30,15 +30,15 @@ missing or an action is unavailable, contact your supervisor or administrator.
    You can search, filter by status, and open a task for details.
 2. Read the task description and due date. Use the comments area to ask
    questions or share updates with the project team.
-3. If the task is in **Draft**, choose **Start** first. Complete the work
+3. If the task is in **To Do**, choose **Start** first. Complete the work
    outside the site, then open the task and choose the available
-   submit-for-review action.
+   submit action.
 4. Follow the task's instructions: some tasks ask you to paste in finished
    text; others ask for a link to your finished file.
 5. A project lead reviews the work. If changes are requested, read their note,
    update the work, and submit another version. If approved, the task moves
    toward completion and its approved amount can be included in payroll.
-6. Check **Profile → My invoices** for invoices HR has issued and whether
+6. Check **Profile → My Payslips** for approved payslips and whether
    payment has been recorded.
 
 **What to expect:** a new task may need to be started before you can submit
@@ -48,7 +48,7 @@ is not part of this flow; use the link or pasted-text format shown on the
 task.
 
 **Status today:** task lists, comments, submissions, review decisions,
-revision history, and payroll invoices are implemented. The task type decides
+revision history, and payroll payslips are implemented. The task type decides
 whether you submit a link or text.
 
 ## If you supervise a team
@@ -78,29 +78,34 @@ structures are not.
 
 1. Start at **HRIS → Dashboard** to review payroll totals, recent periods,
    attendance queues, and the employee directory count.
-2. Set up the task types and standard rates used by your teams. Add an
-   employee-specific rate only when that person has an agreed different rate.
-3. After work is approved and marked complete, create or open the relevant
-   pay period.
-4. Generate the period's employee totals and check each employee's task-by-task
-   breakdown.
-5. Approve an entry to issue an invoice. Record payment only after it has been
-   paid outside the app.
-6. Employees can then see the invoice and its payment status under
-   **Profile → My invoices**.
-7. For attendance, open **Attendance review**, check completed time records,
-   and approve or reject them. You may leave a note for the employee.
+2. Set up the shared task types, then assign each employee the task types and
+   positive rates they may use. Approval snapshots the applicable amount so
+   later rate changes do not rewrite approved work.
+3. Open the relevant pay period. Periods run from the 1st through the 14th,
+   then from the 15th through the end of the month.
+4. Lock the period, then open each employee pay run. Review DTR for monthly
+   employees, choose the approved tasks to include, and check final pay.
+5. Add a documented override when necessary, approve DTR, approve the task
+   decisions, and approve the employee payslip.
+6. After every payslip is approved, approve the period. When payment has been
+   made outside the app, mark the period paid.
+7. Employees can then see the payslip and payment status under
+   **Profile → My Payslips**.
+8. For attendance, open the payroll period and review each monthly employee's
+   **DTR** tab. Correct missing or mistaken times, acknowledge open punches
+   with a reason, and approve DTR before payslip approval. Employee correction
+   requests can be submitted, but the visible HR correction-review screen is
+   not connected yet.
 
-**What to expect:** periods run from the 1st through the 14th, then from the
-15th through the end of the month. Payroll uses the rate saved when work was
-approved, so later rate changes do not alter past approved work.
+**What to expect:** payroll records attendance, fixed task pay, overrides, and
+payment state. It does not send money and does not yet calculate statutory
+contributions, tax, leave, holidays, loans, or 13th-month pay.
 
-**Status today:** period creation, payroll generation, rate management,
-approval, invoice issuing, payment recording, and attendance review are
-implemented. Pay is calculated per approved task deliverable; automatic
-hourly pay is not supported. The app records payment status but does not send
-money. The HRIS Dashboard provides read-only rollups and links to the detailed
-payroll, attendance, and directory pages.
+**Status today:** payroll period locking, DTR review, task inclusion,
+documented overrides, payslip snapshots, payment recording, and attendance
+review are implemented. The HRIS Dashboard provides read-only rollups and
+links to the detailed payroll, attendance, and directory pages. HR review of
+employee correction requests is a known UI gap.
 
 ## If you administer the system
 
@@ -121,8 +126,8 @@ is not available yet.
 - **Inventory Management** tracks shared stock and purchase requests. A
   supervisor submits a request; an administrator approves it and confirms
   received goods.
-- **Assistant chat** appears on signed-in pages, but cannot answer questions
-  yet because its service is not connected.
+- **Assistant chat** appears on signed-in pages. It is experimental while its
+  project and task tools are being repaired.
 
 ## Current status at a glance
 
@@ -132,13 +137,13 @@ is not available yet.
 | HRIS Dashboard | Working for HR role; read-only payroll, attendance, and directory summary |
 | Projects, tasks, comments, assignment, submission, and review | Working |
 | Planner activities, recurring schedules, and resource bookings | Working |
-| Attendance time-in/out and HR review | Working for regular daily records; overtime entry is not available |
-| Payroll, task rates, invoices, and payment recording | Working for approved task deliverables; payment itself happens outside the app |
+| Attendance time-in/out and payroll DTR review | Working for regular daily records; correction-review UI is not connected; overtime is approved only through payroll DTR adjustments |
+| Payroll, task rates, payslips, and payment recording | Working for approved task deliverables, DTR, and overrides; payment itself happens outside the app |
 | Inventory items, stock, purchase requests, and receipts | Working; inventory is shared across workspaces |
 | Short links and QR codes | Working |
 | Workspace administration, permissions, audit, and workflows | Working for administrators |
 | Add or edit user from the Admin Users page | Not available yet |
-| Assistant answers | Not available yet |
+| Assistant project/task actions | Experimental; verify changes in the normal pages |
 | Automatic project structures based on project type | Not available yet |
 
 The feature guides linked from the [Product Guide](PLATFORM_GUIDE.md) explain

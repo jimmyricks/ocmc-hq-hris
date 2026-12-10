@@ -38,27 +38,13 @@
   {...rest}
 >
   <span class="day-number">{cell.date.getDate()}</span>
-  {#if cell.activities.length > 0}
-    <span class="task-indicators">
-      {#each cell.activities as activity (activity.id)}
-        <span
-          class="task-pill"
-          style="--task-color: {activity.workspace.color}"
-          title={activity.title}
-        >
-          <span class="task-pill-dot"></span>
-          <span class="hidden truncate sm:inline">{activity.title}</span>
-        </span>
-      {/each}
-    </span>
-  {/if}
 </button>
 
 <style>
   .calendar-cell {
     position: relative;
     min-width: 0;
-    min-height: 7.2rem;
+    min-height: var(--calendar-cell-min-height, 7.2rem);
     padding: 0.6rem 0.55rem 0.5rem;
     border-right: 1px solid var(--color-base-300);
     border-bottom: 1px solid var(--color-base-300);
@@ -117,51 +103,9 @@
     color: var(--color-primary-content);
   }
 
-  .task-indicators {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    margin-top: 1.98rem;
-  }
-
-  .task-pill {
-    display: flex;
-    min-width: 0;
-    height: 1.2rem;
-    align-items: center;
-    gap: 0.3rem;
-    overflow: hidden;
-    border-radius: var(--radius-selector);
-    padding: 0 0.25rem;
-    background: color-mix(
-      in oklab,
-      var(--task-color) 38%,
-      var(--color-base-100)
-    );
-    color: var(--color-base-content);
-    font-size: 0.6rem;
-    line-height: 1;
-  }
-
-  .task-pill:hover {
-    background: color-mix(
-      in oklab,
-      var(--task-color) 55%,
-      var(--color-base-100)
-    );
-  }
-
-  .task-pill-dot {
-    width: 0.32rem;
-    height: 0.32rem;
-    flex: 0 0 0.32rem;
-    border-radius: 50%;
-    background: var(--task-color);
-  }
-
   @media (max-width: 639px) {
     .calendar-cell {
-      min-height: 4.65rem;
+      min-height: var(--calendar-cell-min-height, 7.2rem);
       padding: 0.28rem;
       text-align: left;
     }
@@ -173,24 +117,5 @@
       height: 1.55rem;
     }
 
-    .task-indicators {
-      min-height: 0.35rem;
-      flex-direction: row;
-      flex-wrap: wrap;
-      justify-content: flex-start;
-      gap: 2px;
-      margin-top: 1.55rem;
-    }
-
-    .task-pill {
-      width: 0.32rem;
-      height: 0.32rem;
-      padding: 0;
-      background: var(--task-color);
-    }
-
-    .task-pill-dot {
-      display: none;
-    }
   }
 </style>

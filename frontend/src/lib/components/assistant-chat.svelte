@@ -4,7 +4,6 @@
     sendAssistantMessage,
     type AssistantMessage,
   } from "$lib/assistant/api.js";
-  import { Textarea } from "$lib/components/ui/textarea/index.js";
   import { toast } from "$lib/notifications";
 
   import ArrowUpIcon from "@lucide/svelte/icons/arrow-up";
@@ -279,17 +278,17 @@
           void send();
         }}
       >
-        <Textarea
-          bind:ref={textareaRef}
+        <textarea
+          bind:this={textareaRef}
           bind:value={draft}
           onkeydown={handleKeydown}
           rows={2}
           maxlength={4000}
           placeholder="Ask about work, or describe an action…"
           aria-label="Message the OCMC Assistant"
-          class="min-h-[58px] border-0 bg-transparent px-2 py-1 text-sm shadow-none"
+          class="textarea border-base-300 w-full textarea-sm min-h-[58px] border-0 bg-transparent px-2 py-1 text-sm shadow-none"
           disabled={sending}
-        />
+        ></textarea>
         <div class="flex items-center justify-between gap-2 px-1 pb-0.5">
           <span class="text-xs text-base-content/60">
             Enter to send · Shift+Enter for a new line

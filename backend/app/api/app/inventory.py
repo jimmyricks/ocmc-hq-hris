@@ -1,8 +1,8 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_db
-from app.api.schemas.envelope import DataResponse
+from app.api.schemas.envelope import DataResponse, PagedEnvelope
 from app.core.security import CurrentUser, require_authenticated_user
 from app.modules.inventory import services
 from app.modules.inventory.schemas import (
@@ -53,13 +53,27 @@ async def _run(call):
         _raise(exc)
 
 
-@router.get("/items", response_model=DataResponse[list[ItemRead]])
+@router.get("/items", response_model=PagedEnvelope[ItemRead])
 async def list_items(
     active_only: bool = False,
+    search: str | None = Query(None, max_length=100),
+    page: int = Query(1, ge=1),
+    page_size: int | None = Query(None, ge=1, le=100),
     user: CurrentUser = Depends(require_authenticated_user),
     db: AsyncSession = Depends(get_db),
 ):
-    return {"data": await services.list_items(db, user, active_only)}
+    result = await services.list_items(
+        db, user, active_only, search=search, page=page, page_size=page_size
+    )
+    if isinstance(result, dict):
+        return {
+            "status": "success",
+            "data": result["items"],
+            "total": result["total"],
+            "page": page,
+            "page_size": page_size,
+        }
+    return {"status": "success", "data": result}
 
 
 @router.get("/items/reorder-alerts", response_model=DataResponse[list[ItemRead]])

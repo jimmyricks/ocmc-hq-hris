@@ -30,7 +30,11 @@
   const appState = createAppState();
   const queryClient = new QueryClient({
     defaultOptions: {
-      queries: { retry: 1, refetchOnWindowFocus: false },
+      queries: {
+        retry: 1,
+        refetchOnWindowFocus: false,
+        staleTime: 5 * 60_000,
+      },
     },
   });
   onMount(() => {
@@ -263,7 +267,7 @@
     <div class="min-h-dvh bg-base-200 text-base-content">
       {@render children()}
     </div>
-  {:else if !browser || !getToken() || !appState.bootReady}
+  {:else if !browser || !appState.bootReady || !getToken()}
     <WorkspaceLoadingScreen
       message={appState.bootError || "Loading your workspace..."}
     />

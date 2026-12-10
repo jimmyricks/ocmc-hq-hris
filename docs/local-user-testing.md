@@ -1,3 +1,10 @@
+---
+date_created: 2026-11-29
+date_modified: 2026-12-10
+title: Local User-Testing Environment
+description: Docker-based isolated PostgreSQL environment for local user testing
+---
+
 # Local User-Testing Environment
 
 The Compose stack uses a new PostgreSQL volume and does not read, migrate, or

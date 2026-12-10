@@ -1,5 +1,4 @@
 <script lang="ts">
-  import * as Empty from "$lib/components/ui/empty/index.js";
   import PlusIcon from "@lucide/svelte/icons/plus";
 
   let {
@@ -11,12 +10,14 @@
   } = $props();
 </script>
 
-<Empty.Root class="py-8">
-  <Empty.Media variant="icon">
+<div class="grid justify-items-center gap-3 p-9 text-center py-8">
+  <div class="grid size-10 place-items-center rounded-lg border border-base-300 bg-base-200 text-base-content/60">
     <PlusIcon aria-hidden="true" />
-  </Empty.Media>
-  <Empty.Header>
-    <Empty.Title>{title}</Empty.Title>
-    <Empty.Description>{description}</Empty.Description>
-  </Empty.Header>
-</Empty.Root>
+  </div>
+  <div class="grid justify-items-center gap-1">
+    <h3 class="m-0 text-base font-semibold">{title}</h3>
+    <p class="m-0 max-w-md text-sm leading-5 text-base-content/60">
+      {description}
+    </p>
+  </div>
+</div>

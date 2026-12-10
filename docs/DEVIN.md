@@ -1,6 +1,6 @@
 ---
 date_created: 2026-07-14
-date_modified: 2026-12-08
+date_modified: 2026-12-10
 title: AI Documentation Style Guide
 description: Documentation and architecture rules for AI agents working on the OC HQ project
 ---
@@ -39,9 +39,12 @@ docs/
 ├── DEVIN.md
 ├── architecture/
 ├── auth/
+├── design/
 ├── erd/
+├── features/
 ├── hris/
-└── migration/
+├── sprints/
+└── user-journeys/
 
 AGENTS.md             <- project rules for AI agents (repository root)
 epics/

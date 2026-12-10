@@ -15,9 +15,7 @@
   import DataTableFilter from "$lib/components/data-table-filter.svelte";
 
   import * as Dialog from "$lib/components/ui/dialog/index.js";
-  import * as Field from "$lib/components/ui/field/index.js";
   import * as Select from "$lib/components/ui/select/index.js";
-  import { Input } from "$lib/components/ui/input/index.js";
 
   import CalendarDaysIcon from "@lucide/svelte/icons/calendar-days";
   import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
@@ -379,9 +377,10 @@
           >
             <div class="card-body w-80 max-w-[calc(100vw-2rem)] gap-4 p-4">
               <div class="grid grid-cols-2 gap-3">
-                <Field.Field class="gap-1">
-                  <Field.Label for="period-filter-month" class="sr-only"
-                    >Month</Field.Label
+                <div class="fieldset min-w-0 gap-1">
+                  <label
+                    class="label font-semibold text-base-content sr-only"
+                    for="period-filter-month">Month</label
                   >
                   <Select.Root
                     type="single"
@@ -399,10 +398,11 @@
                       {/each}
                     </Select.Content>
                   </Select.Root>
-                </Field.Field>
-                <Field.Field class="gap-1">
-                  <Field.Label for="period-filter-year" class="sr-only"
-                    >Year</Field.Label
+                </div>
+                <div class="fieldset min-w-0 gap-1">
+                  <label
+                    class="label font-semibold text-base-content sr-only"
+                    for="period-filter-year">Year</label
                   >
                   <Select.Root
                     type="single"
@@ -420,7 +420,7 @@
                       {/each}
                     </Select.Content>
                   </Select.Root>
-                </Field.Field>
+                </div>
               </div>
               <div class="card-actions justify-between">
                 <button
@@ -522,19 +522,24 @@
         Payroll periods follow the 1st-14th and 15th-to-month-end schedule.
       </Dialog.Description>
     </Dialog.Header>
-    <Field.FieldGroup>
+    <div class="flex min-w-0 flex-col gap-4">
       <div class="grid grid-cols-2 gap-4">
-        <Field.Field>
-          <Field.Label for="period-month">Month</Field.Label>
-          <Input
+        <div class="fieldset min-w-0">
+          <label class="label font-semibold text-base-content" for="period-month"
+            >Month</label
+          >
+          <input
             id="period-month"
             type="month"
+            class="input border-base-300 w-full input-sm"
             bind:value={selectedMonth}
             oninput={updateNewPeriod}
           />
-        </Field.Field>
-        <Field.Field>
-          <Field.Label for="period-half">Pay Period</Field.Label>
+        </div>
+        <div class="fieldset min-w-0">
+          <label class="label font-semibold text-base-content" for="period-half"
+            >Pay Period</label
+          >
           <Select.Root
             type="single"
             value={selectedHalf}
@@ -553,17 +558,23 @@
               >
             </Select.Content>
           </Select.Root>
-        </Field.Field>
+        </div>
       </div>
       <p class="text-base text-base-content/65">
         {newPeriod.start_date} – {newPeriod.end_date}. Work is assigned by its
         recorded transition to Done.
       </p>
-      <Field.Field>
-        <Field.Label for="period-label">Period Name</Field.Label>
-        <Input id="period-label" bind:value={newPeriod.label} />
-      </Field.Field>
-    </Field.FieldGroup>
+      <div class="fieldset min-w-0">
+        <label class="label font-semibold text-base-content" for="period-label"
+          >Period Name</label
+        >
+        <input
+          id="period-label"
+          class="input border-base-300 w-full input-sm"
+          bind:value={newPeriod.label}
+        />
+      </div>
+    </div>
     <Dialog.Footer>
       <button
         type="button"

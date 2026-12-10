@@ -1,117 +1,87 @@
 ---
 date_created: 2026-07-14
-date_modified: 2026-11-29
+date_modified: 2026-12-10
 title: HRIS and Payroll Design
-description: HR workflows, payroll calculation, and verification for the OC HQ system
+description: HR workflows, employee data, attendance review, task compensation, and payroll design for OC HQ
 ---
 
 # HRIS and Payroll Design
 
 ## Overview
 
-The HRIS module handles user data, task assignment, submission review, verification, and payroll. It is modeled after project management tools (Jira, Monday.com, ClickUp, Trello) and payroll/HRIS platforms (BambooHR, Gusto).
-
-Workers are modeled directly in the `User` entity and linked to `Department`.
+OC HQ stores employee records directly on the core `User` model and links them
+to departments, workspaces, attendance, task work, and payroll runs. There is
+no separate employee table.
 
 ## Actors
 
-- **Admin** - platform setup, user management, and escalation.
-- **Project Manager** - creates projects, defines task types, assigns tasks, and verifies task submissions.
-- **HR** - reviews attendance and payroll, manages employee information, and records payments made outside OCMC HQ.
-- **User / Worker** - views assigned tasks, provides an external deliverable link, and submits/revises work.
+- **Administrator** — platform setup, users, roles, workspaces, and escalation.
+- **Supervisor / Project Manager** — creates projects, assigns tasks, reviews
+  submissions, and coordinates schedules.
+- **HR administrator** — manages employee information, attendance review,
+  payroll review, payslip approval, and payment recording.
+- **Employee** — completes assigned work, records personal attendance, and
+  views personal payslips.
 
-## Task Lifecycle
+## Task compensation lifecycle
 
-```mermaid
-stateDiagram-v2
-    [*] --> pending
-    pending --> in_progress: assigned
-    in_progress --> submitted: user submits
-    submitted --> needs_revision: PM requests revision
-    needs_revision --> submitted: user resubmits (version+1)
-    submitted --> approved: PM approves
-    approved --> closed: payslip approved
-    submitted --> cancelled
-    pending --> cancelled
-```
+The canonical task lifecycle is:
 
-## Task Submission Revision Chain
+`To Do -> In Progress -> For Review -> Approved -> Closed`
 
-```mermaid
-stateDiagram-v2
-    [*] --> draft
-    draft --> submitted: submit
-    submitted --> under_review: PM opens for review
-    under_review --> needs_revision: PM requests revision (TaskApproval logged)
-    under_review --> approved: PM approves (TaskApproval logged)
-    under_review --> rejected: PM rejects (TaskApproval logged)
-    needs_revision --> [*]: spawns new TaskSubmission, version + 1, previous_submission_id set
-```
+1. A supervisor assigns a task. Fixed-price work carries a `pay_amount` when it
+   is approved for payroll.
+2. The employee starts the task and submits the required link or text
+   deliverable.
+3. A reviewer approves the submission or sends it back for revision.
+4. Approval records the approver and approval timestamp. Approved tasks inside
+   a payroll period become candidates when that period locks.
+5. HR chooses whether each locked task is included in the employee's pay run.
+6. Payslip approval closes the tasks attached to that run. Excluded tasks may
+   be carried over back to `approved` for a later period.
 
-## Payroll Calculation
+## Payroll
 
-1. A `PayrollPeriod` covers the 1st-14th or 15th through the end of one month.
-2. Payroll includes approved `TaskSubmission` records whose task's recorded approval falls within the period.
-3. For each included submission, it uses the rate, quantity, and amount saved when the work was approved; current rates are not re-resolved.
-4. The engine creates a `PayrollLineItem` pointing to the approved `TaskSubmission`.
-5. `PayrollEntry.total_amount` is the sum of line items for the employee.
-6. `Ledger` records a credit when work is approved and a debit when an HR user records payment.
+Payroll uses semi-monthly periods and one-way state transitions:
 
-### Formula
+`OPEN -> LOCKED -> IN_REVIEW -> APPROVED -> PAID`
 
-```text
-PayrollLineItem.amount = approved TaskSubmission.approved_amount
-PayrollEntry.total_amount = SUM(PayrollLineItem.amount)
-```
+The authoritative payroll rules are in [`../payroll.md`](../payroll.md). In
+short:
 
-## Verification Workflow
+- Monthly employees require a positive base rate and DTR review.
+- Non-monthly employees are paid through included tasks and documented
+  overrides.
+- Employee compensation settings are snapshotted onto each payroll run.
+- DTR adjustments preserve raw punches while changing effective calculation
+  inputs.
+- Payslip approval stores an immutable snapshot and closes attached tasks.
+- Marking paid records an external payment; OC HQ does not transfer money.
 
-1. User submits a `TaskSubmission` with the deliverable required by the task type's `submission_mode`: `external_link` for link tasks or `content` for text tasks.
-2. The Project Manager reviews the submission and adds a `TaskApproval` decision.
-3. If rejected or sent for revision, the user is notified and can create a new revision.
-4. If approved, the submission stores an immutable pay snapshot; when the payslip is approved, the task reaches `Closed`.
-5. Payroll generation selects approved submissions whose task is not yet paid and validates the saved snapshot before creating entries.
-6. After payment is made outside OCMC HQ, HR records it in the entry workflow. This records the payment in OCMC HQ; it does not initiate a transfer.
+## Attendance and HR review
 
-## Data Integrity
+Employees record their own attendance. HR reviews attendance anomalies and
+payroll-period DTRs. Open punches must be acknowledged before DTR approval.
+Correction and adjustment paths record actor, timestamp, and reason where
+required.
 
-- `AuditLog` captures every create/update/delete of user, project, task, submission, approval, and payroll data.
-- `Ledger` captures every financial event (credit when approved, debit when paid).
-- `Comment` and `Notification` are generic/polymorphic and reference `Task`, `TaskSubmission`, `PayrollEntry`, etc.
-- Generated payroll entries are immutable once approved; adjustments create new `Ledger` entries.
+## Data integrity
 
-## Bi-Monthly Schedule
+- State and financial changes are transactional.
+- Payroll-locked tasks and approved payslips reject ordinary modification.
+- Audit and ledger records are written for significant state and money events.
+- Comments and notifications reference explicit records such as tasks,
+  submissions, payroll runs, and payslips.
 
-- **Period 1:** 1st to 14th.
-- **Period 2:** 15th to the end of the month.
-- HR creates and generates each period manually; generation is not scheduled automatically.
-- The recorded approval timestamp determines period eligibility.
+## Key interfaces
 
-## Key Interfaces
-
-- Project board (Trello-like columns for task statuses).
-- Task detail with the current deliverable (external link or pasted text), submission history, and approval log.
-- HRIS Dashboard for HR-only payroll, attendance, and workforce summaries.
-- Payroll pages for detailed period and entry management.
-- User task list.
-
-## HRIS Dashboard
-
-The HR role can open **HRIS → Dashboard** (`/hr/dashboard`) for an
-organization-wide operational summary. It reports payroll period and entry
-counts, the combined value of payroll entries, approved submissions, recent
-pay periods, attendance records and correction requests waiting for review,
-and the number of records in the HR directory.
-
-The dashboard is read-only. It shows open periods, entries needing review,
-approved payments still to record, attendance review queues, and the employee
-directory count. Its links open the existing Payroll, Attendance Review, and
-Employees pages for detailed work. Payroll value is summed across all
-entry statuses, and invoice value includes all invoice statuses; neither
-amount is a current-period or paid-only total. Accounts without the **HR**
-role are redirected away from this dashboard.
+- **HRIS → Dashboard** — HR-only payroll, attendance, and workforce summary.
+- **Employees** — employee directory and compensation-related user details.
+- **Payroll DTR review** — HR review of monthly attendance inside each payroll period.
+- **Payroll** — periods, employee pay runs, DTR, tasks, final pay, payslips,
+  and payment state.
+- **Profile** — personal account details, attendance, and payslips.
 
 ## References
 
-- Project management: Jira, Monday.com, ClickUp, Trello.
-- Payroll/HRIS: BambooHR, Gusto.
+Product inspiration: Jira, Monday.com, ClickUp, Trello, BambooHR, and Gusto.

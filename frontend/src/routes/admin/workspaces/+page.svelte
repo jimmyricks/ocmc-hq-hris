@@ -1,12 +1,11 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import * as Card from "$lib/components/ui/card/index.js";
-  import * as Field from "$lib/components/ui/field/index.js";
   import * as Select from "$lib/components/ui/select/index.js";
-  import { Input } from "$lib/components/ui/input/index.js";
   import { toast } from "$lib/notifications";
-  import { taskApi } from "$lib/task-manager/api.js";
   import { assignWorkspaceMember, listWorkspaceMembers, removeWorkspaceMember, updateWorkspace } from "$lib/api/workspaces";
+  import { lookupUsers } from "$lib/api/users";
+  import UserCombobox from "$lib/components/user-combobox.svelte";
+  import { refCache } from "$lib/task-manager/ref-cache.js";
   import { workspaceApi } from "$lib/workspaces/api.js";
   import { useAppState } from "$lib/app-state.svelte.js";
   import type { WorkspaceContext } from "$lib/workspaces/types.js";
@@ -57,7 +56,7 @@
     try {
       const [boot, userData] = await Promise.all([
         appState.ensureBoot(),
-        taskApi.getUsers(),
+        refCache.getUsers(),
       ]);
       const workspaceData = boot?.workspace_context;
       if (!workspaceData) throw new Error("Workspace access is unavailable");
@@ -99,6 +98,14 @@
     Promise.all([loadMembers(), loadResources()]).catch((error) => {
       console.error("Failed to load workspace members:", error);
     });
+  }
+
+  function searchDirectoryUsers(search: string) {
+    return lookupUsers({ search, pageSize: 5 });
+  }
+
+  function selectDirectoryUser(user: { id: string }) {
+    userId = user.id;
   }
 
   function userName(id: string) {
@@ -200,16 +207,18 @@
       Loading workspaces...
     </p>
   {:else}
-    <Card.Root>
-      <Card.Header>
-        <Card.Title>Company Workspaces</Card.Title>
-        <Card.Description>
+    <section class="card bg-base-100 shadow-sm">
+      <header class="flex flex-col gap-2 p-5 pb-4">
+        <h3 class="card-title text-base font-semibold">Company Workspaces</h3>
+        <p class="text-sm text-base-content/60">
           Workspace color marks calendar activities.
-        </Card.Description>
-      </Card.Header>
-      <Card.Content class="flex flex-col gap-5">
-        <Field.Field>
-          <Field.Label for="workspace-select">Selected Company</Field.Label>
+        </p>
+      </header>
+      <div class="px-5 pb-5 flex flex-col gap-5">
+        <div class="fieldset min-w-0">
+          <label class="label font-semibold text-base-content" for="workspace-select"
+            >Selected Company</label
+          >
           <Select.Root
             type="single"
             value={workspaceId}
@@ -230,19 +239,21 @@
               </Select.Group>
             </Select.Content>
           </Select.Root>
-        </Field.Field>
+        </div>
 
         {#if selectedWorkspace}
           <div class="flex flex-wrap items-end gap-3">
-            <Field.Field class="w-40">
-              <Field.Label for="workspace-color">Calendar Color</Field.Label>
-              <Input
+            <div class="fieldset min-w-0 w-40">
+              <label class="label font-semibold text-base-content" for="workspace-color"
+                >Calendar Color</label
+              >
+              <input
                 id="workspace-color"
                 type="color"
+                class="input border-base-300 w-full input-sm p-1"
                 bind:value={workspaceColor}
-                class="p-1"
               />
-            </Field.Field>
+            </div>
             <button type="button" onclick={saveColor} class="btn btn-primary btn-sm">Save Color</button>
           </div>
         {/if}
@@ -257,12 +268,20 @@
           <div
             class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_180px_auto] sm:items-end"
           >
-            <Field.Field>
-              <Field.Label for="resource-name">Resource Name</Field.Label>
-              <Input id="resource-name" bind:value={resourceName} />
-            </Field.Field>
-            <Field.Field>
-              <Field.Label for="resource-type">Resource Type</Field.Label>
+            <div class="fieldset min-w-0">
+              <label class="label font-semibold text-base-content" for="resource-name"
+                >Resource Name</label
+              >
+              <input
+                id="resource-name"
+                class="input border-base-300 w-full input-sm"
+                bind:value={resourceName}
+              />
+            </div>
+            <div class="fieldset min-w-0">
+              <label class="label font-semibold text-base-content" for="resource-type"
+                >Resource Type</label
+              >
               <Select.Root
                 type="single"
                 value={resourceType}
@@ -285,7 +304,7 @@
                   </Select.Group>
                 </Select.Content>
               </Select.Root>
-            </Field.Field>
+            </div>
             <button type="button"
               disabled={!workspaceId || !resourceName.trim() || savingResource}
               onclick={addResource}
@@ -324,34 +343,20 @@
                 Supervisors can access multiple workspaces.
               </p>
             </div>
-            <Field.Field>
-              <Field.Label for="workspace-user">User</Field.Label>
-              <Select.Root
-                type="single"
-                value={userId}
-                onValueChange={(value) => (userId = value ?? "")}
+            <div class="fieldset min-w-0">
+              <label class="label font-semibold text-base-content" for="workspace-user"
+                >User</label
               >
-                <Select.Trigger id="workspace-user" class="w-full">
-                  <span class="truncate">
-                    {userId
-                      ? userName(userId)
-                      : "Select user"}
-                  </span>
-                </Select.Trigger>
-                <Select.Content>
-                  <Select.Group>
-                    {#each users as user (user.id)}
-                      <Select.Item
-                        value={user.id}
-                        label={user.full_name || user.username || user.email}
-                      >
-                        {user.full_name || user.username || user.email}
-                      </Select.Item>
-                    {/each}
-                  </Select.Group>
-                </Select.Content>
-              </Select.Root>
-            </Field.Field>
+              <UserCombobox
+                id="workspace-user"
+                bind:value={userId}
+                selectedLabel={userId ? userName(userId) : ""}
+                fetchOptions={searchDirectoryUsers}
+                onSelect={selectDirectoryUser}
+                placeholder="Search users..."
+                ariaLabel="Workspace User"
+              />
+            </div>
             <button type="button"
               class="btn btn-primary btn-sm self-start"
               disabled={!workspaceId || !userId || savingMembership}
@@ -393,7 +398,7 @@
           </section>
 
         </div>
-      </Card.Content>
-    </Card.Root>
+      </div>
+    </section>
   {/if}
 </div>

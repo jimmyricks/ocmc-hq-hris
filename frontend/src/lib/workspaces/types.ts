@@ -61,6 +61,8 @@ export interface PlannerActivity {
     id: string;
     name: string;
   } | null;
+  assignee_user_id?: string | null;
+  assignee_name?: string | null;
   summary_only?: boolean;
   resource_label?: string | null;
 }

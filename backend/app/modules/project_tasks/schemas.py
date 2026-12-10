@@ -21,8 +21,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 TaskPriority = Literal["low", "medium", "high", "urgent"]
 TaskStatus = Literal[
-    "draft", "pending", "in_progress", "for_approval", "for_review", "submitted",
-    "needs_revision", "approved", "done", "closed", "cancelled",
+    "to_do", "in_progress", "for_review", "approved", "closed", "cancelled",
 ]
 ProjectType = Literal["album_ep", "event", "general"]
 ProjectStatus = Literal["active", "archived", "closed"]

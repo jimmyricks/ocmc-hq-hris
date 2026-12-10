@@ -23,6 +23,7 @@ from app.application.services.access_control.row_scope_service import RowScopeSe
 from app.modules.collaboration_audit.services import AuditLogService
 from app.core.exceptions import BadRequestError, ConflictError, ForbiddenError, NotFoundError
 from app.core.framework.models.auth import User
+from app.core.framework.models.infrastructure import WorkflowLedger
 from app.core.security import require_authenticated_user, CurrentUser
 from app.core.serialization import record_to_dict
 from app.application.email_notifications.task_assignment import (
@@ -65,6 +66,7 @@ from app.modules.project_tasks.services import (
     TaskApprovalService,
     TaskSubmissionService,
 )
+from app.modules.project_tasks.queries import active_assignee_display_select
 from app.modules.project_tasks.models import (
     Project,
     ProjectMember,
@@ -575,7 +577,7 @@ async def create_project(
     }
 
 
-@router.get("/tasks/{task_id}", response_model=DataResponse[TaskRead])
+@router.get("/tasks/{task_id}", response_model=DataResponse[TaskListItem])
 async def get_task(
     task_id: str,
     current_user: CurrentUser = Depends(require_permission("task", "read")),
@@ -586,7 +588,62 @@ async def get_task(
     if task_id not in await _visible_task_ids(db, row_scope_service, current_user, [task_id]):
         raise NotFoundError("Task", task_id)
     task, links = await _task_with_links(db, task_id)
-    return DataResponse[TaskRead](data=_task_model(TaskRead, task, links=links))
+    summaries = await _build_task_summaries(
+        db, [task_id], {task_id: _latest_link_url(links)}
+    )
+    return DataResponse[TaskListItem](
+        data=_task_list_item(task, summaries[task_id], links)
+    )
+
+
+@router.get("/tasks/{task_id}/activity")
+async def get_task_activity(
+    task_id: str,
+    current_user: CurrentUser = Depends(require_permission("task", "read")),
+    db: AsyncSession = Depends(get_db),
+    row_scope_service: RowScopeService = Depends(get_row_scope_service),
+):
+    """Workflow activity log for one task: every state transition, who did it,
+    and when — plus the revision count (times sent back for rework)."""
+    if task_id not in await _visible_task_ids(db, row_scope_service, current_user, [task_id]):
+        raise NotFoundError("Task", task_id)
+    rows = (
+        await db.execute(
+            select(WorkflowLedger, User.full_name, User.username)
+            .outerjoin(User, User.id == WorkflowLedger.changed_by)
+            .where(
+                WorkflowLedger.entity_type == "task",
+                WorkflowLedger.record_id == task_id,
+            )
+            .order_by(WorkflowLedger.changed_at.desc())
+        )
+    ).all()
+    entries = [
+        {
+            "id": entry.id,
+            "previous_state": entry.previous_state,
+            "next_state": entry.next_state,
+            "action": entry.action,
+            "changed_by": entry.changed_by,
+            "actor_name": full_name or username or "System",
+            "changed_at": entry.changed_at.isoformat() if entry.changed_at else None,
+            "notes": entry.notes,
+        }
+        for entry, full_name, username in rows
+    ]
+    revision_count = sum(
+        1
+        for entry in entries
+        if entry["action"] in ("revise", "request_changes", "reject")
+        or (
+            entry["previous_state"] in ("for_review", "for_approval", "submitted")
+            and entry["next_state"] in ("in_progress", "pending", "needs_revision")
+        )
+    )
+    return {
+        "status": "success",
+        "data": {"entries": entries, "revision_count": revision_count},
+    }
 
 
 @router.delete("/tasks/{task_id}", status_code=204)
@@ -885,27 +942,13 @@ async def _build_task_summaries(
         if task_id in summaries:
             summaries[task_id]["submission_mode"] = mode or "link"
 
-    for task_id, user_id, full_name, username, email in (
-        await db.execute(
-            select(
-                TaskAssignment.task_id,
-                User.id,
-                User.full_name,
-                User.username,
-                User.email,
-            )
-            .join(User, User.id == TaskAssignment.user_id)
-            .where(
-                TaskAssignment.task_id.in_(task_ids),
-                TaskAssignment.is_active.is_(True),
-            )
-            .order_by(TaskAssignment.idx.desc())
-        )
+    for task_id, user_id, display_name in (
+        await db.execute(active_assignee_display_select(task_ids))
     ).all():
         summary = summaries.get(task_id)
-        if summary and summary["assignee_user_id"] is None:
+        if summary:
             summary["assignee_user_id"] = user_id
-            summary["assignee_name"] = full_name or username or email
+            summary["assignee_name"] = display_name
 
     # Latest submission with a deliverable wins per task.
     for task_id, link, content, version in (

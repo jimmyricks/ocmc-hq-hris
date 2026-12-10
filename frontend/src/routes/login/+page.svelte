@@ -4,7 +4,6 @@
   import { env } from "$env/dynamic/public";
   import { getToken, hasSessionHint } from "$lib/auth";
   import { useAppState } from "$lib/app-state.svelte.js";
-  import * as Card from "$lib/components/ui/card/index.js";
   import LoginForm from "$lib/components/login-form.svelte";
   import WorkspaceLoadingScreen from "$lib/components/workspace-loading-screen.svelte";
   import { defaults, superForm } from "sveltekit-superforms/client";
@@ -15,6 +14,7 @@
     label: string;
     username: string;
     password: string;
+    detail?: string;
   };
 
   type QuickLoginGroup = {
@@ -51,7 +51,17 @@
   ] as const;
   const quickLoginGroups: QuickLoginGroup[] = !dev ? [] : [
     {
-      label: "Administration",
+      label: "Administrator",
+      accounts: [
+        {
+          label: "Administrator",
+          username: "admin",
+          password: personaPassword,
+        },
+      ],
+    },
+    {
+      label: "HR",
       accounts: [
         {
           label: "Analyn",
@@ -60,26 +70,32 @@
         },
       ],
     },
-    ...personaWorkspaces.map(({ label, key, supervisor, employees }) => ({
-      label,
-      accounts: [
-        {
-          label: supervisor,
-          username: `supervisor.${key}`,
-          password: personaPassword,
-        },
+    {
+      label: "Supervisors",
+      accounts: personaWorkspaces.map(({ label, key, supervisor }) => ({
+        label: supervisor,
+        username: `supervisor.${key}`,
+        password: personaPassword,
+        detail: label,
+      })),
+    },
+    {
+      label: "Employees",
+      accounts: personaWorkspaces.flatMap(({ label, key, employees }) => [
         {
           label: employees[0],
           username: `employee.${key}.1`,
           password: personaPassword,
+          detail: label,
         },
         {
           label: employees[1],
           username: `employee.${key}.2`,
           password: personaPassword,
+          detail: label,
         },
-      ],
-    })),
+      ]),
+    },
   ];
 
   const appState = useAppState();
@@ -146,14 +162,14 @@
       {error}
     />
     {#if dev}
-      <Card.Root class="w-full max-w-sm">
-        <Card.Header>
-          <Card.Title class="text-2xl">Quick Login</Card.Title>
-          <Card.Description>
+      <section class="card bg-base-100 shadow-sm w-full max-w-sm">
+        <header class="flex flex-col gap-2 p-5 pb-4">
+          <h3 class="card-title text-base font-semibold text-2xl">Quick Login</h3>
+          <p class="text-sm text-base-content/60">
             Development account shortcuts.
-          </Card.Description>
-        </Card.Header>
-        <Card.Content class="flex flex-col gap-3">
+          </p>
+        </header>
+        <div class="px-5 pb-5 flex flex-col gap-3">
           {#each quickLoginGroups as group (group.label)}
             <div>
               <p class="mb-1 text-xs font-medium text-base-content/60">
@@ -168,15 +184,15 @@
                   >
                     <span class="truncate">{account.label}</span>
                     <span class="truncate text-xs text-base-content/60">
-                      {account.username}
+                      {account.detail ?? account.username}
                     </span>
                   </button>
                 {/each}
               </div>
             </div>
           {/each}
-        </Card.Content>
-      </Card.Root>
+        </div>
+      </section>
     {/if}
   </div>
 {/if}

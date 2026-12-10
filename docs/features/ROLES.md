@@ -1,6 +1,6 @@
 ---
 date_created: 2026-11-25
-date_modified: 2026-11-28
+date_modified: 2026-12-10
 title: Roles & Access
 description: Product role definitions and current access scope for OCMC HQ features
 ---
@@ -16,7 +16,7 @@ you can see or change.
 | **System administrator** | Set up company workspaces, accounts, permissions, and workflows; review system records |
 | **HR administrator** | Manage employee information, attendance review, pay rates, and payroll |
 | **Supervisor** | Coordinate projects, assign work, review submissions, schedule activities, and request inventory |
-| **Employee** | Complete assigned tasks, record personal attendance, and view personal invoices |
+| **Employee** | Complete assigned tasks, record personal attendance, and view personal payslips |
 
 ## Access by area
 
@@ -28,11 +28,11 @@ you can see or change.
 | Tools | Use | Use | Use | Use |
 | Inventory | Manage | No access | View shared stock and submit own requests | No access |
 | HRIS dashboard | No access | Use | No access | No access |
-| Payroll and task rates | Manage | Manage | No access | View own invoices in Profile |
+| Payroll and task rates | Manage | Manage | No access | View own payslips in Profile |
 | Attendance review and directory | Manage | Manage | No access | View own records in Profile |
 | Admin config | Manage | No access | No access | No access |
 | Profile | Own records | Own records | Own records | Own records |
-| Assistant chat | Not connected yet | Not connected yet | Not connected yet | Not connected yet |
+| Assistant chat | Experimental | Experimental | Experimental | Experimental |
 
 These are the usual access levels. A person may have less access in a
 particular workspace, and task actions depend on the workflow step. Ask your
@@ -49,8 +49,8 @@ administrator if you believe you need access to an area.
   the same item catalog and stock.
 - The Admin Users page can list and delete accounts, but cannot add or edit
   them yet.
-- Assistant chat is visible to all signed-in users, but cannot answer
-  questions yet.
+- Assistant chat is visible to signed-in users, but project/task tool actions
+  are experimental and should be verified in the normal pages.
 
 **Status today:** role-based access is implemented across the main workspace
 areas. The menu is tailored to your access; it may not match another person's

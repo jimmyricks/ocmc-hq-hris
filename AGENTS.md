@@ -1,6 +1,6 @@
 ---
 date_created: 2026-12-07
-date_modified: 2026-12-08
+date_modified: 2026-12-10
 title: Agent Instructions
 description: Project rules for AI agents: commands, testing, auth, backend, frontend, git
 ---
@@ -17,11 +17,10 @@ OC HQ is an internal operations platform: projects and task management, payroll,
 attendance, inventory, planner, and audit. It is a FastAPI and PostgreSQL backend
 with a SvelteKit frontend.
 
-Current direction: the backend is moving from a metadata-driven generic entity
-layer (JSON entity files, `MetaRegistry`, `/api/entity/...`) to explicit SQLAlchemy
-models, hand-written Pydantic v2 schemas, and one router per module. The
-migration plan is `docs/migration/` and the tracker is in the plan file. Follow
-the migration target for all new code, even where legacy code still exists.
+Current architecture: the backend uses explicit SQLAlchemy models, hand-written
+Pydantic v2 schemas, and one router per module. The metadata-driven generic
+entity layer (JSON entity files, `MetaRegistry`, `/api/entity/...`) has been
+removed. Follow the explicit-module pattern for all new code.
 
 ## Commands
 

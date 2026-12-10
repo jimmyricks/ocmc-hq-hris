@@ -9,8 +9,6 @@
   import Pagination from "$lib/components/pagination.svelte";
   import DataTableEmptyState from "$lib/components/data-table-empty-state.svelte";
 
-  import * as Card from "$lib/components/ui/card/index.js";
-  import * as Empty from "$lib/components/ui/empty/index.js";
   import ReceiptTextIcon from "@lucide/svelte/icons/receipt-text";
 
   let payslips = $state<PayrollPayslip[]>([]);
@@ -87,34 +85,38 @@
       <div class="skeleton h-48 w-full" aria-hidden="true"></div>
     {/each}
   {:else if payslips.length === 0}
-    <Card.Root>
-      <Card.Content class="pt-6">
-        <Empty.Root>
-          <Empty.Media variant="icon"><ReceiptTextIcon /></Empty.Media>
-          <Empty.Header>
-            <Empty.Title>No payslips yet</Empty.Title>
-            <Empty.Description>
+    <section class="card bg-base-100 shadow-sm">
+      <div class="px-5 pb-5 pt-6">
+        <div class="grid justify-items-center gap-3 p-9 text-center">
+          <div class="grid size-10 place-items-center rounded-lg border border-base-300 bg-base-200 text-base-content/60">
+            <ReceiptTextIcon />
+          </div>
+          <div class="grid justify-items-center gap-1">
+            <h3 class="m-0 text-base font-semibold">No payslips yet</h3>
+            <p class="m-0 max-w-md text-sm leading-5 text-base-content/60">
               Approved payroll snapshots will appear here.
-            </Empty.Description>
-          </Empty.Header>
-        </Empty.Root>
-      </Card.Content>
-    </Card.Root>
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
   {:else}
     <div class="flex flex-col gap-4">
       {#each payslips as payslip (payslip.id)}
-        <Card.Root>
-          <Card.Header>
+        <section class="card bg-base-100 shadow-sm">
+          <header class="flex flex-col gap-2 p-5 pb-4">
             <div class="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <Card.Title>Payslip {payslip.id}</Card.Title>
-                <Card.Description>
+                <h3 class="card-title text-base font-semibold">
+                  Payslip {payslip.id}
+                </h3>
+                <p class="text-sm text-base-content/60">
                   {payslip.period_label}
                   · {formatDate(payslip.period_start_date)}–{formatDate(
                     payslip.period_end_date,
                   )}
                   · Approved {formatDate(payslip.created_at)}
-                </Card.Description>
+                </p>
               </div>
               <div
                 class={`badge badge-soft ${payslip.status === "paid" ? "badge-success" : "badge-secondary"}`}
@@ -122,8 +124,8 @@
                 {payslip.status === "paid" ? "Paid" : "Approved"}
               </div>
             </div>
-          </Card.Header>
-          <Card.Content>
+          </header>
+          <div class="px-5 pb-5">
             <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
             <div
               class="overflow-x-auto rounded-box border border-base-300"
@@ -177,8 +179,8 @@
                 </p>
               </div>
             </div>
-          </Card.Content>
-        </Card.Root>
+          </div>
+        </section>
       {/each}
       <Pagination
         {page}

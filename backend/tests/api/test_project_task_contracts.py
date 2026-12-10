@@ -251,3 +251,30 @@ async def test_task_patch_is_refused_without_update_permission(db_session, clien
     )
 
     assert response.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_validation_error_names_body_when_request_body_is_missing(superuser_client):
+    response = await superuser_client.post("/api/project-tasks/projects")
+
+    assert response.status_code == 422
+    body = response.json()
+    assert body["details"]["path"] == "/api/project-tasks/projects"
+    assert body["details"]["errors"] == [
+        {
+            "field": "body",
+            "message": "The request didn't include the information needed to complete this action. Please try again.",
+            "type": "missing",
+        }
+    ]
+
+
+@pytest.mark.asyncio
+async def test_validation_error_names_missing_body_fields(superuser_client):
+    response = await superuser_client.post(
+        "/api/project-tasks/projects", json={}
+    )
+
+    assert response.status_code == 422
+    fields = {error["field"] for error in response.json()["details"]["errors"]}
+    assert {"name", "manager_id"} <= fields

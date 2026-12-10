@@ -2,12 +2,8 @@
   import { onMount } from "svelte";
   import { toast } from "$lib/notifications";
   import * as Tabs from "$lib/components/ui/tabs/index.js";
-  import * as Field from "$lib/components/ui/field/index.js";
-  import * as Card from "$lib/components/ui/card/index.js";
-  import { Input } from "$lib/components/ui/input";
   import DateTimePicker from "$lib/components/ui/date-time-picker.svelte";
   import * as Select from "$lib/components/ui/select/index.js";
-  import { Checkbox } from "$lib/components/ui/checkbox";
   import { apiJSON, toPaginatedResult } from "$lib/api/index.js";
   import { useAppState } from "$lib/app-state.svelte.js";
   import Pagination from "$lib/components/pagination.svelte";
@@ -129,34 +125,50 @@
 
 <Tabs.Content value="links">
   <div class="grid gap-6 lg:grid-cols-2">
-    <Card.Root>
-      <Card.Header>
-        <Card.Title>Create Short Link</Card.Title>
-      </Card.Header>
-      <Card.Content>
-        <Field.FieldGroup>
-          <Field.Field>
-            <Field.FieldLabel for="dest">Destination URL</Field.FieldLabel>
-            <Input
+    <section class="card bg-base-100 shadow-sm">
+      <header class="flex flex-col gap-2 p-5 pb-4">
+        <h3 class="card-title text-base font-semibold">Create Short Link</h3>
+      </header>
+      <div class="px-5 pb-5">
+        <div class="flex min-w-0 flex-col gap-4">
+          <div class="fieldset min-w-0">
+            <label class="label font-semibold text-base-content" for="dest"
+              >Destination URL</label
+            >
+            <input
               id="dest"
               type="url"
+              class="input border-base-300 w-full input-sm"
               bind:value={destination}
               placeholder="https://example.com"
             />
-          </Field.Field>
-          <Field.Field>
-            <Field.FieldLabel for="slug"
-              >Custom Slug (Optional)</Field.FieldLabel
+          </div>
+          <div class="fieldset min-w-0">
+            <label class="label font-semibold text-base-content" for="slug"
+              >Custom Slug (Optional)</label
             >
-            <Input id="slug" bind:value={customSlug} placeholder="my-link" />
-          </Field.Field>
-          <Field.Field>
-            <Field.FieldLabel for="title">Title (optional)</Field.FieldLabel>
-            <Input id="title" bind:value={title} placeholder="My link" />
-          </Field.Field>
-          <Field.Field>
-            <Field.FieldLabel for="expires-date"
-              >Expires At (Optional)</Field.FieldLabel
+            <input
+              id="slug"
+              class="input border-base-300 w-full input-sm"
+              bind:value={customSlug}
+              placeholder="my-link"
+            />
+          </div>
+          <div class="fieldset min-w-0">
+            <label class="label font-semibold text-base-content" for="title"
+              >Title (optional)</label
+            >
+            <input
+              id="title"
+              class="input border-base-300 w-full input-sm"
+              bind:value={title}
+              placeholder="My link"
+            />
+          </div>
+          <div class="fieldset min-w-0">
+            <label
+              class="label font-semibold text-base-content"
+              for="expires-date">Expires At (Optional)</label
             >
             <DateTimePicker
               id="expires"
@@ -165,20 +177,31 @@
               value={expiresAt}
               onValueChange={(value) => (expiresAt = value)}
             />
-          </Field.Field>
-          <Field.Field>
-            <Field.FieldLabel for="password"
-              >Password (optional)</Field.FieldLabel
+          </div>
+          <div class="fieldset min-w-0">
+            <label
+              class="label font-semibold text-base-content"
+              for="password">Password (optional)</label
             >
-            <Input id="password" type="password" bind:value={password} />
-          </Field.Field>
-          <Field.Field class="flex items-center gap-2">
-            <Checkbox id="preview" bind:checked={showPreview} />
-            <Field.FieldLabel for="preview" class="mb-0"
-              >Show Preview Interstitial</Field.FieldLabel
+            <input
+              id="password"
+              type="password"
+              class="input border-base-300 w-full input-sm"
+              bind:value={password}
+            />
+          </div>
+          <div class="fieldset min-w-0 flex items-center gap-2">
+            <input
+              type="checkbox"
+              class="checkbox checkbox-primary"
+              id="preview"
+              bind:checked={showPreview}
+            />
+            <label class="label font-semibold text-base-content mb-0" for="preview"
+              >Show Preview Interstitial</label
             >
-          </Field.Field>
-        </Field.FieldGroup>
+          </div>
+        </div>
         <button
           type="button"
           class="btn btn-primary btn-sm mt-4"
@@ -187,14 +210,14 @@
         >
           {saving ? "Creating..." : "Create"}
         </button>
-      </Card.Content>
-    </Card.Root>
+      </div>
+    </section>
 
-    <Card.Root>
-      <Card.Header>
-        <Card.Title>Your Short Links</Card.Title>
-      </Card.Header>
-      <Card.Content>
+    <section class="card bg-base-100 shadow-sm">
+      <header class="flex flex-col gap-2 p-5 pb-4">
+        <h3 class="card-title text-base font-semibold">Your Short Links</h3>
+      </header>
+      <div class="px-5 pb-5">
         <div class="flex gap-2 mb-4">
           <Select.Root
             type="single"
@@ -219,8 +242,9 @@
               <Select.Item value="expired" label="Expired">Expired</Select.Item>
             </Select.Content>
           </Select.Root>
-          <Input
+          <input
             placeholder="Search slug or title"
+            class="input border-base-300 w-full input-sm"
             bind:value={search}
             onchange={() => setLinksPage(1)}
           />
@@ -309,21 +333,21 @@
             />
           {/if}
         {/if}
-      </Card.Content>
-    </Card.Root>
+      </div>
+    </section>
   </div>
 
   {#if selected}
-    <Card.Root class="mt-6">
-      <Card.Header>
-        <Card.Title>Link Analytics</Card.Title>
-      </Card.Header>
-      <Card.Content>
+    <section class="card bg-base-100 shadow-sm mt-6">
+      <header class="flex flex-col gap-2 p-5 pb-4">
+        <h3 class="card-title text-base font-semibold">Link Analytics</h3>
+      </header>
+      <div class="px-5 pb-5">
         <p>Total clicks: {selected.data.analytics.total_clicks}</p>
         <p class="text-base-content/60 text-sm mt-1">
           {selected.data.record.destination_url}
         </p>
-      </Card.Content>
-    </Card.Root>
+      </div>
+    </section>
   {/if}
 </Tabs.Content>

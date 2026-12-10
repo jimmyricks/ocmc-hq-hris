@@ -4,12 +4,45 @@ Workflow Repository
 Concrete SQLAlchemy implementation for workflow data access.
 """
 from typing import Any, Optional, Tuple
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.roles import RoleCode
 from app.core.constants.permissions import can_act_on_transition
+
+
+def is_system_only_transition(roles) -> bool:
+    """A transition whose roles are all system-prefixed is never user-performable.
+
+    System transitions (for example payroll closing tasks) run inside server
+    automation only; even administrators cannot trigger them through the API.
+    """
+    roles = list(roles or [])
+    return bool(roles) and all(str(role).startswith("system:") for role in roles)
+
+
+async def task_start_blockers(db: AsyncSession, doc: Any) -> list[str]:
+    """Requirements a task must meet before it can move to In Progress."""
+    from app.modules.project_tasks.models import Task, TaskAssignment
+
+    blockers = []
+    if doc is None or not isinstance(doc, Task):
+        return blockers
+    task_id = getattr(doc, "id", None)
+    if task_id is not None:
+
+        active_assignees = await db.scalar(
+            select(func.count()).select_from(TaskAssignment).where(
+                TaskAssignment.task_id == task_id,
+                TaskAssignment.is_active == True,
+            )
+        )
+        if not active_assignees:
+            blockers.append("an active assignee")
+    if not getattr(doc, "due_date", None):
+        blockers.append("a due date")
+    return blockers
 from app.core.framework.models.workflow import Workflow
 from app.core.framework.models.workflow_state import WorkflowState, generate_slug
 from app.core.framework.models.workflow_action import WorkflowAction
@@ -108,9 +141,12 @@ class WorkflowRepository:
         if current_state in linked_states:
             return current_state
         legacy_aliases = {
-            "draft_assigned": "draft",
-            "in_progress": "pending",
-            "for_review": "for_approval",
+            "draft": "to_do",
+            "draft_assigned": "to_do",
+            "pending": "in_progress",
+            "for_approval": "for_review",
+            "needs_revision": "in_progress",
+            "done": "closed",
         }
         alias = legacy_aliases.get(current_state)
         return alias if alias in linked_states else current_state
@@ -204,6 +240,14 @@ class WorkflowRepository:
             ):
                 continue
             roles = transition.get_allowed_roles()
+            if is_system_only_transition(roles):
+                continue
+            if (
+                entity == "task"
+                and transition.action_ref.slug == "start"
+                and await task_start_blockers(self.db, doc)
+            ):
+                continue
             if is_super or can_act_on_transition(
                 roles,
                 list(user_roles),
@@ -257,6 +301,20 @@ class WorkflowRepository:
             ):
                 continue
             roles = transition.get_allowed_roles()
+            if is_system_only_transition(roles):
+                return (
+                    None,
+                    f"Action '{action}' is system-only and cannot be performed by users",
+                )
+            if entity == "task" and action == "start":
+                blockers = await task_start_blockers(self.db, doc)
+                if blockers:
+                    return (
+                        None,
+                        "This task needs "
+                        + " and ".join(blockers)
+                        + " before it can move to In Progress",
+                    )
             if is_super or can_act_on_transition(
                 roles,
                 list(user_roles),

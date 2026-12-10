@@ -1,9 +1,7 @@
 <script lang="ts">
   import { listRoles } from "$lib/api/roles";
   import { onDestroy, onMount } from "svelte";
-  import { Spinner } from "$lib/components/ui/spinner/index.js";
   import * as Select from "$lib/components/ui/select/index.js";
-  import { Checkbox } from "$lib/components/ui/checkbox/index.js";
   import { apiJSON } from "$lib/api/index.js";
   import { toast } from "$lib/notifications";
   import { useAppState } from "$lib/app-state.svelte.js";
@@ -223,14 +221,14 @@
         </Select.Root>
       </div>
       {#if roleLoading}
-        <Spinner class="size-4" />
+        <span class="loading loading-spinner loading-sm text-primary size-4" role="status" aria-label="Loading"></span>
       {/if}
     </DataTableToolbar>
 
     <div class="flex flex-col gap-3">
       {#if loading && !entities.length}
         <div class="flex min-h-48 items-center justify-center rounded-box border border-base-300 bg-base-100">
-          <Spinner class="size-8" />
+          <span class="loading loading-spinner loading-sm text-primary size-8" role="status" aria-label="Loading"></span>
         </div>
       {:else}
         <DataTableFrame caption="Role Permissions">
@@ -264,11 +262,13 @@
                         {#each permissionColumns as [key, label] (`mobile-${entity.name}-${key}`)}
                           <label class="flex items-center justify-between gap-3 rounded-box border border-base-300 px-3 py-2 text-sm">
                             {label}
-                            <Checkbox
+                            <input
+                              type="checkbox"
+                              class="checkbox checkbox-primary"
                               checked={Boolean(rolePermissions[entity.name]?.[key])}
                               disabled={roleLoading || saving}
-                              onCheckedChange={(value) =>
-                                togglePermission(entity.name, key, value === true)}
+                              onchange={(event) =>
+                                togglePermission(entity.name, key, event.currentTarget.checked)}
                             />
                           </label>
                         {/each}
@@ -278,11 +278,13 @@
                   <td class="capitalize">{entity.module}</td>
                   {#each permissionColumns as [key] (`${entity.name}-${key}`)}
                     <td class="text-center">
-                      <Checkbox
+                      <input
+                        type="checkbox"
+                        class="checkbox checkbox-primary"
                         checked={Boolean(rolePermissions[entity.name]?.[key])}
                         disabled={roleLoading || saving}
-                        onCheckedChange={(value) =>
-                          togglePermission(entity.name, key, value === true)}
+                        onchange={(event) =>
+                          togglePermission(entity.name, key, event.currentTarget.checked)}
                       />
                     </td>
                   {/each}

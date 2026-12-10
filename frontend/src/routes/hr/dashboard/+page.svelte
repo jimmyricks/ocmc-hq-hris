@@ -5,9 +5,6 @@
   import { useAppState } from "$lib/app-state.svelte.js";
   import { attendanceApi } from "$lib/attendance/api";
   import { OFFICIAL_CURRENCY } from "$lib/constants.js";
-  import * as Card from "$lib/components/ui/card/index.js";
-  import * as Stats from "$lib/components/ui/stat/index.js";
-  import { Spinner } from "$lib/components/ui/spinner/index.js";
   import { payrollApi } from "$lib/payroll/api.js";
   import type {
     PayrollOverviewSummary,
@@ -177,7 +174,7 @@
     role="status"
     aria-label="Loading HR dashboard"
   >
-    <Spinner class="size-7" />
+    <span class="loading loading-spinner loading-sm text-primary size-7" role="status" aria-label="Loading"></span>
   </div>
 {:else}
   <div class="flex flex-col gap-6">
@@ -210,38 +207,38 @@
       </div>
     {/if}
 
-    <Stats.Root
-      class="w-full stats-vertical border border-base-300 bg-base-100 lg:stats-horizontal"
+    <div
+      class="stats w-full stats-vertical border border-base-300 bg-base-100 lg:stats-horizontal"
       aria-busy={loading}
     >
       {#each stats as stat (stat.label)}
-        <Stats.Item>
-          <Stats.Figure
-            class="flex size-10 items-center justify-center {stat.tone}"
+        <div class="stat">
+          <div
+            class="stat-figure flex size-10 items-center justify-center {stat.tone}"
           >
             <stat.icon class="size-[18px]" aria-hidden="true" />
-          </Stats.Figure>
-          <Stats.Title>{stat.label}</Stats.Title>
-          <Stats.Value class="tabular-nums">
+          </div>
+          <div class="stat-title">{stat.label}</div>
+          <div class="stat-value tabular-nums">
             {loading ? "—" : (stat.value ?? "—")}
-          </Stats.Value>
-          <Stats.Desc>{stat.note}</Stats.Desc>
-        </Stats.Item>
+          </div>
+          <div class="stat-desc">{stat.note}</div>
+        </div>
       {/each}
-    </Stats.Root>
+    </div>
 
     <div
       class="grid items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,1fr)]"
     >
-      <Card.Root class="overflow-hidden">
-        <Card.Header class="flex-row items-center justify-between gap-3">
-          <Card.Title>Payroll overview</Card.Title>
+      <section class="card bg-base-100 shadow-sm overflow-hidden">
+        <header class="flex flex-col gap-2 p-5 pb-4 flex-row items-center justify-between gap-3">
+          <h3 class="card-title text-base font-semibold">Payroll overview</h3>
           <a href="/payroll" class="btn btn-soft btn-sm gap-1">
             Manage payroll
             <ArrowUpRightIcon class="size-4" aria-hidden="true" />
           </a>
-        </Card.Header>
-        <Card.Content class="space-y-5">
+        </header>
+        <div class="px-5 pb-5 space-y-5">
           <dl class="grid gap-3 rounded-box bg-base-200/50 p-4 sm:grid-cols-2">
             <div>
               <dt class="text-sm text-base-content/60">Payroll runs to review</dt>
@@ -323,19 +320,19 @@
               </div>
             {/if}
           </section>
-        </Card.Content>
-      </Card.Root>
+        </div>
+      </section>
 
       <aside class="flex min-w-0 flex-col gap-5" aria-label="HR operations">
-        <Card.Root class="overflow-hidden">
-          <Card.Header class="flex-row items-center justify-between">
-            <Card.Title>Attendance review</Card.Title>
+        <section class="card bg-base-100 shadow-sm overflow-hidden">
+          <header class="flex flex-col gap-2 p-5 pb-4 flex-row items-center justify-between">
+            <h3 class="card-title text-base font-semibold">Attendance review</h3>
             <ClipboardCheckIcon
               class="size-4 text-primary"
               aria-hidden="true"
             />
-          </Card.Header>
-          <Card.Content class="space-y-4">
+          </header>
+          <div class="px-5 pb-5 space-y-4">
             <div class="space-y-3">
               <div class="flex items-center justify-between gap-3">
                 <span class="text-sm text-base-content/70">
@@ -361,15 +358,15 @@
               Review attendance
               <ArrowUpRightIcon class="size-4" aria-hidden="true" />
             </a>
-          </Card.Content>
-        </Card.Root>
+          </div>
+        </section>
 
-        <Card.Root class="overflow-hidden">
-          <Card.Header class="flex-row items-center justify-between">
-            <Card.Title>Employee directory</Card.Title>
+        <section class="card bg-base-100 shadow-sm overflow-hidden">
+          <header class="flex flex-col gap-2 p-5 pb-4 flex-row items-center justify-between">
+            <h3 class="card-title text-base font-semibold">Employee directory</h3>
             <UsersIcon class="size-4 text-primary" aria-hidden="true" />
-          </Card.Header>
-          <Card.Content class="space-y-4">
+          </header>
+          <div class="px-5 pb-5 space-y-4">
             <div>
               <p class="text-3xl font-semibold tabular-nums">
                 {loading ? "—" : (peopleCount ?? 0)}
@@ -385,8 +382,8 @@
               Open employees
               <ArrowUpRightIcon class="size-4" aria-hidden="true" />
             </a>
-          </Card.Content>
-        </Card.Root>
+          </div>
+        </section>
       </aside>
     </div>
   </div>
