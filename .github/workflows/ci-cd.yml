@@ -43,6 +43,9 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v5
 
+      - name: Prepare upload storage
+        run: mkdir -p backend/uploads
+
       - name: Set up Python
         uses: actions/setup-python@v6
         with:
