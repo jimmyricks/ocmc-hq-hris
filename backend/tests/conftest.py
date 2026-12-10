@@ -30,6 +30,19 @@ from app.core.security import CurrentUser, get_current_user_from_token, hash_pas
 
 load_modules()
 
+# Tests use minimum-cost Argon2 parameters: hashing correctness does not depend on
+# cost, and production-strength parameters add ~100ms per hash/verify across hundreds
+# of fixture setups for no benefit in a disposable test database.
+from pwdlib import PasswordHash
+from pwdlib.hashers.argon2 import Argon2Hasher
+from pwdlib.hashers.bcrypt import BcryptHasher
+from app.core import security as _security
+
+_security._password_hasher = PasswordHash((
+    Argon2Hasher(time_cost=1, memory_cost=1024, parallelism=1),
+    BcryptHasher(),
+))
+
 
 TEST_DATABASE_URL = os.getenv(
     "TEST_DATABASE_URL",
@@ -93,8 +106,6 @@ async def db_engine(disposable_test_database):
     The schema is expected to already exist (migrated with Alembic). Tables are
     truncated before each test so committed rows never leak between tests.
     """
-    from app.core.database import Base
-
     engine = create_async_engine(TEST_DATABASE_URL, echo=False)
     async with engine.begin() as conn:
         await truncate_all(conn)
