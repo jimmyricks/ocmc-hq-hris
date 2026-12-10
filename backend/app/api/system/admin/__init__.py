@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends
 
 from app.core.security import require_system_admin_user
 
-from . import users, roles, permissions, ordering, sessions, api_keys
+from . import users, roles, permissions, ordering, sessions, api_keys, invites
 
 router = APIRouter(
     prefix="/admin",
@@ -22,3 +22,4 @@ router.include_router(permissions.router)
 router.include_router(ordering.router)
 router.include_router(sessions.router)
 router.include_router(api_keys.router)
+router.include_router(invites.router)

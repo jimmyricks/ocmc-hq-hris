@@ -29,8 +29,8 @@ class UserBase(BaseModel):
         if not v or v.strip() == "":
             raise ValueError("Username is required")
         trimmed_value = v.strip()
-        if not re.match(r'^[a-zA-Z0-9_-]+$', trimmed_value):
-            raise ValueError("Username can only contain letters, numbers, underscores, and hyphens")
+        if not re.match(r'^[a-zA-Z0-9_.-]+$', trimmed_value):
+            raise ValueError("Username can only contain letters, numbers, dots, underscores, and hyphens")
         return trimmed_value
 
     @field_validator('full_name')
@@ -43,7 +43,7 @@ class UserBase(BaseModel):
 
 class UserCreate(UserBase):
     email: EmailStr
-    password: str = Field(..., min_length=settings.PASSWORD_MIN_LENGTH, description="Password policy: minimum length")
+    password: str = Field(..., min_length=settings.PASSWORD_MIN_LENGTH, max_length=settings.PASSWORD_MAX_LENGTH, description="Password policy: minimum and maximum length")
     is_active: Optional[bool] = True
     is_superuser: Optional[bool] = False
     role_ids: Optional[List[str]] = []
@@ -53,6 +53,8 @@ class UserCreate(UserBase):
     def validate_password(cls, v: str) -> str:
         if not v or len(v) < settings.PASSWORD_MIN_LENGTH:
             raise ValueError(f"Password must be at least {settings.PASSWORD_MIN_LENGTH} characters long")
+        if len(v) > settings.PASSWORD_MAX_LENGTH:
+            raise ValueError(f"Password must be at most {settings.PASSWORD_MAX_LENGTH} characters long")
         return v
 
 
@@ -60,7 +62,7 @@ class UserUpdate(BaseModel):
     username: Optional[str] = Field(None, min_length=1, max_length=100)
     email: Optional[EmailStr] = None
     full_name: Optional[str] = Field(None, min_length=1, max_length=255)
-    password: Optional[str] = Field(None, min_length=settings.PASSWORD_MIN_LENGTH)
+    password: Optional[str] = Field(None, min_length=settings.PASSWORD_MIN_LENGTH, max_length=settings.PASSWORD_MAX_LENGTH)
     first_name: Optional[str] = Field(None, max_length=100)
     last_name: Optional[str] = Field(None, max_length=100)
     contact_number: Optional[str] = Field(None, max_length=50)
@@ -78,8 +80,8 @@ class UserUpdate(BaseModel):
             trimmed_value = v.strip()
             if trimmed_value == "":
                 raise ValueError("Username cannot be empty")
-            if not re.match(r'^[a-zA-Z0-9_-]+$', trimmed_value):
-                raise ValueError("Username can only contain letters, numbers, underscores, and hyphens")
+            if not re.match(r'^[a-zA-Z0-9_.-]+$', trimmed_value):
+                raise ValueError("Username can only contain letters, numbers, dots, underscores, and hyphens")
             return trimmed_value
         return v
 
@@ -98,6 +100,8 @@ class UserUpdate(BaseModel):
         if v is not None and v != "":
             if len(v) < settings.PASSWORD_MIN_LENGTH:
                 raise ValueError(f"Password must be at least {settings.PASSWORD_MIN_LENGTH} characters long")
+            if len(v) > settings.PASSWORD_MAX_LENGTH:
+                raise ValueError(f"Password must be at most {settings.PASSWORD_MAX_LENGTH} characters long")
         return v
 
 

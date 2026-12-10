@@ -29,7 +29,7 @@ class AuditLogService:
         entity: str,
         record_id: str,
         action: str,
-        actor_id: str,
+        actor_id: str | None,
         old_values: Any | None = None,
         new_values: Any | None = None,
         ip_address: str | None = None,

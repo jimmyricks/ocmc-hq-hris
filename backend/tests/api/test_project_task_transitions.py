@@ -269,10 +269,10 @@ async def test_assignee_submits_work(
 
 
 @pytest.mark.asyncio
-async def test_viewer_cannot_submit_work(
+async def test_hr_cannot_submit_work(
     superuser_client, admin_id, record_id_factory, db_session, seeded
 ):
-    assignee = await _actor(db_session, RoleCode.VIEWER, membership_role="member")
+    assignee = await _actor(db_session, RoleCode.HR, membership_role="member")
     _, assignment_id = await _assigned_to(
         superuser_client, admin_id, record_id_factory, assignee
     )

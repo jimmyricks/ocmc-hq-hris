@@ -1,5 +1,5 @@
 """Core framework model exports."""
-from .auth import User, Role, EntityPermission, user_roles
+from .auth import User, Role, EntityPermission, user_roles, RegistrationInvite, RegistrationVerification
 from .infrastructure import (
     ErrorLog,
     AuditLog,
@@ -23,6 +23,8 @@ __all__ = [
     "Role",
     "EntityPermission",
     "user_roles",
+    "RegistrationInvite",
+    "RegistrationVerification",
     "ErrorLog",
     "AuditLog",
     "EmailLog",

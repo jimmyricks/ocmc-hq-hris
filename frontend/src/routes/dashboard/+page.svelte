@@ -208,7 +208,11 @@
       goto("/login");
       return;
     }
-    currentUser = getUser();
+    const user = getUser();
+    currentUser = user;
+    if (user && !user.is_superuser && user.roles.length === 0) {
+      return;
+    }
     load();
   });
 

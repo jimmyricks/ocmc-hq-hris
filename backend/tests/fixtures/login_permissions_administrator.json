@@ -1072,14 +1072,14 @@
     ]
   },
   "user": {
-    "email": "snap_administrator@example.com",
-    "full_name": "Snapshot Administrator",
-    "id": "snap-user-administrator",
+    "email": "snap_admin@example.com",
+    "full_name": "Snapshot Admin",
+    "id": "snap-user-admin",
     "is_superuser": false,
     "roles": [
       "administrator"
     ],
-    "username": "snap_administrator"
+    "username": "snap_admin"
   },
   "workflow_states": [],
   "workspace_context": {

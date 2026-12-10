@@ -1,5 +1,6 @@
 import time
 import logging
+from urllib.parse import urlparse
 from contextlib import asynccontextmanager
 import socketio
 from fastapi import FastAPI
@@ -64,6 +65,25 @@ class TimingMiddleware(BaseHTTPMiddleware):
 async def lifespan(app: FastAPI):
     # Load all module models (dynamic)
     load_modules()
+
+    public_url = urlparse(settings.PUBLIC_APP_URL)
+    if settings.SENTRY_ENVIRONMENT.lower() == "production" and (
+        public_url.scheme != "https" or public_url.hostname in {"localhost", "127.0.0.1", "::1"}
+    ):
+        logging.getLogger(__name__).warning(
+            "PUBLIC_APP_URL is not an HTTPS public URL; registration email links may be incorrect"
+        )
+
+    from app.application.services.registration_maintenance import purge_registration_data_job
+    from app.application.services.scheduling.job_registry import job_registry
+    job_registry.register(
+        "purge_registration_data",
+        purge_registration_data_job,
+        cron_expression="daily",
+        description="Purge expired and consumed registration data",
+        enabled=True,
+        replace_existing=True,
+    )
     # Server actions and hooks are now auto-discovered by the module loader
     # via hooks.py register_hooks() in each module
     

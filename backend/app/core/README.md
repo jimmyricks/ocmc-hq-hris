@@ -30,7 +30,7 @@ core/
 │   └── schemas/        # Pydantic schemas for framework entities
 └── seeds/
     ├── __init__.py     # run_all_seeds() — ordered orchestrator
-    ├── roles.py        # RoleCode values: administrator, project_manager, hr, employee, technician, viewer
+    ├── roles.py        # RoleCode values: administrator, project_manager, hr, employee
     ├── permissions.py  # RBAC permission matrix
     ├── workflow_states.py  # Workflow states with Nuxt UI color codes
     ├── workflow_actions.py # Action verbs (Approve, Reject, Submit…)

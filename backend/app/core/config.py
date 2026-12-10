@@ -38,10 +38,17 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
     PASSWORD_MIN_LENGTH: int = 12
+    PASSWORD_MAX_LENGTH: int = 128
     SETUP_TOKEN: Optional[str] = None
     LOGIN_MAX_FAILED_ATTEMPTS: int = 5
     LOGIN_LOCKOUT_MINUTES: int = 15
     LOGIN_RATE_LIMIT: str = "10/minute"
+    REGISTRATION_RATE_LIMIT: str = "5/minute"
+    REGISTRATION_INVITE_EXPIRE_DAYS: int = 7
+    EMAIL_VERIFICATION_EXPIRE_HOURS: int = 24
+    REGISTRATION_RESEND_COOLDOWN_SECONDS: int = 60
+    REGISTRATION_MAX_SENDS: int = 5
+    REGISTRATION_DATA_RETENTION_DAYS: int = 7
     RATE_LIMIT_ENABLED: bool = True
     RATE_LIMIT_STORAGE_URI: str = "memory://"
 
@@ -83,6 +90,7 @@ class Settings(BaseSettings):
     EMAIL_FROM_ADDRESS: Optional[str] = None
     EMAIL_FROM_NAME: str = "System Notifications"
     EMAIL_ENABLED: bool = True
+    SMTP_TIMEOUT_SECONDS: int = 10
 
     BAHANDI_WORKSPACE_ID: str = "workspace-bahandi"
     BAHANDI_PRESS_DRAFT_URL: Optional[str] = None

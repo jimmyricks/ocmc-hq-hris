@@ -170,14 +170,14 @@
     ]
   },
   "user": {
-    "email": "snap_hr@example.com",
-    "full_name": "Snapshot HR",
-    "id": "snap-user-hr",
+    "email": "snap_human resource admin@example.com",
+    "full_name": "Snapshot Human Resource Admin",
+    "id": "snap-user-human resource admin",
     "is_superuser": false,
     "roles": [
       "hr"
     ],
-    "username": "snap_hr"
+    "username": "snap_human resource admin"
   },
   "workflow_states": [],
   "workspace_context": {

@@ -65,8 +65,8 @@ class SmtpEmailService:
         if not settings.EMAIL_ENABLED:
             return EmailResult(success=False, message="Email sending is disabled")
 
-        if not self._username or not self._password:
-            return EmailResult(success=False, message="SMTP credentials not configured")
+        if bool(self._username) != bool(self._password):
+            return EmailResult(success=False, message="SMTP username and password must be configured together")
 
         mime = self._build_mime(message)
         recipients = self._all_recipients(message)
@@ -77,9 +77,10 @@ class SmtpEmailService:
                 hostname=self._host,
                 port=self._port,
                 start_tls=self._use_tls,
-                username=self._username,
-                password=self._password,
+                username=self._username or None,
+                password=self._password or None,
                 recipients=recipients,
+                timeout=settings.SMTP_TIMEOUT_SECONDS,
             )
             logger.info("Email sent to %s: %s", recipients, message.subject)
             return EmailResult(

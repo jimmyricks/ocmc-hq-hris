@@ -52,9 +52,9 @@ class ProfileUpdate(BaseModel):
 
 
 class PasswordUpdate(BaseModel):
-    current_password: str = Field(..., min_length=1)
-    new_password: str = Field(..., min_length=settings.PASSWORD_MIN_LENGTH)
-    confirm_password: str = Field(..., min_length=settings.PASSWORD_MIN_LENGTH)
+    current_password: str = Field(..., min_length=1, max_length=settings.PASSWORD_MAX_LENGTH)
+    new_password: str = Field(..., min_length=settings.PASSWORD_MIN_LENGTH, max_length=settings.PASSWORD_MAX_LENGTH)
+    confirm_password: str = Field(..., min_length=settings.PASSWORD_MIN_LENGTH, max_length=settings.PASSWORD_MAX_LENGTH)
 
 
 @router.get("/profile")

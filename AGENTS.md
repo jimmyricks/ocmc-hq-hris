@@ -61,7 +61,7 @@ Full reference: `docs/auth/README.md`. The rules that matter when coding:
   `backend/app/api/public_routes.py`. Adding a public or self-authenticated route
   means adding it to that file and to the access test.
 - Role checks use role codes (`administrator`, `project_manager`, `hr`,
-  `employee`, `technician`, `viewer`) from `app/core/roles.py`. Never compare
+  `employee`) from `app/core/roles.py`. Never compare
   display names. `SystemManager` is retired.
 - Use `is_system_admin_user(current_user)` for admin checks. Administrators are
   superusers.

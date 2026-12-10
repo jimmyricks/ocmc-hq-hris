@@ -8,7 +8,9 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 from sqlalchemy import (
+    Index,
     String,
+    func,
     Boolean,
     DateTime,
     ForeignKey,
@@ -70,6 +72,11 @@ class User(Base):
         "Role",
         secondary=user_roles,
         back_populates="users",
+    )
+
+    __table_args__ = (
+        Index("uq_core_users_lower_email", func.lower(email), unique=True),
+        Index("uq_core_users_lower_username", func.lower(username), unique=True),
     )
 
 
@@ -171,4 +178,54 @@ class APIKey(Base):
     last_used_at: Mapped[datetime] = mapped_column(DateTime, nullable=True)
 
 
-__all__ = ["User", "Role", "EntityPermission", "user_roles", "UserSession", "APIKey"]
+class RegistrationInvite(Base):
+    """Invitation capability for invite-only account registration."""
+    __tablename__ = "core_registration_invites"
+
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid.uuid4())
+    )
+    email: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    created_by: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("core_users.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    consumed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class RegistrationVerification(Base):
+    """Pending registration details and one-time email verification capability."""
+    __tablename__ = "core_registration_verifications"
+
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid.uuid4())
+    )
+    invite_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("core_registration_invites.id", ondelete="CASCADE"), unique=True, nullable=False
+    )
+    email: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    username: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    full_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    hashed_password: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    consumed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    last_sent_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    send_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+
+
+__all__ = [
+    "User",
+    "Role",
+    "EntityPermission",
+    "user_roles",
+    "UserSession",
+    "APIKey",
+    "RegistrationInvite",
+    "RegistrationVerification",
+]

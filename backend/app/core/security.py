@@ -10,6 +10,7 @@ Clean Architecture Layer: Core
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Literal, Optional
+import unicodedata
 from uuid import uuid4
 
 import jwt
@@ -34,13 +35,23 @@ _REQUIRED_CLAIMS = ["sub", "sid", "typ", "jti", "iat", "nbf", "exp", "iss", "aud
 _password_hasher = PasswordHash((Argon2Hasher(), BcryptHasher()))
 
 
+def _nfc(password: str) -> str:
+    return unicodedata.normalize("NFC", password)
+
+
 def hash_password(password: str) -> str:
-    return _password_hasher.hash(password)
+    return _password_hasher.hash(_nfc(password))
 
 
 def verify_password(password: str, hashed: str) -> tuple[bool, Optional[str]]:
-    """Return (is_valid, upgraded_hash). upgraded_hash is set when the stored hash should be replaced."""
-    return _password_hasher.verify_and_update(password, hashed)
+    """Return (is_valid, upgraded_hash), accepting legacy unnormalized hashes."""
+    is_valid, upgraded_hash = _password_hasher.verify_and_update(password, hashed)
+    if is_valid:
+        return is_valid, upgraded_hash
+    normalized = _nfc(password)
+    if normalized != password:
+        return _password_hasher.verify_and_update(normalized, hashed)
+    return False, None
 
 
 def _now() -> datetime:

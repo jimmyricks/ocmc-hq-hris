@@ -52,7 +52,7 @@
       window.removeEventListener("oc:invalidate-query", invalidateQueries);
     };
   });
-  let isPublic = $derived(page.url.pathname === "/login");
+  let isPublic = $derived(["/login", "/register", "/verify-email"].includes(page.url.pathname));
   let navOpen = $state(false);
   let desktopSidebarCollapsed = $state(false);
   let createProjectOpen = $state(false);
@@ -117,6 +117,19 @@
     }
     if (appState.boot) return;
     void appState.ensureBoot();
+  });
+
+  $effect(() => {
+    if (!browser || isPublic || !appState.bootReady) return;
+    const currentUser = appState.user;
+    if (
+      currentUser &&
+      !currentUser.is_superuser &&
+      currentUser.roles.length === 0 &&
+      page.url.pathname !== "/awaiting-access"
+    ) {
+      window.location.replace("/awaiting-access");
+    }
   });
 
   async function handleWorkspaceChange(value: string) {

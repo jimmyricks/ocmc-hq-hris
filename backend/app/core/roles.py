@@ -13,8 +13,6 @@ class RoleCode(StrEnum):
     PROJECT_MANAGER = "project_manager"
     HR = "hr"
     EMPLOYEE = "employee"
-    TECHNICIAN = "technician"
-    VIEWER = "viewer"
 
 
 def role_code_from_name(name: str) -> str:

@@ -25,12 +25,10 @@ const SESSION_HINT_KEY = 'session_active';
 const LEGACY_TOKEN_KEYS = ['token', 'refresh_token', 'user'];
 
 const ROLE_LABELS: Record<string, string> = {
-	administrator: 'Administrator',
-	project_manager: 'Project Manager',
-	hr: 'HR',
-	employee: 'Employee',
-	technician: 'Technician',
-	viewer: 'Viewer'
+	administrator: 'Admin',
+	project_manager: 'Supervisor',
+	hr: 'Human Resource Admin',
+	employee: 'Employee'
 };
 
 if (browser) {

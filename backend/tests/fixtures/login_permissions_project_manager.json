@@ -680,14 +680,14 @@
     ]
   },
   "user": {
-    "email": "snap_project manager@example.com",
-    "full_name": "Snapshot Project Manager",
-    "id": "snap-user-project manager",
+    "email": "snap_supervisor@example.com",
+    "full_name": "Snapshot Supervisor",
+    "id": "snap-user-supervisor",
     "is_superuser": false,
     "roles": [
       "project_manager"
     ],
-    "username": "snap_project manager"
+    "username": "snap_supervisor"
   },
   "workflow_states": [],
   "workspace_context": {

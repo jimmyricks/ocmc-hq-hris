@@ -10,7 +10,7 @@
       "can_update": true,
       "entity": "api_key",
       "in_sidebar": true,
-      "role": "Administrator",
+      "role": "Admin",
       "row_scope": "all"
     },
     {
@@ -23,7 +23,7 @@
       "can_update": true,
       "entity": "audit_log",
       "in_sidebar": true,
-      "role": "Administrator",
+      "role": "Admin",
       "row_scope": "all"
     },
     {
@@ -36,7 +36,7 @@
       "can_update": true,
       "entity": "department",
       "in_sidebar": false,
-      "role": "Administrator",
+      "role": "Admin",
       "row_scope": "all"
     },
     {
@@ -49,7 +49,7 @@
       "can_update": true,
       "entity": "entity_definition",
       "in_sidebar": true,
-      "role": "Administrator",
+      "role": "Admin",
       "row_scope": "all"
     },
     {
@@ -62,7 +62,7 @@
       "can_update": true,
       "entity": "entity_order",
       "in_sidebar": true,
-      "role": "Administrator",
+      "role": "Admin",
       "row_scope": "all"
     },
     {
@@ -75,7 +75,7 @@
       "can_update": true,
       "entity": "entity_permission",
       "in_sidebar": true,
-      "role": "Administrator",
+      "role": "Admin",
       "row_scope": "all"
     },
     {
@@ -88,7 +88,7 @@
       "can_update": true,
       "entity": "error_log",
       "in_sidebar": true,
-      "role": "Administrator",
+      "role": "Admin",
       "row_scope": "all"
     },
     {
@@ -101,7 +101,7 @@
       "can_update": false,
       "entity": "ledger",
       "in_sidebar": true,
-      "role": "Administrator",
+      "role": "Admin",
       "row_scope": "all"
     },
     {
@@ -114,7 +114,7 @@
       "can_update": true,
       "entity": "model",
       "in_sidebar": true,
-      "role": "Administrator",
+      "role": "Admin",
       "row_scope": "all"
     },
     {
@@ -127,7 +127,7 @@
       "can_update": true,
       "entity": "model_definition",
       "in_sidebar": true,
-      "role": "Administrator",
+      "role": "Admin",
       "row_scope": "all"
     },
     {
@@ -140,7 +140,7 @@
       "can_update": true,
       "entity": "module_order",
       "in_sidebar": true,
-      "role": "Administrator",
+      "role": "Admin",
       "row_scope": "all"
     },
     {
@@ -153,7 +153,7 @@
       "can_update": true,
       "entity": "notification",
       "in_sidebar": false,
-      "role": "Administrator",
+      "role": "Admin",
       "row_scope": "all"
     },
     {
@@ -166,7 +166,7 @@
       "can_update": false,
       "entity": "oc_audit_log",
       "in_sidebar": true,
-      "role": "Administrator",
+      "role": "Admin",
       "row_scope": "all"
     },
     {
@@ -179,7 +179,7 @@
       "can_update": true,
       "entity": "oc_comment",
       "in_sidebar": false,
-      "role": "Administrator",
+      "role": "Admin",
       "row_scope": "all"
     },
     {
@@ -192,7 +192,7 @@
       "can_update": true,
       "entity": "payroll_period",
       "in_sidebar": true,
-      "role": "Administrator",
+      "role": "Admin",
       "row_scope": "all"
     },
     {
@@ -205,7 +205,7 @@
       "can_update": true,
       "entity": "payroll_settings",
       "in_sidebar": true,
-      "role": "Administrator",
+      "role": "Admin",
       "row_scope": "all"
     },
     {
@@ -218,7 +218,7 @@
       "can_update": true,
       "entity": "planner_event",
       "in_sidebar": true,
-      "role": "Administrator",
+      "role": "Admin",
       "row_scope": "all"
     },
     {
@@ -231,7 +231,7 @@
       "can_update": true,
       "entity": "project",
       "in_sidebar": true,
-      "role": "Administrator",
+      "role": "Admin",
       "row_scope": "all"
     },
     {
@@ -244,7 +244,7 @@
       "can_update": true,
       "entity": "project_member",
       "in_sidebar": true,
-      "role": "Administrator",
+      "role": "Admin",
       "row_scope": "all"
     },
     {
@@ -257,7 +257,7 @@
       "can_update": true,
       "entity": "qr_code",
       "in_sidebar": false,
-      "role": "Administrator",
+      "role": "Admin",
       "row_scope": "all"
     },
     {
@@ -270,7 +270,7 @@
       "can_update": true,
       "entity": "resource_booking",
       "in_sidebar": true,
-      "role": "Administrator",
+      "role": "Admin",
       "row_scope": "all"
     },
     {
@@ -283,7 +283,7 @@
       "can_update": true,
       "entity": "role",
       "in_sidebar": true,
-      "role": "Administrator",
+      "role": "Admin",
       "row_scope": "all"
     },
     {
@@ -296,7 +296,7 @@
       "can_update": true,
       "entity": "schedule_occurrence",
       "in_sidebar": true,
-      "role": "Administrator",
+      "role": "Admin",
       "row_scope": "all"
     },
     {
@@ -309,7 +309,7 @@
       "can_update": true,
       "entity": "schedule_series",
       "in_sidebar": true,
-      "role": "Administrator",
+      "role": "Admin",
       "row_scope": "all"
     },
     {
@@ -322,7 +322,7 @@
       "can_update": true,
       "entity": "short_link",
       "in_sidebar": false,
-      "role": "Administrator",
+      "role": "Admin",
       "row_scope": "all"
     },
     {
@@ -335,7 +335,7 @@
       "can_update": false,
       "entity": "short_link_click",
       "in_sidebar": false,
-      "role": "Administrator",
+      "role": "Admin",
       "row_scope": "all"
     },
     {
@@ -348,7 +348,7 @@
       "can_update": true,
       "entity": "task",
       "in_sidebar": true,
-      "role": "Administrator",
+      "role": "Admin",
       "row_scope": "all"
     },
     {
@@ -361,7 +361,7 @@
       "can_update": true,
       "entity": "task_approval",
       "in_sidebar": true,
-      "role": "Administrator",
+      "role": "Admin",
       "row_scope": "all"
     },
     {
@@ -374,7 +374,7 @@
       "can_update": true,
       "entity": "task_assignment",
       "in_sidebar": true,
-      "role": "Administrator",
+      "role": "Admin",
       "row_scope": "all"
     },
     {
@@ -387,7 +387,7 @@
       "can_update": true,
       "entity": "task_category",
       "in_sidebar": true,
-      "role": "Administrator",
+      "role": "Admin",
       "row_scope": "all"
     },
     {
@@ -400,7 +400,7 @@
       "can_update": true,
       "entity": "task_link",
       "in_sidebar": true,
-      "role": "Administrator",
+      "role": "Admin",
       "row_scope": "all"
     },
     {
@@ -413,7 +413,7 @@
       "can_update": true,
       "entity": "task_submission",
       "in_sidebar": true,
-      "role": "Administrator",
+      "role": "Admin",
       "row_scope": "all"
     },
     {
@@ -426,7 +426,7 @@
       "can_update": true,
       "entity": "task_type",
       "in_sidebar": true,
-      "role": "Administrator",
+      "role": "Admin",
       "row_scope": "all"
     },
     {
@@ -439,7 +439,7 @@
       "can_update": true,
       "entity": "user",
       "in_sidebar": true,
-      "role": "Administrator",
+      "role": "Admin",
       "row_scope": "all"
     },
     {
@@ -452,7 +452,7 @@
       "can_update": true,
       "entity": "user_session",
       "in_sidebar": true,
-      "role": "Administrator",
+      "role": "Admin",
       "row_scope": "all"
     },
     {
@@ -465,7 +465,7 @@
       "can_update": false,
       "entity": "user_task_rate",
       "in_sidebar": true,
-      "role": "Administrator",
+      "role": "Admin",
       "row_scope": "all"
     },
     {
@@ -478,7 +478,7 @@
       "can_update": true,
       "entity": "workflow",
       "in_sidebar": true,
-      "role": "Administrator",
+      "role": "Admin",
       "row_scope": "all"
     },
     {
@@ -491,7 +491,7 @@
       "can_update": true,
       "entity": "workflow_action",
       "in_sidebar": true,
-      "role": "Administrator",
+      "role": "Admin",
       "row_scope": "all"
     },
     {
@@ -504,7 +504,7 @@
       "can_update": true,
       "entity": "workflow_state",
       "in_sidebar": true,
-      "role": "Administrator",
+      "role": "Admin",
       "row_scope": "all"
     },
     {
@@ -517,7 +517,7 @@
       "can_update": true,
       "entity": "workflow_state_link",
       "in_sidebar": true,
-      "role": "Administrator",
+      "role": "Admin",
       "row_scope": "all"
     },
     {
@@ -530,7 +530,7 @@
       "can_update": true,
       "entity": "workflow_transition",
       "in_sidebar": true,
-      "role": "Administrator",
+      "role": "Admin",
       "row_scope": "all"
     },
     {
@@ -543,7 +543,7 @@
       "can_update": false,
       "entity": "workspace",
       "in_sidebar": false,
-      "role": "Administrator",
+      "role": "Admin",
       "row_scope": "all"
     },
     {
@@ -556,7 +556,7 @@
       "can_update": true,
       "entity": "workspace_resource",
       "in_sidebar": true,
-      "role": "Administrator",
+      "role": "Admin",
       "row_scope": "all"
     },
     {
@@ -569,7 +569,7 @@
       "can_update": false,
       "entity": "workspace_team",
       "in_sidebar": true,
-      "role": "Administrator",
+      "role": "Admin",
       "row_scope": "all"
     },
     {
@@ -777,7 +777,7 @@
       "can_update": false,
       "entity": "ledger",
       "in_sidebar": true,
-      "role": "HR",
+      "role": "Human Resource Admin",
       "row_scope": "all"
     },
     {
@@ -790,7 +790,7 @@
       "can_update": true,
       "entity": "payroll_period",
       "in_sidebar": true,
-      "role": "HR",
+      "role": "Human Resource Admin",
       "row_scope": "all"
     },
     {
@@ -803,7 +803,7 @@
       "can_update": true,
       "entity": "payroll_settings",
       "in_sidebar": true,
-      "role": "HR",
+      "role": "Human Resource Admin",
       "row_scope": "all"
     },
     {
@@ -816,7 +816,7 @@
       "can_update": false,
       "entity": "user_task_rate",
       "in_sidebar": false,
-      "role": "HR",
+      "role": "Human Resource Admin",
       "row_scope": "all"
     },
     {
@@ -829,7 +829,7 @@
       "can_update": true,
       "entity": "oc_comment",
       "in_sidebar": false,
-      "role": "Project Manager",
+      "role": "Supervisor",
       "row_scope": "all"
     },
     {
@@ -842,7 +842,7 @@
       "can_update": true,
       "entity": "planner_event",
       "in_sidebar": true,
-      "role": "Project Manager",
+      "role": "Supervisor",
       "row_scope": "all"
     },
     {
@@ -855,7 +855,7 @@
       "can_update": true,
       "entity": "project",
       "in_sidebar": true,
-      "role": "Project Manager",
+      "role": "Supervisor",
       "row_scope": "all"
     },
     {
@@ -868,7 +868,7 @@
       "can_update": true,
       "entity": "project_member",
       "in_sidebar": true,
-      "role": "Project Manager",
+      "role": "Supervisor",
       "row_scope": "all"
     },
     {
@@ -881,7 +881,7 @@
       "can_update": true,
       "entity": "resource_booking",
       "in_sidebar": true,
-      "role": "Project Manager",
+      "role": "Supervisor",
       "row_scope": "all"
     },
     {
@@ -894,7 +894,7 @@
       "can_update": true,
       "entity": "schedule_occurrence",
       "in_sidebar": true,
-      "role": "Project Manager",
+      "role": "Supervisor",
       "row_scope": "all"
     },
     {
@@ -907,7 +907,7 @@
       "can_update": true,
       "entity": "schedule_series",
       "in_sidebar": true,
-      "role": "Project Manager",
+      "role": "Supervisor",
       "row_scope": "all"
     },
     {
@@ -920,7 +920,7 @@
       "can_update": true,
       "entity": "task",
       "in_sidebar": true,
-      "role": "Project Manager",
+      "role": "Supervisor",
       "row_scope": "all"
     },
     {
@@ -933,7 +933,7 @@
       "can_update": true,
       "entity": "task_approval",
       "in_sidebar": true,
-      "role": "Project Manager",
+      "role": "Supervisor",
       "row_scope": "all"
     },
     {
@@ -946,7 +946,7 @@
       "can_update": true,
       "entity": "task_assignment",
       "in_sidebar": true,
-      "role": "Project Manager",
+      "role": "Supervisor",
       "row_scope": "all"
     },
     {
@@ -959,7 +959,7 @@
       "can_update": true,
       "entity": "task_category",
       "in_sidebar": true,
-      "role": "Project Manager",
+      "role": "Supervisor",
       "row_scope": "all"
     },
     {
@@ -972,7 +972,7 @@
       "can_update": true,
       "entity": "task_link",
       "in_sidebar": true,
-      "role": "Project Manager",
+      "role": "Supervisor",
       "row_scope": "all"
     },
     {
@@ -985,7 +985,7 @@
       "can_update": true,
       "entity": "task_submission",
       "in_sidebar": true,
-      "role": "Project Manager",
+      "role": "Supervisor",
       "row_scope": "all"
     },
     {
@@ -998,7 +998,7 @@
       "can_update": false,
       "entity": "task_type",
       "in_sidebar": true,
-      "role": "Project Manager",
+      "role": "Supervisor",
       "row_scope": "all"
     },
     {
@@ -1011,7 +1011,7 @@
       "can_update": true,
       "entity": "workspace_resource",
       "in_sidebar": true,
-      "role": "Project Manager",
+      "role": "Supervisor",
       "row_scope": "all"
     },
     {
@@ -1024,406 +1024,14 @@
       "can_update": true,
       "entity": "workspace_team",
       "in_sidebar": true,
-      "role": "Project Manager",
-      "row_scope": "all"
-    },
-    {
-      "can_create": true,
-      "can_delete": false,
-      "can_export": true,
-      "can_import": false,
-      "can_read": true,
-      "can_select": true,
-      "can_update": true,
-      "entity": "planner_event",
-      "in_sidebar": true,
-      "role": "Technician",
-      "row_scope": "all"
-    },
-    {
-      "can_create": true,
-      "can_delete": false,
-      "can_export": true,
-      "can_import": false,
-      "can_read": true,
-      "can_select": true,
-      "can_update": true,
-      "entity": "project",
-      "in_sidebar": true,
-      "role": "Technician",
-      "row_scope": "all"
-    },
-    {
-      "can_create": true,
-      "can_delete": false,
-      "can_export": true,
-      "can_import": false,
-      "can_read": true,
-      "can_select": true,
-      "can_update": true,
-      "entity": "project_member",
-      "in_sidebar": true,
-      "role": "Technician",
-      "row_scope": "all"
-    },
-    {
-      "can_create": true,
-      "can_delete": false,
-      "can_export": true,
-      "can_import": false,
-      "can_read": true,
-      "can_select": true,
-      "can_update": true,
-      "entity": "resource_booking",
-      "in_sidebar": true,
-      "role": "Technician",
-      "row_scope": "all"
-    },
-    {
-      "can_create": true,
-      "can_delete": false,
-      "can_export": true,
-      "can_import": false,
-      "can_read": true,
-      "can_select": true,
-      "can_update": true,
-      "entity": "schedule_occurrence",
-      "in_sidebar": true,
-      "role": "Technician",
-      "row_scope": "all"
-    },
-    {
-      "can_create": true,
-      "can_delete": false,
-      "can_export": true,
-      "can_import": false,
-      "can_read": true,
-      "can_select": true,
-      "can_update": true,
-      "entity": "schedule_series",
-      "in_sidebar": true,
-      "role": "Technician",
-      "row_scope": "all"
-    },
-    {
-      "can_create": true,
-      "can_delete": false,
-      "can_export": true,
-      "can_import": false,
-      "can_read": true,
-      "can_select": true,
-      "can_update": true,
-      "entity": "task",
-      "in_sidebar": true,
-      "role": "Technician",
-      "row_scope": "all"
-    },
-    {
-      "can_create": true,
-      "can_delete": false,
-      "can_export": true,
-      "can_import": false,
-      "can_read": true,
-      "can_select": true,
-      "can_update": true,
-      "entity": "task_approval",
-      "in_sidebar": true,
-      "role": "Technician",
-      "row_scope": "all"
-    },
-    {
-      "can_create": true,
-      "can_delete": false,
-      "can_export": true,
-      "can_import": false,
-      "can_read": true,
-      "can_select": true,
-      "can_update": true,
-      "entity": "task_assignment",
-      "in_sidebar": true,
-      "role": "Technician",
-      "row_scope": "all"
-    },
-    {
-      "can_create": true,
-      "can_delete": false,
-      "can_export": true,
-      "can_import": false,
-      "can_read": true,
-      "can_select": true,
-      "can_update": true,
-      "entity": "task_category",
-      "in_sidebar": true,
-      "role": "Technician",
-      "row_scope": "all"
-    },
-    {
-      "can_create": true,
-      "can_delete": false,
-      "can_export": true,
-      "can_import": false,
-      "can_read": true,
-      "can_select": true,
-      "can_update": true,
-      "entity": "task_link",
-      "in_sidebar": true,
-      "role": "Technician",
-      "row_scope": "all"
-    },
-    {
-      "can_create": true,
-      "can_delete": false,
-      "can_export": true,
-      "can_import": false,
-      "can_read": true,
-      "can_select": true,
-      "can_update": true,
-      "entity": "task_submission",
-      "in_sidebar": true,
-      "role": "Technician",
-      "row_scope": "all"
-    },
-    {
-      "can_create": false,
-      "can_delete": false,
-      "can_export": true,
-      "can_import": false,
-      "can_read": true,
-      "can_select": true,
-      "can_update": false,
-      "entity": "task_type",
-      "in_sidebar": true,
-      "role": "Technician",
-      "row_scope": "all"
-    },
-    {
-      "can_create": true,
-      "can_delete": false,
-      "can_export": true,
-      "can_import": false,
-      "can_read": true,
-      "can_select": true,
-      "can_update": true,
-      "entity": "workspace_resource",
-      "in_sidebar": true,
-      "role": "Technician",
-      "row_scope": "all"
-    },
-    {
-      "can_create": true,
-      "can_delete": false,
-      "can_export": true,
-      "can_import": false,
-      "can_read": true,
-      "can_select": true,
-      "can_update": true,
-      "entity": "workspace_team",
-      "in_sidebar": true,
-      "role": "Technician",
-      "row_scope": "all"
-    },
-    {
-      "can_create": false,
-      "can_delete": false,
-      "can_export": true,
-      "can_import": false,
-      "can_read": true,
-      "can_select": true,
-      "can_update": false,
-      "entity": "planner_event",
-      "in_sidebar": true,
-      "role": "Viewer",
-      "row_scope": "all"
-    },
-    {
-      "can_create": false,
-      "can_delete": false,
-      "can_export": true,
-      "can_import": false,
-      "can_read": true,
-      "can_select": true,
-      "can_update": false,
-      "entity": "project",
-      "in_sidebar": true,
-      "role": "Viewer",
-      "row_scope": "all"
-    },
-    {
-      "can_create": false,
-      "can_delete": false,
-      "can_export": true,
-      "can_import": false,
-      "can_read": true,
-      "can_select": true,
-      "can_update": false,
-      "entity": "project_member",
-      "in_sidebar": true,
-      "role": "Viewer",
-      "row_scope": "all"
-    },
-    {
-      "can_create": false,
-      "can_delete": false,
-      "can_export": true,
-      "can_import": false,
-      "can_read": true,
-      "can_select": true,
-      "can_update": false,
-      "entity": "resource_booking",
-      "in_sidebar": true,
-      "role": "Viewer",
-      "row_scope": "all"
-    },
-    {
-      "can_create": false,
-      "can_delete": false,
-      "can_export": true,
-      "can_import": false,
-      "can_read": true,
-      "can_select": true,
-      "can_update": false,
-      "entity": "schedule_occurrence",
-      "in_sidebar": true,
-      "role": "Viewer",
-      "row_scope": "all"
-    },
-    {
-      "can_create": false,
-      "can_delete": false,
-      "can_export": true,
-      "can_import": false,
-      "can_read": true,
-      "can_select": true,
-      "can_update": false,
-      "entity": "schedule_series",
-      "in_sidebar": true,
-      "role": "Viewer",
-      "row_scope": "all"
-    },
-    {
-      "can_create": false,
-      "can_delete": false,
-      "can_export": true,
-      "can_import": false,
-      "can_read": true,
-      "can_select": true,
-      "can_update": false,
-      "entity": "task",
-      "in_sidebar": true,
-      "role": "Viewer",
-      "row_scope": "all"
-    },
-    {
-      "can_create": false,
-      "can_delete": false,
-      "can_export": true,
-      "can_import": false,
-      "can_read": true,
-      "can_select": true,
-      "can_update": false,
-      "entity": "task_approval",
-      "in_sidebar": true,
-      "role": "Viewer",
-      "row_scope": "all"
-    },
-    {
-      "can_create": false,
-      "can_delete": false,
-      "can_export": true,
-      "can_import": false,
-      "can_read": true,
-      "can_select": true,
-      "can_update": false,
-      "entity": "task_assignment",
-      "in_sidebar": true,
-      "role": "Viewer",
-      "row_scope": "all"
-    },
-    {
-      "can_create": false,
-      "can_delete": false,
-      "can_export": true,
-      "can_import": false,
-      "can_read": true,
-      "can_select": true,
-      "can_update": false,
-      "entity": "task_category",
-      "in_sidebar": true,
-      "role": "Viewer",
-      "row_scope": "all"
-    },
-    {
-      "can_create": false,
-      "can_delete": false,
-      "can_export": true,
-      "can_import": false,
-      "can_read": true,
-      "can_select": true,
-      "can_update": false,
-      "entity": "task_link",
-      "in_sidebar": true,
-      "role": "Viewer",
-      "row_scope": "all"
-    },
-    {
-      "can_create": false,
-      "can_delete": false,
-      "can_export": true,
-      "can_import": false,
-      "can_read": true,
-      "can_select": true,
-      "can_update": false,
-      "entity": "task_submission",
-      "in_sidebar": true,
-      "role": "Viewer",
-      "row_scope": "all"
-    },
-    {
-      "can_create": false,
-      "can_delete": false,
-      "can_export": true,
-      "can_import": false,
-      "can_read": true,
-      "can_select": true,
-      "can_update": false,
-      "entity": "task_type",
-      "in_sidebar": true,
-      "role": "Viewer",
-      "row_scope": "all"
-    },
-    {
-      "can_create": false,
-      "can_delete": false,
-      "can_export": true,
-      "can_import": false,
-      "can_read": true,
-      "can_select": true,
-      "can_update": false,
-      "entity": "workspace_resource",
-      "in_sidebar": true,
-      "role": "Viewer",
-      "row_scope": "all"
-    },
-    {
-      "can_create": false,
-      "can_delete": false,
-      "can_export": true,
-      "can_import": false,
-      "can_read": true,
-      "can_select": true,
-      "can_update": false,
-      "entity": "workspace_team",
-      "in_sidebar": true,
-      "role": "Viewer",
+      "role": "Supervisor",
       "row_scope": "all"
     }
   ],
   "roles": [
-    "Administrator",
+    "Admin",
     "Employee",
-    "HR",
-    "Project Manager",
-    "Technician",
-    "Viewer"
+    "Human Resource Admin",
+    "Supervisor"
   ]
 }

@@ -14,13 +14,13 @@ from app.core.roles import RoleCode
 ROLES = [
     {
         "code": RoleCode.ADMINISTRATOR,
-        "name": "Administrator",
+        "name": "Admin",
         "description": "System administrator with full platform access. Administrators are superusers.",
         "is_active": True,
     },
     {
         "code": RoleCode.PROJECT_MANAGER,
-        "name": "Project Manager",
+        "name": "Supervisor",
         "description": "Workspace supervisor responsible for projects and task coordination.",
         "is_active": True,
     },
@@ -32,20 +32,8 @@ ROLES = [
     },
     {
         "code": RoleCode.HR,
-        "name": "HR",
+        "name": "Human Resource Admin",
         "description": "Global read-only directory and controlled payroll operations.",
-        "is_active": True,
-    },
-    {
-        "code": RoleCode.TECHNICIAN,
-        "name": "Technician",
-        "description": "CRUD access to operational modules. No administrative access.",
-        "is_active": True,
-    },
-    {
-        "code": RoleCode.VIEWER,
-        "name": "Viewer",
-        "description": "Read-only access across all modules. Cannot create, update, or delete records.",
         "is_active": True,
     },
 ]

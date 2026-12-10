@@ -26,7 +26,7 @@ class SetupAdminRequest(BaseModel):
     username: str = Field(..., min_length=3, max_length=100)
     email: EmailStr
     full_name: str = Field(..., min_length=1, max_length=255)
-    password: str = Field(..., min_length=settings.PASSWORD_MIN_LENGTH)
+    password: str = Field(..., min_length=settings.PASSWORD_MIN_LENGTH, max_length=settings.PASSWORD_MAX_LENGTH)
     run_seeds: bool = Field(
         True,
         description="When true, seeds roles, workflow states/actions, and reference data after admin creation.",

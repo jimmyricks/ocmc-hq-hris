@@ -169,6 +169,19 @@ def get_email_notification_dispatcher(
     return EmailNotificationDispatcher(email_notification_service)
 
 
+def get_registration_service(db: AsyncSession = Depends(get_db)):
+    """Factory for invite-only registration service."""
+    from app.application.services.registration_service import RegistrationService
+    from app.infrastructure.email.smtp_service import SmtpEmailService
+    from app.infrastructure.email.template_renderer import JinjaEmailTemplateRenderer
+
+    return RegistrationService(
+        db=db,
+        email_service=SmtpEmailService(),
+        template_renderer=JinjaEmailTemplateRenderer(),
+    )
+
+
 # ---------------------------------------------------------------------------
 # User Settings service factory
 # ---------------------------------------------------------------------------

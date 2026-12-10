@@ -46,6 +46,7 @@ def _include_route_modules(
 SYSTEM_ROUTE_MODULES = [
     "app.api.system.meta",
     "app.api.system.auth",
+    "app.api.system.registration",
     "app.api.system.workflow",
     "app.api.system.admin",
     "app.api.system.profile",

@@ -322,7 +322,7 @@ export async function apiFetch(path: string, options: ApiRequestOptions = {}): P
 	return res;
 }
 
-export async function apiJSON(path: string, options: RequestInit = {}) {
+export async function apiJSON(path: string, options: ApiRequestOptions = {}) {
 	const res = await apiFetch(path, options);
 	const text = await res.text();
 	let json: Record<string, any> = {};
