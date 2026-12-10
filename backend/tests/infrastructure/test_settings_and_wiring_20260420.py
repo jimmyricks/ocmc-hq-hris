@@ -13,8 +13,9 @@ from app.core.config import Settings, settings
 from app.main import TimingMiddleware, fastapi_app
 
 
-def test_sync_database_url_property_converts_async_urls():
+def test_sync_database_url_property_converts_async_urls(monkeypatch):
     """Assert that Settings.sync_database_url converts async SQLAlchemy URLs into the sync variants required by migration tooling."""
+    monkeypatch.delenv("DATABASE_URL_SYNC", raising=False)
     config = Settings(DATABASE_URL="postgresql+asyncpg://user:pass@localhost:5432/eam")
 
     assert config.sync_database_url == "postgresql://user:pass@localhost:5432/eam"
