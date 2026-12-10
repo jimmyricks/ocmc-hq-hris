@@ -14,8 +14,10 @@ loopback-published port:
 keeps the stack separate from Bahandi Entertainment (`127.0.0.1:4176`) and from
 the repository's local development Compose stack.
 
-The existing local development Compose stack remains on PostgreSQL 16. Keep its
-volume separate; PostgreSQL major-version data directories are not directly
+The local development and production Compose stacks now both use PostgreSQL
+18, but keep their volumes separate. If a development volume was initialized
+with PostgreSQL 16, migrate or recreate that local database before using it
+with PostgreSQL 18; major-version data directories are not directly
 interchangeable.
 
 ## Initial server setup
