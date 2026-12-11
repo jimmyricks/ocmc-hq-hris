@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from typing import Any
 from uuid import uuid4
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.roles import RoleCode
@@ -16,8 +16,8 @@ from app.modules.workspaces.models import Workspace, WorkspaceMembership, Worksp
 WORKSPACE_DEFAULTS = (
     {
         "id": "workspace-one-heart",
-        "name": "One Heart Creative Studios",
-        "slug": "one-heart-creative-studios",
+        "name": "One Heart Creative Studio",
+        "slug": "one-heart-creative-studio",
         "color": "#d946ef",
     },
     {
@@ -27,9 +27,9 @@ WORKSPACE_DEFAULTS = (
         "color": "#0ea5e9",
     },
     {
-        "id": "workspace-oc-music-school",
-        "name": "OC Music School",
-        "slug": "oc-music-school",
+        "id": "workspace-oc-clothing",
+        "name": "OC Clothing",
+        "slug": "oc-clothing",
         "color": "#22c55e",
     },
     {
@@ -42,6 +42,7 @@ WORKSPACE_DEFAULTS = (
 
 ADMIN_ROLES = {RoleCode.ADMINISTRATOR}
 HR_ROLES = {RoleCode.HR}
+SUPERVISOR_ROLES = {RoleCode.PROJECT_MANAGER}
 
 
 @dataclass(frozen=True)
@@ -65,6 +66,10 @@ class WorkspaceService:
         return bool(HR_ROLES.intersection(roles or []))
 
     @staticmethod
+    def is_supervisor(roles: list[str]) -> bool:
+        return bool(SUPERVISOR_ROLES.intersection(roles or []))
+
+    @staticmethod
     def is_payroll_admin(roles: list[str], is_superuser: bool) -> bool:
         return WorkspaceService.is_system_admin(roles, is_superuser) or WorkspaceService.is_hr(
             roles
@@ -74,10 +79,17 @@ class WorkspaceService:
     async def seed_defaults(db: AsyncSession) -> None:
         for data in WORKSPACE_DEFAULTS:
             workspace = await db.scalar(
-                select(Workspace).where(Workspace.slug == data["slug"])
+                select(Workspace).where(
+                    or_(Workspace.id == data["id"], Workspace.slug == data["slug"])
+                )
             )
             if workspace is None:
                 db.add(Workspace(**data, timezone="UTC", is_active=True))
+            else:
+                workspace.name = data["name"]
+                workspace.slug = data["slug"]
+                workspace.color = data["color"]
+                workspace.is_active = True
         await db.flush()
 
         bahandi = await db.scalar(
@@ -113,55 +125,22 @@ class WorkspaceService:
         is_superuser: bool,
         requested_workspace_id: str | None = None,
     ) -> WorkspaceContext:
-        if WorkspaceService.is_system_admin(roles, is_superuser):
-            if not requested_workspace_id or requested_workspace_id == "all":
-                return WorkspaceContext((), None, is_global=True)
-            workspace = await db.get(Workspace, requested_workspace_id)
-            if not workspace or not workspace.is_active:
-                raise NotFoundError("Workspace", requested_workspace_id)
-            return WorkspaceContext((workspace.id,), workspace.id)
+        """Return the global department context.
 
-        if requested_workspace_id == "all":
-            raise ForbiddenError("Only system administrators can select all workspaces")
-
-        result = await db.execute(
-            select(WorkspaceMembership, Workspace)
-            .join(Workspace, Workspace.id == WorkspaceMembership.workspace_id)
-            .where(
-                WorkspaceMembership.user_id == user_id,
-                WorkspaceMembership.membership_role == "supervisor",
-                WorkspaceMembership.is_active.is_(True),
-                Workspace.is_active.is_(True),
-            )
-            .order_by(Workspace.name)
+        Workspace switching has been retired. The requested workspace argument is
+        accepted for backwards compatibility with older clients, but it no longer
+        narrows access or selects an active workspace.
+        """
+        workspace_ids = tuple(
+            (
+                await db.scalars(
+                    select(Workspace.id)
+                    .where(Workspace.is_active.is_(True))
+                    .order_by(Workspace.name)
+                )
+            ).all()
         )
-        memberships = result.all()
-        if not memberships:
-            return WorkspaceContext((), None)
-
-        home = next(
-            (membership for membership, _ in memberships if membership.is_home),
-            None,
-        )
-        if not home:
-            home = memberships[0][0]
-
-        if requested_workspace_id:
-            matching = next(
-                (
-                    membership
-                    for membership, _ in memberships
-                    if membership.workspace_id == requested_workspace_id
-                ),
-                None,
-            )
-            if matching is None:
-                raise ForbiddenError("You are not assigned to this workspace")
-            if matching.membership_role != "supervisor" and matching.id != home.id:
-                raise ForbiddenError("Members cannot switch their home workspace")
-            return WorkspaceContext((matching.workspace_id,), matching.workspace_id)
-
-        return WorkspaceContext((home.workspace_id,), home.workspace_id)
+        return WorkspaceContext(workspace_ids, None, is_global=True)
 
     @staticmethod
     async def visible_workspaces(
@@ -170,27 +149,10 @@ class WorkspaceService:
         roles: list[str],
         is_superuser: bool,
     ) -> list[Workspace]:
-        if WorkspaceService.is_admin(roles, is_superuser):
-            result = await db.execute(
-                select(Workspace).where(Workspace.is_active.is_(True)).order_by(Workspace.name)
-            )
-            return list(result.scalars().all())
-
         result = await db.execute(
-            select(Workspace)
-            .join(
-                WorkspaceMembership,
-                WorkspaceMembership.workspace_id == Workspace.id,
-            )
-            .where(
-                WorkspaceMembership.user_id == user_id,
-                WorkspaceMembership.membership_role == "supervisor",
-                WorkspaceMembership.is_active.is_(True),
-                Workspace.is_active.is_(True),
-            )
-            .order_by(Workspace.name)
+            select(Workspace).where(Workspace.is_active.is_(True)).order_by(Workspace.name)
         )
-        return list(result.scalars().unique().all())
+        return list(result.scalars().all())
 
     @staticmethod
     async def get_context_payload(
@@ -198,51 +160,32 @@ class WorkspaceService:
         user: Any,
         requested_workspace_id: str | None = None,
     ) -> dict[str, Any]:
-        """Build the workspace/capability payload consumed by the frontend shell."""
+        """Build the department/capability payload consumed by the frontend shell."""
         roles = getattr(user, "roles", []) or []
         is_superuser = bool(getattr(user, "is_superuser", False))
-        user_id = str(getattr(user, "id"))
 
         context = await WorkspaceService.resolve_context(
             db,
-            user_id,
+            str(getattr(user, "id")),
             roles,
             is_superuser,
             requested_workspace_id,
         )
         workspaces = await WorkspaceService.visible_workspaces(
-            db, user_id, roles, is_superuser
+            db, str(getattr(user, "id")), roles, is_superuser
         )
-        memberships = (
-            await db.scalars(
-                select(WorkspaceMembership)
-                .join(Workspace, Workspace.id == WorkspaceMembership.workspace_id)
-                .where(
-                    WorkspaceMembership.user_id == user_id,
-                    WorkspaceMembership.membership_role == "supervisor",
-                    WorkspaceMembership.is_active.is_(True),
-                    Workspace.is_active.is_(True),
-                )
-            )
-        ).all()
-        memberships_by_workspace = {
-            membership.workspace_id: membership for membership in memberships
-        }
-        active_membership = memberships_by_workspace.get(context.active_workspace_id)
-        active_role = active_membership.membership_role if active_membership else None
         is_system_admin = WorkspaceService.is_system_admin(roles, is_superuser)
+        is_department_manager = is_system_admin or WorkspaceService.is_supervisor(roles)
         capabilities = {
-            "can_view_all_workspaces": is_system_admin,
-            "can_manage_active_workspace": is_system_admin or active_role == "supervisor",
+            "can_view_all_workspaces": True,
+            "can_manage_active_workspace": is_department_manager,
             "can_manage_payroll": WorkspaceService.is_payroll_admin(roles, is_superuser),
-            "can_view_global_schedule": is_system_admin
-            or any(item.membership_role == "supervisor" for item in memberships),
+            "can_view_global_schedule": is_department_manager,
             "can_view_hr_directory": is_system_admin or WorkspaceService.is_hr(roles),
             "is_system_admin": is_system_admin,
         }
 
         def workspace_dict(workspace: Workspace) -> dict[str, Any]:
-            membership = memberships_by_workspace.get(workspace.id)
             return {
                 "id": workspace.id,
                 "name": workspace.name,
@@ -250,20 +193,16 @@ class WorkspaceService:
                 "color": workspace.color,
                 "timezone": workspace.timezone,
                 "is_active": workspace.is_active,
-                "membership_role": membership.membership_role if membership else None,
-                "is_home": bool(membership and membership.is_home),
-                "can_manage": is_system_admin
-                or bool(membership and membership.membership_role == "supervisor"),
+                "membership_role": None,
+                "is_home": False,
+                "can_manage": is_department_manager,
             }
 
         workspace_rows = [workspace_dict(workspace) for workspace in workspaces]
 
         return {
-            "active_workspace_id": context.active_workspace_id,
-            "home_workspace_id": next(
-                (membership.workspace_id for membership in memberships if membership.is_home),
-                None,
-            ),
+            "active_workspace_id": None,
+            "home_workspace_id": None,
             "is_global": context.is_global,
             "can_manage": capabilities["can_manage_active_workspace"],
             "capabilities": capabilities,
@@ -285,24 +224,9 @@ class WorkspaceService:
         is_superuser = bool(getattr(user, "is_superuser", False))
         if WorkspaceService.is_admin(roles, is_superuser):
             return
-        context = await WorkspaceService.resolve_context(
-            db,
-            user.id,
-            roles,
-            is_superuser,
-            requested_workspace_id,
-        )
-        if context.active_workspace_id != workspace_id:
-            raise ForbiddenError("The record is outside your active workspace")
-        membership_role = await db.scalar(
-            select(WorkspaceMembership.membership_role).where(
-                WorkspaceMembership.workspace_id == workspace_id,
-                WorkspaceMembership.user_id == user.id,
-                WorkspaceMembership.is_active.is_(True),
-            )
-        )
-        if membership_role != required_role:
-            raise ForbiddenError(f"This action requires the {required_role} workspace role")
+        if required_role == "supervisor" and WorkspaceService.is_supervisor(roles):
+            return
+        raise ForbiddenError("This action requires the supervisor role")
 
     @staticmethod
     async def assign_membership(
@@ -313,6 +237,7 @@ class WorkspaceService:
         is_home: bool,
         actor_id: str,
     ) -> WorkspaceMembership:
+        """Legacy compatibility writer. Membership rows no longer grant access."""
         if membership_role != "supervisor":
             raise BadRequestError("Workspace assignments are only for supervisors")
         workspace = await db.get(Workspace, workspace_id)

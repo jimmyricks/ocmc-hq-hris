@@ -26,7 +26,6 @@
     WorkflowProgress,
     WorkflowTransition,
   } from "$lib/task-manager/types.js";
-  import { isProjectManager } from "$lib/auth";
   import { useAppState } from "$lib/app-state.svelte.js";
   import {
     PRIORITY_META,
@@ -89,7 +88,6 @@
 
   const appState = useAppState();
   const currentUser = $derived(appState.user);
-  const workspaceContext = $derived(appState.workspaceContext);
   let task = $state<Task | null>(null);
   let project = $state<Project | null>(null);
   let taskTypes = $state<TaskType[]>([]);
@@ -165,19 +163,17 @@
   let reviewSubmission = $state<TaskSubmission | null>(null);
   let transitionBusy = $state(false);
 
+  const draftProject = $derived(
+    project ?? projects.find((candidate) => candidate.id === draft.project_id) ?? null,
+  );
   let isPM = $derived(
-    isProjectManager(currentUser) ||
-      project?.manager_id === currentUser?.id ||
+    appState.isSystemAdmin ||
+      draftProject?.manager_id === currentUser?.id ||
       members.some(
         (member) =>
           member.user_id === currentUser?.id &&
           member.role === "manager" &&
           member.is_active !== false,
-      ) ||
-      Boolean(
-        workspaceContext?.can_manage &&
-          (workspaceContext.is_global ||
-            workspaceContext.active_workspace_id === project?.workspace_id),
       ),
   );
   let myAssignment = $derived(
@@ -291,10 +287,16 @@
       // Create mode — use props for types/categories/users, no API load
       task = null;
       draft = normalizeTaskDraft(newTask);
-      selectedAssigneeId = "";
+      // Employees can only assign tasks to themselves, so pre-select them.
+      selectedAssigneeId = currentUser?.roles.includes("employee")
+        ? currentUser.id
+        : "";
       taskTypes = taskTypesProp;
       taskCategories = taskCategoriesProp;
-      users = usersProp;
+      users = mergeUsers(
+        usersProp,
+        currentUser ? [{ ...currentUser, is_active: true }] : [],
+      );
       members = membersProp;
       assignments = [];
       submissions = [];
@@ -305,6 +307,26 @@
     } else if (taskId) {
       load();
     }
+  });
+
+  $effect(() => {
+    if (!browser || !open || !isNew) return;
+    const projectId = draft.project_id;
+    if (!projectId) {
+      members = [];
+      return;
+    }
+    let cancelled = false;
+    void listAllProjectMembers(projectId)
+      .then((projectMembers) => {
+        if (!cancelled) members = projectMembers;
+      })
+      .catch(() => {
+        if (!cancelled) members = [];
+      });
+    return () => {
+      cancelled = true;
+    };
   });
 
   function mergeUsers(...lists: User[][]): User[] {
@@ -545,7 +567,9 @@
     }
   }
 
-  let assigneeDisabled = $derived(!isNew && (fieldsLocked || !isPM || saving));
+  let assigneeDisabled = $derived(
+    (isNew && !isPM) || (!isNew && (fieldsLocked || !isPM || saving)),
+  );
 
   let assigneeListEl = $state<HTMLUListElement>() as HTMLUListElement;
 
@@ -1088,7 +1112,7 @@
                 <div
                   bind:this={duePopover}
                   id={duePopoverId}
-                  class="dropdown date-picker-popover-flip rounded-box bg-base-100 shadow-lg"
+                  class="dropdown date-picker-popover-flip rounded-box border border-base-200 bg-base-100 shadow-xl"
                   style="position-anchor:--task-due-cally"
                   {...{ popover: "auto" } as any}
                   aria-label="Due Date calendar"
@@ -1187,7 +1211,7 @@
                     id="task-assignee-options"
                     role="listbox"
                     tabindex="-1"
-                    class="assignee-listbox dropdown-content menu max-h-60 flex-nowrap overflow-y-auto rounded-box border border-base-300 bg-base-100 p-1 shadow-lg"
+                    class="assignee-listbox dropdown-content menu max-h-60 flex-nowrap overflow-y-auto rounded-box border border-base-200 bg-base-100 p-1 shadow-xl"
                     style="position-anchor:--task-assignee-anchor"
                     {...{ popover: "manual" } as any}
                   >

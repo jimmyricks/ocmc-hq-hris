@@ -91,8 +91,6 @@ class AssistantConversationService:
                     raise ConversationExpiredError(conversation_id)
                 if not await self._workspace_visible(conversation.workspace_id, user):
                     raise ConversationNotFoundError(conversation_id)
-                if conversation.workspace_id != active_workspace_id:
-                    raise ConversationWorkspaceMismatchError(conversation.workspace_id)
                 return conversation
 
         conversation = AssistantConversation(

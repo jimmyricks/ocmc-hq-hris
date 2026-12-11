@@ -6,7 +6,8 @@ import pytest_asyncio
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.core.database import Base
-from app.core.framework.models.auth import User
+from app.core.framework.models.auth import Role, User
+from app.core.roles import RoleCode
 from app.modules.project_tasks.models import Project, Task, TaskAssignment
 from app.modules.workspaces.models import PlannerEvent, Workspace, WorkspaceMembership
 from app.modules.workspaces.services import WorkspaceService
@@ -30,6 +31,7 @@ async def test_planner_combines_events_and_recurring_sessions(
         json={
             "name": "Lesson Room",
             "resource_type": "room",
+            "workspace_id": "workspace-oc-clothing",
         },
     )
     assert resource_response.status_code == 200
@@ -40,6 +42,7 @@ async def test_planner_combines_events_and_recurring_sessions(
         json={
             "title": "Recording block",
             "event_type": "recording",
+            "workspace_id": "workspace-oc-clothing",
             "starts_at": "2026-10-20T10:00:00",
             "ends_at": "2026-10-20T11:00:00",
             "timezone": "UTC",
@@ -53,6 +56,7 @@ async def test_planner_combines_events_and_recurring_sessions(
         json={
             "title": "Weekly lesson",
             "event_type": "lesson",
+            "workspace_id": "workspace-oc-clothing",
             "starts_at": "2026-10-20T12:00:00",
             "ends_at": "2026-10-20T13:00:00",
             "until_date": date(2026, 10, 27).isoformat(),
@@ -187,7 +191,7 @@ async def test_planner_includes_timezone_aware_project_deadline(superuser_client
 async def test_planner_uses_project_boundaries_and_task_due_dates(
     superuser_client, db_session
 ):
-    workspace_id = "workspace-oc-music-school"
+    workspace_id = "workspace-oc-clothing"
     start_date = date(2026, 10, 21)
     end_date = date(2026, 10, 22)
     scheduled_project = Project(
@@ -257,16 +261,14 @@ async def test_supervisor_foreign_schedule_is_summary_only(
     authenticated_client, authenticated_user, db_session
 ):
     authenticated_user.is_superuser = False
-    db_session.add(
-        WorkspaceMembership(
-            id=f"membership-{uuid4().hex[:8]}",
-            workspace_id="workspace-one-heart",
-            user_id=authenticated_user.id,
-            membership_role="supervisor",
-            is_home=True,
+    authenticated_user.roles = [
+        Role(
+            id=f"role-{uuid4().hex[:8]}",
+            code=RoleCode.PROJECT_MANAGER.value,
+            name="Project manager",
             is_active=True,
         )
-    )
+    ]
     foreign_workspace = await db_session.get(Workspace, "workspace-bahandi")
     foreign_workspace.timezone = "Asia/Manila"
     foreign_project = Project(
@@ -287,6 +289,7 @@ async def test_supervisor_foreign_schedule_is_summary_only(
     foreign_event = PlannerEvent(
         id=f"foreign-event-{uuid4().hex[:8]}",
         workspace_id="workspace-bahandi",
+        project_id=foreign_project.id,
         title="Private rehearsal",
         description="Private notes must not be visible.",
         event_type="recording",
@@ -331,7 +334,7 @@ async def test_supervisor_foreign_schedule_is_summary_only(
         params=params,
         headers={"X-Workspace-ID": "workspace-bahandi"},
     )
-    assert spoofed_summary_response.status_code == 403
+    assert spoofed_summary_response.status_code == 200
 
     scoped_response = await authenticated_client.get(
         "/api/planner/activities",
@@ -344,7 +347,8 @@ async def test_supervisor_foreign_schedule_is_summary_only(
         params=params,
         headers={"X-Workspace-ID": "workspace-bahandi"},
     )
-    assert spoofed_workspace_response.status_code == 403
+    assert spoofed_workspace_response.status_code == 200
+    assert spoofed_workspace_response.json()["data"] == []
 
     detail_response = await authenticated_client.get(
         f"/api/entity/planner_event/detail/{foreign_event.id}",
@@ -466,7 +470,7 @@ async def test_planner_and_task_list_use_the_same_assignee_display_name(
     )
     project = Project(
         id=f"display-project-{suffix}",
-        workspace_id="workspace-oc-music-school",
+        workspace_id="workspace-oc-clothing",
         name="Display name project",
         project_type="general",
         status="active",

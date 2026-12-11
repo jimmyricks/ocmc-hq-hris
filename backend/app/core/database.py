@@ -88,6 +88,8 @@ async def verify_workspace_schema() -> None:
             "payslip_id",
         },
         "core_workflows": {"workspace_id", "is_default"},
+        "qr_code": {"expires_at"},
+        "short_link_click": {"visitor_hash", "browser", "os", "device_type", "referrer_domain"},
     }
     async with engine.connect() as conn:
         schema_state = await conn.run_sync(
@@ -129,6 +131,6 @@ async def verify_workspace_schema() -> None:
                 "baseline before applying or stamping migrations."
             )
         raise RuntimeError(
-            f"Database schema is behind the workspace/project/payroll migrations: {details}. "
+            f"Database schema is behind the application migrations: {details}. "
             f"{remediation}"
         )

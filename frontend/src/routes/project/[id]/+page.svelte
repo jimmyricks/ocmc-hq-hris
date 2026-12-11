@@ -43,6 +43,8 @@
   import UserPlusIcon from "@lucide/svelte/icons/user-plus";
   import SlidersHorizontalIcon from "@lucide/svelte/icons/sliders-horizontal";
   import XIcon from "@lucide/svelte/icons/x";
+  import SheetIcon from "@lucide/svelte/icons/sheet";
+  import KanbanIcon from "@lucide/svelte/icons/kanban";
 
   const appState = useAppState();
   let projectId = $derived(page.params.id ?? "all");
@@ -63,15 +65,15 @@
   let tasksPage = $state(1);
   let tasksPageSize = $state(25);
   let viewMode = $state<"table" | "kanban">("table");
+  let viewPopoverOpen = $state(false);
   let detailOpen = $state(false);
   let configOpen = $state(false);
   let configInitialTab = $state<"details" | "members">("details");
   let viewSettingsOpen = $state(false);
-  let canManageWorkspace = $state(false);
+  let canManageProjects = $state(false);
   const tasksQuery = createQuery(() => ({
     queryKey: queryKeys.tasks.project(
       appState.user?.id ?? "anonymous",
-      appState.workspaceContext?.active_workspace_id ?? "global",
       projectId,
       tasksPage,
       tasksPageSize,
@@ -104,7 +106,6 @@
       "tasks",
       "kanban",
       appState.user?.id ?? "anonymous",
-      appState.workspaceContext?.active_workspace_id ?? "global",
       projectId,
       appliedSearch,
       statusFilters.join(","),
@@ -146,7 +147,6 @@
     queryKey: [
       "project-assignees",
       appState.user?.id ?? "anonymous",
-      appState.workspaceContext?.active_workspace_id ?? "global",
       projectId,
     ],
     queryFn: async () => {
@@ -168,19 +168,18 @@
     enabled:
       browser &&
       projectId !== "all" &&
-      (assigneePopoverOpen || (detailOpen && !canManageWorkspace)),
+      (assigneePopoverOpen || (detailOpen && !canManageProjects)),
     staleTime: 60_000,
   }));
-  const workspaceUsersQuery = createQuery(() => ({
+  const directoryUsersQuery = createQuery(() => ({
     queryKey: [
-      "workspace-users",
+      "directory-users",
       appState.user?.id ?? "anonymous",
-      appState.workspaceContext?.active_workspace_id ?? "global",
     ],
     queryFn: () => refCache.getUsers(),
     enabled:
       browser &&
-      canManageWorkspace &&
+      canManageProjects &&
       (detailOpen ||
         configOpen ||
         (assigneePopoverOpen && projectId === "all")),
@@ -190,9 +189,6 @@
   let loadedProjectId = $state("");
   let detailTaskId = $state<string | null>(null);
   let newTaskDraft = $state<Task | null>(null);
-  const canCreateTask = $derived(
-    canManageWorkspace && (projectId !== "all" || projects.length > 0),
-  );
   const selectedProject = $derived(
     projectId === "all"
       ? {
@@ -211,6 +207,35 @@
           manager_id: "",
           project_type: "general" as const,
         },
+  );
+  const isProjectManager = $derived(
+    projectId !== "all" &&
+      !!appState.user &&
+      (appState.user.id === selectedProject.manager_id ||
+        members.some(
+          (member) =>
+            member.user_id === appState.user?.id &&
+            member.role === "manager" &&
+            member.is_active !== false,
+        )),
+  );
+  const isProjectMember = $derived(
+    projectId !== "all" &&
+      !!appState.user &&
+      members.some(
+        (member) =>
+          member.user_id === appState.user?.id && member.is_active !== false,
+      ),
+  );
+  const canManageCurrentProject = $derived(
+    projectId !== "all" && (appState.isSystemAdmin || isProjectManager),
+  );
+  const canCreateTask = $derived(
+    (projectId !== "all" || projects.length > 0) &&
+      (appState.isSystemAdmin ||
+        isProjectManager ||
+        isProjectMember ||
+        projectId === "all"),
   );
   const STATUS_FILTERS: { value: string; label: string }[] = [
     { value: "to_do", label: "To Do" },
@@ -234,27 +259,27 @@
   });
   const assigneeOptions = $derived.by((): User[] => {
     if (projectId !== "all") return projectAssigneeUsers;
-    if (canManageWorkspace) return users;
+    if (canManageProjects) return users;
     return appState.user ? [{ ...appState.user, is_active: true }] : [];
   });
   const assigneeOptionsLoading = $derived(
     assigneeOptions.length === 0 &&
       (projectId === "all"
-        ? canManageWorkspace && workspaceUsersQuery.isPending
+        ? canManageProjects && directoryUsersQuery.isPending
         : projectAssigneesQuery.isPending),
   );
   const assigneeOptionsError = $derived(
     assigneeOptions.length === 0 &&
       (projectId === "all"
-        ? canManageWorkspace && workspaceUsersQuery.isError
+        ? canManageProjects && directoryUsersQuery.isError
         : projectAssigneesQuery.isError),
   );
   $effect(() => {
-    if (canManageWorkspace && workspaceUsersQuery.data) {
-      users = workspaceUsersQuery.data;
+    if (canManageProjects && directoryUsersQuery.data) {
+      users = directoryUsersQuery.data;
     }
     if (projectId === "all" || !projectAssigneesQuery.data) return;
-    if (!canManageWorkspace) users = projectAssigneeUsers;
+    if (!canManageProjects) users = projectAssigneeUsers;
 
     const availableAssigneeIds = new Set(
       projectAssigneeUsers.map((user) => user.id),
@@ -299,9 +324,9 @@
       ]);
       projects = projectsRes;
       taskTypes = taskTypesRes;
-      canManageWorkspace = Boolean(boot?.workspace_context?.can_manage);
+      canManageProjects = Boolean(boot?.workspace_context?.can_manage);
       const projectMembersRequest =
-        projectId !== "all" && canManageWorkspace
+        projectId !== "all"
           ? listAllProjectMembers(projectId).catch(() => [])
           : Promise.resolve([]);
       // Categories and user directories load only when needed.
@@ -354,6 +379,23 @@
     else nextAssignees.delete(assigneeId);
     assigneeFilter = [...nextAssignees].sort();
     setTasksPage(1);
+  }
+
+  function handleViewPopoverToggle(event: Event) {
+    const popover = event.currentTarget as HTMLElement;
+    viewPopoverOpen = (event as ToggleEvent).newState === "open";
+    if (viewPopoverOpen) {
+      requestAnimationFrame(() => {
+        popover.querySelector<HTMLInputElement>("input:checked")?.focus();
+      });
+    }
+  }
+
+  function closeViewPopover() {
+    const popover = document.getElementById("project-view-popover") as
+      | (HTMLElement & { hidePopover?: () => void })
+      | null;
+    popover?.hidePopover?.();
   }
 
   function openTask(task: Task) {
@@ -462,11 +504,11 @@
       {/if}
     </div>
     <div class="flex flex-wrap items-center gap-2">
-      {#if canManageWorkspace}
+      {#if canCreateTask}
         <button
           type="button"
           onclick={addTask}
-          disabled={loading || !canCreateTask}
+          disabled={loading}
           aria-label="Add Task"
           class="btn btn-primary btn-sm"
         >
@@ -474,7 +516,7 @@
           <span class="hidden sm:inline">Add Task</span>
         </button>
       {/if}
-      {#if browser && projectId !== "all" && canManageWorkspace}
+      {#if browser && canManageCurrentProject}
         <DropdownMenu.Root>
           <DropdownMenu.Trigger>
             <button
@@ -522,54 +564,69 @@
       }}
     >
       <div class="flex flex-wrap items-center gap-2">
-        <select
-          class="select select-sm select-bordered w-40"
-          bind:value={viewMode}
-          aria-label="Task view"
-        >
-          <option value="table">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              class="lucide lucide-sheet preview-icon"
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            class={["project-view-trigger", { open: viewPopoverOpen }]}
+            {...{ popovertarget: "project-view-popover" } as any}
+            aria-haspopup="dialog"
+            aria-controls="project-view-popover"
+            aria-expanded={viewPopoverOpen}
+            aria-labelledby="project-view-label project-view-current"
+          >
+            <span id="project-view-label" class="sr-only">Task view</span>
+            <span
+              id="project-view-current"
+              class="flex min-w-0 items-center gap-2"
             >
-              <rect width="18" height="18" x="3" y="3" rx="2" ry="2" /><line
-                x1="3"
-                x2="21"
-                y1="9"
-                y2="9"
-              /><line x1="3" x2="21" y1="15" y2="15" /><line
-                x1="9"
-                x2="9"
-                y1="9"
-                y2="21"
-              /><line x1="15" x2="15" y1="9" y2="21" />
-            </svg>Table
-          </option>
-          <option value="kanban">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              class="lucide lucide-kanban preview-icon"
+              {#if viewMode === "table"}
+                <SheetIcon class="size-4" aria-hidden="true" />
+                <span>Table</span>
+              {:else}
+                <KanbanIcon class="size-4" aria-hidden="true" />
+                <span>Kanban</span>
+              {/if}
+            </span>
+          </button>
+
+          <div
+            id="project-view-popover"
+            class="project-filter-popover project-view-menu rounded-box border border-base-200 bg-base-100 p-2 shadow-xl"
+            {...{ popover: "auto" } as any}
+            role="radiogroup"
+            aria-labelledby="project-view-label"
+            ontoggle={handleViewPopoverToggle}
+          >
+            <label
+              class={["project-view-option", { selected: viewMode === "table" }]}
             >
-              <path d="M5 3v14" /><path d="M12 3v8" /><path d="M19 3v18" />
-            </svg>Kanban
-          </option>
-        </select>
+              <input
+                type="radio"
+                class="sr-only"
+                name="project-view"
+                value="table"
+                bind:group={viewMode}
+                onchange={closeViewPopover}
+              />
+              <SheetIcon class="size-4" aria-hidden="true" />
+              <span>Table</span>
+            </label>
+            <label
+              class={["project-view-option", { selected: viewMode === "kanban" }]}
+            >
+              <input
+                type="radio"
+                class="sr-only"
+                name="project-view"
+                value="kanban"
+                bind:group={viewMode}
+                onchange={closeViewPopover}
+              />
+              <KanbanIcon class="size-4" aria-hidden="true" />
+              <span>Kanban</span>
+            </label>
+          </div>
+        </div>
         <button
           type="button"
           class="btn btn-sm btn-soft"
@@ -603,7 +660,7 @@
 
         <div
           id="project-assignee-filter-popover"
-          class="project-filter-popover rounded-box border border-base-300 bg-base-100 p-3 shadow-lg"
+          class="project-filter-popover rounded-box border border-base-200 bg-base-100 p-3 shadow-xl"
           style="--project-filter-popover-max-inline-size: 20rem"
           {...{ popover: "auto" } as any}
           role="dialog"
@@ -630,7 +687,7 @@
                 class="btn btn-sm btn-ghost"
                 onclick={() =>
                   void (projectId === "all"
-                    ? workspaceUsersQuery.refetch()
+                    ? directoryUsersQuery.refetch()
                     : projectAssigneesQuery.refetch())}
               >
                 Try again
@@ -677,7 +734,7 @@
 
         <div
           id="project-status-filter-popover"
-          class="project-filter-popover rounded-box border border-base-300 bg-base-100 p-3 shadow-lg"
+          class="project-filter-popover rounded-box border border-base-200 bg-base-100 p-3 shadow-xl"
           style="--project-filter-popover-max-inline-size: 16rem"
           {...{ popover: "auto" } as any}
           role="dialog"
@@ -801,6 +858,85 @@
     );
     max-height: min(70dvh, 30rem);
     overflow: auto;
+  }
+
+  .project-view-trigger {
+    display: flex;
+    width: 11.75rem;
+    min-height: 2rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    border: 1px solid var(--color-base-300);
+    border-radius: var(--radius-selector);
+    background: var(--color-base-100);
+    color: var(--color-base-content);
+    cursor: pointer;
+    font-size: 0.875rem;
+    font-weight: 500;
+    padding: 0.35rem 0.65rem;
+  }
+
+  .project-view-trigger:hover {
+    border-color: color-mix(
+      in oklab,
+      var(--color-primary) 45%,
+      var(--color-base-300)
+    );
+  }
+
+  .project-view-trigger:focus-visible {
+    outline: 3px solid
+      color-mix(in oklab, var(--color-primary) 70%, transparent);
+    outline-offset: 2px;
+  }
+
+  .project-view-trigger::after {
+    width: 0.48rem;
+    height: 0.48rem;
+    flex: 0 0 auto;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    content: "";
+    opacity: 0.62;
+    transform: translateY(-0.1rem) rotate(45deg);
+    transition: transform 160ms ease;
+  }
+
+  .project-view-trigger.open::after {
+    transform: translateY(0.12rem) rotate(225deg);
+  }
+
+  .project-view-menu {
+    width: 11.75rem;
+  }
+
+  .project-view-option {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    border-radius: calc(var(--radius-box) - 0.25rem);
+    cursor: pointer;
+    font-size: 0.875rem;
+    font-weight: 500;
+    padding: 0.55rem 0.65rem;
+  }
+
+  .project-view-option:hover {
+    background: var(--color-base-200);
+  }
+
+  .project-view-option.selected {
+    background: color-mix(
+      in oklab,
+      var(--color-primary) 18%,
+      var(--color-base-100)
+    );
+    color: var(--color-primary);
+  }
+
+  .project-view-option:focus-within {
+    outline: none;
   }
 
   @supports (position-area: block-end) {

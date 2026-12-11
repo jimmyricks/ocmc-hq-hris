@@ -33,7 +33,7 @@ from app.modules.project_tasks.services import (
 from app.modules.workspaces.models import Workspace, WorkspaceMembership
 from app.modules.workspaces.services import WorkspaceService
 
-WORKSPACE_ID = "workspace-oc-music-school"
+WORKSPACE_ID = "workspace-oc-clothing"
 
 
 @pytest_asyncio.fixture(autouse=True)
@@ -209,13 +209,15 @@ async def test_workspace_default_workflow_selection(seeded_workspace, db_session
 
 
 @pytest.mark.asyncio
-async def test_member_and_supervisor_transition_permissions(seeded_workspace, db_session):
+async def test_project_member_and_manager_transition_permissions(seeded_workspace, db_session):
     member = await make_external_user(db_session, "member")
-    supervisor = await make_user(db_session, "supervisor", "supervisor")
+    manager = await make_external_user(db_session, "manager")
+    workspace_bound_supervisor = await make_user(db_session, "supervisor", "workspace-supervisor")
     project = Project(
         id=f"project-{uuid4().hex[:12]}",
         workspace_id=WORKSPACE_ID,
         name="Transition Project",
+        manager_id=manager.id,
     )
     db_session.add(project)
     await db_session.flush()
@@ -231,38 +233,102 @@ async def test_member_and_supervisor_transition_permissions(seeded_workspace, db
     member_start = await repository.get_available_actions(
         "task", "to_do", actor(member), task.id, doc=task
     )
-    supervisor_start = await repository.get_available_actions(
-        "task", "to_do", actor(supervisor), task.id, doc=task
+    manager_start = await repository.get_available_actions(
+        "task", "to_do", actor(manager), task.id, doc=task
+    )
+    workspace_supervisor_start = await repository.get_available_actions(
+        "task", "to_do", actor(workspace_bound_supervisor), task.id, doc=task
     )
     assert {item["action_slug"] for item in member_start} == {"start"}
-    assert {item["action_slug"] for item in supervisor_start} == {"start"}
+    assert {item["action_slug"] for item in manager_start} == {"start"}
+    assert workspace_supervisor_start == []
 
     member_in_progress = await repository.get_available_actions(
         "task", "in_progress", actor(member), task.id, doc=task
     )
-    supervisor_in_progress = await repository.get_available_actions(
-        "task", "in_progress", actor(supervisor), task.id, doc=task
+    manager_in_progress = await repository.get_available_actions(
+        "task", "in_progress", actor(manager), task.id, doc=task
     )
     assert {item["action_slug"] for item in member_in_progress} == {"submit"}
-    assert supervisor_in_progress == []
+    assert manager_in_progress == []
 
     member_review = await repository.get_available_actions(
         "task", "for_review", actor(member), task.id, doc=task
     )
-    supervisor_review = await repository.get_available_actions(
-        "task", "for_review", actor(supervisor), task.id, doc=task
+    manager_review = await repository.get_available_actions(
+        "task", "for_review", actor(manager), task.id, doc=task
+    )
+    workspace_supervisor_review = await repository.get_available_actions(
+        "task", "for_review", actor(workspace_bound_supervisor), task.id, doc=task
     )
     assert member_review == []
-    assert {item["action_slug"] for item in supervisor_review} == {
+    assert {item["action_slug"] for item in manager_review} == {
         "approve",
         "revise",
     }
+    assert workspace_supervisor_review == []
 
     valid, _, error = await repository.validate_transition(
         "task", "for_review", "approve", actor(member), task.id, doc=task
     )
     assert valid is False
     assert "permission" in error.lower()
+
+@pytest.mark.asyncio
+async def test_departmentless_task_uses_global_workflow(seeded_workspace, db_session):
+    member = await make_external_user(db_session, "departmentless-member")
+    project = Project(
+        id=f"project-{uuid4().hex[:12]}",
+        workspace_id=None,
+        name="Departmentless Project",
+    )
+    db_session.add(project)
+    await db_session.flush()
+    await make_project_member(db_session, project, member)
+    task = SimpleNamespace(
+        id=f"task-{uuid4().hex[:8]}",
+        project_id=project.id,
+        workspace_id=None,
+        created_by=member.id,
+    )
+
+    actions = await WorkflowRepository(db_session).get_available_actions(
+        "task", "to_do", actor(member), task.id, doc=task
+    )
+
+    assert {item["action_slug"] for item in actions} == {"start"}
+
+
+@pytest.mark.asyncio
+async def test_project_manager_can_review_across_departments(seeded_workspace, db_session):
+    supervisor = await make_external_user(db_session, "global-supervisor")
+    project = Project(
+        id=f"project-{uuid4().hex[:12]}",
+        workspace_id="workspace-bahandi",
+        name="Cross-department Project",
+        manager_id=supervisor.id,
+    )
+    db_session.add(project)
+    await db_session.flush()
+    task = SimpleNamespace(
+        id=f"task-{uuid4().hex[:8]}",
+        project_id=project.id,
+        workspace_id=project.workspace_id,
+        created_by=supervisor.id,
+    )
+    global_actor = SimpleNamespace(
+        id=supervisor.id,
+        username=supervisor.username,
+        roles=["project_manager"],
+        role_ids=[],
+        is_superuser=False,
+    )
+
+    actions = await WorkflowRepository(db_session).get_available_actions(
+        "task", "for_review", global_actor, task.id, doc=task
+    )
+
+    assert {item["action_slug"] for item in actions} == {"approve", "revise"}
 
 
 @pytest.mark.asyncio

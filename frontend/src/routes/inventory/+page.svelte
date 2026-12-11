@@ -55,9 +55,7 @@
   const isAdmin = $derived(appState.isSystemAdmin);
   const canAccessInventory = $derived(
     isAdmin ||
-      Boolean(
-        workspaceContext?.workspaces.some((workspace) => workspace.can_manage),
-      ),
+      Boolean(workspaceContext?.can_manage),
   );
 
   let view = $state("items");
@@ -158,10 +156,7 @@
       : selected.filter((item) => item !== value);
   }
   const inventoryQuery = createQuery(() => ({
-    queryKey: queryKeys.inventory.overview(
-      user?.id ?? "anonymous",
-      workspaceContext?.active_workspace_id ?? "global",
-    ),
+    queryKey: queryKeys.inventory.overview(user?.id ?? "anonymous"),
     queryFn: async () => {
       const [items, groups, requests, receipts] = await Promise.all([
         inventoryApi.items(),

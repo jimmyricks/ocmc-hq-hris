@@ -64,7 +64,7 @@
 >
   <div
     class={cn(
-      "modal-box relative max-w-lg border border-base-300 bg-base-100 p-5 text-base-content shadow-xl",
+      "modal-box relative max-w-lg bg-base-100 p-5 text-base-content",
       className,
     )}
   >

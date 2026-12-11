@@ -16,6 +16,7 @@ period is approved.
 """
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.core.framework.models.workflow import Workflow
 from app.core.framework.models.workflow_action import WorkflowAction
@@ -36,10 +37,10 @@ DEFAULT_TASK_STATES: list[tuple[str, str, int, int]] = [
 ]
 
 DEFAULT_TASK_TRANSITIONS: list[tuple[str, str, str, list[str]]] = [
-    ("to_do", "start", "in_progress", ["workspace:member", "workspace:supervisor"]),
-    ("in_progress", "submit", "for_review", ["workspace:member"]),
-    ("for_review", "approve", "approved", ["workspace:supervisor"]),
-    ("for_review", "revise", "in_progress", ["workspace:supervisor"]),
+    ("to_do", "start", "in_progress", ["project:member", "project:manager"]),
+    ("in_progress", "submit", "for_review", ["project:member"]),
+    ("for_review", "approve", "approved", ["project:manager"]),
+    ("for_review", "revise", "in_progress", ["project:manager"]),
     ("approved", "close", "closed", ["system:payroll"]),
 ]
 
@@ -157,6 +158,52 @@ async def _workflow_state_slugs(db: AsyncSession, workflow: Workflow) -> set[str
     return {row for row in rows.scalars().all()}
 
 
+async def _workflow_transition_signature(
+    db: AsyncSession, workflow: Workflow
+) -> set[tuple[str, str, str, tuple[str, ...]]]:
+    links = (
+        await db.scalars(
+            select(WorkflowStateLink)
+            .where(WorkflowStateLink.workflow_id == workflow.id)
+            .options(
+                selectinload(WorkflowStateLink.state),
+                selectinload(WorkflowStateLink.outgoing_transitions).selectinload(
+                    WorkflowTransition.action_ref
+                ),
+                selectinload(WorkflowStateLink.outgoing_transitions)
+                .selectinload(WorkflowTransition.to_state_link)
+                .selectinload(WorkflowStateLink.state),
+            )
+        )
+    ).all()
+    signature = set()
+    for link in links:
+        for transition in link.outgoing_transitions:
+            if (
+                not link.state
+                or not transition.action_ref
+                or not transition.to_state_link
+                or not transition.to_state_link.state
+            ):
+                continue
+            signature.add(
+                (
+                    link.state.slug,
+                    transition.action_ref.slug,
+                    transition.to_state_link.state.slug,
+                    tuple(sorted(transition.get_allowed_roles())),
+                )
+            )
+    return signature
+
+
+def _canonical_transition_signature() -> set[tuple[str, str, str, tuple[str, ...]]]:
+    return {
+        (from_slug, action_slug, to_slug, tuple(sorted(roles)))
+        for from_slug, action_slug, to_slug, roles in DEFAULT_TASK_TRANSITIONS
+    }
+
+
 async def _realign_task_workflow(db: AsyncSession, workflow: Workflow) -> bool:
     """Replace a legacy standard lifecycle with the canonical one.
 
@@ -167,8 +214,10 @@ async def _realign_task_workflow(db: AsyncSession, workflow: Workflow) -> bool:
     if not slugs:
         return False
     if slugs == _CANONICAL_STATE_SLUGS:
-        return False
-    if not slugs.issubset(_LEGACY_STATE_SLUGS | _CANONICAL_STATE_SLUGS):
+        signature = await _workflow_transition_signature(db, workflow)
+        if signature == _canonical_transition_signature():
+            return False
+    elif not slugs.issubset(_LEGACY_STATE_SLUGS | _CANONICAL_STATE_SLUGS):
         return False
 
     link_ids = (
@@ -191,8 +240,32 @@ async def _realign_task_workflow(db: AsyncSession, workflow: Workflow) -> bool:
 
 
 async def seed_workflows(db: AsyncSession) -> SeedResult:
-    """Create or realign each workspace's default task workflow idempotently."""
+    """Create or realign the global and department task workflows idempotently."""
     result = SeedResult(entity="Workflow")
+
+    global_workflows = (
+        await db.execute(
+            select(Workflow)
+            .where(Workflow.workspace_id.is_(None), Workflow.target_entity == "task")
+            .order_by(Workflow.created_at.asc())
+        )
+    ).scalars().all()
+    if not global_workflows:
+        workflow = Workflow(
+            name="Standard Task Lifecycle",
+            target_entity="task",
+            workspace_id=None,
+            is_active=True,
+            is_default=True,
+        )
+        db.add(workflow)
+        await db.flush()
+        result.created += 1 + await _build_task_workflow_links(db, workflow)
+    else:
+        for workflow in global_workflows:
+            if await _realign_task_workflow(db, workflow):
+                result.updated += 1
+
     workspaces = (
         await db.execute(
             select(Workspace).where(Workspace.is_active == True).order_by(Workspace.name)

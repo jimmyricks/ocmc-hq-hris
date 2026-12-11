@@ -77,41 +77,11 @@ from app.modules.project_tasks.models import (
     TaskCategory,
     TaskType,
 )
-from app.modules.workspaces.models import Workspace, WorkspaceMembership
 from app.modules.workspaces.services import WorkspaceService
 from app.api.schemas.envelope import DataResponse, ListPage
 from app.schemas.base import ActionResponse
 
 router = APIRouter(prefix="/project-tasks", tags=["project-tasks"])
-
-
-async def _check_workspace_supervisor(
-    current_user: CurrentUser,
-    rbac: RBACAppService,
-    db: AsyncSession,
-    entity: str,
-    action: str,
-    workspace_id: str,
-    requested_workspace_id: str | None,
-) -> None:
-    await WorkspaceService.require_workspace_role(
-        db,
-        current_user,
-        workspace_id,
-        "supervisor",
-        requested_workspace_id,
-    )
-    allowed = await rbac.check_permission(
-        user_id=current_user.id,
-        entity=entity,
-        action=action,
-        role_ids=current_user.role_ids,
-        is_superuser=current_user.is_superuser,
-    )
-    if not allowed and WorkspaceService.is_admin(
-        current_user.roles, current_user.is_superuser
-    ):
-        raise ForbiddenError(f"You don't have permission to {action} {entity}")
 
 
 async def _check_task_creator(
@@ -120,26 +90,17 @@ async def _check_task_creator(
     project: Project,
     requested_workspace_id: str | None,
 ) -> None:
-    context = await WorkspaceService.resolve_context(
-        db,
-        current_user.id,
-        current_user.roles,
-        current_user.is_superuser,
-        requested_workspace_id,
-    )
     if WorkspaceService.is_admin(
         current_user.roles, current_user.is_superuser
     ):
         return
-    if project.workspace_id != context.active_workspace_id:
-        raise ForbiddenError("Tasks are limited to the active workspace")
-
+    if project.manager_id == current_user.id:
+        return
     if await db.scalar(
-        select(WorkspaceMembership.id).where(
-            WorkspaceMembership.workspace_id == project.workspace_id,
-            WorkspaceMembership.user_id == current_user.id,
-            WorkspaceMembership.membership_role == "supervisor",
-            WorkspaceMembership.is_active.is_(True),
+        select(ProjectMember.id).where(
+            ProjectMember.project_id == project.id,
+            ProjectMember.user_id == current_user.id,
+            ProjectMember.is_active.is_(True),
         )
     ):
         return
@@ -152,13 +113,22 @@ async def _check_project_membership_manager(
     project: Project,
     requested_workspace_id: str | None,
 ) -> None:
-    await WorkspaceService.require_workspace_role(
-        db,
-        current_user,
-        project.workspace_id,
-        "supervisor",
-        requested_workspace_id,
+    if WorkspaceService.is_admin(
+        current_user.roles, current_user.is_superuser
+    ):
+        return
+    if project.manager_id == current_user.id:
+        return
+    project_manager = await db.scalar(
+        select(ProjectMember.id).where(
+            ProjectMember.project_id == project.id,
+            ProjectMember.user_id == current_user.id,
+            ProjectMember.role == "manager",
+            ProjectMember.is_active.is_(True),
+        )
     )
+    if not project_manager:
+        raise ForbiddenError("Only project managers can manage project members")
 
 
 async def _check_submission_reviewer(
@@ -168,19 +138,10 @@ async def _check_submission_reviewer(
     project: Project,
     requested_workspace_id: str | None,
 ) -> None:
-    try:
-        await _check_workspace_supervisor(
-            current_user,
-            rbac,
-            db,
-            "task_approval",
-            "create",
-            project.workspace_id,
-            requested_workspace_id,
-        )
+    if WorkspaceService.is_admin(
+        current_user.roles, current_user.is_superuser
+    ):
         return
-    except ForbiddenError:
-        pass
 
     project_member_role = await db.scalar(
         select(ProjectMember.role).where(
@@ -202,28 +163,10 @@ async def _check_task_assignment_access(
     assignee_id: str,
     requested_workspace_id: str | None,
 ) -> None:
-    try:
-        await _check_workspace_supervisor(
-            current_user,
-            rbac,
-            db,
-            "task",
-            "update",
-            task_workspace_id,
-            requested_workspace_id,
-        )
-        await _check_workspace_supervisor(
-            current_user,
-            rbac,
-            db,
-            "task_assignment",
-            "create",
-            task_workspace_id,
-            requested_workspace_id,
-        )
+    if WorkspaceService.is_admin(
+        current_user.roles, current_user.is_superuser
+    ):
         return
-    except ForbiddenError:
-        pass
 
     project_manager = project.manager_id == current_user.id or await db.scalar(
         select(ProjectMember.id).where(
@@ -237,7 +180,7 @@ async def _check_task_assignment_access(
         return
 
     if assignee_id != current_user.id:
-        raise ForbiddenError("Only supervisors can assign tasks to other users")
+        raise ForbiddenError("Only project managers can assign tasks to other users")
     project_member = await db.scalar(
         select(ProjectMember.id).where(
             ProjectMember.project_id == project.id,
@@ -257,53 +200,30 @@ async def list_project_member_candidates(
     workspace_id: str | None = Header(None, alias="X-Workspace-ID"),
 ):
     project = await db.get(Project, project_id)
-    if not project or not project.workspace_id:
-        raise ForbiddenError("Project is unavailable in this workspace")
+    if not project:
+        raise ForbiddenError("Project is unavailable")
     await _check_project_membership_manager(
         current_user, db, project, workspace_id
     )
 
     rows = (
         await db.execute(
-            select(User, WorkspaceMembership, Workspace)
-            .outerjoin(
-                WorkspaceMembership,
-                (WorkspaceMembership.user_id == User.id)
-                & (WorkspaceMembership.membership_role == "supervisor")
-                & (WorkspaceMembership.is_active.is_(True)),
-            )
-            .outerjoin(
-                Workspace,
-                (Workspace.id == WorkspaceMembership.workspace_id)
-                & (Workspace.is_active.is_(True)),
-            )
+            select(User)
             .where(User.is_active.is_(True))
-            .order_by(User.full_name, User.email, Workspace.name)
+            .order_by(User.full_name, User.email)
         )
-    ).all()
+    ).scalars().all()
 
     users: dict[str, dict[str, Any]] = {}
-    for user, membership, workspace in rows:
-        candidate = users.setdefault(
-            user.id,
-            {
-                "id": user.id,
-                "username": user.username,
-                "email": user.email,
-                "full_name": user.full_name or user.username,
-                "is_active": user.is_active,
-                "memberships": [],
-            },
-        )
-        if membership and workspace:
-            candidate["memberships"].append(
-                {
-                    "workspace_id": workspace.id,
-                    "workspace_name": workspace.name,
-                    "membership_role": membership.membership_role,
-                    "is_home": membership.is_home,
-                }
-            )
+    for user in rows:
+        users[user.id] = {
+            "id": user.id,
+            "username": user.username,
+            "email": user.email,
+            "full_name": user.full_name or user.username,
+            "is_active": user.is_active,
+            "memberships": [],
+        }
 
     return ActionResponse(
         status="success",
@@ -690,7 +610,7 @@ async def create_task(
 ):
     project = await db.get(Project, payload.project_id)
     if not project:
-        raise ForbiddenError("Project is unavailable in this workspace")
+        raise ForbiddenError("Project is unavailable")
     await _check_task_creator(
         current_user,
         db,
@@ -700,7 +620,7 @@ async def create_task(
 
     data = payload.model_dump(exclude_unset=True)
     if data.get("workspace_id") not in (None, project.workspace_id):
-        raise ForbiddenError("Task workspace is derived from its project")
+        raise ForbiddenError("Task department is derived from its project")
     data["workspace_id"] = project.workspace_id
     record = await ProjectTaskService.create_task(db, current_user, data)
     return DataResponse[TaskRead](message="Task created", data=_task_model(TaskRead, record, links=[]))
@@ -718,11 +638,11 @@ async def assign_task(
 ):
     task = await db.get(Task, task_id)
     if not task:
-        raise ForbiddenError("Task is unavailable in this workspace")
+        raise ForbiddenError("Task is unavailable")
     project = await db.get(Project, task.project_id)
     task_type = await db.get(TaskType, task.task_type_id)
     if not project or task.workspace_id != project.workspace_id or not task_type:
-        raise ForbiddenError("Project is unavailable in this workspace")
+        raise ForbiddenError("Project is unavailable")
     await _check_task_assignment_access(
         current_user,
         rbac,
@@ -780,14 +700,7 @@ async def list_task_assignments(
         current_user.is_superuser,
     ):
         raise ForbiddenError("You don't have permission to view this task")
-    membership_role = await db.scalar(
-        select(WorkspaceMembership.membership_role).where(
-            WorkspaceMembership.workspace_id == project.workspace_id,
-            WorkspaceMembership.user_id == current_user.id,
-            WorkspaceMembership.membership_role == "supervisor",
-            WorkspaceMembership.is_active.is_(True),
-        )
-    )
+    is_supervisor = WorkspaceService.is_supervisor(current_user.roles)
     project_member_role = await db.scalar(
         select(ProjectMember.role).where(
             ProjectMember.project_id == project.id,
@@ -805,7 +718,7 @@ async def list_task_assignments(
             if WorkspaceService.is_system_admin(
                 current_user.roles, current_user.is_superuser
             )
-            or membership_role == "supervisor"
+            or is_supervisor
             or project_member_role == "manager"
             or project.manager_id == current_user.id
             else current_user.id
@@ -1045,7 +958,7 @@ async def create_submission(
     project = await db.get(Project, task.project_id) if task else None
     task_type = await db.get(TaskType, task.task_type_id) if task else None
     if not project or not task or task.workspace_id != project.workspace_id or not task_type:
-        raise ForbiddenError("Task assignment is unavailable in this workspace")
+        raise ForbiddenError("Task assignment is unavailable")
     if not await row_scope_service.can_access_record(
         task,
         "task",
@@ -1088,7 +1001,7 @@ async def approve_submission(
     project = await db.get(Project, task.project_id) if task else None
     task_type = await db.get(TaskType, task.task_type_id) if task else None
     if not project or not task or task.workspace_id != project.workspace_id or not task_type:
-        raise ForbiddenError("Submission is unavailable in this workspace")
+        raise ForbiddenError("Submission is unavailable")
     await _check_submission_reviewer(
         current_user,
         rbac,
@@ -1271,6 +1184,7 @@ async def add_project_member(
     project = await db.get(Project, project_id)
     if not project:
         raise NotFoundError("Project", project_id)
+    await _check_project_membership_manager(current_user, db, project, None)
     record = ProjectMember(id=str(uuid4()), project_id=project_id, is_active=True, joined_at=datetime.utcnow(), **payload.model_dump())
     db.add(record)
     await db.commit()
@@ -1288,7 +1202,10 @@ async def remove_project_member(
     member = await db.get(ProjectMember, member_id)
     if not member:
         raise NotFoundError("Project member", member_id)
-    await _visible_project(db, row_scope_service, current_user, member.project_id)
+    project = await db.get(Project, member.project_id)
+    if not project:
+        raise NotFoundError("Project", member.project_id)
+    await _check_project_membership_manager(current_user, db, project, None)
     await ProjectTaskService.remove_project_member(db, current_user, member)
 
 
@@ -1302,6 +1219,10 @@ async def update_project_member(
     record = await db.get(ProjectMember, member_id)
     if not record:
         raise NotFoundError("Project member", member_id)
+    project = await db.get(Project, record.project_id)
+    if not project:
+        raise NotFoundError("Project", record.project_id)
+    await _check_project_membership_manager(current_user, db, project, None)
     for field, value in payload.model_dump(exclude_unset=True).items():
         setattr(record, field, value)
     await db.commit()

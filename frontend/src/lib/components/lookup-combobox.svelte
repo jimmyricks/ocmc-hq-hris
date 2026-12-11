@@ -193,7 +193,7 @@
       id="{id}-options"
       role="listbox"
       tabindex="-1"
-      class="dropdown-content menu z-50 mt-1 max-h-60 w-full flex-nowrap overflow-y-auto rounded-box border border-base-300 bg-base-100 p-1 shadow-lg"
+      class="dropdown-content menu z-50 mt-1 max-h-60 w-full flex-nowrap overflow-y-auto rounded-box border border-base-200 bg-base-100 p-1 shadow-xl"
     >
       {#if searching && !options.length}
         <li

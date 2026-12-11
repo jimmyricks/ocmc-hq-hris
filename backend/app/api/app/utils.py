@@ -3,15 +3,18 @@ Utils app endpoints — link shortener and QR generator.
 """
 from __future__ import annotations
 
-from typing import Any
-
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_db
 from app.core.security import CurrentUser, require_authenticated_user
-from app.core.serialization import record_to_dict
-from app.modules.utils.services import UtilsService
+from app.modules.utils.schemas import (
+    QrCodeCreate,
+    QrPreviewRequest,
+    ShortLinkCreate,
+    ShortLinkUpdate,
+)
+from app.modules.utils.services import UtilsService, serialize_short_link
 from app.schemas.base import ActionResponse
 
 router = APIRouter(prefix="/utils", tags=["utils"])
@@ -19,15 +22,15 @@ router = APIRouter(prefix="/utils", tags=["utils"])
 
 @router.post("/links")
 async def create_short_link(
-    payload: dict[str, Any],
+    payload: ShortLinkCreate,
     current_user: CurrentUser = Depends(require_authenticated_user),
     db: AsyncSession = Depends(get_db),
 ):
-    record = await UtilsService.create_short_link(db, current_user, payload)
+    record = await UtilsService.create_short_link(db, current_user, payload.model_dump())
     return ActionResponse(
         status="success",
         message="Short link created",
-        data=record_to_dict(record),
+        data=serialize_short_link(record),
     )
 
 
@@ -59,15 +62,17 @@ async def get_short_link(
 @router.patch("/links/{link_id}")
 async def update_short_link(
     link_id: str,
-    payload: dict[str, Any],
+    payload: ShortLinkUpdate,
     current_user: CurrentUser = Depends(require_authenticated_user),
     db: AsyncSession = Depends(get_db),
 ):
-    record = await UtilsService.update_short_link(db, current_user, link_id, payload)
+    record = await UtilsService.update_short_link(
+        db, current_user, link_id, payload.model_dump(exclude_unset=True)
+    )
     return ActionResponse(
         status="success",
         message="Short link updated",
-        data=record_to_dict(record),
+        data=serialize_short_link(record),
     )
 
 
@@ -78,11 +83,11 @@ async def redirect_short_link(slug: str, request: Request, db: AsyncSession = De
 
 @router.post("/qr/generate")
 async def generate_qr(
-    payload: dict[str, Any],
+    payload: QrCodeCreate,
     current_user: CurrentUser = Depends(require_authenticated_user),
     db: AsyncSession = Depends(get_db),
 ):
-    result = await UtilsService.create_qr_code(db, current_user, payload)
+    result = await UtilsService.create_qr_code(db, current_user, payload.model_dump())
     return ActionResponse(status="success", message="QR code generated", data=result)
 
 
@@ -95,6 +100,16 @@ async def list_qr_codes(
 ):
     result = await UtilsService.list_qr_codes(db, current_user, page=page, page_size=page_size)
     return ActionResponse(status="success", message="QR codes loaded", data=result)
+
+
+@router.post("/qr/preview")
+async def preview_qr(
+    payload: QrPreviewRequest,
+    current_user: CurrentUser = Depends(require_authenticated_user),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await UtilsService.preview_qr_code(db, current_user, payload.model_dump())
+    return ActionResponse(status="success", message="QR preview generated", data=result)
 
 
 @router.get("/qr/{qr_id}")
@@ -110,7 +125,7 @@ async def get_qr_code(
 @router.get("/qr/{qr_id}/download")
 async def download_qr(
     qr_id: str,
-    format: str | None = Query(None, pattern="^(svg|png)$"),
+    format: str | None = Query(None, pattern="^(svg|png|jpg)$"),
     current_user: CurrentUser = Depends(require_authenticated_user),
     db: AsyncSession = Depends(get_db),
 ):

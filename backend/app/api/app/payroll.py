@@ -67,12 +67,13 @@ from app.modules.payroll.models import (
 from app.modules.collaboration_audit.services import AuditLogService
 from app.modules.project_tasks.models import (
     Project,
+    ProjectMember,
     Task,
     TaskAssignment,
     TaskSubmission,
     TaskType,
 )
-from app.modules.workspaces.models import Workspace, WorkspaceMembership
+from app.modules.workspaces.models import Workspace
 from app.modules.workspaces.services import WorkspaceService
 from app.schemas.base import ActionResponse
 from app.api.app.payroll_runs import router as payroll_runs_router
@@ -156,14 +157,6 @@ async def _validate_employee_rate(db: AsyncSession, payload: EmployeeRateRequest
     user = await db.get(User, payload.user_id)
     if not user or not user.is_active:
         raise NotFoundError("Active User", payload.user_id)
-    member = await db.scalar(
-        select(WorkspaceMembership.id).where(
-            WorkspaceMembership.user_id == user.id,
-            WorkspaceMembership.is_active.is_(True),
-        )
-    )
-    if not member:
-        raise BadRequestError("Employee must have an active workspace membership")
 
 
 @router.get("/task-types", response_model=PagedEnvelope[PayrollTaskTypeListItem])
@@ -233,9 +226,11 @@ async def list_employee_rates(
     if workspace_id:
         query = query.where(
             UserTaskRate.user_id.in_(
-                select(WorkspaceMembership.user_id).where(
-                    WorkspaceMembership.workspace_id.in_(workspace_id),
-                    WorkspaceMembership.is_active.is_(True),
+                select(ProjectMember.user_id)
+                .join(Project, Project.id == ProjectMember.project_id)
+                .where(
+                    Project.workspace_id.in_(workspace_id),
+                    ProjectMember.is_active.is_(True),
                 )
             )
         )
@@ -281,31 +276,42 @@ async def employee_rate_options(
 ):
     _require_payroll_admin(current_user)
     workspaces_query = select(Workspace).where(Workspace.is_active.is_(True))
-    memberships_query = select(WorkspaceMembership).where(
-        WorkspaceMembership.is_active.is_(True)
-    )
-    task_types_query = select(TaskType).where(TaskType.superseded_by.is_(None))
     if workspace_id:
         workspaces_query = workspaces_query.where(Workspace.id == workspace_id)
-        memberships_query = memberships_query.where(
-            WorkspaceMembership.workspace_id == workspace_id
-        )
     workspaces = (await db.scalars(workspaces_query.order_by(Workspace.name))).all()
-    memberships = (await db.scalars(memberships_query)).all()
-    user_ids = {membership.user_id for membership in memberships}
-    users = (
-        (
-            await db.scalars(
-                select(User)
-                .where(User.id.in_(user_ids), User.is_active.is_(True))
-                .order_by(User.full_name)
+
+    project_memberships = (
+        await db.execute(
+            select(ProjectMember.user_id, Project.workspace_id)
+            .join(Project, Project.id == ProjectMember.project_id)
+            .where(
+                ProjectMember.is_active.is_(True),
+                Project.workspace_id.is_not(None),
             )
-        ).all()
-        if user_ids
-        else []
-    )
+        )
+    ).all()
+    department_ids_by_user: dict[str, set[str]] = {}
+    for member_user_id, department_id in project_memberships:
+        if member_user_id and department_id:
+            department_ids_by_user.setdefault(member_user_id, set()).add(department_id)
+
+    users_query = select(User).where(User.is_active.is_(True)).order_by(User.full_name)
+    if workspace_id:
+        users_query = users_query.where(
+            User.id.in_(
+                select(ProjectMember.user_id)
+                .join(Project, Project.id == ProjectMember.project_id)
+                .where(
+                    Project.workspace_id == workspace_id,
+                    ProjectMember.is_active.is_(True),
+                )
+            )
+        )
+    users = (await db.scalars(users_query)).all()
     task_types = (
-        await db.scalars(task_types_query.order_by(TaskType.name))
+        await db.scalars(
+            select(TaskType).where(TaskType.superseded_by.is_(None)).order_by(TaskType.name)
+        )
     ).all()
     return {
         "status": "success",
@@ -318,11 +324,7 @@ async def employee_rate_options(
                     "id": item.id,
                     "full_name": item.full_name,
                     "email": item.email,
-                    "workspace_ids": sorted(
-                        membership.workspace_id
-                        for membership in memberships
-                        if membership.user_id == item.id
-                    ),
+                    "workspace_ids": sorted(department_ids_by_user.get(item.id, set())),
                 }
                 for item in users
             ],

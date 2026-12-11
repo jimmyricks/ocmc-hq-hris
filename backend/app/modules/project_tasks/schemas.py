@@ -83,6 +83,7 @@ class ProjectUpdate(BaseModel):
     is_continuous: Optional[bool] = None
     manager_id: Optional[str] = None
     status: Optional[ProjectStatus] = None
+    workspace_id: Optional[str] = None
     team_id: Optional[str] = None
 
 

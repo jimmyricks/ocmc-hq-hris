@@ -20,7 +20,7 @@ from app.modules.inventory.models import (
     PurchaseRequestLine,
     StockMovement,
 )
-from app.modules.workspaces.models import Workspace, WorkspaceMembership
+from app.modules.workspaces.services import WorkspaceService
 
 
 def _id() -> str:
@@ -37,23 +37,11 @@ def _require_admin(user: CurrentUser) -> None:
 
 
 async def require_inventory_access(db: AsyncSession, user: CurrentUser) -> None:
-    if _admin(user):
+    if _admin(user) or WorkspaceService.is_supervisor(user.roles):
         return
-    supervisor_membership = await db.scalar(
-        select(WorkspaceMembership.id)
-        .join(Workspace, Workspace.id == WorkspaceMembership.workspace_id)
-        .where(
-            WorkspaceMembership.user_id == user.id,
-            WorkspaceMembership.membership_role == "supervisor",
-            WorkspaceMembership.is_active.is_(True),
-            Workspace.is_active.is_(True),
-        )
-        .limit(1)
+    raise PermissionError(
+        "Inventory Management is available to supervisors and system administrators"
     )
-    if not supervisor_membership:
-        raise PermissionError(
-            "Inventory Management is available to workspace supervisors and system administrators"
-        )
 
 
 async def _audit(db: AsyncSession, entity: str, record_id: str, action: str, user: CurrentUser, old=None, new=None) -> None:

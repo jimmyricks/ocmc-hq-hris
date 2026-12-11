@@ -11,7 +11,6 @@ from app.core.database import Base
 from app.core.framework.models.auth import User
 from app.core.security import CurrentUser
 from app.modules.inventory.models import InventoryItem, ItemGroup, StockMovement
-from app.modules.workspaces.models import Workspace, WorkspaceMembership
 from app.modules.inventory.services import (
     get_request,
     list_items,
@@ -35,24 +34,15 @@ async def test_purchase_receipts_only_add_confirmed_partial_quantities():
 
     requester_id = str(uuid4())
     admin_id = str(uuid4())
-    requester = CurrentUser(id=requester_id, username="requester", roles=["employee"])
+    requester = CurrentUser(id=requester_id, username="requester", roles=["project_manager"])
     admin = CurrentUser(id=admin_id, username="admin", roles=["administrator"])
 
     async with session_maker() as db:
-        workspace = Workspace(
-            id=str(uuid4()), name="Test Workspace", slug="test-workspace",
-            color="#123456", timezone="UTC", is_active=True,
-        )
         db.add_all([
             User(id=requester_id, username="requester", email="requester@example.test", full_name="Requester", hashed_password="x"),
             User(id=admin_id, username="admin", email="admin@example.test", full_name="Admin", hashed_password="x", is_superuser=True),
-            workspace,
         ])
         await db.flush()
-        db.add(WorkspaceMembership(
-            id=str(uuid4()), workspace_id=workspace.id, user_id=requester_id,
-            membership_role="supervisor", is_home=True, is_active=True,
-        ))
         group = ItemGroup(id=str(uuid4()), name="Office supplies")
         item = InventoryItem(
             id=str(uuid4()),
@@ -120,26 +110,17 @@ async def test_request_visibility_opening_balance_once_and_over_receipt_guard():
         await truncate_all(connection)
     session_maker = async_sessionmaker(engine, expire_on_commit=False)
     user_id, other_id, admin_id = str(uuid4()), str(uuid4()), str(uuid4())
-    user = CurrentUser(id=user_id, username="owner", roles=["employee"])
+    user = CurrentUser(id=user_id, username="owner", roles=["project_manager"])
     other = CurrentUser(id=other_id, username="other", roles=["employee"])
     admin = CurrentUser(id=admin_id, username="admin", roles=["administrator"])
 
     async with session_maker() as db:
-        workspace = Workspace(
-            id=str(uuid4()), name="Test Workspace", slug="test-workspace",
-            color="#123456", timezone="UTC", is_active=True,
-        )
         db.add_all([
             User(id=user_id, username="owner", email="owner@example.test", full_name="Owner", hashed_password="x"),
             User(id=other_id, username="other", email="other@example.test", full_name="Other", hashed_password="x"),
             User(id=admin_id, username="admin", email="admin@example.test", full_name="Admin", hashed_password="x", is_superuser=True),
-            workspace,
         ])
         await db.flush()
-        db.add(WorkspaceMembership(
-            id=str(uuid4()), workspace_id=workspace.id, user_id=user_id,
-            membership_role="supervisor", is_home=True, is_active=True,
-        ))
         group = ItemGroup(id=str(uuid4()), name="Equipment")
         item = InventoryItem(
             id=str(uuid4()), code="MON-1", name="Monitor", group_id=group.id,
@@ -165,7 +146,7 @@ async def test_request_visibility_opening_balance_once_and_over_receipt_guard():
                 "opening_balance_recorded": False,
             }
         ]
-        with pytest.raises(PermissionError, match="workspace supervisors"):
+        with pytest.raises(PermissionError, match="supervisors and system administrators"):
             await list_items(db, other)
         with pytest.raises(PermissionError):
             await record_opening_balance(db, user, item.id, 1, "Not permitted")

@@ -9,9 +9,7 @@ from sqlalchemy import select
 
 from app.core.database import get_db
 from app.core.framework.models.auth import User
-from app.core.exceptions import ForbiddenError
 from app.core.security import CurrentUser, is_system_admin_user, require_authenticated_user
-from app.modules.workspaces.models import WorkspaceMembership
 from app.modules.workspaces.services import WorkspaceService
 
 router = APIRouter(prefix="/system/users", tags=["system-users"])
@@ -40,30 +38,23 @@ async def resolve_user_display_names(
     
     query = select(User).where(User.id.in_(ids))
     if not is_system_admin_user(current_user):
-        context = await WorkspaceService.resolve_context(
-            db,
-            current_user.id,
-            current_user.roles,
-            current_user.is_superuser,
-            workspace_id,
-        )
-        if not context.active_workspace_id:
-            raise ForbiddenError("Use the paginated HR directory for global user lookup")
-        role = await db.scalar(
-            select(WorkspaceMembership.membership_role).where(
-                WorkspaceMembership.workspace_id == context.active_workspace_id,
-                WorkspaceMembership.user_id == current_user.id,
-                WorkspaceMembership.is_active.is_(True),
+        if WorkspaceService.is_supervisor(current_user.roles) or WorkspaceService.is_hr(current_user.roles):
+            pass
+        else:
+            from app.modules.project_tasks.models import ProjectMember
+
+            shared_project_ids = select(ProjectMember.project_id).where(
+                ProjectMember.user_id == current_user.id,
+                ProjectMember.is_active.is_(True),
             )
-        )
-        if role != "supervisor":
-            raise ForbiddenError("Only workspace supervisors can resolve directory names")
-        query = query.join(
-            WorkspaceMembership, WorkspaceMembership.user_id == User.id
-        ).where(
-            WorkspaceMembership.workspace_id == context.active_workspace_id,
-            WorkspaceMembership.is_active.is_(True),
-        )
+            query = query.where(
+                User.id.in_(
+                    select(ProjectMember.user_id).where(
+                        ProjectMember.project_id.in_(shared_project_ids),
+                        ProjectMember.is_active.is_(True),
+                    )
+                )
+            )
     result = await db.execute(query)
     users = result.scalars().all()
     

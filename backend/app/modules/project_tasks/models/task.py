@@ -35,6 +35,7 @@ class Task(BaseModel):
             ["project_id", "workspace_id"],
             ["project.id", "project.workspace_id"],
             name="fk_task_project_workspace",
+            onupdate="CASCADE",
         ),
         Index("ix_task_workspace_id", "workspace_id"),
         Index("ix_task_project_id", "project_id"),

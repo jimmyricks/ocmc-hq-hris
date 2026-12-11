@@ -15,9 +15,9 @@ SERVER_CONTROLLED = {
 PAYROLL_FIELDS = {"pay_amount", "approved_rate", "approved_quantity", "approved_amount", "payroll_period_id", "payslip_id"}
 # Read models may expose the payroll period reference; pay amounts and payslip links never appear.
 PAYROLL_SECRET_FIELDS = PAYROLL_FIELDS - {"payroll_period_id"}
-# ProjectCreate accepts workspace_id/team_id/status as *requests*; the route validates them
+# Project writes accept workspace_id/team_id/status as *requests*; the route validates them
 # against the caller's access before writing. Every other server-controlled field stays forbidden.
-PROJECT_CREATE_REQUEST_FIELDS = {"workspace_id", "team_id", "status"}
+PROJECT_WRITE_REQUEST_FIELDS = {"workspace_id", "team_id", "status"}
 # TaskRead carries server-computed fields that are not table columns.
 TASK_READ_DERIVED_FIELDS = {"workflow_state", "payroll_locked", "links"}
 
@@ -32,7 +32,7 @@ WRITE_MODELS = [
 @pytest.mark.parametrize("model", WRITE_MODELS, ids=lambda m: m.__name__)
 def test_write_models_never_accept_server_controlled_fields(model):
     forbidden = SERVER_CONTROLLED - (
-        PROJECT_CREATE_REQUEST_FIELDS if model is s.ProjectCreate else set()
+        PROJECT_WRITE_REQUEST_FIELDS if model in {s.ProjectCreate, s.ProjectUpdate} else set()
     )
     assert not (set(model.model_fields) & forbidden)
 
@@ -49,7 +49,7 @@ def test_task_list_item_exposes_summary_but_no_pay_fields():
     assert not (set(s.TaskDeliverable.model_fields) & PAYROLL_SECRET_FIELDS)
 
 
-def test_project_create_accepts_workspace_request_but_rejects_server_fields():
+def test_project_write_accepts_workspace_request_but_rejects_server_fields():
     create = s.ProjectCreate(name="Album", manager_id="user-1", workspace_id="ws-other")
     assert create.workspace_id == "ws-other"
     with pytest.raises(ValidationError):

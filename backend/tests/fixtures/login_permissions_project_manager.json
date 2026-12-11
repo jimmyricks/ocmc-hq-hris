@@ -692,17 +692,17 @@
   "workflow_states": [],
   "workspace_context": {
     "active_workspace_id": null,
-    "can_manage": false,
+    "can_manage": true,
     "capabilities": {
-      "can_manage_active_workspace": false,
+      "can_manage_active_workspace": true,
       "can_manage_payroll": false,
-      "can_view_all_workspaces": false,
-      "can_view_global_schedule": false,
+      "can_view_all_workspaces": true,
+      "can_view_global_schedule": true,
       "can_view_hr_directory": false,
       "is_system_admin": false
     },
     "home_workspace_id": null,
-    "is_global": false,
+    "is_global": true,
     "manageable_workspaces": [],
     "workspaces": []
   }

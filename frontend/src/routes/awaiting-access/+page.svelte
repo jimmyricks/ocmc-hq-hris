@@ -15,7 +15,7 @@
     <div class="card-body gap-4 p-6">
       <h1 id="awaiting-access-title" class="text-2xl font-semibold text-base-content">Your account is active</h1>
       <p class="text-base text-base-content/75">
-        An administrator still needs to assign your role and workspace access. You will be able to use OC HQ after that access is granted.
+        An administrator still needs to assign your role. You will be able to use OC HQ after that access is granted.
       </p>
       <p class="text-sm text-base-content/60">
         Contact your administrator if you expected access already.

@@ -1,6 +1,5 @@
 import { getToken, hasSessionHint, setToken, clearAuth } from '$lib/auth';
 import { browser } from '$app/environment';
-import { getActiveWorkspaceId } from '$lib/workspaces/context';
 
 const API_BASE = ''; // use relative paths; Vite proxy forwards /api and /uploads to the backend
 
@@ -67,8 +66,7 @@ const inflightGets = new Map<string, Promise<ResponseSnapshot>>();
 // ---------------------------------------------------------------------------
 // Reference/config endpoints that change rarely are cached in memory so
 // navigating between pages does not refetch them. The cache is wiped by any
-// mutating request, on boot/refresh, and on workspace switches, so writes are
-// never served stale. Transactional lists (tasks, payroll, attendance,
+// mutating request and on boot/refresh, so writes are never served stale. Transactional lists (tasks, payroll, attendance,
 // audit, inventory movements) are intentionally NOT cached.
 
 const GET_CACHE_TTL_MS = 5 * 60 * 1000;
@@ -101,7 +99,7 @@ export function clearGetCache(): void {
 function cacheableGetKey(path: string): string | null {
 	const pathname = path.split('?')[0];
 	if (!CACHEABLE_GET_PATHS.has(pathname)) return null;
-	return `${getToken() ?? ''}|${getActiveWorkspaceId() ?? ''}|${path}`;
+	return `${getToken() ?? ''}|${path}`;
 }
 
 function snapshotFromResponse(res: Response): Promise<ResponseSnapshot> {
@@ -121,10 +119,10 @@ function responseFromSnapshot(snapshot: ResponseSnapshot): Response {
 	});
 }
 
-function dedupeKey(path: string, method: string, token: string | null, workspaceId: string | null): string | null {
+function dedupeKey(path: string, method: string, token: string | null): string | null {
 	const verb = method.toUpperCase();
 	if (verb !== 'GET' && verb !== 'HEAD') return null;
-	return `${verb}|${token ?? ''}|${workspaceId ?? ''}|${path}`;
+	return `${verb}|${token ?? ''}|${path}`;
 }
 
 async function fetchDeduped(
@@ -135,7 +133,7 @@ async function fetchDeduped(
 	const method = (options.method ?? 'GET').toUpperCase();
 	if (method !== 'GET' && method !== 'HEAD') return run();
 	if (options.body) return run();
-	const key = dedupeKey(path, method, getToken(), getActiveWorkspaceId());
+	const key = dedupeKey(path, method, getToken());
 	if (!key) return run();
 
 	const cacheKey = cacheableGetKey(path);
@@ -258,9 +256,6 @@ export async function apiFetch(path: string, options: ApiRequestOptions = {}): P
 		if (!skipAuth && token) {
 			headers.set('Authorization', `Bearer ${token}`);
 		}
-		const workspaceId = getActiveWorkspaceId();
-		if (workspaceId) headers.set('X-Workspace-ID', workspaceId);
-
 		// Add Content-Type for JSON bodies
 		if (
 			!skipContentType &&

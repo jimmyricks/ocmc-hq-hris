@@ -25,7 +25,7 @@
   const personaPassword = env.PUBLIC_DEV_QUICK_LOGIN_PASSWORD ?? "";
   const personaWorkspaces = [
     {
-      label: "One Heart Creative Studios",
+      label: "One Heart Creative Studio",
       key: "oneheart",
       supervisor: "Roxanne",
       employees: ["Iven", "Earl"],
@@ -37,8 +37,8 @@
       employees: ["Jim", "Employee 2"],
     },
     {
-      label: "OC Music School",
-      key: "ocmusic",
+      label: "OC Clothing",
+      key: "occlothing",
       supervisor: "Supervisor",
       employees: ["Employee 1", "Employee 2"],
     },

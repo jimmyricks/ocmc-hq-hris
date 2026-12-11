@@ -236,7 +236,7 @@
     <div>
       <h1 class="text-2xl font-bold tracking-tight">Task Types</h1>
       <p class="mt-1 text-sm text-base-content/60">
-        One catalog shared by every workspace. Pay is set per employee on the
+        One catalog shared by every department. Pay is set per employee on the
         Employees page.
       </p>
     </div>

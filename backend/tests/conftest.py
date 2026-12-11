@@ -258,5 +258,5 @@ async def superuser_client(client: AsyncClient, db_session: AsyncSession) -> Asy
     assert token, f"superuser_client: no access_token in login response: {payload}"
 
     client.headers = {**client.headers, "Authorization": f"Bearer {token}"}
-    client.headers["X-Workspace-ID"] = "workspace-oc-music-school"
+    client.headers["X-Workspace-ID"] = "workspace-oc-clothing"
     return client

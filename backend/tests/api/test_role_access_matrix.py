@@ -14,7 +14,7 @@ from app.core.roles import RoleCode
 from app.core.seeds.permissions import seed_entity_permissions
 from app.core.seeds.roles import seed_roles
 from app.core.security import open_session
-from app.modules.workspaces.models import WorkspaceMembership
+from app.modules.project_tasks.models import ProjectMember
 from tests.api.test_project_task_contracts import _assigned_task, _create_tables, admin_id  # noqa: F401
 from tests.api.test_project_task_api_20260723 import _create_tables as _seed_workspaces  # noqa: F401
 
@@ -33,7 +33,7 @@ async def seeded(db_session):
     await seed_entity_permissions(db_session)
 
 
-async def _headers_for(db_session, role_code: RoleCode) -> dict[str, str]:
+async def _headers_for(db_session, role_code: RoleCode, project_id: str | None = None) -> dict[str, str]:
     role = await db_session.scalar(select(Role).where(Role.code == role_code.value))
     user = User(
         id=str(uuid4()),
@@ -47,10 +47,17 @@ async def _headers_for(db_session, role_code: RoleCode) -> dict[str, str]:
     user.roles.append(role)
     db_session.add(user)
     await db_session.flush()
-    db_session.add(WorkspaceMembership(id=str(uuid4()), workspace_id="workspace-oc-music-school", user_id=user.id, membership_role="supervisor", is_home=True, is_active=True))
+    if project_id:
+        db_session.add(ProjectMember(
+            id=str(uuid4()),
+            project_id=project_id,
+            user_id=user.id,
+            role="manager" if role_code == RoleCode.PROJECT_MANAGER else "member",
+            is_active=True,
+        ))
     tokens = await open_session(db_session, user)
     await db_session.commit()
-    return {"Authorization": f"Bearer {tokens.access_token}", "X-Workspace-ID": "workspace-oc-music-school"}
+    return {"Authorization": f"Bearer {tokens.access_token}"}
 
 
 @pytest.mark.asyncio
@@ -193,7 +200,7 @@ async def test_explicit_project_task_route_follows_the_permission_map(
     route, role, seeded, pt_records, db_session, client, admin_id
 ):
     name, method, template, body, entity, action = route
-    headers = await _headers_for(db_session, role)
+    headers = await _headers_for(db_session, role, project_id=pt_records["project"]["id"])
     path = template.format(
         project=pt_records["project"]["id"],
         task=pt_records["task"]["id"],

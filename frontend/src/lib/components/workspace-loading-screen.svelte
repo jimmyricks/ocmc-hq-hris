@@ -19,7 +19,7 @@
     </div>
     <span class="loading loading-spinner loading-md text-primary"></span>
     <h1 class="mt-5 text-xl font-semibold tracking-tight">
-      Preparing Your Workspace
+      Preparing OC HQ
     </h1>
     <p class="mt-2 text-sm leading-6 text-base-content/60">{message}</p>
     <div class="mx-auto mt-7 h-1 w-40 overflow-hidden rounded-full bg-base-300">

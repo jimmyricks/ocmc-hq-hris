@@ -12,6 +12,6 @@
   } = $props();
 </script>
 
-<header class={cn("mb-4 grid gap-1", className)} {...rest}>
+<header class={cn("mb-4 grid grid-cols-1 gap-1", className)} {...rest}>
   {@render children?.()}
 </header>

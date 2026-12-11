@@ -366,7 +366,7 @@
           <div
             bind:this={periodFilterPopover}
             id="period-month-filter-popover"
-            class="dropdown dropdown-end pay-period-month-filter card w-80 max-w-[calc(100vw-2rem)] rounded-box border border-base-300 bg-base-100 shadow-lg"
+            class="dropdown dropdown-end pay-period-month-filter card w-80 max-w-[calc(100vw-2rem)] rounded-box border border-base-200 bg-base-100 shadow-xl"
             style="position-anchor: --payroll-month-filter"
             {...{ popover: "auto" } as any}
             role="dialog"

@@ -86,15 +86,7 @@
     return directoryUsers.find((user) => user.id === member.user_id);
   }
 
-  function workspaceRoleLabel(user: User | undefined): string {
-    if (!user?.memberships?.length) return user ? "Company-wide user" : "";
-    return user.memberships
-      .map(
-        (membership) =>
-          `${membership.workspace_name} (${membership.membership_role})`,
-      )
-      .join(", ");
-  }
+
 
   function initials(name: string): string {
     const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -132,7 +124,7 @@
     return Promise.resolve(
       availableUsers
         .filter((user) =>
-          [user.full_name, user.email, workspaceRoleLabel(user)].some((value) =>
+          [user.full_name, user.email].some((value) =>
             value?.toLowerCase().includes(query),
           ),
         )
@@ -226,7 +218,7 @@
           selectedLabel={selectedUserLabel}
           fetchOptions={searchCandidates}
           onSelect={selectCandidate}
-          placeholder="Search by name, email, or workspace..."
+          placeholder="Search by name or email..."
           size="md"
           showAvatars
           clearOnInput
@@ -345,11 +337,6 @@
               </div>
               {#if user?.email}
                 <p class="truncate text-sm text-base-content/60">{user.email}</p>
-              {/if}
-              {#if workspaceRoleLabel(user)}
-                <p class="truncate text-sm text-base-content/60">
-                  {workspaceRoleLabel(user)}
-                </p>
               {/if}
             </div>
             <button

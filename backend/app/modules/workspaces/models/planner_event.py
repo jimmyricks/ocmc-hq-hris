@@ -9,8 +9,8 @@ from app.core.base_model import BaseModel
 class PlannerEvent(BaseModel):
     __tablename__ = "planner_event"
 
-    workspace_id: Mapped[str] = mapped_column(
-        String(50), ForeignKey("workspace.id"), nullable=False, index=True
+    workspace_id: Mapped[str | None] = mapped_column(
+        String(50), ForeignKey("workspace.id"), nullable=True, index=True
     )
     team_id: Mapped[str | None] = mapped_column(
         String(50), ForeignKey("workspace_team.id"), nullable=True, index=True

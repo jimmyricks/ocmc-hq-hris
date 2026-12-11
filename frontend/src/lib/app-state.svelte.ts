@@ -3,9 +3,7 @@ import { getContext, setContext } from 'svelte';
 import { apiJSON, clearGetCache, restoreSession } from '$lib/api/index.js';
 import { clearAuth, getToken, getUser, setAuth, setUser, type User } from '$lib/auth';
 import { refCache } from '$lib/task-manager/ref-cache.js';
-import { setActiveWorkspaceId } from '$lib/workspaces/context';
 import { clearQueryCache } from '$lib/api/query-keys';
-import { selectWorkspace } from '$lib/api/workspaces';
 import type { WorkspaceContext } from '$lib/workspaces/types';
 
 const APP_STATE_CONTEXT = Symbol('app-state');
@@ -55,7 +53,7 @@ function assertBootPayload(payload: BootPayload): void {
 		typeof payload.permissions !== 'object' ||
 		Array.isArray(payload.permissions)
 	) {
-		throw new Error('Could not load your workspace permissions. Please try again.');
+		throw new Error('Could not load your permissions. Please try again.');
 	}
 }
 
@@ -118,7 +116,7 @@ export class AppState {
 				return response;
 			} catch (error) {
 				this.bootError =
-					error instanceof Error ? error.message : 'Could not load workspace access';
+					error instanceof Error ? error.message : 'Could not load account access';
 				return null;
 			} finally {
 				this.bootLoading = false;
@@ -142,15 +140,6 @@ export class AppState {
 		this.user = payload.user;
 		this.bootError = '';
 		setUser(payload.user);
-		setActiveWorkspaceId(payload.workspace_context?.active_workspace_id ?? null);
-	}
-
-	async selectWorkspace(workspaceId: string | null): Promise<void> {
-		await selectWorkspace(workspaceId);
-		clearQueryCache();
-		setActiveWorkspaceId(workspaceId);
-		this.clearTablePages();
-		await this.refreshBoot();
 	}
 
 	signOut(): void {
@@ -203,7 +192,6 @@ export class AppState {
 	private tablePageKey(tableId: string, scope: string): string {
 		return [
 			this.user?.id ?? 'anonymous',
-			this.workspaceContext?.active_workspace_id ?? 'global',
 			tableId,
 			scope,
 		].join('|');

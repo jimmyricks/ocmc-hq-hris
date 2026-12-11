@@ -61,6 +61,7 @@
   );
 
   let isPM = $derived(isProjectManager(currentUser));
+  let canCreateTask = $derived(appState.can("task", "can_create"));
   let assignedTaskIds = $derived(new Set(myTaskIds));
   let myTasks = $derived(
     tasks.filter((task) => {
@@ -109,7 +110,7 @@
     {
       label: "Active Projects",
       value: activeProjects.length,
-      note: "Across the workspace",
+      note: "Across all departments",
       icon: FolderKanbanIcon,
       tone: "success",
     },
@@ -220,11 +221,16 @@
     loading = true;
     loadError = "";
     try {
+      await appState.ensureBoot();
       const user = getUser();
+      const canReadProjects = appState.can("project", "can_read");
+      const canReadTasks = appState.can("task", "can_read");
       const [projectData, taskData, myTaskIdList] = await Promise.all([
-        listAllProjects(),
-        listTasks({ page_size: 100 }).then((res) => res.data),
-        user
+        canReadProjects ? listAllProjects() : Promise.resolve([] as Project[]),
+        canReadTasks
+          ? listTasks({ page_size: 100 }).then((res) => res.data)
+          : Promise.resolve([] as Task[]),
+        user && canReadTasks
           ? listMyTasks({ status: "all", page_size: 100 })
               .then((res) => res.data.map((task) => task.id))
               .catch(() => [] as string[])
@@ -234,7 +240,7 @@
       tasks = taskData;
       myTaskIds = myTaskIdList;
 
-      if (canManagePayroll) {
+      if (appState.canWorkspace("can_manage_payroll")) {
         const overview = await payrollApi.getPeriodsOverviewPage(1, 100);
         payrollPaidTotal = Number(overview.summary.paid_total) || 0;
       } else {
@@ -245,7 +251,7 @@
       }
     } catch (error) {
       console.error("Failed to load dashboard:", error);
-      loadError = "We couldn't load your workspace data. Please try again.";
+      loadError = "We couldn't load your operations data. Please try again.";
     } finally {
       loading = false;
     }
@@ -256,7 +262,7 @@
   <title>Overview · OCMC HQ</title>
   <meta
     name="description"
-    content="Your team workspace: tasks, projects, approvals and payroll at a glance."
+    content="Your operations hub: tasks, projects, approvals and payroll at a glance."
   />
 </svelte:head>
 
@@ -270,13 +276,15 @@
         Good day, {firstName}<span class="greeting-mark">.</span>
       </h1>
     </div>
-    <a
-      href="/project/all"
-      class="btn btn-primary btn-sm self-start sm:self-auto"
-    >
-      <PlusIcon class="size-4" />
-      Create a Task
-    </a>
+    {#if canCreateTask}
+      <a
+        href="/project/all"
+        class="btn btn-primary btn-sm self-start sm:self-auto"
+      >
+        <PlusIcon class="size-4" />
+        Create a Task
+      </a>
+    {/if}
   </section>
 
   {#if loadError}

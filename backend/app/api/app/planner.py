@@ -172,9 +172,9 @@ def _activity_dict(row, resources: list[dict] | None = None) -> dict:
         "all_day": row.all_day,
         "status": row.status,
         "workspace": {
-            "id": row.workspace_id,
-            "name": row.workspace_name,
-            "color": row.workspace_color,
+            "id": row.workspace_id or "no-department",
+            "name": row.workspace_name or "No department",
+            "color": row.workspace_color or "#6b7280",
         },
         "team": (
             {"id": row.team_id, "name": row.team_name}
@@ -207,7 +207,7 @@ def _validate_planner_range(start: datetime, end: datetime) -> tuple[datetime, d
 async def _create_resource_booking(
     db: AsyncSession,
     user: CurrentUser,
-    workspace_id: str,
+    workspace_id: str | None,
     resource_id: str,
     title: str,
     starts_at: datetime,
@@ -225,7 +225,7 @@ async def _create_resource_booking(
         .with_for_update()
     )
     if not resource:
-        raise NotFoundError("Workspace resource", resource_id)
+        raise NotFoundError("Department resource", resource_id)
     await _ensure_resource_available(
         db, resource_id, starts_at, ends_at
     )
@@ -280,7 +280,7 @@ async def _event_booking(db: AsyncSession, event_id: str) -> ResourceBooking | N
 
 
 async def _assert_event_project(
-    db: AsyncSession, workspace_id: str, project_id: str | None
+    db: AsyncSession, workspace_id: str | None, project_id: str | None
 ) -> Project | None:
     if not project_id:
         return None
@@ -288,18 +288,18 @@ async def _assert_event_project(
     if not project:
         raise NotFoundError("Project", project_id)
     if project.workspace_id != workspace_id:
-        raise BadRequestError("Planner event and project must belong to the same workspace")
+        raise BadRequestError("Planner event and project must belong to the same department")
     return project
 
 
 async def _assert_workspace_team(
-    db: AsyncSession, workspace_id: str, team_id: str | None
+    db: AsyncSession, workspace_id: str | None, team_id: str | None
 ) -> None:
     if not team_id:
         return
     team = await db.get(WorkspaceTeam, team_id)
     if not team or team.workspace_id != workspace_id:
-        raise BadRequestError("Team must belong to the selected workspace")
+        raise BadRequestError("Team must belong to the selected department")
 
 
 @router.patch("/events/{event_id}")
@@ -501,7 +501,7 @@ async def list_planner_activities(
             active_assignees.c.assignee_name.label("assignee_name"),
         )
         .join(Project, Project.id == Task.project_id)
-        .join(Workspace, Workspace.id == Project.workspace_id)
+        .outerjoin(Workspace, Workspace.id == Project.workspace_id)
         .outerjoin(WorkspaceTeam, WorkspaceTeam.id == Project.team_id)
         .outerjoin(active_assignees, true())
         .where(
@@ -546,7 +546,7 @@ async def list_planner_activities(
             literal(None).label("assignee_user_id"),
             literal(None).label("assignee_name"),
         )
-        .join(Workspace, Workspace.id == PlannerEvent.workspace_id)
+        .outerjoin(Workspace, Workspace.id == PlannerEvent.workspace_id)
         .outerjoin(Project, Project.id == PlannerEvent.project_id)
         .outerjoin(WorkspaceTeam, WorkspaceTeam.id == PlannerEvent.team_id)
         .where(
@@ -593,7 +593,7 @@ async def list_planner_activities(
             literal(None).label("assignee_name"),
         )
         .join(ScheduleSeries, ScheduleSeries.id == ScheduleOccurrence.series_id)
-        .join(Workspace, Workspace.id == ScheduleSeries.workspace_id)
+        .outerjoin(Workspace, Workspace.id == ScheduleSeries.workspace_id)
         .outerjoin(Project, Project.id == ScheduleSeries.project_id)
         .outerjoin(WorkspaceTeam, WorkspaceTeam.id == ScheduleSeries.team_id)
         .where(
@@ -656,6 +656,26 @@ async def list_planner_activities(
                 ),
             )
         )
+    utc_local_start = start_utc.date()
+    utc_local_end = (end_utc - timedelta(microseconds=1)).date()
+    boundary_conditions.append(
+        and_(
+            Project.workspace_id.is_(None),
+            or_(
+                and_(
+                    Project.start_date.is_not(None),
+                    Project.start_date >= utc_local_start,
+                    Project.start_date <= utc_local_end,
+                ),
+                and_(
+                    Project.is_continuous.is_(False),
+                    Project.end_date.is_not(None),
+                    Project.end_date >= utc_local_start,
+                    Project.end_date <= utc_local_end,
+                ),
+            ),
+        )
+    )
     project_schedule_query = (
         select(
             Project.id.label("project_id"),
@@ -670,7 +690,7 @@ async def list_planner_activities(
             Project.is_continuous.label("is_continuous"),
             Project.status.label("status"),
         )
-        .join(Workspace, Workspace.id == Project.workspace_id)
+        .outerjoin(Workspace, Workspace.id == Project.workspace_id)
         .outerjoin(WorkspaceTeam, WorkspaceTeam.id == Project.team_id)
         .where(
             or_(*boundary_conditions) if boundary_conditions else false(),
@@ -709,10 +729,11 @@ async def list_planner_activities(
     all_rows = list(result.all())
     project_activities = []
     for project_row in project_schedule_rows:
-        zone = workspace_zones[project_row.workspace_id]
-        local_start_date, local_end_date = workspace_date_ranges[
-            project_row.workspace_id
-        ]
+        zone = workspace_zones.get(project_row.workspace_id, ZoneInfo("UTC"))
+        local_start_date, local_end_date = workspace_date_ranges.get(
+            project_row.workspace_id,
+            (utc_local_start, utc_local_end),
+        )
         milestones = (
             ("project_start", project_row.start_date, "starts"),
             (
@@ -843,10 +864,10 @@ async def create_planner_event(
     if payload.project_id and not project:
         raise NotFoundError("Project", payload.project_id)
     if project and project.workspace_id != data["workspace_id"]:
-        raise BadRequestError("Planner event and project must belong to the same workspace")
+        raise BadRequestError("Planner event and project must belong to the same department")
     await _assert_workspace_team(db, data["workspace_id"], payload.team_id)
-    workspace = await db.get(Workspace, data["workspace_id"])
-    zone = _zone(payload.timezone or workspace.timezone)
+    workspace = await db.get(Workspace, data["workspace_id"]) if data["workspace_id"] else None
+    zone = _zone(payload.timezone or (workspace.timezone if workspace else "UTC"))
     starts_at = _to_utc_naive(payload.starts_at, zone)
     ends_at = _to_utc_naive(payload.ends_at, zone)
     if ends_at <= starts_at:
@@ -906,31 +927,12 @@ async def list_foreign_schedule_summary(
     db: AsyncSession = Depends(get_db),
     active_workspace_id: str | None = Header(None, alias="X-Workspace-ID"),
 ):
-    """Return coordination-only schedule projections outside supervisor workspaces."""
+    """Return coordination-only schedule projections across departments."""
     start_utc, end_utc = _validate_planner_range(start, end)
-    supervisor_workspace_ids = set(
-        (
-            await db.scalars(
-                select(WorkspaceMembership.workspace_id).where(
-                    WorkspaceMembership.user_id == current_user.id,
-                    WorkspaceMembership.membership_role == "supervisor",
-                    WorkspaceMembership.is_active.is_(True),
-                )
-            )
-        ).all()
-    )
-    if not supervisor_workspace_ids:
+    if not WorkspaceService.is_system_admin(
+        current_user.roles, current_user.is_superuser
+    ) and not WorkspaceService.is_supervisor(current_user.roles):
         raise ForbiddenError("Global schedule summaries are only available to supervisors")
-    context = await WorkspaceService.resolve_context(
-        db,
-        current_user.id,
-        current_user.roles,
-        current_user.is_superuser,
-        active_workspace_id,
-    )
-    active_workspace_id = context.active_workspace_id
-    if not active_workspace_id:
-        raise ForbiddenError("Select an assigned workspace to view schedule summaries")
 
     summary_rows = []
     task_query = (
@@ -947,10 +949,9 @@ async def list_foreign_schedule_summary(
             literal(None).label("has_resource"),
         )
         .join(Project, Project.id == Task.project_id)
-        .join(Workspace, Workspace.id == Project.workspace_id)
+        .outerjoin(Workspace, Workspace.id == Project.workspace_id)
         .where(
-            Project.workspace_id != active_workspace_id,
-            Workspace.is_active.is_(True),
+            or_(Workspace.is_active.is_(True), Workspace.id.is_(None)),
             Task.due_date.is_not(None),
             Task.due_date >= start_utc,
             Task.due_date < end_utc,
@@ -978,10 +979,9 @@ async def list_foreign_schedule_summary(
             )
             .label("has_resource"),
         )
-        .join(Workspace, Workspace.id == PlannerEvent.workspace_id)
+        .outerjoin(Workspace, Workspace.id == PlannerEvent.workspace_id)
         .where(
-            PlannerEvent.workspace_id != active_workspace_id,
-            Workspace.is_active.is_(True),
+            or_(Workspace.is_active.is_(True), Workspace.id.is_(None)),
             PlannerEvent.starts_at < end_utc,
             PlannerEvent.ends_at > start_utc,
         )
@@ -1009,10 +1009,9 @@ async def list_foreign_schedule_summary(
             .label("has_resource"),
         )
         .join(ScheduleSeries, ScheduleSeries.id == ScheduleOccurrence.series_id)
-        .join(Workspace, Workspace.id == ScheduleSeries.workspace_id)
+        .outerjoin(Workspace, Workspace.id == ScheduleSeries.workspace_id)
         .where(
-            ScheduleSeries.workspace_id != active_workspace_id,
-            Workspace.is_active.is_(True),
+            or_(Workspace.is_active.is_(True), Workspace.id.is_(None)),
             ScheduleOccurrence.starts_at < end_utc,
             ScheduleOccurrence.ends_at > start_utc,
             ScheduleOccurrence.status != "cancelled",
@@ -1026,7 +1025,6 @@ async def list_foreign_schedule_summary(
 
     foreign_workspaces_query = select(Workspace).where(
         Workspace.is_active.is_(True),
-        Workspace.id != active_workspace_id,
     )
     if workspace_id:
         foreign_workspaces_query = foreign_workspaces_query.where(
@@ -1095,7 +1093,7 @@ async def list_foreign_schedule_summary(
             _utc_naive(
                 row["starts_at"] if isinstance(row, dict) else row.starts_at
             ),
-            row["workspace_id"] if isinstance(row, dict) else row.workspace_id,
+            (row["workspace_id"] if isinstance(row, dict) else row.workspace_id) or "",
         )
     )
     total = len(summary_rows)
@@ -1118,9 +1116,9 @@ async def list_foreign_schedule_summary(
                 "all_day": value["all_day"],
                 "status": value["status"],
                 "workspace": {
-                    "id": value["workspace_id"],
-                    "name": value["workspace_name"],
-                    "color": value["workspace_color"],
+                    "id": value["workspace_id"] or "no-department",
+                    "name": value["workspace_name"] or "No department",
+                    "color": value["workspace_color"] or "#6b7280",
                 },
                 "resource_label": (
                     "Resource booked" if value.get("has_resource") else None
@@ -1152,10 +1150,10 @@ async def create_schedule_series(
     if payload.project_id and not project:
         raise NotFoundError("Project", payload.project_id)
     if project and project.workspace_id != data["workspace_id"]:
-        raise BadRequestError("Schedule series and project must belong to the same workspace")
+        raise BadRequestError("Schedule series and project must belong to the same department")
     await _assert_workspace_team(db, data["workspace_id"], payload.team_id)
-    workspace = await db.get(Workspace, data["workspace_id"])
-    zone = _zone(payload.timezone or workspace.timezone)
+    workspace = await db.get(Workspace, data["workspace_id"]) if data["workspace_id"] else None
+    zone = _zone(payload.timezone or (workspace.timezone if workspace else "UTC"))
     local_start = _to_local(payload.starts_at, zone)
     local_end = _to_local(payload.ends_at, zone)
     if local_end <= local_start:
@@ -1275,7 +1273,7 @@ async def update_workspace_resource(
 ):
     resource = await db.get(WorkspaceResource, resource_id)
     if not resource:
-        raise NotFoundError("Workspace resource", resource_id)
+        raise NotFoundError("Department resource", resource_id)
     await WorkspaceService.require_workspace_role(
         db, current_user, resource.workspace_id, "supervisor", workspace_id
     )

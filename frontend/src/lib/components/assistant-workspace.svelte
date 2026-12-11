@@ -53,11 +53,6 @@
   ];
 
   const appState = useAppState();
-  const workspaceContext = $derived(appState.workspaceContext);
-  const activeWorkspaceId = $derived(
-    workspaceContext?.active_workspace_id ?? null,
-  );
-
   let conversations = $state<AssistantConversationSummary[]>([]);
   let usage = $state<AssistantUsage | null>(null);
   let selected = $state<AssistantConversation | null>(null);
@@ -73,14 +68,11 @@
   let threadRef = $state<HTMLDivElement | null>(null);
   let textareaRef = $state<HTMLTextAreaElement | null>(null);
 
-  const workspaceMismatch = $derived(
-    Boolean(selected && selected.workspace_id !== activeWorkspaceId),
-  );
   const quotaExceeded = $derived(
     Boolean(usage && usage.messages_remaining <= 0),
   );
   const composerDisabled = $derived(
-    sending || loadingConversation || workspaceMismatch || quotaExceeded,
+    sending || loadingConversation || quotaExceeded,
   );
 
   function welcome(content = "What would you like to get done?") {
@@ -259,7 +251,7 @@
     <div class="panel-header">
       <div>
         <h1>AI Chatbot</h1>
-        <p>Task help for your workspace</p>
+        <p>Task and project help</p>
       </div>
       <button type="button" onclick={startNewChat} disabled={sending} class="btn btn-outline border-base-300 btn-sm">
         <PlusIcon data-icon="inline-start" />
@@ -308,7 +300,7 @@
           >
             <span class="conversation-title">{item.title || "New conversation"}</span>
             <span class="conversation-meta">
-              {item.workspace_name} · {formatDate(item.last_message_at)}
+              {formatDate(item.last_message_at)}
             </span>
           </button>
         {/each}
@@ -333,7 +325,7 @@
         </div>
         <p class="chat-subtitle">
           {#if selected}
-            {selected.workspace_name} · saved until {formatDate(selected.expires_at)}
+            Saved until {formatDate(selected.expires_at)}
           {:else}
             Start a chat to use project and task tools
           {/if}
@@ -345,11 +337,6 @@
       </button>
     </header>
 
-    {#if workspaceMismatch}
-      <div class="notice warning">
-        This conversation belongs to {selected?.workspace_name}. Switch to that workspace to continue.
-      </div>
-    {/if}
     {#if quotaExceeded}
       <div class="notice warning">
         You have used today's assistant messages. The limit resets at {formatReset(usage?.resets_at)}.

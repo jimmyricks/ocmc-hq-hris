@@ -19,7 +19,6 @@
   import Breadcrumbs from "$lib/components/breadcrumbs.svelte";
   import Toaster from "$lib/components/toaster.svelte";
   import WorkspaceLoadingScreen from "$lib/components/workspace-loading-screen.svelte";
-  import * as Select from "$lib/components/ui/select/index.js";
   import MenuIcon from "@lucide/svelte/icons/menu";
   import PanelLeftCloseIcon from "@lucide/svelte/icons/panel-left-close";
   import PanelLeftOpenIcon from "@lucide/svelte/icons/panel-left-open";
@@ -60,34 +59,7 @@
   let projectUsersRequested = false;
   let afterProjectSaved: ((project: Project) => void) | null = null;
 
-  const workspaceContext = $derived(appState.workspaceContext);
-  let switchingWorkspace = $state(false);
   const user = $derived(appState.user);
-  const isSystemAdmin = $derived(
-    workspaceContext?.capabilities?.is_system_admin ??
-      Boolean(
-        user?.is_superuser ||
-          user?.roles?.some((role) =>
-            ["administrator"].includes(role),
-          ),
-      ),
-  );
-  const canSwitchWorkspace = $derived(
-    isSystemAdmin ||
-      (!workspaceContext?.is_global &&
-        (workspaceContext?.workspaces.length ?? 0) > 1),
-  );
-  const activeWorkspaceLabel = $derived(
-    workspaceContext?.workspaces.find(
-      (workspace) => workspace.id === workspaceContext?.active_workspace_id,
-    )?.name ??
-      (isSystemAdmin
-        ? "All companies"
-        : workspaceContext?.capabilities?.can_manage_payroll
-          ? "HR workspace"
-          : "Workspace"),
-  );
-
   function requestProjectCreate(onSaved: (project: Project) => void) {
     afterProjectSaved = onSaved;
     createProjectOpen = true;
@@ -132,24 +104,11 @@
     }
   });
 
-  async function handleWorkspaceChange(value: string) {
-    if (!value || switchingWorkspace) return;
-    const workspaceId = value === "all" ? null : value;
-    switchingWorkspace = true;
-    try {
-      await appState.selectWorkspace(workspaceId);
-      window.location.reload();
-    } catch (error) {
-      console.error("Failed to switch workspace:", error);
-    } finally {
-      switchingWorkspace = false;
-    }
-  }
-
   const LABEL_OVERRIDES: Record<string, string> = {
     assistant: "AI Chatbot",
     utils: "Tools",
     "task-types": "Task Types",
+    workspaces: "Departments",
     "task-type": "Task Types",
     "oc-audit-log": "Audit Logs",
     "task-assignment": "Task Assignments",
@@ -282,7 +241,7 @@
     </div>
   {:else if !browser || !appState.bootReady || !getToken()}
     <WorkspaceLoadingScreen
-      message={appState.bootError || "Loading your workspace..."}
+      message={appState.bootError || "Loading OC HQ..."}
     />
   {:else}
     <div class="drawer min-h-dvh lg:drawer-open">
@@ -320,54 +279,6 @@
         </button>
         <Breadcrumbs items={crumbs} class="text-sm" />
         <div class="ml-auto flex items-center gap-2">
-          <div class="hidden items-center gap-2 sm:flex">
-            {#if canSwitchWorkspace}
-              <Select.Root
-                type="single"
-                value={workspaceContext?.active_workspace_id ??
-                  (workspaceContext?.is_global ? "all" : "")}
-                onValueChange={handleWorkspaceChange}
-                disabled={switchingWorkspace || !workspaceContext}
-                class="w-64"
-              >
-                <Select.Trigger
-                  size="sm"
-                  class="w-full font-medium"
-                  aria-label="Select Company Workspace"
-                >
-                  {workspaceContext?.active_workspace_id
-                    ? (workspaceContext.workspaces.find(
-                        (workspace) =>
-                          workspace.id ===
-                          workspaceContext?.active_workspace_id,
-                      )?.name ?? "Select workspace")
-                    : workspaceContext?.is_global
-                      ? "All companies"
-                      : "Select workspace"}
-                </Select.Trigger>
-                <Select.Content>
-                  {#if isSystemAdmin}
-                    <Select.Item value="all" label="All Companies">
-                      All Companies
-                    </Select.Item>
-                  {/if}
-                  {#each workspaceContext?.workspaces ?? [] as workspace (workspace.id)}
-                    <Select.Item value={workspace.id} label={workspace.name}>
-                      {workspace.name}
-                    </Select.Item>
-                  {/each}
-                </Select.Content>
-              </Select.Root>
-            {:else}
-              <span
-                class="flex items-center gap-2 text-sm font-medium tracking-normal text-base-content/60"
-              >
-                <span class="size-2 rounded-full bg-success" aria-hidden="true"
-                ></span>
-                {activeWorkspaceLabel}
-              </span>
-            {/if}
-          </div>
           <button type="button"
             aria-label={$theme === "hq-dark"
               ? "Switch to light theme"

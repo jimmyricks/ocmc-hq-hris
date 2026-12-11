@@ -100,6 +100,9 @@ class Settings(BaseSettings):
 
     # Deep links in notification emails (no trailing slash)
     PUBLIC_APP_URL: str = "http://localhost:3000/"
+    # Optional dedicated short-link origin (for example https://go.example.com).
+    # The compact /s/<slug> path is appended automatically. When unset, short links use PUBLIC_APP_URL.
+    PUBLIC_SHORT_URL: Optional[str] = None
 
     CORS_ORIGINS: list[str] = [
         "https://eamvue.cubeworksinnovation.com",

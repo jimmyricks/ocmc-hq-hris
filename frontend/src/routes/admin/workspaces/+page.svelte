@@ -2,43 +2,24 @@
   import { onMount } from "svelte";
   import * as Select from "$lib/components/ui/select/index.js";
   import { toast } from "$lib/notifications";
-  import { assignWorkspaceMember, listWorkspaceMembers, removeWorkspaceMember, updateWorkspace } from "$lib/api/workspaces";
-  import { lookupUsers } from "$lib/api/users";
-  import UserCombobox from "$lib/components/user-combobox.svelte";
-  import { refCache } from "$lib/task-manager/ref-cache.js";
+  import { updateWorkspace } from "$lib/api/workspaces";
   import { workspaceApi } from "$lib/workspaces/api.js";
   import { useAppState } from "$lib/app-state.svelte.js";
   import type { WorkspaceContext } from "$lib/workspaces/types.js";
 
-  type AdminUser = {
-    id: string;
-    full_name: string;
-    username?: string;
-    email: string;
-  };
-  type Membership = {
-    id: string;
-    user_id: string;
-    membership_role: string;
-    is_home: boolean;
-  };
   type AdminResource = {
     id: string;
-    workspace_id: string;
+    workspace_id: string | null;
     name: string;
     resource_type: string;
   };
 
   const appState = useAppState();
   let context = $state<WorkspaceContext | null>(null);
-  let users = $state<AdminUser[]>([]);
-  let members = $state<Membership[]>([]);
   let resources = $state<AdminResource[]>([]);
   let workspaceId = $state("");
   let workspaceColor = $state("#45aeee");
-  let userId = $state("");
   let loading = $state(true);
-  let savingMembership = $state(false);
   let resourceName = $state("");
   let resourceType = $state<"room" | "equipment" | "instructor" | "other">(
     "room",
@@ -54,34 +35,19 @@
   async function load() {
     loading = true;
     try {
-      const [boot, userData] = await Promise.all([
-        appState.ensureBoot(),
-        refCache.getUsers(),
-      ]);
+      const boot = await appState.ensureBoot();
       const workspaceData = boot?.workspace_context;
-      if (!workspaceData) throw new Error("Workspace access is unavailable");
+      if (!workspaceData) throw new Error("Department access is unavailable");
       context = workspaceData;
-      users = userData as AdminUser[];
-      workspaceId =
-        workspaceData.active_workspace_id ??
-        workspaceData.workspaces[0]?.id ??
-        "";
-      workspaceColor =
-        workspaceData.workspaces.find(
-          (workspace) => workspace.id === workspaceId,
-        )?.color ?? "#45aeee";
-      if (workspaceId) await Promise.all([loadMembers(), loadResources()]);
+      workspaceId = workspaceData.workspaces[0]?.id ?? "";
+      workspaceColor = workspaceData.workspaces[0]?.color ?? "#45aeee";
+      if (workspaceId) await loadResources();
     } catch (error) {
-      console.error("Failed to load workspace administration:", error);
-      toast.error("Could not load workspace administration");
+      console.error("Failed to load department administration:", error);
+      toast.error("Could not load department administration");
     } finally {
       loading = false;
     }
-  }
-
-  async function loadMembers() {
-    if (!workspaceId) return;
-    members = await listWorkspaceMembers(workspaceId);
   }
 
   async function loadResources() {
@@ -95,22 +61,9 @@
     workspaceColor =
       context?.workspaces.find((workspace) => workspace.id === value)?.color ??
       "#45aeee";
-    Promise.all([loadMembers(), loadResources()]).catch((error) => {
-      console.error("Failed to load workspace members:", error);
+    loadResources().catch((error) => {
+      console.error("Failed to load department resources:", error);
     });
-  }
-
-  function searchDirectoryUsers(search: string) {
-    return lookupUsers({ search, pageSize: 5 });
-  }
-
-  function selectDirectoryUser(user: { id: string }) {
-    userId = user.id;
-  }
-
-  function userName(id: string) {
-    const user = users.find((item) => item.id === id);
-    return user?.full_name || user?.username || id;
   }
 
   async function saveColor() {
@@ -129,34 +82,9 @@
           ),
         };
       }
-      toast.success("Workspace color saved");
+      toast.success("Department color saved");
     } catch (error: any) {
-      toast.error(error.message || "Could not save workspace color");
-    }
-  }
-
-  async function addMembership() {
-    if (!workspaceId || !userId) return;
-    savingMembership = true;
-    try {
-      await assignWorkspaceMember(workspaceId, userId, "supervisor");
-      userId = "";
-      await loadMembers();
-      toast.success("Workspace access assigned");
-    } catch (error: any) {
-      toast.error(error.message || "Could not assign workspace access");
-    } finally {
-      savingMembership = false;
-    }
-  }
-
-  async function removeMembership(member: Membership) {
-    try {
-      await removeWorkspaceMember(workspaceId, member.id);
-      await loadMembers();
-      toast.success("Workspace access removed");
-    } catch (error: any) {
-      toast.error(error.message || "Could not remove workspace access");
+      toast.error(error.message || "Could not save department color");
     }
   }
 
@@ -171,7 +99,7 @@
       });
       resourceName = "";
       await loadResources();
-      toast.success("Workspace resource added");
+      toast.success("Department resource added");
     } catch (error: any) {
       toast.error(error.message || "Could not add resource");
     } finally {
@@ -191,43 +119,35 @@
 </script>
 
 <svelte:head>
-  <title>Workspaces · OCMC HQ</title>
+  <title>Departments · OCMC HQ</title>
 </svelte:head>
 
 <div class="flex flex-col gap-6">
   <header>
-    <h1 class="text-2xl font-bold tracking-tight">Workspaces</h1>
+    <h1 class="text-2xl font-bold tracking-tight">Departments</h1>
     <p class="mt-1 text-sm text-base-content/60">
-      Manage access, resources, and legacy records.
+      Manage department colors and bookable resources.
     </p>
   </header>
 
   {#if loading}
-    <p class="text-sm text-base-content/60">
-      Loading workspaces...
-    </p>
+    <p class="text-sm text-base-content/60">Loading departments...</p>
   {:else}
     <section class="card bg-base-100 shadow-sm">
-      <header class="flex flex-col gap-2 p-5 pb-4">
-        <h3 class="card-title text-base font-semibold">Company Workspaces</h3>
-        <p class="text-sm text-base-content/60">
-          Workspace color marks calendar activities.
-        </p>
-      </header>
-      <div class="px-5 pb-5 flex flex-col gap-5">
+      <div class="flex flex-col gap-5 p-5">
         <div class="fieldset min-w-0">
-          <label class="label font-semibold text-base-content" for="workspace-select"
-            >Selected Company</label
-          >
+          <label class="label font-semibold text-base-content" for="workspace-select">
+            Department
+          </label>
           <Select.Root
             type="single"
             value={workspaceId}
             onValueChange={selectWorkspace}
           >
             <Select.Trigger id="workspace-select" class="w-full sm:max-w-md">
-              <span class="truncate"
-                >{selectedWorkspace?.name ?? "Select workspace"}</span
-              >
+              <span class="truncate">
+                {selectedWorkspace?.name ?? "Select department"}
+              </span>
             </Select.Trigger>
             <Select.Content>
               <Select.Group>
@@ -244,9 +164,9 @@
         {#if selectedWorkspace}
           <div class="flex flex-wrap items-end gap-3">
             <div class="fieldset min-w-0 w-40">
-              <label class="label font-semibold text-base-content" for="workspace-color"
-                >Calendar Color</label
-              >
+              <label class="label font-semibold text-base-content" for="workspace-color">
+                Planner color
+              </label>
               <input
                 id="workspace-color"
                 type="color"
@@ -254,24 +174,24 @@
                 bind:value={workspaceColor}
               />
             </div>
-            <button type="button" onclick={saveColor} class="btn btn-primary btn-sm">Save Color</button>
+            <button type="button" onclick={saveColor} class="btn btn-primary btn-sm">
+              Save color
+            </button>
           </div>
         {/if}
 
         <section class="flex flex-col gap-4 rounded-xl border p-4">
           <div>
-            <h2 class="font-semibold">Rooms and Resources</h2>
-            <p class="mt-1 text-xs text-base-content/60">
+            <h2 class="font-semibold">Rooms and resources</h2>
+            <p class="mt-1 text-sm text-base-content/60">
               Available to book for events and recurring sessions.
             </p>
           </div>
-          <div
-            class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_180px_auto] sm:items-end"
-          >
+          <div class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_180px_auto] sm:items-end">
             <div class="fieldset min-w-0">
-              <label class="label font-semibold text-base-content" for="resource-name"
-                >Resource Name</label
-              >
+              <label class="label font-semibold text-base-content" for="resource-name">
+                Resource name
+              </label>
               <input
                 id="resource-name"
                 class="input border-base-300 w-full input-sm"
@@ -279,9 +199,9 @@
               />
             </div>
             <div class="fieldset min-w-0">
-              <label class="label font-semibold text-base-content" for="resource-type"
-                >Resource Type</label
-              >
+              <label class="label font-semibold text-base-content" for="resource-type">
+                Resource type
+              </label>
               <Select.Root
                 type="single"
                 value={resourceType}
@@ -294,110 +214,44 @@
                 <Select.Content>
                   <Select.Group>
                     <Select.Item value="room" label="Room">Room</Select.Item>
-                    <Select.Item value="equipment" label="Equipment">
-                      Equipment
-                    </Select.Item>
-                    <Select.Item value="instructor" label="Instructor">
-                      Instructor
-                    </Select.Item>
+                    <Select.Item value="equipment" label="Equipment">Equipment</Select.Item>
+                    <Select.Item value="instructor" label="Instructor">Instructor</Select.Item>
                     <Select.Item value="other" label="Other">Other</Select.Item>
                   </Select.Group>
                 </Select.Content>
               </Select.Root>
             </div>
-            <button type="button"
+            <button
+              type="button"
               disabled={!workspaceId || !resourceName.trim() || savingResource}
               onclick={addResource}
-            class="btn btn-primary btn-sm">
+              class="btn btn-primary btn-sm"
+            >
               {savingResource ? "Saving…" : "Add resource"}
             </button>
           </div>
           <div class="flex flex-wrap gap-2">
             {#each resources as resource (resource.id)}
-              <div
-                class="flex items-center gap-2 rounded-lg bg-base-200/50 px-3 py-2"
-              >
+              <div class="flex items-center gap-2 rounded-lg bg-base-200/50 px-3 py-2">
                 <span class="text-sm font-medium">{resource.name}</span>
                 <div class="badge badge-soft badge-secondary">
                   {resource.resource_type}
                 </div>
-                <button type="button"
+                <button
+                  type="button"
                   onclick={() => deactivateResource(resource)}
-                class="btn btn-ghost btn-sm">
+                  class="btn btn-ghost btn-sm"
+                >
                   Deactivate
                 </button>
               </div>
             {:else}
-              <p class="text-xs text-base-content/60">
-                No resources configured for this workspace.
+              <p class="text-sm text-base-content/60">
+                No resources configured for this department.
               </p>
             {/each}
           </div>
         </section>
-
-        <div class="grid gap-6 xl:grid-cols-2">
-          <section class="flex flex-col gap-4 rounded-xl border p-4">
-            <div>
-              <h2 class="font-semibold">Assign Supervisor Access</h2>
-              <p class="mt-1 text-xs text-base-content/60">
-                Supervisors can access multiple workspaces.
-              </p>
-            </div>
-            <div class="fieldset min-w-0">
-              <label class="label font-semibold text-base-content" for="workspace-user"
-                >User</label
-              >
-              <UserCombobox
-                id="workspace-user"
-                bind:value={userId}
-                selectedLabel={userId ? userName(userId) : ""}
-                fetchOptions={searchDirectoryUsers}
-                onSelect={selectDirectoryUser}
-                placeholder="Search users..."
-                ariaLabel="Workspace User"
-              />
-            </div>
-            <button type="button"
-              class="btn btn-primary btn-sm self-start"
-              disabled={!workspaceId || !userId || savingMembership}
-              onclick={addMembership}
-            >
-              {savingMembership ? "Saving…" : "Assign access"}
-            </button>
-
-            <div class="flex flex-col gap-2 border-t pt-4">
-              {#each members as member (member.id)}
-                <div
-                  class="flex items-center justify-between gap-3 rounded-lg bg-base-200/40 px-3 py-2"
-                >
-                  <div class="min-w-0">
-                    <p class="truncate text-sm font-medium">
-                      {userName(member.user_id)}
-                    </p>
-                    <div class="mt-1 flex gap-2">
-                      <div class="badge badge-soft badge-secondary">
-                        {member.membership_role}
-                      </div>
-                      {#if member.is_home}
-                        <div class="badge badge-soft badge-primary">Home</div>
-                      {/if}
-                    </div>
-                  </div>
-                  <button type="button"
-                    onclick={() => removeMembership(member)}
-                  class="btn btn-ghost btn-sm">
-                    Remove
-                  </button>
-                </div>
-              {:else}
-                <p class="text-xs text-base-content/60">
-                  No supervisors assigned to this workspace yet.
-                </p>
-              {/each}
-            </div>
-          </section>
-
-        </div>
       </div>
     </section>
   {/if}

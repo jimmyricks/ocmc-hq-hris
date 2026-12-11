@@ -7,8 +7,8 @@ from app.core.base_model import BaseModel
 class WorkspaceResource(BaseModel):
     __tablename__ = "workspace_resource"
 
-    workspace_id: Mapped[str] = mapped_column(
-        String(50), ForeignKey("workspace.id"), nullable=False, index=True
+    workspace_id: Mapped[str | None] = mapped_column(
+        String(50), ForeignKey("workspace.id"), nullable=True, index=True
     )
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     resource_type: Mapped[str] = mapped_column(String(50), nullable=False)

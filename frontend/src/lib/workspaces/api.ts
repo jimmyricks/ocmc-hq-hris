@@ -1,6 +1,5 @@
 import { apiJSON } from "$lib/api";
 import type { PlannerActivity, PlannerScheduleSummary } from "./types";
-export { getActiveWorkspaceId, setActiveWorkspaceId } from "./context";
 
 export const workspaceApi = {
   async getResources(workspaceId?: string) {
@@ -10,14 +9,14 @@ export const workspaceApi = {
     const res = await apiJSON(`/api/planner/resources${query}`);
     return (res.data ?? []) as Array<{
       id: string;
-      workspace_id: string;
+      workspace_id: string | null;
       name: string;
       resource_type: string;
     }>;
   },
 
   async createResource(payload: {
-    workspace_id: string;
+    workspace_id?: string;
     name: string;
     resource_type: "room" | "equipment" | "instructor" | "other";
     description?: string;

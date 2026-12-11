@@ -28,7 +28,7 @@ from tests.api.test_project_task_api_20260723 import (  # noqa: F401
     admin_id,
 )
 
-WORKSPACE = "workspace-oc-music-school"
+WORKSPACE = "workspace-oc-clothing"
 
 
 @pytest_asyncio.fixture
@@ -108,6 +108,62 @@ async def _project_with_task(superuser_client, admin_id, record_id_factory):
         },
     )
     return project, task_type, task
+
+
+@pytest.mark.asyncio
+async def test_project_member_employee_can_create_task(
+    superuser_client, admin_id, record_id_factory, db_session, seeded
+):
+    project = await _create_project(superuser_client, admin_id, record_id_factory)
+    task_type = await _create_task_type(superuser_client, record_id_factory)
+    member = await _actor(
+        db_session,
+        RoleCode.EMPLOYEE,
+        membership_role="member",
+        project_id=project["id"],
+        project_role="member",
+    )
+
+    response = await superuser_client.post(
+        "/api/project-tasks/tasks",
+        json={
+            "project_id": project["id"],
+            "task_type_id": task_type["id"],
+            "title": f"Employee task {record_id_factory('task')}",
+        },
+        headers={k: v for k, v in member.items() if k != "user_id"},
+    )
+
+    assert response.status_code == 200
+    task = response.json()["data"]
+    assert task["created_by"] == member["user_id"]
+    assert task["status"] == "to_do"
+    assert task["workspace_id"] == WORKSPACE
+
+
+@pytest.mark.asyncio
+async def test_employee_without_project_membership_cannot_create_task(
+    superuser_client, admin_id, record_id_factory, db_session, seeded
+):
+    project = await _create_project(superuser_client, admin_id, record_id_factory)
+    task_type = await _create_task_type(superuser_client, record_id_factory)
+    outsider = await _actor(
+        db_session,
+        RoleCode.EMPLOYEE,
+        membership_role="member",
+    )
+
+    response = await superuser_client.post(
+        "/api/project-tasks/tasks",
+        json={
+            "project_id": project["id"],
+            "task_type_id": task_type["id"],
+            "title": f"Outsider task {record_id_factory('task')}",
+        },
+        headers={k: v for k, v in outsider.items() if k != "user_id"},
+    )
+
+    assert response.status_code == 403
 
 
 async def _rate_for(superuser_client, task_type_id, user_id):

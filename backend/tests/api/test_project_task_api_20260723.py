@@ -40,7 +40,7 @@ async def admin_id(superuser_client, db_session):
     assert user_id, "Administrator user not found"
     membership = await db_session.scalar(
         select(WorkspaceMembership).where(
-            WorkspaceMembership.workspace_id == "workspace-oc-music-school",
+            WorkspaceMembership.workspace_id == "workspace-oc-clothing",
             WorkspaceMembership.user_id == user_id,
         )
     )
@@ -48,7 +48,7 @@ async def admin_id(superuser_client, db_session):
         db_session.add(
             WorkspaceMembership(
                 id=str(uuid4()),
-                workspace_id="workspace-oc-music-school",
+                workspace_id="workspace-oc-clothing",
                 user_id=user_id,
                 membership_role="supervisor",
                 is_home=True,
@@ -60,7 +60,11 @@ async def admin_id(superuser_client, db_session):
 
 
 async def _create_project(client, admin_id, record_id_factory, **overrides):
-    payload = {"name": f"Project-{record_id_factory('proj')}", "manager_id": admin_id}
+    payload = {
+        "name": f"Project-{record_id_factory('proj')}",
+        "manager_id": admin_id,
+        "workspace_id": "workspace-oc-clothing",
+    }
     payload.update(overrides)
     resp = await client.post("/api/project-tasks/projects", json=payload)
     assert resp.status_code == 201, resp.text
@@ -169,6 +173,37 @@ async def test_project_type_defaults_to_general(
 
 
 @pytest.mark.asyncio
+async def test_departmentless_project_and_task_are_supported(
+    superuser_client, admin_id, record_id_factory
+):
+    project_response = await superuser_client.post(
+        "/api/project-tasks/projects",
+        json={
+            "name": f"Departmentless-{record_id_factory('proj')}",
+            "manager_id": admin_id,
+            "workspace_id": None,
+        },
+    )
+    assert project_response.status_code == 201
+    project = project_response.json()["data"]
+    assert project["workspace_id"] is None
+
+    task_type = await _create_task_type(superuser_client, record_id_factory)
+    task_response = await superuser_client.post(
+        "/api/project-tasks/tasks",
+        json={
+            "project_id": project["id"],
+            "task_type_id": task_type["id"],
+            "title": f"Departmentless task {record_id_factory('task')}",
+        },
+    )
+    assert task_response.status_code == 200
+    task = task_response.json()["data"]
+    assert task["workspace_id"] is None
+    assert task["status"] == "to_do"
+
+
+@pytest.mark.asyncio
 async def test_project_rejects_end_date_before_start(
     superuser_client, admin_id, record_id_factory
 ):
@@ -245,7 +280,7 @@ async def test_create_task_via_project_tasks_endpoint(
     assert payload["data"]["title"] == title
     assert payload["data"]["status"] == "to_do"
     assert payload["data"]["priority"] == "high"
-    assert payload["data"]["workspace_id"] == "workspace-oc-music-school"
+    assert payload["data"]["workspace_id"] == "workspace-oc-clothing"
 
     detail_resp = await superuser_client.get(f"/api/project-tasks/tasks/{task_id}")
     assert detail_resp.json()["data"]["title"] == title
@@ -392,7 +427,7 @@ async def test_task_update_cannot_change_workspace(
     other_workspace = (
         "workspace-bahandi"
         if project["workspace_id"] != "workspace-bahandi"
-        else "workspace-oc-music-school"
+        else "workspace-oc-clothing"
     )
 
     update_resp = await superuser_client.patch(
@@ -736,7 +771,7 @@ async def test_project_member_candidates_support_cross_workspace_users(
     )
     project = Project(
         id=f"project-{uuid4().hex[:12]}",
-        workspace_id="workspace-oc-music-school",
+        workspace_id="workspace-oc-clothing",
         name="Cross-workspace project",
         status="active",
     )
@@ -751,11 +786,12 @@ async def test_project_member_candidates_support_cross_workspace_users(
         ]
     )
     await db_session.flush()
+    project.manager_id = supervisor.id
     db_session.add_all(
         [
             WorkspaceMembership(
                 id=str(uuid4()),
-                workspace_id="workspace-oc-music-school",
+                workspace_id="workspace-oc-clothing",
                 user_id=supervisor.id,
                 membership_role="supervisor",
                 is_home=True,
@@ -779,7 +815,7 @@ async def test_project_member_candidates_support_cross_workspace_users(
             ),
             WorkspaceMembership(
                 id=str(uuid4()),
-                workspace_id="workspace-oc-music-school",
+                workspace_id="workspace-oc-clothing",
                 user_id=regular_member.id,
                 membership_role="member",
                 is_home=True,
@@ -806,10 +842,7 @@ async def test_project_member_candidates_support_cross_workspace_users(
     assert collaborator.id in candidates
     assert inactive_user.id not in candidates
     assert candidates[collaborator.id]["memberships"] == []
-    assert {
-        membership["workspace_name"]
-        for membership in candidates[outside_supervisor.id]["memberships"]
-    } == {"Bahandi Entertainment"}
+    assert candidates[outside_supervisor.id]["memberships"] == []
     db_session.add_all(
         [
             ProjectMember(

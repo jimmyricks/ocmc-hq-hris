@@ -9,7 +9,6 @@
 import { taskApi } from "./api.js";
 import { listAllProjects, listTaskCategories, listTaskTypes } from "$lib/api/project-tasks";
 import type { Project, TaskCategory, TaskType, User } from "./types.js";
-import { getActiveWorkspaceId } from "$lib/workspaces/context";
 import { getUser } from "$lib/auth";
 
 const TTL_MS = 5 * 60 * 1000;
@@ -21,7 +20,7 @@ type Entry<T> = { promise: Promise<T> } | CacheEntry<T> | undefined;
 const _cache: Record<string, Entry<any>> = {};
 
 const sessionCacheKey = (key: string) =>
-	`${key}:${getUser()?.id ?? "anonymous"}:${getActiveWorkspaceId() ?? "global"}`;
+	`${key}:${getUser()?.id ?? "anonymous"}`;
 
 function storageKey(key: string): string {
 	return `${STORAGE_PREFIX}${sessionCacheKey(key)}`;

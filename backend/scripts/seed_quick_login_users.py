@@ -8,7 +8,7 @@ accounts with PUBLIC_DEV_QUICK_LOGIN_PASSWORD. Run from backend/:
 The password comes from QUICK_LOGIN_PASSWORD, else PUBLIC_DEV_QUICK_LOGIN_PASSWORD
 in frontend/.env.local. The same password is set on the `admin` account so the
 Administrator quick-login button works too. Idempotent: existing users get their
-password, role, and memberships refreshed.
+password and role refreshed. Department membership is not seeded because users are no longer assigned to departments.
 """
 
 import asyncio
@@ -16,7 +16,6 @@ import os
 import re
 import sys
 from pathlib import Path
-from uuid import uuid4
 
 BACKEND_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BACKEND_ROOT))
@@ -30,23 +29,23 @@ from app.core.framework.models.auth import Role, User  # noqa: E402
 from app.core.loader import load_modules  # noqa: E402
 from app.core.roles import RoleCode  # noqa: E402
 from app.core.security import hash_password  # noqa: E402
-from app.modules.workspaces.models import Workspace, WorkspaceMembership  # noqa: E402
 
-# (username, display name, role code, workspace slug or None, membership role)
+# (username, display name, role code). Personas are department-flavored for
+# quick-login recognition only; users are not assigned to departments.
 PERSONAS = [
-    ("hr.admin", "HR Admin", RoleCode.HR, None, None),
-    ("supervisor.oneheart", "Roxanne", RoleCode.PROJECT_MANAGER, "one-heart-creative-studios", "supervisor"),
-    ("employee.oneheart.1", "Iven", RoleCode.EMPLOYEE, "one-heart-creative-studios", "member"),
-    ("employee.oneheart.2", "Earl", RoleCode.EMPLOYEE, "one-heart-creative-studios", "member"),
-    ("supervisor.fourthstreet", "Jen", RoleCode.PROJECT_MANAGER, "fourth-street-recording-studio", "supervisor"),
-    ("employee.fourthstreet.1", "Jim", RoleCode.EMPLOYEE, "fourth-street-recording-studio", "member"),
-    ("employee.fourthstreet.2", "Employee 2", RoleCode.EMPLOYEE, "fourth-street-recording-studio", "member"),
-    ("supervisor.ocmusic", "Supervisor", RoleCode.PROJECT_MANAGER, "oc-music-school", "supervisor"),
-    ("employee.ocmusic.1", "Employee 1", RoleCode.EMPLOYEE, "oc-music-school", "member"),
-    ("employee.ocmusic.2", "Employee 2", RoleCode.EMPLOYEE, "oc-music-school", "member"),
-    ("supervisor.bahandi", "Kenneth", RoleCode.PROJECT_MANAGER, "bahandi-entertainment", "supervisor"),
-    ("employee.bahandi.1", "Lorenz", RoleCode.EMPLOYEE, "bahandi-entertainment", "member"),
-    ("employee.bahandi.2", "Jhason", RoleCode.EMPLOYEE, "bahandi-entertainment", "member"),
+    ("hr.admin", "HR Admin", RoleCode.HR),
+    ("supervisor.oneheart", "Roxanne", RoleCode.PROJECT_MANAGER),
+    ("employee.oneheart.1", "Iven", RoleCode.EMPLOYEE),
+    ("employee.oneheart.2", "Earl", RoleCode.EMPLOYEE),
+    ("supervisor.fourthstreet", "Jen", RoleCode.PROJECT_MANAGER),
+    ("employee.fourthstreet.1", "Jim", RoleCode.EMPLOYEE),
+    ("employee.fourthstreet.2", "Employee 2", RoleCode.EMPLOYEE),
+    ("supervisor.occlothing", "Supervisor", RoleCode.PROJECT_MANAGER),
+    ("employee.occlothing.1", "Employee 1", RoleCode.EMPLOYEE),
+    ("employee.occlothing.2", "Employee 2", RoleCode.EMPLOYEE),
+    ("supervisor.bahandi", "Kenneth", RoleCode.PROJECT_MANAGER),
+    ("employee.bahandi.1", "Lorenz", RoleCode.EMPLOYEE),
+    ("employee.bahandi.2", "Jhason", RoleCode.EMPLOYEE),
 ]
 
 
@@ -110,40 +109,11 @@ async def main() -> None:
             role.code: role
             for role in (await db.scalars(select(Role))).all()
         }
-        workspaces = {
-            ws.slug: ws
-            for ws in (await db.scalars(select(Workspace))).all()
-        }
-
-        for username, full_name, role_code, slug, membership_role in PERSONAS:
+        for username, full_name, role_code in PERSONAS:
             role = roles.get(role_code.value)
             if role is None:
                 raise SystemExit(f"Role {role_code} is missing; run the role seeds first")
-            user = await _ensure_user(db, username, full_name, role, password_hash)
-            if slug:
-                workspace = workspaces.get(slug)
-                if workspace is None:
-                    raise SystemExit(f"Workspace {slug} is missing")
-                existing = await db.scalar(
-                    select(WorkspaceMembership).where(
-                        WorkspaceMembership.workspace_id == workspace.id,
-                        WorkspaceMembership.user_id == user.id,
-                    )
-                )
-                if existing is None:
-                    db.add(
-                        WorkspaceMembership(
-                            id=str(uuid4()),
-                            workspace_id=workspace.id,
-                            user_id=user.id,
-                            membership_role=membership_role,
-                            is_home=True,
-                            is_active=True,
-                        )
-                    )
-                else:
-                    existing.membership_role = membership_role
-                    existing.is_active = True
+            await _ensure_user(db, username, full_name, role, password_hash)
             print(f"persona ready: {username} ({role_code.value})")
 
         # The Administrator quick-login button signs in as `admin`.

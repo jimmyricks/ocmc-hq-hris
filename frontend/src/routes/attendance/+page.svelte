@@ -22,7 +22,6 @@
   const attendanceQuery = createQuery(() => ({
     queryKey: queryKeys.attendance.mine(
       appState.user?.id ?? "anonymous",
-      appState.workspaceContext?.active_workspace_id ?? "global",
       page,
       pageSize,
     ),

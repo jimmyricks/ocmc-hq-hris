@@ -119,7 +119,7 @@
       >
         <UserRoundIcon class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
         <p>
-          Account details are managed by your workspace administrator. Use the
+          Account details are managed by an administrator. Use the
           sections above to view your attendance records and invoices.
         </p>
       </div>

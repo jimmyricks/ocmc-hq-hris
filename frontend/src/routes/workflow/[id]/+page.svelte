@@ -203,7 +203,7 @@
           target_entity: "task",
           is_active: true,
           is_default: false,
-          workspace_id: context?.active_workspace_id ?? null,
+          workspace_id: null,
         };
         applyDefaultTemplate();
         return;
@@ -238,10 +238,12 @@
         toKey: keyByLinkId.get(transition.to_state_link_id) ?? "",
         actionId: transition.action_id,
         actionText: transition.action_label ?? transition.action_slug,
-        memberAllowed: transition.allowed_roles.includes("workspace:member"),
-        supervisorAllowed: transition.allowed_roles.includes(
-          "workspace:supervisor",
-        ),
+        memberAllowed:
+          transition.allowed_roles.includes("project:member") ||
+          transition.allowed_roles.includes("workspace:member"),
+        supervisorAllowed:
+          transition.allowed_roles.includes("project:manager") ||
+          transition.allowed_roles.includes("workspace:supervisor"),
       }));
       selectedStateKey = editorStates[0]?.key ?? null;
     } catch (error: any) {
@@ -303,7 +305,7 @@
       return;
     }
     if (!memberAllowed && !supervisorAllowed) {
-      toast.error("Select at least one workspace role for the transition");
+      toast.error("Select at least one project role for the transition");
       return;
     }
     const label = actionText.trim() || "Move";
@@ -419,7 +421,7 @@
           );
         }
         if (!transition.memberAllowed && !transition.supervisorAllowed) {
-          throw new Error("Every transition needs at least one workspace role");
+          throw new Error("Every transition needs at least one project role");
         }
         const action = await resolveAction(
           transition.actionText.trim() || "Move",
@@ -430,8 +432,8 @@
           action_id: action.id,
           to_state_id: toStateId,
           allowed_roles: [
-            ...(transition.memberAllowed ? ["workspace:member"] : []),
-            ...(transition.supervisorAllowed ? ["workspace:supervisor"] : []),
+            ...(transition.memberAllowed ? ["project:member"] : []),
+            ...(transition.supervisorAllowed ? ["project:manager"] : []),
           ],
         });
       }
@@ -519,12 +521,17 @@
           />
         </fieldset>
         <fieldset class="fieldset min-w-0 gap-1">
-          <span class="label font-semibold">Workspace</span>
-          <div class="flex h-10 items-center text-sm text-base-content/70">
-            {workspaceContext?.workspaces.find(
-              (workspace) => workspace.id === formData.workspace_id,
-            )?.name ?? "Global"}
-          </div>
+          <span class="label font-semibold">Department</span>
+          <select
+            class="select select-sm border-base-300 w-full"
+            bind:value={formData.workspace_id}
+            aria-label="Department"
+          >
+            <option value={null}>Default workflow</option>
+            {#each workspaceContext?.workspaces ?? [] as workspace (workspace.id)}
+              <option value={workspace.id}>{workspace.name}</option>
+            {/each}
+          </select>
         </fieldset>
         <fieldset class="fieldset min-w-0 gap-1">
           <label class="label font-semibold" for="wf-active">Active</label>
@@ -795,7 +802,7 @@
                 class="checkbox checkbox-sm checkbox-primary"
                 bind:checked={newTransition.memberAllowed}
               />
-              Member Can Move
+              Project members can move
             </label>
             <label class="flex cursor-pointer items-center gap-2 text-sm">
               <input
@@ -803,7 +810,7 @@
                 class="checkbox checkbox-sm checkbox-primary"
                 bind:checked={newTransition.supervisorAllowed}
               />
-              Supervisor Can Move
+              Project managers can move
             </label>
           </div>
         </div>
@@ -871,7 +878,7 @@
                             ? "badge badge-soft badge-info"
                             : "badge badge-ghost"}
                         >
-                          Member
+                          Project member
                         </span>
                       </label>
                       <label
@@ -887,7 +894,7 @@
                             ? "badge badge-soft badge-warning"
                             : "badge badge-ghost"}
                         >
-                          Supervisor
+                          Project manager
                         </span>
                       </label>
                     </div>

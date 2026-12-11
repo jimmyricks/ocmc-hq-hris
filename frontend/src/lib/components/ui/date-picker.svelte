@@ -132,7 +132,7 @@
 <div
   bind:this={popover}
   id={popoverId}
-  class="date-picker-popover dropdown rounded-box border border-base-300 bg-base-100 shadow-lg"
+  class="date-picker-popover dropdown rounded-box border border-base-200 bg-base-100 shadow-xl"
   {...{ popover: "auto" } as any}
   role="dialog"
   aria-label={`${label} calendar`}

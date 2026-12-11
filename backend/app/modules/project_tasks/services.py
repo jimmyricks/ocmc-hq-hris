@@ -52,7 +52,7 @@ async def _find_task_transition(
     task: Task,
     action_slugs: tuple[str, ...],
 ):
-    """Find an authorized transition in the task's workspace workflow."""
+    """Find an authorized transition in the task's department workflow."""
     repository = WorkflowRepository(db)
     workflow = await repository.get_workflow(
         "task", workspace_id=getattr(task, "workspace_id", None)
@@ -126,8 +126,47 @@ class ProjectTaskService:
         if start_date and end_date and end_date < start_date:
             raise BadRequestError("Project end date cannot be before its start date")
         old_values = jsonable_encoder(record_to_dict(record))
+        department_changed = (
+            "workspace_id" in changes and changes["workspace_id"] != record.workspace_id
+        )
+        new_workspace_id = changes.get("workspace_id", record.workspace_id)
         for field, value in changes.items():
             setattr(record, field, value)
+        if department_changed:
+            from app.modules.workspaces.models import (
+                PlannerEvent,
+                ResourceBooking,
+                ScheduleOccurrence,
+                ScheduleSeries,
+            )
+
+            await db.execute(
+                update(PlannerEvent)
+                .where(PlannerEvent.project_id == record.id)
+                .values(workspace_id=new_workspace_id)
+            )
+            await db.execute(
+                update(ScheduleSeries)
+                .where(ScheduleSeries.project_id == record.id)
+                .values(workspace_id=new_workspace_id)
+            )
+            planner_event_ids = select(PlannerEvent.id).where(
+                PlannerEvent.project_id == record.id
+            )
+            schedule_series_ids = select(ScheduleSeries.id).where(
+                ScheduleSeries.project_id == record.id
+            )
+            occurrence_ids = select(ScheduleOccurrence.id).where(
+                ScheduleOccurrence.series_id.in_(schedule_series_ids)
+            )
+            await db.execute(
+                update(ResourceBooking)
+                .where(
+                    (ResourceBooking.event_id.in_(planner_event_ids))
+                    | (ResourceBooking.occurrence_id.in_(occurrence_ids))
+                )
+                .values(workspace_id=new_workspace_id)
+            )
         record.last_modified_by = user.id
         await AuditLogService.log_event(
             db,
@@ -235,14 +274,11 @@ class ProjectTaskService:
         project = await db.get(Project, data.get("project_id"))
         if not project:
             raise NotFoundError("Project", data.get("project_id"))
-        if not project.workspace_id:
-            raise BadRequestError("Map the project to a workspace before adding tasks")
-
         task_type = await db.get(TaskType, data.get("task_type_id"))
         if not task_type:
             raise NotFoundError("Task Type", data.get("task_type_id"))
         if data.get("workspace_id") not in (None, project.workspace_id):
-            raise BadRequestError("Task workspace is derived from its project")
+            raise BadRequestError("Task department is derived from its project")
         data["workspace_id"] = project.workspace_id
 
         data["id"] = str(uuid4())
@@ -364,7 +400,7 @@ class ProjectTaskService:
         if not project:
             raise NotFoundError("Project", task.project_id)
         if task.workspace_id != project.workspace_id:
-            raise BadRequestError("Task workspace must match its project")
+            raise BadRequestError("Task department must match its project")
         task_type = await db.get(TaskType, task.task_type_id)
         if not task_type:
             raise BadRequestError("Task type must exist before assigning this task")
@@ -497,7 +533,7 @@ class TaskSubmissionService:
             raise ConflictError("A payroll-locked task cannot receive new submissions")
         project = await db.get(Project, task.project_id)
         if not project or task.workspace_id != project.workspace_id:
-            raise BadRequestError("Task workspace must match its project")
+            raise BadRequestError("Task department must match its project")
         task_type = await db.get(TaskType, task.task_type_id)
         if not task_type:
             raise BadRequestError("Task type must exist before submitting work")

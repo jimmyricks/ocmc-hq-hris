@@ -75,24 +75,6 @@
     return directoryUsers.find((u) => u.id === member.user_id);
   }
 
-  function workspaceLabel(user: User | undefined): string {
-    return (
-      user?.memberships
-        ?.map((membership) => membership.workspace_name)
-        .join(", ") ?? ""
-    );
-  }
-
-  function workspaceRoleLabel(user: User | undefined): string {
-    if (!user?.memberships?.length) return user ? "Company-wide user" : "";
-    return user.memberships
-      .map(
-        (membership) =>
-          `${membership.workspace_name} (${membership.membership_role})`,
-      )
-      .join(", ");
-  }
-
   function initials(name: string): string {
     return name
       .split(" ")
@@ -117,7 +99,7 @@
     const query = searchQuery.trim().toLowerCase();
     if (!query) return availableUsers;
     return availableUsers.filter((user) =>
-      [user.full_name, user.email, workspaceLabel(user)].some((value) =>
+      [user.full_name, user.email].some((value) =>
         value?.toLowerCase().includes(query),
       ),
     );
@@ -127,7 +109,7 @@
   );
   let selectedUserLabel = $derived(
     selectedUser
-      ? `${selectedUser.full_name}${workspaceRoleLabel(selectedUser) ? ` — ${workspaceRoleLabel(selectedUser)}` : ""}`
+      ? selectedUser.full_name || selectedUser.username || selectedUser.email
       : "",
   );
   async function handleAdd() {
@@ -180,7 +162,7 @@
             id="member-search"
             class="input border-base-300 w-full input-sm"
             bind:value={searchQuery}
-            placeholder="Search by name, email, or workspace..."
+            placeholder="Search by name or email..."
             disabled={loadingCandidates}
           />
         </div>
@@ -207,12 +189,12 @@
                 {#each filteredUsers as user (user.id)}
                   <Select.Item
                     value={user.id}
-                    label={`${user.full_name} — ${workspaceRoleLabel(user)}`}
+                    label={user.full_name || user.username || user.email}
                   >
                     <div class="flex flex-col">
                       <span>{user.full_name}</span>
                       <span class="text-xs text-base-content/60">
-                        {workspaceRoleLabel(user) || user.email}
+                        {user.email}
                       </span>
                     </div>
                   </Select.Item>
@@ -285,10 +267,9 @@
                   <p class="text-xs text-base-content/60 truncate">
                     {user?.email ?? ""}
                   </p>
-                  <p class="text-xs text-base-content/60 truncate">
-                    {workspaceRoleLabel(user)}
-                    {member.role === "manager" ? " · Project manager" : ""}
-                  </p>
+                  {#if member.role === "manager"}
+                    <p class="text-xs text-base-content/60 truncate">Project manager</p>
+                  {/if}
                 </div>
                 <button
                   type="button"

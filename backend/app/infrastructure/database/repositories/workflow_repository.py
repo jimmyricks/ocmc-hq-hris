@@ -163,26 +163,10 @@ class WorkflowRepository:
         return result.scalar_one_or_none()
 
     async def _get_effective_roles(self, user: Any, doc: Any = None) -> set[str]:
-        """Combine global RBAC roles with the user's role in the record workspace."""
+        """Combine global RBAC roles with the user's project role."""
         roles = set(getattr(user, "roles", []) or []) if user else set()
-        workspace_id = getattr(doc, "workspace_id", None) if doc else None
-        if not workspace_id or not user:
+        if not user:
             return roles
-
-        from app.modules.workspaces.models import WorkspaceMembership
-
-        membership_role = await self.db.scalar(
-            select(WorkspaceMembership.membership_role).where(
-                WorkspaceMembership.workspace_id == workspace_id,
-                WorkspaceMembership.user_id == user.id,
-                WorkspaceMembership.membership_role == "supervisor",
-                WorkspaceMembership.is_active == True,
-            )
-        )
-        if membership_role:
-            roles.add(membership_role)
-            roles.add(f"workspace:{membership_role}")
-
         project_id = getattr(doc, "project_id", None)
         if project_id:
             from app.modules.project_tasks.models import Project, ProjectMember

@@ -41,7 +41,7 @@
     {
       id: "scope",
       label: "Scope",
-      value: (workflow: Workflow) => workflow.workspace_name || "Global",
+      value: (workflow: Workflow) => workflow.workspace_name || "All departments",
       sortable: false,
     },
     {

@@ -14,8 +14,8 @@ class ResourceBooking(BaseModel):
         ),
     )
 
-    workspace_id: Mapped[str] = mapped_column(
-        String(50), ForeignKey("workspace.id"), nullable=False, index=True
+    workspace_id: Mapped[str | None] = mapped_column(
+        String(50), ForeignKey("workspace.id"), nullable=True, index=True
     )
     resource_id: Mapped[str] = mapped_column(
         String(50), ForeignKey("workspace_resource.id"), nullable=False, index=True

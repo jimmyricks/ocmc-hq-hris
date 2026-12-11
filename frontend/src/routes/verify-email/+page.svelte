@@ -125,7 +125,7 @@
         <a class="btn btn-outline btn-primary" href="/login">Back to sign in</a>
       {:else if success}
         <div class="alert alert-success text-sm" role="status">
-          Your email has been verified and your account was created. No workspace access is assigned yet.
+          Your email has been verified and your account was created. An administrator still needs to assign your role.
         </div>
         <a class="btn btn-primary w-full" href="/login">Sign in</a>
       {:else if conflict}

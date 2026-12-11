@@ -77,10 +77,8 @@
   let teamsRequestId = 0;
   let wasOpen = false;
 
-  const canChooseWorkspace = $derived(
-    Boolean(
-      workspaceContext?.can_manage && workspaceContext.is_global && !isEdit,
-    ),
+  const canChooseDepartment = $derived(
+    Boolean(workspaceContext?.can_manage),
   );
   const showNameError = $derived(nameTouched && !name.trim());
 
@@ -117,8 +115,7 @@
     projectType = projectTypeOf(project?.project_type);
     description = project?.description ?? "";
     teamId = project?.team_id ?? "";
-    workspaceId =
-      project?.workspace_id ?? workspaceContext?.active_workspace_id ?? "";
+    workspaceId = project?.workspace_id ?? "";
     startDate = project?.start_date?.slice(0, 10) ?? "";
     endDate = project?.end_date?.slice(0, 10) ?? "";
     isContinuous = project?.is_continuous ?? false;
@@ -131,13 +128,6 @@
   $effect(() => {
     if (open && !wasOpen) untrack(resetForm);
     wasOpen = open;
-  });
-
-  $effect(() => {
-    if (!open || workspaceId) return;
-    const fallbackWorkspaceId =
-      project?.workspace_id ?? workspaceContext?.active_workspace_id ?? "";
-    if (fallbackWorkspaceId) workspaceId = fallbackWorkspaceId;
   });
 
   $effect(() => {
@@ -217,12 +207,8 @@
 
   async function handleSave() {
     if (!validateForm()) return;
-    if (!workspaceContext?.can_manage) {
-      toast.error("Workspace supervisor access is required to manage projects");
-      return;
-    }
-    if (!isEdit && !workspaceId) {
-      toast.error("Select a workspace before creating a project");
+    if (!isEdit && !workspaceContext?.can_manage) {
+      toast.error("Supervisor access is required to create projects");
       return;
     }
     saving = true;
@@ -235,6 +221,7 @@
         manager_id: managerId || undefined,
         description: description.trim() || undefined,
         team_id: teamId || null,
+        workspace_id: workspaceId || null,
         start_date: startDate || null,
         end_date: isContinuous ? null : endDate || null,
         is_continuous: isContinuous,
@@ -244,7 +231,6 @@
         : (await createProject({
             ...data,
             manager_id: managerId,
-            workspace_id: workspaceId,
             status: "active",
           })).data;
       toast.success(isEdit ? "Project updated" : "Project created");
@@ -299,17 +285,16 @@
               Project identity
             </h3>
             <div class="grid gap-4">
-              {#if canChooseWorkspace}
+              {#if canChooseDepartment}
                 <fieldset class="fieldset">
-                  <label class="label" for={fieldId("project-workspace")}>Workspace</label>
+                  <label class="label" for={fieldId("project-workspace")}>Department</label>
                   <select
                     id={fieldId("project-workspace")}
                     class="select w-full project-field"
                     bind:value={workspaceId}
                     oninput={() => (teamId = "")}
-                    required={!isEdit}
                   >
-                    <option value="" disabled>Select workspace</option>
+                    <option value="">No department</option>
                     {#each workspaceContext?.workspaces ?? [] as workspace (workspace.id)}
                       <option value={workspace.id}>{workspace.name}</option>
                     {/each}

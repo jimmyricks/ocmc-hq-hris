@@ -1,7 +1,6 @@
 import { writable } from 'svelte/store';
 import { browser } from '$app/environment';
 import { get } from 'svelte/store';
-import { clearActiveWorkspaceId } from '$lib/workspaces/context';
 import { clearQueryCache } from '$lib/api/query-keys';
 
 export interface User {
@@ -38,7 +37,6 @@ if (browser) {
 export const auth = writable<AuthState>({ token: null, user: null });
 
 export function setAuth(token: string, user: User) {
-	clearActiveWorkspaceId();
 	if (browser) localStorage.setItem(SESSION_HINT_KEY, '1');
 	auth.set({ token, user });
 }
@@ -52,7 +50,6 @@ export function setUser(user: User) {
 }
 
 export function clearAuth() {
-	clearActiveWorkspaceId();
 	clearQueryCache();
 	if (browser) localStorage.removeItem(SESSION_HINT_KEY);
 	auth.set({ token: null, user: null });

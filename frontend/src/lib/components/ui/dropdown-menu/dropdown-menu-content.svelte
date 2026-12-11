@@ -25,7 +25,7 @@
   <div
     role="menu"
     class={cn(
-      "dropdown-content absolute z-50 grid min-w-45 gap-0.5 rounded-lg border border-base-300 bg-base-100 p-1 shadow-md",
+      "dropdown-content absolute z-50 grid min-w-45 gap-0.5 rounded-lg border border-base-200 bg-base-100 p-1 shadow-xl",
       side === "top" ? "bottom-[calc(100%+6px)]" : "top-[calc(100%+6px)]",
       `dropdown-content--${align}`,
       className,

@@ -1,7 +1,6 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { onMount } from "svelte";
   import logo from "$lib/assets/OCMClogo.png";
   import { useAppState } from "$lib/app-state.svelte.js";
   import { refCache } from "$lib/task-manager/ref-cache.js";
@@ -34,7 +33,7 @@
   let projects = $state<Project[]>([]);
   let projectsLoading = $state(true);
 
-  const workspaceItems = [
+  const overviewItems = [
     { title: "Overview", url: "/dashboard", icon: LayoutDashboardIcon },
     { title: "Planner", url: "/planner", icon: CalendarDaysIcon },
   ];
@@ -63,7 +62,7 @@
   const assistantItem = { title: "AI Chatbot", url: "/assistant", icon: SparklesIcon };
 
   const adminItems = [
-    { title: "Workspaces", url: "/admin/workspaces", icon: Settings2Icon },
+    { title: "Departments", url: "/admin/workspaces", icon: Settings2Icon },
     { title: "Audit & Ledger", url: "/audit", icon: ClipboardListIcon },
     { title: "Admin", url: "/admin", icon: Settings2Icon },
     { title: "Permissions", url: "/admin/permissions", icon: Settings2Icon },
@@ -74,6 +73,7 @@
   const workspaceContext = $derived(appState.workspaceContext);
   const user = $derived(appState.user);
   const canManageProjects = $derived(workspaceContext?.can_manage ?? false);
+  const canReadProjects = $derived(appState.can("project", "can_read"));
   const isHRAdmin = $derived(Boolean(user?.roles?.includes("hr")));
   const isSystemAdmin = $derived(
     workspaceContext?.capabilities?.is_system_admin ??
@@ -95,23 +95,12 @@
   );
   const canViewInventory = $derived(
     isSystemAdmin ||
-      Boolean(
-        workspaceContext?.workspaces.some((workspace) => workspace.can_manage),
-      ),
+      Boolean(workspaceContext?.can_manage),
   );
   const visiblePeopleItems = $derived(canViewHRDirectory ? peopleItems : []);
   const visibleAdminItems = $derived(isSystemAdmin ? adminItems : []);
-  const visibleWorkspaceItems = workspaceItems;
-  const activeWorkspaceLabel = $derived(
-    workspaceContext?.workspaces.find(
-      (workspace) => workspace.id === workspaceContext?.active_workspace_id,
-    )?.name ??
-      (isSystemAdmin
-        ? "All companies"
-        : canManagePayroll
-          ? "HR workspace"
-          : "Workspace"),
-  );
+  const visibleOverviewItems = overviewItems;
+
 
   function isActive(url: string) {
     if (url.startsWith("/inventory?")) {
@@ -150,7 +139,13 @@
     onClose?.();
   }
 
-  onMount(() => {
+  $effect(() => {
+    if (!appState.bootReady) return;
+    if (!canReadProjects) {
+      projects = [];
+      projectsLoading = false;
+      return;
+    }
     void loadProjects();
   });
 
@@ -198,9 +193,6 @@
       </span>
       <span class="grid min-w-0 gap-0.5">
         <strong class="text-sm font-semibold tracking-tight">OCMC HQ</strong>
-        <small class="truncate text-xs text-base-content/60"
-          >{activeWorkspaceLabel}</small
-        >
       </span>
     </a>
     <label
@@ -218,10 +210,10 @@
     aria-label="Primary Navigation"
   >
     <div class="flex flex-col space-y-4 mx-2">
-      <!-- Workspace -->
-      {#if visibleWorkspaceItems.length}
+      <!-- Overview -->
+      {#if visibleOverviewItems.length}
         <ul class="menu menu-md w-full gap-0.5 p-0">
-          {#each visibleWorkspaceItems as item (item.url)}
+          {#each visibleOverviewItems as item (item.url)}
             <li>
               <a
                 class={{ "menu-active": isActive(item.url) }}
@@ -247,15 +239,15 @@
               </a>
             </li>
             <li>
-              <a
-                class={{ "menu-active": isActive(assistantItem.url) }}
-                href={assistantItem.url}
-                aria-current={isActive(assistantItem.url) ? "page" : undefined}
-                onclick={closeAfterNavigate}
+              <span
+                class="flex cursor-not-allowed items-center gap-2 opacity-55"
+                aria-disabled="true"
+                title="AI Chatbot is coming soon"
               >
                 <assistantItem.icon size={16} aria-hidden="true" />
-                {assistantItem.title}
-              </a>
+                <span class="flex-1">{assistantItem.title}</span>
+                <span class="badge badge-neutral badge-sm">soon</span>
+              </span>
             </li>
           </ul>
         </ul>

@@ -9,8 +9,8 @@ from app.core.base_model import BaseModel
 class ScheduleSeries(BaseModel):
     __tablename__ = "schedule_series"
 
-    workspace_id: Mapped[str] = mapped_column(
-        String(50), ForeignKey("workspace.id"), nullable=False, index=True
+    workspace_id: Mapped[str | None] = mapped_column(
+        String(50), ForeignKey("workspace.id"), nullable=True, index=True
     )
     team_id: Mapped[str | None] = mapped_column(
         String(50), ForeignKey("workspace_team.id"), nullable=True, index=True

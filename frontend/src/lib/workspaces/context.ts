@@ -1,19 +1,9 @@
-const WORKSPACE_STORAGE_KEY = "active_workspace_id";
-
+// Workspace switching has been retired. These no-op helpers remain only so
+// stale imports fail soft instead of resurrecting a persisted active workspace.
 export function getActiveWorkspaceId(): string | null {
-  if (typeof window === "undefined") return null;
-  return window.localStorage.getItem(WORKSPACE_STORAGE_KEY);
+  return null;
 }
 
-export function setActiveWorkspaceId(workspaceId: string | null): void {
-  if (typeof window === "undefined") return;
-  if (workspaceId) {
-    window.localStorage.setItem(WORKSPACE_STORAGE_KEY, workspaceId);
-  } else {
-    window.localStorage.removeItem(WORKSPACE_STORAGE_KEY);
-  }
-}
+export function setActiveWorkspaceId(_workspaceId: string | null): void {}
 
-export function clearActiveWorkspaceId(): void {
-  setActiveWorkspaceId(null);
-}
+export function clearActiveWorkspaceId(): void {}

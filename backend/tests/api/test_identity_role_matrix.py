@@ -20,7 +20,7 @@ from app.modules.workspaces.models import Workspace, WorkspaceMembership
 from app.modules.workspaces.services import WorkspaceService
 
 PASSWORD = "secret-password-123"
-WORKSPACE_ID = "workspace-oc-music-school"
+WORKSPACE_ID = "workspace-oc-clothing"
 def is_administrator(role: RoleCode) -> bool:
     return role == RoleCode.ADMINISTRATOR
 
@@ -106,7 +106,7 @@ async def test_identity_endpoint_allowed_only_for_administrators(name, method, p
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("role", list(RoleCode), ids=lambda r: r.value)
-async def test_every_role_can_list_workspaces_but_sees_only_its_own(role, seeded, db_session, client):
+async def test_every_role_can_list_active_departments(role, seeded, db_session, client):
     other = Workspace(id=f"ws-{uuid4().hex[:6]}", name="Other", slug=f"other-{uuid4().hex[:6]}",
                       color="#112233", timezone="UTC", is_active=True)
     db_session.add(other)
@@ -117,18 +117,16 @@ async def test_every_role_can_list_workspaces_but_sees_only_its_own(role, seeded
 
     assert response.status_code == 200
     ids = {row["id"] for row in response.json()["data"]}
-    assert (other.id in ids) == is_administrator(role)
+    assert other.id in ids
 
 
 @pytest.mark.asyncio
-async def test_non_admin_cannot_switch_to_an_unassigned_workspace(seeded, db_session, client):
+async def test_workspace_context_selection_is_a_compatibility_noop(seeded, db_session, client):
     home = await db_session.get(Workspace, WORKSPACE_ID)
     other = Workspace(id=f"ws-{uuid4().hex[:6]}", name="Elsewhere", slug=f"elsewhere-{uuid4().hex[:6]}",
                       color="#112233", timezone="UTC", is_active=True)
     db_session.add(other)
     user = await _user(db_session, [await _role(db_session, RoleCode.PROJECT_MANAGER)])
-    db_session.add(WorkspaceMembership(id=str(uuid4()), workspace_id=home.id, user_id=user.id,
-                                       membership_role="supervisor", is_home=True, is_active=True))
     tokens = await open_session(db_session, user)
     await db_session.commit()
     headers = {"Authorization": f"Bearer {tokens.access_token}"}
@@ -137,7 +135,9 @@ async def test_non_admin_cannot_switch_to_an_unassigned_workspace(seeded, db_ses
     denied = await client.post("/api/workspaces/context", json={"workspace_id": other.id}, headers=headers)
 
     assert allowed.status_code == 200
-    assert denied.status_code == 403
+    assert denied.status_code == 200
+    assert allowed.json()["data"]["active_workspace_id"] is None
+    assert denied.json()["data"]["active_workspace_id"] is None
 
 
 @pytest.mark.asyncio

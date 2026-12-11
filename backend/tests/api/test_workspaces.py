@@ -49,7 +49,7 @@ async def test_workspace_defaults_are_seeded_idempotently():
 
 
 @pytest.mark.asyncio
-async def test_workspace_context_limits_members_and_supervisors():
+async def test_workspace_context_is_global_and_membership_independent():
     engine = create_async_engine(TEST_DATABASE_URL)
     async with engine.begin() as connection:
         await truncate_all(connection)
@@ -91,24 +91,32 @@ async def test_workspace_context_limits_members_and_supervisors():
                     is_home=True,
                     is_active=True,
                 ),
-                WorkspaceMembership(
-                    id=str(uuid4()),
-                    workspace_id="workspace-bahandi",
-                    user_id=supervisor.id,
-                    membership_role="supervisor",
-                    is_home=False,
-                    is_active=True,
-                ),
             ]
         )
         await db.commit()
 
-        assert await WorkspaceService.resolve_context(
-            db, member.id, [], False
-        ) == WorkspaceContext((), None)
-        assert await WorkspaceService.resolve_context(
-            db, member.id, [], False, "workspace-bahandi"
-        ) == WorkspaceContext((), None)
+        expected_ids = tuple(
+            (
+                await db.scalars(
+                    select(Workspace.id)
+                    .where(Workspace.is_active.is_(True))
+                    .order_by(Workspace.name)
+                )
+            ).all()
+        )
+        expected = WorkspaceContext(expected_ids, None, is_global=True)
+        for user_id, roles, requested in (
+            (member.id, [], None),
+            (member.id, [], "workspace-bahandi"),
+            (supervisor.id, [], "workspace-bahandi"),
+            (str(uuid4()), ["administrator"], None),
+            (str(uuid4()), ["hr"], "workspace-bahandi"),
+            (str(uuid4()), [], "all"),
+        ):
+            assert await WorkspaceService.resolve_context(
+                db, user_id, roles, False, requested
+            ) == expected
+
         with pytest.raises(BadRequestError, match="only for supervisors"):
             await WorkspaceService.assign_membership(
                 db,
@@ -118,7 +126,7 @@ async def test_workspace_context_limits_members_and_supervisors():
                 True,
                 supervisor.id,
             )
-        additional_supervisor_access = await WorkspaceService.assign_membership(
+        legacy_membership = await WorkspaceService.assign_membership(
             db,
             "workspace-bahandi",
             member.id,
@@ -126,49 +134,12 @@ async def test_workspace_context_limits_members_and_supervisors():
             False,
             supervisor.id,
         )
-        assert additional_supervisor_access.is_home is False
-        assert (
-            await WorkspaceService.resolve_context(db, member.id, [], False)
-        ).active_workspace_id == "workspace-bahandi"
-
-        selected = await WorkspaceService.resolve_context(
-            db,
-            supervisor.id,
-            [],
-            False,
-            "workspace-bahandi",
-        )
-        assert selected.active_workspace_id == "workspace-bahandi"
-        assert selected.workspace_ids == ("workspace-bahandi",)
-
-        with pytest.raises(ForbiddenError, match="not assigned"):
-            await WorkspaceService.resolve_context(
-                db,
-                supervisor.id,
-                [],
-                False,
-                "workspace-one-heart",
-            )
-
-        admin_context = await WorkspaceService.resolve_context(
-            db, str(uuid4()), ["administrator"], False
-        )
-        assert admin_context.is_global is True
-        assert (
-            await WorkspaceService.resolve_context(
-                db, str(uuid4()), ["hr"], False, "workspace-bahandi"
-            )
-        ) == WorkspaceContext((), None)
+        assert legacy_membership.is_home is False
         assert await WorkspaceService.resolve_context(
-            db, str(uuid4()), [], False
-        ) == WorkspaceContext((), None)
-        with pytest.raises(ForbiddenError, match="all workspaces"):
-            await WorkspaceService.resolve_context(
-                db, member.id, [], False, "all"
-            )
+            db, member.id, [], False
+        ) == expected
 
     await engine.dispose()
-
 
 @pytest.mark.asyncio
 async def test_workspace_query_scope_requires_relevant_project_or_active_assignment():
@@ -300,7 +271,7 @@ async def test_workspace_query_scope_requires_relevant_project_or_active_assignm
 
 
 @pytest.mark.asyncio
-async def test_supervisor_scope_stays_in_assigned_workspace_despite_cross_project_links():
+async def test_project_member_scope_spans_departments():
     engine = create_async_engine(TEST_DATABASE_URL)
     async with engine.begin() as connection:
         await truncate_all(connection)
@@ -316,18 +287,11 @@ async def test_supervisor_scope_stays_in_assigned_workspace_despite_cross_projec
     session_factory = async_sessionmaker(engine, expire_on_commit=False)
     async with session_factory() as db:
         await WorkspaceService.seed_defaults(db)
-        supervisor_a = User(
-            id="supervisor-a",
-            username="supervisor-a",
-            email="supervisor-a@example.test",
-            full_name="Supervisor A",
-            hashed_password="unused",
-        )
-        supervisor_b = User(
-            id="supervisor-b",
-            username="supervisor-b",
-            email="supervisor-b@example.test",
-            full_name="Supervisor B",
+        supervisor = User(
+            id="supervisor-global",
+            username="supervisor-global",
+            email="supervisor-global@example.test",
+            full_name="Global Supervisor",
             hashed_password="unused",
         )
         project_a = Project(
@@ -340,33 +304,15 @@ async def test_supervisor_scope_stays_in_assigned_workspace_despite_cross_projec
             workspace_id="workspace-bahandi",
             name="Project B",
         )
-        db.add_all([supervisor_a, supervisor_b, project_a, project_b])
+        project_c = Project(
+            id="supervisor-project-c",
+            workspace_id=None,
+            name="Departmentless Project",
+        )
+        db.add_all([supervisor, project_a, project_b, project_c])
         await db.flush()
         db.add_all(
             [
-                WorkspaceMembership(
-                    id="supervisor-a-home",
-                    workspace_id="workspace-fourth-street",
-                    user_id=supervisor_a.id,
-                    membership_role="supervisor",
-                    is_home=True,
-                    is_active=True,
-                ),
-                WorkspaceMembership(
-                    id="supervisor-b-home",
-                    workspace_id="workspace-bahandi",
-                    user_id=supervisor_b.id,
-                    membership_role="supervisor",
-                    is_home=True,
-                    is_active=True,
-                ),
-                ProjectMember(
-                    id="supervisor-a-cross-member",
-                    project_id=project_b.id,
-                    user_id=supervisor_a.id,
-                    role="member",
-                    is_active=True,
-                ),
                 Task(
                     id="supervisor-task-a",
                     project_id=project_a.id,
@@ -379,66 +325,71 @@ async def test_supervisor_scope_stays_in_assigned_workspace_despite_cross_projec
                     workspace_id=project_b.workspace_id,
                     title="Task B",
                 ),
-                TaskAssignment(
-                    id="supervisor-a-cross-assignment",
-                    task_id="supervisor-task-b",
-                    user_id=supervisor_a.id,
-                    is_active=True,
-                    status="active",
+                Task(
+                    id="supervisor-task-c",
+                    project_id=project_c.id,
+                    workspace_id=None,
+                    title="Departmentless Task",
                 ),
+            ]
+        )
+        db.add_all(
+            [
+                ProjectMember(
+                    id=f"supervisor-membership-{suffix}",
+                    project_id=project.id,
+                    user_id=supervisor.id,
+                    role="manager",
+                    is_active=True,
+                )
+                for suffix, project in (
+                    ("a", project_a),
+                    ("b", project_b),
+                    ("c", project_c),
+                )
             ]
         )
         await db.commit()
 
-        scope = RowScopeService(db, RBAC(), WorkflowRepository())
-        for user, expected_project, expected_task in (
-            (supervisor_a, "supervisor-project-a", "supervisor-task-a"),
-            (supervisor_b, "supervisor-project-b", "supervisor-task-b"),
-        ):
+        for requested_workspace in (None, "workspace-bahandi"):
+            scope = RowScopeService(
+                db,
+                RBAC(),
+                WorkflowRepository(),
+                requested_workspace_id=requested_workspace,
+            )
             projects_query = await scope.apply_scope_to_query(
                 select(Project),
                 Project,
                 "project",
-                user.id,
+                supervisor.id,
                 [],
-                [],
+                ["project_manager"],
                 False,
             )
             tasks_query = await scope.apply_scope_to_query(
                 select(Task),
                 Task,
                 "task",
-                user.id,
+                supervisor.id,
                 [],
-                [],
+                ["project_manager"],
                 False,
             )
             assert {
                 row.id for row in (await db.scalars(projects_query)).all()
-            } == {expected_project}
+            } == {
+                "supervisor-project-a",
+                "supervisor-project-b",
+                "supervisor-project-c",
+            }
             assert {row.id for row in (await db.scalars(tasks_query)).all()} == {
-                expected_task
+                "supervisor-task-a",
+                "supervisor-task-b",
+                "supervisor-task-c",
             }
 
-        spoofed_scope = RowScopeService(
-            db,
-            RBAC(),
-            WorkflowRepository(),
-            requested_workspace_id="workspace-bahandi",
-        )
-        with pytest.raises(ForbiddenError, match="not assigned"):
-            await spoofed_scope.apply_scope_to_query(
-                select(Project),
-                Project,
-                "project",
-                supervisor_a.id,
-                [],
-                [],
-                False,
-            )
-
     await engine.dispose()
-
 
 @pytest.mark.asyncio
 async def test_boot_workspace_context_matches_workspace_context_endpoint(
@@ -508,9 +459,11 @@ async def test_boot_workspace_context_matches_workspace_context_endpoint(
         boot = boot_response.json()
         context = context_response.json()["data"]
         assert boot["workspace_context"] == context
-        assert context["active_workspace_id"] == "workspace-fourth-street"
-        assert context["can_manage"] is True
-        assert context["capabilities"]["can_view_global_schedule"] is True
+        assert context["active_workspace_id"] is None
+        assert context["home_workspace_id"] is None
+        assert context["is_global"] is True
+        assert context["can_manage"] is False
+        assert context["capabilities"]["can_view_global_schedule"] is False
         assert context["capabilities"]["is_system_admin"] is False
         assert boot["permissions"]["project"]["can_create"] is True
         assert all(
@@ -523,7 +476,8 @@ async def test_boot_workspace_context_matches_workspace_context_endpoint(
         assert selected_boot.status_code == 200
         assert selected_context.status_code == 200
         assert selected_boot.json()["workspace_context"] == selected_context.json()["data"]
-        assert selected_context.json()["data"]["active_workspace_id"] == "workspace-bahandi"
+        assert selected_context.json()["data"]["active_workspace_id"] is None
+        assert selected_context.json()["data"]["is_global"] is True
     finally:
         fastapi_app.dependency_overrides.pop(get_current_user_from_token, None)
 
@@ -562,10 +516,10 @@ async def test_hr_context_is_global_only_for_directory_and_system_admin_entities
         assert context.status_code == 200
         data = context.json()["data"]
         assert data["active_workspace_id"] is None
-        assert data["is_global"] is False
+        assert data["is_global"] is True
         assert data["capabilities"]["can_manage_payroll"] is True
         assert data["capabilities"]["can_view_hr_directory"] is True
-        assert data["capabilities"]["can_view_all_workspaces"] is False
+        assert data["capabilities"]["can_view_all_workspaces"] is True
 
         directory = await client.get("/api/workspaces/hr-directory?page=1")
         assert directory.status_code == 200

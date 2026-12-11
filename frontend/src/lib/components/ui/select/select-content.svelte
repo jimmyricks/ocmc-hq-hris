@@ -68,7 +68,7 @@
   bind:this={contentEl}
   {@attach attachToBody}
   class={cn(
-    "dropdown-content z-50 max-h-72 overflow-y-auto rounded-lg border border-base-300 bg-base-100 p-1 shadow-md",
+    "dropdown-content z-50 max-h-72 overflow-y-auto rounded-lg border border-base-200 bg-base-100 p-1 shadow-xl",
     portal ? "fixed" : "absolute top-full mt-1 w-full",
     !portal && align === "end" && "end-0",
     className,

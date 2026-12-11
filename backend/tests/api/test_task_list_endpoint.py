@@ -20,7 +20,7 @@ from app.modules.project_tasks.models import Project, Task, TaskAssignment, Task
 from app.modules.project_tasks.schemas import TaskListItem, TaskListPage
 from app.modules.workspaces.services import WorkspaceService
 
-WORKSPACE_ID = "workspace-oc-music-school"
+WORKSPACE_ID = "workspace-oc-clothing"
 
 
 @pytest_asyncio.fixture

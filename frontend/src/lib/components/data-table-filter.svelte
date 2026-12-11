@@ -38,7 +38,7 @@
 
 <div
   {id}
-  class="data-table-filter-popover rounded-box border border-base-300 bg-base-100 p-3 shadow-lg"
+  class="data-table-filter-popover rounded-box border border-base-200 bg-base-100 p-3 shadow-xl"
   style={`--data-table-filter-max-inline-size: ${maxInlineSize}`}
   {...{ popover: "auto" } as any}
   role="dialog"
