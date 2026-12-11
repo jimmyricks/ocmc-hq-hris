@@ -30,3 +30,27 @@ async def test_notify_recipients_uses_explicit_assignee_address():
         custom_message="A task was assigned to you.",
         action_url="https://hq.example.com/project/PRJ-1",
     )
+
+
+
+def test_record_notification_template_renders():
+    from app.infrastructure.email.template_renderer import JinjaEmailTemplateRenderer
+
+    html = JinjaEmailTemplateRenderer().render(
+        "record_notification.html",
+        {
+            "subject": "Task assigned",
+            "subtitle": "Task • Prepare campaign",
+            "greeting": "Hello,",
+            "message": "A task was assigned to you.",
+            "record_fields": [
+                {"name": "title", "label": "Title", "value": "Prepare campaign"}
+            ],
+            "entity_label": "Task",
+            "action_url": "https://hq.example.com/project/PRJ-1",
+        },
+    )
+
+    assert "Task assigned" in html
+    assert "Prepare campaign" in html
+    assert "https://hq.example.com/project/PRJ-1" in html

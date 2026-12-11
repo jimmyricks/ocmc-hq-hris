@@ -1,0 +1,28 @@
+<!doctype html>
+<html>
+  <body style="margin:0;padding:24px;background:#f8fafc;font-family:Arial,sans-serif;color:#0f172a;">
+    <div style="max-width:640px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:28px;">
+      <h1 style="margin:0 0 6px;font-size:22px;line-height:1.3;">{{ subject }}</h1>
+      {% if subtitle %}
+      <p style="margin:0 0 20px;font-size:14px;color:#64748b;">{{ subtitle }}</p>
+      {% endif %}
+      <p style="font-size:15px;line-height:1.6;">{{ greeting }}</p>
+      <p style="font-size:15px;line-height:1.6;">{{ message }}</p>
+      {% if action_url %}
+      <p style="margin:28px 0;"><a href="{{ action_url }}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;padding:12px 18px;border-radius:8px;font-weight:600;">Open {{ entity_label }}</a></p>
+      {% endif %}
+      {% if record_fields %}
+      <h2 style="margin:28px 0 10px;font-size:16px;line-height:1.4;">Record details</h2>
+      <table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;font-size:14px;line-height:1.5;">
+        {% for field in record_fields %}
+        <tr>
+          <th align="left" valign="top" style="width:180px;padding:8px 12px 8px 0;border-top:1px solid #e2e8f0;color:#475569;font-weight:600;">{{ field.label }}</th>
+          <td valign="top" style="padding:8px 0;border-top:1px solid #e2e8f0;word-break:break-word;">{{ field.value }}</td>
+        </tr>
+        {% endfor %}
+      </table>
+      {% endif %}
+      <p style="margin:28px 0 0;font-size:13px;line-height:1.6;color:#64748b;">This is an automated notification from OC HQ.</p>
+    </div>
+  </body>
+</html>

@@ -4,7 +4,8 @@ Naming Repository
 Concrete SQLAlchemy implementation for naming series data access.
 """
 from typing import Any, Optional
-from sqlalchemy import desc, select
+from sqlalchemy import desc, func, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.framework.models.series import Series
@@ -17,17 +18,15 @@ class NamingRepository:
         self.db = db
 
     async def get_next_id(self, prefix: str, digits: int) -> str:
-        result = await self.db.execute(select(Series).where(Series.name == prefix))
-        series = result.scalar_one_or_none()
+        series_table = Series.__table__
+        statement = insert(Series).values(name=prefix, current=1)
+        statement = statement.on_conflict_do_update(
+            index_elements=[series_table.c.name],
+            set_={"current": series_table.c.current + 1},
+        ).returning(series_table.c.current)
+        current = await self.db.scalar(statement)
 
-        if not series:
-            series = Series(name=prefix, current=0)
-            self.db.add(series)
-
-        series.current += 1
-        await self.db.flush()
-
-        return f"{prefix}-{str(series.current).zfill(digits)}"
+        return f"{prefix}-{str(current).zfill(digits)}"
 
     async def get_current_value(self, prefix: str) -> Optional[int]:
         result = await self.db.execute(select(Series).where(Series.name == prefix))
@@ -40,13 +39,13 @@ class NamingRepository:
         Used by NamingAppService to re-sync the in-DB counter when existing
         records have higher IDs than what the Series table tracks.
         """
-        result = await self.db.execute(select(Series).where(Series.name == prefix))
-        series = result.scalar_one_or_none()
-        if series is None:
-            series = Series(name=prefix, current=value)
-            self.db.add(series)
-        else:
-            series.current = value
+        series_table = Series.__table__
+        statement = insert(Series).values(name=prefix, current=value)
+        statement = statement.on_conflict_do_update(
+            index_elements=[series_table.c.name],
+            set_={"current": func.greatest(series_table.c.current, value)},
+        )
+        await self.db.execute(statement)
         await self.db.flush()
 
     async def get_latest_id_for_prefix(self, model: Any, prefix: str) -> Optional[str]:
