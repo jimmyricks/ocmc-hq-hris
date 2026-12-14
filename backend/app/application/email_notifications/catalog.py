@@ -1,14 +1,7 @@
 """
-Developer-maintained list of email notifications users may subscribe to.
+Developer-maintained list of notification subscriptions users may choose in the inbox.
 
-In the barebones backend the catalog is empty; the notification infrastructure
-(core NotificationSubscription, EmailNotificationService, dispatcher) remains
-functional.
-
-Adding a notification:
-    1. Define a NotificationCatalogEntry below
-    2. Expose it through _build_catalog()
-    3. Dispatch via ``EmailNotificationDispatcher.notify(catalog_id, record)``
+Email delivery has been removed, so subscriptions are recorded but no email is sent.
 """
 from __future__ import annotations
 

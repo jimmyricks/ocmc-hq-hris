@@ -71,7 +71,7 @@ async def lifespan(app: FastAPI):
         public_url.scheme != "https" or public_url.hostname in {"localhost", "127.0.0.1", "::1"}
     ):
         logging.getLogger(__name__).warning(
-            "PUBLIC_APP_URL is not an HTTPS public URL; registration email links may be incorrect"
+            "PUBLIC_APP_URL is not an HTTPS public URL; registration invitation links may be incorrect"
         )
 
     from app.application.services.registration_maintenance import purge_registration_data_job
@@ -131,7 +131,6 @@ fastapi_app = FastAPI(
         {"name": "System",   "description": "Authentication, user management, workflows, and infrastructure endpoints."},
         {"name": "Features", "description": "Product features: diagram, calendar, search, comments, and more."},
         {"name": "App",      "description": "Cross-domain platform features: dashboards, reports, stock counts."},
-        {"name": "Services", "description": "Shared service utilities: notifications and email."},
     ],
 )
 

@@ -22,7 +22,6 @@ from app.application.hooks.registry import hook_registry
 from app.application.hooks.context import WorkflowContext
 from app.application.services.notifications.socketio import socket_manager
 from app.application.services.workflows.workflow_ledger_service import log_workflow_transition
-from app.application.email_notifications.document_notify import notify_after_workflow_transition
 
 TASK_LIFECYCLE_ACTIONS = {
     "submit",
@@ -152,8 +151,6 @@ async def run_transition(
     await db.refresh(doc)
 
     doc_dict = record_to_dict(doc)
-    if target_state:
-        await notify_after_workflow_transition(db, entity, doc_dict, target_state)
 
     await socket_manager.emit_workflow(entity, doc_dict, action, current_state, target_state)
 

@@ -6,7 +6,6 @@ from decimal import Decimal
 
 import pytest
 import pytest_asyncio
-from unittest.mock import AsyncMock
 
 
 @pytest_asyncio.fixture(autouse=True)
@@ -300,13 +299,6 @@ async def test_assign_task_and_list_assignments(
     superuser_client, admin_id, record_id_factory, monkeypatch
 ):
     """Assert /api/project-tasks/tasks/{id}/assign creates an active assignment."""
-    from app.api.app import project_tasks as project_tasks_api
-
-    email_task = AsyncMock()
-    monkeypatch.setattr(
-        project_tasks_api, "send_task_assignment_email", email_task
-    )
-
     project = await _create_project(superuser_client, admin_id, record_id_factory)
     project_id = project["id"]
 
@@ -345,7 +337,6 @@ async def test_assign_task_and_list_assignments(
 
     task_detail = await superuser_client.get(f"/api/project-tasks/tasks/{task_id}")
     assert task_detail.json()["data"]["status"] == "in_progress"
-    email_task.assert_awaited_once_with(task_id, admin_id)
 
 
 @pytest.mark.asyncio
@@ -933,12 +924,6 @@ async def test_project_member_candidates_support_cross_workspace_users(
     db_session.add(UserTaskRate(id=f"rate-{uuid4().hex[:12]}", task_type_id=task_type.id, user_id=regular_member.id, rate=Decimal("100.00")))
     await db_session.flush()
 
-    from app.api.app import project_tasks as project_tasks_api
-
-    assignment_email = AsyncMock()
-    monkeypatch.setattr(
-        project_tasks_api, "send_task_assignment_email", assignment_email
-    )
     assignment = await client.post(
         f"/api/project-tasks/tasks/{task.id}/assign",
         json={"user_id": regular_member.id},
@@ -946,7 +931,6 @@ async def test_project_member_candidates_support_cross_workspace_users(
     )
     assert assignment.status_code == 200
     assert assignment.json()["data"]["user_id"] == regular_member.id
-    assignment_email.assert_awaited_once_with(task.id, regular_member.id)
 
     project_directory = await client.get(
         "/api/workspaces/directory",

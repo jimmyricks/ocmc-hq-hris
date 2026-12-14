@@ -1,6 +1,6 @@
 ---
 date_created: 2026-12-07
-date_modified: 2026-12-11
+date_modified: 2026-12-14
 title: Authentication and Authorization
 description: Sessions, tokens, roles, login protection, and route protection
 ---
@@ -52,76 +52,61 @@ roles are modeled, and what is still open.
 
 ## Invite-only registration
 
-Registration is invitation-only; there is no open sign-up form. An operator
-creates an invitation with the backend CLI, optionally sending the invitation
-email in the same step:
+Registration is invitation-only; there is no open sign-up form. An administrator
+creates an invitation from **Admin > Invitations** (Add User), or an operator
+creates one with the backend CLI:
 
 ```bash
 cd backend
+.venv/bin/python -m scripts.create_registration_invite
 .venv/bin/python -m scripts.create_registration_invite user@example.com
-.venv/bin/python -m scripts.create_registration_invite user@example.com --send
 ```
 
-The invitation and verification links place tokens in the URL fragment
-(`/register#token=...` and `/verify-email#token=...`), not the query string.
-Fragments are not sent to the server or reverse proxy. The pages copy the token
-into memory and immediately remove it from the address bar with
-`history.replaceState`. The pages send `Referrer-Policy: no-referrer` and the
-API responses send `Cache-Control: no-store`.
+The invitation link places its token in the URL fragment (`/register#token=...`),
+not the query string. Fragments are not sent to the server or reverse proxy. The
+page copies the token into memory and immediately removes it from the address
+bar with `history.replaceState`. The page sends `Referrer-Policy: no-referrer`
+and the API responses send `Cache-Control: no-store`.
 
 Flow:
 
 1. `/register` validates the invitation without consuming it.
-2. The user chooses a username and enters their full name and password. The
-   email always comes from the invitation; the request body cannot override it.
-3. The backend stores a pending row in `core_registration_verifications` with
-   an Argon2id hash and a SHA-256 hash of a one-time verification token, then
-   sends the verification email. Raw tokens are never stored or logged.
-4. `/verify-email` does not consume the token on page load. The user explicitly
-   clicks **Verify email**, which POSTs the token.
-5. Verification and invitation consumption happen in the same database
-   transaction as user creation. Concurrent double verification can create only
-   one user.
-6. The new user is active, is not a superuser, and has no roles. They can sign
-   in, but the shell sends them to `/awaiting-access` until an administrator
-   assigns access.
+2. The user chooses a username and enters their full name and password. An
+   invitation with an email uses that email, and the request body cannot
+   override it. An open invitation asks the user for an email.
+3. The backend stores a pending request in `core_registration_verifications`
+   with an Argon2id hash. The invitation is now **awaiting approval**, and it
+   cannot be submitted again. No email is sent.
+4. An administrator opens **Admin > Invitations** and clicks **Approve** or
+   **Reject**. Approval creates the account in the same transaction that
+   consumes the invitation. Rejection revokes the invitation and clears the
+   password hash.
+5. The new user is active, is not a superuser, and has no roles. They sign in
+   with their username or email and password. Until an administrator assigns
+   access, the shell sends them to `/awaiting-access`.
 
-Re-submitting an invitation before verification rotates the verification token,
-invalidating earlier verification links. If a username race is only discovered
-at verification, the transaction rolls back and the invitation remains
-unconsumed so the user can register again from the original invitation.
+Approval checks the username and email again. If either was taken in the
+meantime, approval returns 409 and the request stays pending, so it can be
+rejected. Revoking an invitation also discards a submitted request and releases
+its username and email.
 
-The registration and verification pages do not redirect away an existing
-signed-in session, because invitations are sometimes tested by an administrator
-on the same machine. Verification never logs anyone in or switches the current
-session; sign out first when using the new account in the same browser.
+Invitation expiry is checked when a registration is submitted, not at approval.
+An administrator can approve a request that was submitted before the invitation
+expired. Consumed or expired registration data is purged after
+`REGISTRATION_DATA_RETENTION_DAYS`.
 
-Invite expiry is checked when registration starts, but not again during
-verification; once registration has started, the verification token lifetime is
-what matters. Revoking an invitation does block a pending verification. There
-is no admin revocation UI yet; the service method is the internal hook for that
-future surface.
+Registration audit events (`registration_invite_created`,
+`registration_invite_revoked`, `registration_submitted`,
+`registration_approved`, `registration_rejected`) are written to `oc_audit_log`
+keyed by invitation ID. They never contain a raw token, token hash, password, or
+password hash.
 
-Resend is token-based, not email-based. The client may supply either the invite
-token (immediately after registering) or the latest verification token. Unknown
-tokens receive a generic response. Sends are limited by
-`REGISTRATION_RESEND_COOLDOWN_SECONDS` and `REGISTRATION_MAX_SENDS`; the send
-count counts attempts because failed SMTP attempts still consume resources.
-Consumed or expired registration data is purged after
-`REGISTRATION_DATA_RETENTION_DAYS`, and the pending password hash is cleared
-immediately after successful verification.
+### Email delivery
 
-Registration audit events (`registration_started`, `registration_verified`,
-`registration_resend`) are written to `oc_audit_log` keyed by invitation ID.
-They never contain a raw token, token hash, password, or password hash.
-
-### Local email testing
-
-`docker compose up mailpit` starts Mailpit with SMTP on localhost port 1025 and
-its web UI at `http://localhost:8025`. The containerized backend is configured
-to use it. If `backend/.env` already contains another SMTP configuration, that
-existing local configuration takes precedence for `./start.sh`; adjust those
-local values deliberately if you want the non-container backend to use Mailpit.
+The backend does not send email. Project and task notifications are written to
+the application log instead (`LogEmailService`) and recorded as not sent. The
+SMTP and Gmail API settings are no longer read, so any left in `backend/.env`
+are ignored.
 
 ## Tokens
 
@@ -161,12 +146,10 @@ refresh    -> R1 again (reuse)                -> revoke S, 401
 
 | Method and path | Access | Purpose |
 | --- | --- | --- |
-| `POST /api/auth/login` | public, rate limited | Form login. Returns access token and shell payload. Sets refresh cookie. |
+| `POST /api/auth/login` | public, rate limited | Form login by username or email. Returns access token and shell payload. Sets refresh cookie. |
 | `POST /api/auth/boot` | public, rate limited | Same as login. |
 | `POST /api/auth/register/validate-invite` | public, rate limited | Validates an invitation token without consuming it. |
-| `POST /api/auth/register` | public, rate limited | Creates a pending registration and sends verification email. |
-| `POST /api/auth/verify-email` | public, rate limited | Explicit-click verification; creates the no-role user. |
-| `POST /api/auth/resend-verification` | public, rate limited | Token-based verification resend with cooldown and cap. |
+| `POST /api/auth/register` | public, rate limited | Submits a registration for administrator approval. |
 | `POST /api/auth/refresh` | refresh cookie | Rotates the refresh cookie and returns a new access token. |
 | `POST /api/auth/logout` | refresh cookie (401 without one) | Revokes the session and clears the cookie. |
 | `GET /api/auth/boot` | access token | Shell payload for a restored session. |
@@ -258,13 +241,9 @@ Authentication answers "who". Authorization answers "may they do this".
 | `PASSWORD_MIN_LENGTH` | 12 | |
 | `PASSWORD_MAX_LENGTH` | 128 | |
 | `REGISTRATION_INVITE_EXPIRE_DAYS` | 7 | |
-| `EMAIL_VERIFICATION_EXPIRE_HOURS` | 24 | |
 | `REGISTRATION_RATE_LIMIT` | `5/minute` | Per client IP. |
-| `REGISTRATION_RESEND_COOLDOWN_SECONDS` | 60 | Counted per pending registration. |
-| `REGISTRATION_MAX_SENDS` | 5 | Counts send attempts. |
 | `REGISTRATION_DATA_RETENTION_DAYS` | 7 | Retention after consumption/expiry before purge. |
-| `SMTP_TIMEOUT_SECONDS` | 10 | Bounds SMTP waits. |
-| `PUBLIC_APP_URL` | `http://localhost:3000/` in code | Canonical origin for email links; set to the real frontend origin. Production startup warns for localhost/non-HTTPS. Never derive links from `Host`. |
+| `PUBLIC_APP_URL` | `http://localhost:3000/` in code | Canonical origin for invitation links; set to the real frontend origin. Production startup warns for localhost/non-HTTPS. Never derive links from `Host`. |
 | `LOGIN_MAX_FAILED_ATTEMPTS` | 5 | |
 | `LOGIN_LOCKOUT_MINUTES` | 15 | |
 | `LOGIN_RATE_LIMIT` | `10/minute` | Per client IP. |
@@ -292,9 +271,10 @@ applied revision.
   whose name ends in `_test`. Every test truncates all tables first.
 - Scratch database used so far: `oc_hq_test` (migrated to head).
 - Run: `cd backend && TEST_DATABASE_URL=postgresql+asyncpg://localhost:5432/oc_hq_test .venv/bin/python -m pytest -q`
-- `tests/api/test_registration.py` covers the invite-only registration flow,
-  token rotation, resend throttling, SMTP failure recovery, lifecycle rules,
-  race safety, audit metadata, zero-role login/boot, and token redaction.
+- `tests/api/test_registration.py` covers the invite-only registration flow:
+  submission, administrator approval and rejection, duplicate-submission rules,
+  username release on revocation, login by username or email, and zero-role
+  accounts.
 - `tests/api/test_auth_security.py` covers refresh rejection as a bearer token,
   deactivated users, logout revocation, refresh rotation with reuse detection,
   lockout, password-change revocation, and hash exposure.

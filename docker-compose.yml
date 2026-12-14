@@ -40,11 +40,6 @@ services:
       CORS_ORIGINS: '["http://localhost:8080","http://127.0.0.1:8080"]'
       RUN_SEEDS: "true"
       REFRESH_TOKEN_COOKIE_SECURE: "false"
-      EMAIL_ENABLED: "true"
-      SMTP_HOST: mailpit
-      SMTP_PORT: 1025
-      SMTP_USE_TLS: "false"
-      EMAIL_FROM_ADDRESS: no-reply@localhost
       SENTRY_DSN: ${SENTRY_DSN:-}
       SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-local}
     volumes:

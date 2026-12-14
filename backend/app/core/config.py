@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 from pydantic import field_validator
 from pydantic_settings import BaseSettings
-from typing import Literal, Optional
+from typing import Optional
 
 # NOTE: Sensitive credentials (DATABASE_URL, SECRET_KEY, SMTP_USERNAME, SMTP_PASSWORD, EMAIL_FROM_ADDRESS)
 # should be set in the .env file, not hardcoded here.
@@ -45,9 +45,6 @@ class Settings(BaseSettings):
     LOGIN_RATE_LIMIT: str = "10/minute"
     REGISTRATION_RATE_LIMIT: str = "5/minute"
     REGISTRATION_INVITE_EXPIRE_DAYS: int = 7
-    EMAIL_VERIFICATION_EXPIRE_HOURS: int = 24
-    REGISTRATION_RESEND_COOLDOWN_SECONDS: int = 60
-    REGISTRATION_MAX_SENDS: int = 5
     REGISTRATION_DATA_RETENTION_DAYS: int = 7
     RATE_LIMIT_ENABLED: bool = True
     RATE_LIMIT_STORAGE_URI: str = "memory://"
@@ -80,22 +77,6 @@ class Settings(BaseSettings):
     # File uploads
     UPLOAD_DIR: str = str(Path(__file__).resolve().parents[2] / "uploads")
     MAX_UPLOAD_SIZE_MB: int = 10
-
-    # Email / SMTP
-    SMTP_HOST: str = "smtp.gmail.com"
-    SMTP_PORT: int = 587
-    SMTP_USE_TLS: bool = True
-    SMTP_USERNAME: Optional[str] = None
-    SMTP_PASSWORD: Optional[str] = None
-    EMAIL_FROM_ADDRESS: Optional[str] = None
-    EMAIL_FROM_NAME: str = "System Notifications"
-    EMAIL_ENABLED: bool = True
-    SMTP_TIMEOUT_SECONDS: int = 10
-    # "gmail_api" sends over HTTPS (port 443) for hosts that block SMTP ports.
-    EMAIL_TRANSPORT: Literal["smtp", "gmail_api"] = "smtp"
-    GMAIL_OAUTH_CLIENT_ID: Optional[str] = None
-    GMAIL_OAUTH_CLIENT_SECRET: Optional[str] = None
-    GMAIL_OAUTH_REFRESH_TOKEN: Optional[str] = None
 
     BAHANDI_WORKSPACE_ID: str = "workspace-bahandi"
     BAHANDI_PRESS_DRAFT_URL: Optional[str] = None

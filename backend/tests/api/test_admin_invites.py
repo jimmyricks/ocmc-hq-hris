@@ -78,3 +78,20 @@ async def test_non_admin_cannot_manage_invites(client):
 async def test_unauthenticated_cannot_manage_invites(client):
     created = await client.post("/api/admin/invites", json={"email": "x@example.com"})
     assert created.status_code == 401
+
+
+async def test_non_admin_cannot_approve_or_reject_registrations(client):
+    from app.core.security import CurrentUser, get_current_user_from_token
+    from app.main import fastapi_app
+
+    async def override_current_user():
+        return CurrentUser(id="plain-user", username="plain", roles=["employee"], role_ids=[])
+
+    fastapi_app.dependency_overrides[get_current_user_from_token] = override_current_user
+    try:
+        approved = await client.post("/api/admin/invites/any-id/approve")
+        rejected = await client.post("/api/admin/invites/any-id/reject")
+    finally:
+        fastapi_app.dependency_overrides.pop(get_current_user_from_token, None)
+    assert approved.status_code == 403
+    assert rejected.status_code == 403

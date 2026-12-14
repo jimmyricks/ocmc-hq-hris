@@ -11,7 +11,7 @@
     error = "",
     loadingText = "Signing in...",
     buttonText = "Login",
-    usernameLabel = "Username",
+    usernameLabel = "Username or email",
     usernamePlaceholder = "admin",
     hydrated = false,
   }: {
@@ -38,7 +38,7 @@
   <header class="flex flex-col gap-2 p-5 pb-4">
     <h3 class="card-title text-base font-semibold text-2xl">Login</h3>
     <p class="text-sm text-base-content/60">
-      Enter your username and password.
+      Enter your username or email and password.
     </p>
   </header>
   <div class="px-5 pb-5">

@@ -7,7 +7,7 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException, status, Header, Response, Request
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import selectinload
 
 from app.core.database import get_db
@@ -42,11 +42,11 @@ from app.core.roles import RoleCode
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-async def get_user_by_username(db: AsyncSession, username: str) -> User | None:
-    """Get user from core_users table only."""
+async def get_user_by_login(db: AsyncSession, identifier: str) -> User | None:
+    """Get user from core_users table by username or email."""
     result = await db.execute(
         select(User)
-        .where(User.username == username)
+        .where(or_(User.username == identifier, func.lower(User.email) == identifier.lower()))
         .options(selectinload(User.roles))
     )
     return result.scalar_one_or_none()
@@ -307,8 +307,8 @@ def _invalid_credentials() -> HTTPException:
     )
 
 
-async def _authenticate(db: AsyncSession, username: str, password: str) -> User:
-    user = await get_user_by_username(db, username)
+async def _authenticate(db: AsyncSession, identifier: str, password: str) -> User:
+    user = await get_user_by_login(db, identifier)
     if user is None:
         verify_password(password, _DUMMY_PASSWORD_HASH)
         raise _invalid_credentials()

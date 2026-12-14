@@ -27,8 +27,6 @@ from app.application.services.workflows.workflow_progress_service import Workflo
 from app.application.services.dashboards.orchestrator import DashboardOrchestrator
 from app.application.services.documents.naming_service import NamingAppService
 from app.application.services.notifications.notification_subscription_service import NotificationSubscriptionService
-from app.application.services.notifications.email_notification_service import EmailNotificationService
-from app.application.email_notifications.dispatcher import EmailNotificationDispatcher
 from app.application.services.user_settings_service import UserSettingsService
 
 
@@ -138,48 +136,11 @@ def get_notification_subscription_service(
     return NotificationSubscriptionService(repo)
 
 
-# ---------------------------------------------------------------------------
-# Email Notification service factory
-# ---------------------------------------------------------------------------
-
-def build_email_notification_service(
-    notification_subscription_service: NotificationSubscriptionService,
-) -> EmailNotificationService:
-    """Construct EmailNotificationService (usable from tests without FastAPI Depends)."""
-    from app.infrastructure.email.factory import build_email_service
-    from app.infrastructure.email.template_renderer import JinjaEmailTemplateRenderer
-
-    return EmailNotificationService(
-        email_service=build_email_service(),
-        template_renderer=JinjaEmailTemplateRenderer(),
-        notification_subscription_service=notification_subscription_service,
-    )
-
-
-def get_email_notification_service(
-    notification_subscription_service: NotificationSubscriptionService = Depends(get_notification_subscription_service),
-):
-    """Factory for EmailNotificationService with infrastructure wired."""
-    return build_email_notification_service(notification_subscription_service)
-
-
-def get_email_notification_dispatcher(
-    email_notification_service=Depends(get_email_notification_service),
-) -> EmailNotificationDispatcher:
-    return EmailNotificationDispatcher(email_notification_service)
-
-
 def get_registration_service(db: AsyncSession = Depends(get_db)):
     """Factory for invite-only registration service."""
     from app.application.services.registration_service import RegistrationService
-    from app.infrastructure.email.factory import build_email_service
-    from app.infrastructure.email.template_renderer import JinjaEmailTemplateRenderer
 
-    return RegistrationService(
-        db=db,
-        email_service=build_email_service(),
-        template_renderer=JinjaEmailTemplateRenderer(),
-    )
+    return RegistrationService(db)
 
 
 # ---------------------------------------------------------------------------

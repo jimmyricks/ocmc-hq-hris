@@ -11,7 +11,7 @@ from datetime import datetime
 from typing import Any, TypeVar
 from uuid import uuid4
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Header, Query
+from fastapi import APIRouter, Depends, Header, Query
 from pydantic import BaseModel
 from sqlalchemy import JSON, func, select
 from sqlalchemy.dialects.postgresql import aggregate_order_by
@@ -26,9 +26,6 @@ from app.core.framework.models.auth import User
 from app.core.framework.models.infrastructure import WorkflowLedger
 from app.core.security import require_authenticated_user, CurrentUser
 from app.core.serialization import record_to_dict
-from app.application.email_notifications.task_assignment import (
-    send_task_assignment_email,
-)
 from app.modules.project_tasks.schemas import (
     ProjectListItem,
     ProjectUpdate,
@@ -630,7 +627,6 @@ async def create_task(
 async def assign_task(
     task_id: str,
     payload: TaskAssignmentCreate,
-    background_tasks: BackgroundTasks,
     current_user: CurrentUser = Depends(require_authenticated_user),
     db: AsyncSession = Depends(get_db),
     rbac: RBACAppService = Depends(get_rbac_service),
@@ -654,9 +650,6 @@ async def assign_task(
     )
 
     record = await ProjectTaskService.assign_task(db, current_user, task_id, payload.user_id)
-    background_tasks.add_task(
-        send_task_assignment_email, task_id, record.user_id
-    )
     return DataResponse[TaskAssignmentRead](message="Task assigned", data=TaskAssignmentRead.model_validate(record))
 
 

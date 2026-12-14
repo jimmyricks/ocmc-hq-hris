@@ -59,11 +59,6 @@ SYSTEM_ROUTE_MODULES = [
     "app.api.system.audit_log",
 ]
 
-# Shared service utilities — kept for backward compat (shims to features/)
-SERVICE_ROUTE_MODULES = [
-    "app.api.services.email",
-]
-
 # Platform-level app routes — cross-domain, no /features prefix
 APP_ROUTE_MODULES = [
     "app.api.system.branding_settings",
@@ -92,8 +87,6 @@ FEATURE_ROUTE_MODULES = [
 ]
 
 _include_route_modules(SYSTEM_ROUTE_MODULES, tags=["System"])
-# SERVICE modules are NOW shims; they re-export from features/ — included without prefix
-_include_route_modules(SERVICE_ROUTE_MODULES, tags=["Services"])
 _include_route_modules(APP_ROUTE_MODULES, tags=["App"])
 _include_route_modules(FEATURE_ROUTE_MODULES, prefix="/features", tags=["Features"])
 

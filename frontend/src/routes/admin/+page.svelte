@@ -1,6 +1,6 @@
 <script lang="ts">
   import { deleteUser, listUsers, updateUser } from "$lib/api/users";
-  import { createInvite, listInvites, revokeInvite, type Invite } from "$lib/api/invites";
+  import { approveInvite, createInvite, listInvites, rejectInvite, revokeInvite, type Invite } from "$lib/api/invites";
   import { listRoles } from "$lib/api/roles";
   import { onDestroy, onMount } from "svelte";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
@@ -163,6 +163,28 @@
     } catch (error) {
       console.error("Failed to revoke invite:", error);
       toast.error("Failed to revoke invitation");
+    }
+  }
+
+  async function approve(invite: Invite) {
+    try {
+      await approveInvite(invite.id);
+      toast.success(`Account approved for ${invite.applicant?.username ?? "the applicant"}`);
+      await loadInvites();
+    } catch (error) {
+      console.error("Failed to approve registration:", error);
+      toast.error(error instanceof Error ? error.message : "Failed to approve registration");
+    }
+  }
+
+  async function reject(invite: Invite) {
+    try {
+      await rejectInvite(invite.id);
+      toast.success(`Registration rejected for ${invite.applicant?.username ?? "the applicant"}`);
+      await loadInvites();
+    } catch (error) {
+      console.error("Failed to reject registration:", error);
+      toast.error(error instanceof Error ? error.message : "Failed to reject registration");
     }
   }
 
@@ -420,14 +442,21 @@
           <tbody>
             {#each invites as invite (invite.id)}
               <tr>
-                <td>{invite.email ?? "Open invite"}</td>
+                <td>
+                  <div>{invite.applicant?.email ?? invite.email ?? "Open invite"}</div>
+                  {#if invite.applicant}
+                    <div class="text-sm text-base-content/60">{invite.applicant.full_name} ({invite.applicant.username})</div>
+                  {/if}
+                </td>
                 <td>
                   <span class={`badge badge-soft ${
                     invite.status === "registered" ? "badge-success" :
+                    invite.status === "awaiting_approval" ? "badge-warning" :
                     invite.status === "pending" ? "badge-info" :
                     "badge-secondary"
                   }`}>
                     {invite.status === "registered" ? "Registered" :
+                     invite.status === "awaiting_approval" ? "Awaiting approval" :
                      invite.status === "pending" ? "Pending" :
                      invite.status === "revoked" ? "Revoked" : "Expired"}
                   </span>
@@ -435,7 +464,16 @@
                 <td>{formatDate(invite.created_at)}</td>
                 <td>{formatDate(invite.expires_at)}</td>
                 <td class="text-right">
-                  {#if invite.status === "pending" || invite.status === "expired"}
+                  {#if invite.status === "awaiting_approval"}
+                    <div class="flex justify-end gap-2">
+                      <button type="button" class="btn btn-ghost btn-sm text-error" onclick={() => reject(invite)}>
+                        Reject
+                      </button>
+                      <button type="button" class="btn btn-primary btn-sm" onclick={() => approve(invite)}>
+                        Approve
+                      </button>
+                    </div>
+                  {:else if invite.status === "pending" || invite.status === "expired"}
                     <button type="button" class="btn btn-ghost btn-sm text-error" onclick={() => revoke(invite)}>
                       Revoke
                     </button>
@@ -457,7 +495,7 @@
           {#if createdInvite}
             Invitation created for {createdInvite.email}. Copy the link now — it is only shown once.
           {:else}
-            Enter the person's email, or leave it blank and they enter it themselves when they register. Either way they verify the address, and you assign their role here.
+            Enter the person's email, or leave it blank and they enter it themselves when they register. After they register, approve or reject the request in the Invitations list. Roles are assigned to the account afterward.
           {/if}
         </Dialog.Description>
       </Dialog.Header>

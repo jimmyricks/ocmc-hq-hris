@@ -14,8 +14,6 @@ Paths are full paths, including the /api prefix, and methods are uppercase.
 PUBLIC_ROUTES: frozenset[tuple[str, str]] = frozenset({
     ("POST", "/api/auth/login"),
     ("POST", "/api/auth/boot"),
-    ("POST", "/api/auth/resend-verification"),
-    ("POST", "/api/auth/verify-email"),
     ("POST", "/api/auth/register"),
     ("POST", "/api/auth/register/validate-invite"),
     ("GET", "/api/setup/status"),

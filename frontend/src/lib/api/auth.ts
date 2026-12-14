@@ -21,19 +21,3 @@ export function registerAccount(data: {
 		skipAuth: true,
 	});
 }
-
-export function verifyEmail(token: string) {
-	return apiJSON('/api/auth/verify-email', {
-		method: 'POST',
-		body: JSON.stringify({ token }),
-		skipAuth: true,
-	});
-}
-
-export function resendVerification(token: string) {
-	return apiJSON('/api/auth/resend-verification', {
-		method: 'POST',
-		body: JSON.stringify({ token }),
-		skipAuth: true,
-	});
-}

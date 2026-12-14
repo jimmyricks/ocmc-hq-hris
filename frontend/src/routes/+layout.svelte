@@ -51,7 +51,7 @@
       window.removeEventListener("oc:invalidate-query", invalidateQueries);
     };
   });
-  let isPublic = $derived(["/login", "/register", "/verify-email"].includes(page.url.pathname));
+  let isPublic = $derived(["/login", "/register"].includes(page.url.pathname));
   let navOpen = $state(false);
   let desktopSidebarCollapsed = $state(false);
   let createProjectOpen = $state(false);

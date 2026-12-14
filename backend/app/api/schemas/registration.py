@@ -48,7 +48,3 @@ class RegisterRequest(BaseModel):
 class MessageResponse(BaseModel):
     status: str = "success"
     message: str
-
-
-class ResendResponse(MessageResponse):
-    cooldown_seconds: int = settings.REGISTRATION_RESEND_COOLDOWN_SECONDS
