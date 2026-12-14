@@ -5,11 +5,11 @@ Concrete implementation of EmailServiceProtocol using aiosmtplib.
 """
 import logging
 import aiosmtplib
-from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 
 from app.core.config import settings
 from app.domain.protocols.email_service import EmailMessage, EmailResult
+from app.infrastructure.email.mime_builder import build_mime
 
 logger = logging.getLogger(__name__)
 
@@ -36,20 +36,7 @@ class SmtpEmailService:
         self._from_name = from_name or settings.EMAIL_FROM_NAME
 
     def _build_mime(self, message: EmailMessage) -> MIMEMultipart:
-        """Build a MIME message from an EmailMessage value object."""
-        msg = MIMEMultipart("alternative")
-        msg["Subject"] = message.subject
-        msg["From"] = f"{self._from_name} <{self._from_address}>"
-        msg["To"] = ", ".join(message.to)
-
-        if message.cc:
-            msg["Cc"] = ", ".join(message.cc)
-
-        if message.plain_body:
-            msg.attach(MIMEText(message.plain_body, "plain"))
-        msg.attach(MIMEText(message.html_body, "html"))
-
-        return msg
+        return build_mime(message, self._from_name, self._from_address)
 
     def _all_recipients(self, message: EmailMessage) -> list[str]:
         """Collect all recipients (to + cc + bcc)."""

@@ -11,7 +11,7 @@ import sys
 from app.application.services.registration_service import RegistrationEmailError, RegistrationService
 from app.core.config import settings
 from app.core.database import async_session_maker
-from app.infrastructure.email.smtp_service import SmtpEmailService
+from app.infrastructure.email.factory import build_email_service
 from app.infrastructure.email.template_renderer import JinjaEmailTemplateRenderer
 
 
@@ -27,7 +27,7 @@ async def main() -> int:
     args = parser.parse_args()
 
     async with async_session_maker() as db:
-        service = RegistrationService(db, SmtpEmailService(), JinjaEmailTemplateRenderer())
+        service = RegistrationService(db, build_email_service(), JinjaEmailTemplateRenderer())
         result = await service.create_invitation(args.email)
         if args.send:
             if not result.invite.email:

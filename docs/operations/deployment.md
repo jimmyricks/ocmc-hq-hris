@@ -1,6 +1,6 @@
 ---
 date_created: 2026-12-10
-date_modified: 2026-12-10
+date_modified: 2026-12-14
 title: Production Deployment
 description: Isolated Docker deployment and GitHub Actions release process for OC HQ
 ---
@@ -28,11 +28,11 @@ The host needs Docker Compose, Nginx, and GitHub SSH access for
 
 ```sh
 cd /srv/www/ocmc-hq-hris
-cp .env.production.example .env.production
-chmod 600 .env.production
+cp backend/.env.production.example backend/.env
+chmod 600 backend/.env
 ```
 
-Replace every placeholder in `.env.production`. Generate independent values
+Replace every placeholder in `backend/.env`. Generate independent values
 for `POSTGRES_PASSWORD` and `SECRET_KEY`, for example with
 `openssl rand -hex 32`. Keep the database password URL-safe because it is used
 in the SQLAlchemy connection URL. Set `PUBLIC_APP_URL` and `CORS_ORIGINS` to the
@@ -42,7 +42,7 @@ Start or update the stack:
 
 ```sh
 docker compose --project-name ocmc-hq-hris-prod \
-  --env-file .env.production \
+  --env-file backend/.env \
   -f docker-compose.prod.yml up -d --build
 ```
 
@@ -84,10 +84,10 @@ and production Docker build on pull requests and pushes to `main`. A push to
 Add `DEPLOY_SSH_KEY` as a repository secret. It must contain the private key
 whose public key is authorized for `DEPLOY_USER`. Prefer a dedicated deployment
 account over root; the current root-owned checkout and mode-`600`
-`.env.production` require root access unless their permissions are deliberately
+`backend/.env` require root access unless their permissions are deliberately
 reconfigured.
 
 The workflow updates the server clone with fast-forward-only Git and runs
 `docker compose up -d --build` for the production project. Provision
-`.env.production` on the server before enabling deployment. The action does not
+`backend/.env` on the server before enabling deployment. The action does not
 create or replace that file.

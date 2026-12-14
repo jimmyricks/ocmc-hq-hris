@@ -146,11 +146,11 @@ def build_email_notification_service(
     notification_subscription_service: NotificationSubscriptionService,
 ) -> EmailNotificationService:
     """Construct EmailNotificationService (usable from tests without FastAPI Depends)."""
-    from app.infrastructure.email.smtp_service import SmtpEmailService
+    from app.infrastructure.email.factory import build_email_service
     from app.infrastructure.email.template_renderer import JinjaEmailTemplateRenderer
 
     return EmailNotificationService(
-        email_service=SmtpEmailService(),
+        email_service=build_email_service(),
         template_renderer=JinjaEmailTemplateRenderer(),
         notification_subscription_service=notification_subscription_service,
     )
@@ -172,12 +172,12 @@ def get_email_notification_dispatcher(
 def get_registration_service(db: AsyncSession = Depends(get_db)):
     """Factory for invite-only registration service."""
     from app.application.services.registration_service import RegistrationService
-    from app.infrastructure.email.smtp_service import SmtpEmailService
+    from app.infrastructure.email.factory import build_email_service
     from app.infrastructure.email.template_renderer import JinjaEmailTemplateRenderer
 
     return RegistrationService(
         db=db,
-        email_service=SmtpEmailService(),
+        email_service=build_email_service(),
         template_renderer=JinjaEmailTemplateRenderer(),
     )
 

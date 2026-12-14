@@ -101,13 +101,13 @@ jobs:
         uses: actions/checkout@v5
 
       - name: Prepare sample production environment
-        run: cp .env.production.example .env.production
+        run: cp backend/.env.production.example backend/.env
 
       - name: Validate production Compose configuration
-        run: docker compose --env-file .env.production -f docker-compose.prod.yml config --quiet
+        run: docker compose --env-file backend/.env -f docker-compose.prod.yml config --quiet
 
       - name: Build production containers
-        run: docker compose --env-file .env.production -f docker-compose.prod.yml build
+        run: docker compose --env-file backend/.env -f docker-compose.prod.yml build
 
   deploy:
     runs-on: ubuntu-latest
@@ -154,4 +154,4 @@ jobs:
             -o IdentitiesOnly=yes \
             -o StrictHostKeyChecking=yes \
             "$DEPLOY_USER@$DEPLOY_HOST" \
-            'cd /srv/www/ocmc-hq-hris && git pull --ff-only origin main && docker compose --project-name ocmc-hq-hris-prod --env-file .env.production -f docker-compose.prod.yml up -d --build'
+            'cd /srv/www/ocmc-hq-hris && git pull --ff-only origin main && docker compose --project-name ocmc-hq-hris-prod --env-file backend/.env -f docker-compose.prod.yml up -d --build'

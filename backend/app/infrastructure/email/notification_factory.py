@@ -15,7 +15,7 @@ from app.application.services.notifications.notification_subscription_service im
 from app.infrastructure.database.repositories.notification_subscription_repository import (
     NotificationSubscriptionRepository,
 )
-from app.infrastructure.email.smtp_service import SmtpEmailService
+from app.infrastructure.email.factory import build_email_service
 from app.infrastructure.email.template_renderer import JinjaEmailTemplateRenderer
 
 
@@ -24,7 +24,7 @@ def build_email_notification_dispatcher(db: AsyncSession) -> EmailNotificationDi
     repo = NotificationSubscriptionRepository(db)
     sub_svc = NotificationSubscriptionService(repo)
     email_svc = EmailNotificationService(
-        email_service=SmtpEmailService(),
+        email_service=build_email_service(),
         template_renderer=JinjaEmailTemplateRenderer(),
         notification_subscription_service=sub_svc,
     )
