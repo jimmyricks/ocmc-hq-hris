@@ -1,10 +1,13 @@
 <script lang="ts">
   import * as Field from "$lib/components/ui/field/index.js";
+  import { Spinner } from "$lib/components/ui/spinner/index.js";
   import * as Empty from "$lib/components/ui/empty/index.js";
   import * as Item from "$lib/components/ui/item/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import PageHeader from "$lib/components/page-header.svelte";
   import { Input } from "$lib/components/ui/input/index.js";
+  import { createFormErrors } from "$lib/forms/validation.svelte.js";
+  import FormError from "$lib/components/form-error.svelte";
   import * as Select from "$lib/components/ui/select/index.js";
   import { onDestroy, onMount } from "svelte";
   import { goto } from "$app/navigation";
@@ -21,6 +24,7 @@
   import Pagination from "$lib/components/pagination.svelte";
   import DataTable from "$lib/components/data-table.svelte";
   import DataTableToolbar from "$lib/components/data-table-toolbar.svelte";
+  import FilterPopover from "$lib/components/filter-popover.svelte";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import PencilIcon from "@lucide/svelte/icons/pencil";
   import XIcon from "@lucide/svelte/icons/x";
@@ -36,6 +40,8 @@
   let error = $state("");
   let search = $state("");
   let appliedSearch = $state("");
+  let payTypeFilters = $state<string[]>([]);
+  let taskRateFilters = $state<string[]>([]);
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
   let options = $state<EmployeeRateOptions>({
     workspaces: [],
@@ -122,6 +128,7 @@
         targetPage,
         pageSize,
         appliedSearch,
+        { payTypes: payTypeFilters, taskRates: taskRateFilters },
       );
       if (!result.items.length && result.total > 0 && targetPage > 1) {
         return load(Math.ceil(result.total / pageSize));
@@ -149,6 +156,46 @@
       appliedSearch = search.trim();
       setPage(1);
     }, 300);
+  }
+
+  const PAY_TYPE_OPTIONS = [
+    { value: "monthly", label: "Monthly" },
+    { value: "task_based", label: "Task-based" },
+  ];
+  const TASK_RATE_OPTIONS = [
+    { value: "set", label: "Has task rates" },
+    { value: "none", label: "No task rates" },
+  ];
+
+  function toggleFilter(
+    current: string[],
+    value: string,
+    checked: boolean,
+  ): string[] {
+    const next = new Set(current);
+    if (checked) next.add(value);
+    else next.delete(value);
+    return [...next].sort();
+  }
+
+  function setPayTypeFilter(value: string, checked: boolean) {
+    payTypeFilters = toggleFilter(payTypeFilters, value, checked);
+    setPage(1);
+  }
+
+  function clearPayTypeFilters() {
+    payTypeFilters = [];
+    setPage(1);
+  }
+
+  function setTaskRateFilter(value: string, checked: boolean) {
+    taskRateFilters = toggleFilter(taskRateFilters, value, checked);
+    setPage(1);
+  }
+
+  function clearTaskRateFilters() {
+    taskRateFilters = [];
+    setPage(1);
   }
 
   function text(value: unknown) {
@@ -181,6 +228,7 @@
       baseRate = employee.base_rate != null ? String(employee.base_rate) : "";
       rateDivisor = String(employee.rate_divisor);
       hoursPerDay = String(employee.hours_per_day);
+      formErrors.clearAll();
       editorOpen = true;
     } catch (err: any) {
       toast.error(err.message || "Could not load this employee's task rates");
@@ -199,13 +247,21 @@
     );
   }
 
+  const formErrors = createFormErrors();
+
   async function save() {
     if (!editing) return;
     const employee = editing;
-    if (assignedRows.some(({ rate }) => !(Number(text(rate)) > 0))) {
-      toast.error("Set a rate above zero for every assigned task type");
-      return;
+    formErrors.clearAll();
+    let valid = true;
+    if (isMonthly) {
+      valid = formErrors.requirePositiveNumber("baseRate", baseRate, "Monthly base", { allowZero: true }) && valid;
     }
+    if (assignedRows.some(({ rate }) => !(Number(text(rate)) > 0))) {
+      formErrors.setError("taskRates", "Set a rate above zero for every assigned task type.");
+      valid = false;
+    }
+    if (!valid) return;
     const assignedIds = new Set(assignedRows.map((row) => row.taskTypeId));
     const removed = Object.values(savedRates).filter(
       (rate) => !assignedIds.has(rate.task_type_id),
@@ -278,7 +334,24 @@
         search = value;
         queueSearch();
       }}
-    />
+    >
+      <div class="flex flex-wrap items-center gap-2">
+        <FilterPopover
+          label="Pay Type"
+          options={PAY_TYPE_OPTIONS}
+          selected={payTypeFilters}
+          onchange={setPayTypeFilter}
+          onclear={clearPayTypeFilters}
+        />
+        <FilterPopover
+          label="Task Rates"
+          options={TASK_RATE_OPTIONS}
+          selected={taskRateFilters}
+          onchange={setTaskRateFilter}
+          onclear={clearTaskRateFilters}
+        />
+      </div>
+    </DataTableToolbar>
 
     {#if error}
       <div class="p-8 text-center" role="alert">
@@ -297,7 +370,7 @@
         class="flex items-center justify-center gap-2 p-8 text-sm text-foreground/60"
         aria-live="polite"
       >
-        <span class="inline-block animate-spin rounded-full border-2 border-current border-t-transparent size-4"></span>
+        <Spinner class="size-4" />
         Loading employees…
       </div>
     {:else}
@@ -306,10 +379,16 @@
         {columns}
         mobileColumns={["pay-type", "task-rates"]}
         caption="Employees"
-        emptyText={appliedSearch ? "No matching employees" : "No employees yet"}
-        emptyDescription={appliedSearch
-          ? "Try another name or email."
+        emptyText={appliedSearch || payTypeFilters.length || taskRateFilters.length
+          ? "No matching employees"
+          : "No employees yet"}
+        emptyDescription={appliedSearch || payTypeFilters.length || taskRateFilters.length
+          ? "Try another search or filter."
           : "Employees appear here once they have an account."}
+        emptyCtaLabel={!appliedSearch && !payTypeFilters.length && !taskRateFilters.length && appState.isSystemAdmin
+          ? "Add User"
+          : undefined}
+        emptyCtaHref="/admin"
       >
         {#snippet rowActions(employee: PayrollEmployeeProfile)}
           <Button variant="ghost" size="icon-sm"
@@ -346,8 +425,7 @@
       onsubmit={(event) => {
         event.preventDefault();
         save();
-      }}
-    >
+      }} novalidate>
       <Dialog.Header>
         <Dialog.Title id="employee-title">
           {editing?.full_name ?? "Employee"}
@@ -360,18 +438,18 @@
 
       <Field.Set class="w-full py-2">
         <Field.Legend variant="label">Pay type</Field.Legend>
-        <Field.Label>
-          <Checkbox bind:checked={isMonthly} aria-label="Monthly payroll" />
-          Monthly salary (attendance and base pay)
-        </Field.Label>
-        <Field.Label>
-          <Checkbox bind:checked={isTaskBased} aria-label="Task-based payroll" />
-          Task-based pay (approved work)
-        </Field.Label>
+        <Field.Field orientation="horizontal">
+          <Checkbox id="emp-is-monthly" bind:checked={isMonthly} />
+          <Field.Label for="emp-is-monthly" class="font-normal">Monthly salary (attendance and base pay)</Field.Label>
+        </Field.Field>
+        <Field.Field orientation="horizontal">
+          <Checkbox id="emp-is-task-based" bind:checked={isTaskBased} />
+          <Field.Label for="emp-is-task-based" class="font-normal">Task-based pay (approved work)</Field.Label>
+        </Field.Field>
       </Field.Set>
 
       <div class="grid gap-4 sm:grid-cols-3">
-        <Field.Field>
+        <Field.Field data-invalid={!!formErrors.errors.baseRate || undefined}>
           <Field.Label for="emp-monthly-base">Monthly base (PHP)</Field.Label>
           <Input
             id="emp-monthly-base"
@@ -381,7 +459,12 @@
             bind:value={baseRate}
             placeholder="0.00"
             disabled={!isMonthly}
+            required={isMonthly}
+            aria-invalid={!!formErrors.errors.baseRate || undefined}
+            aria-describedby={formErrors.errors.baseRate ? "emp-base-error" : undefined}
+            oninput={() => formErrors.clearError("baseRate")}
           />
+          <FormError errors={formErrors.errors} field="baseRate" id="emp-base-error" />
         </Field.Field>
         <Field.Field>
           <Field.Label for="emp-rate-divisor">Rate divisor</Field.Label>
@@ -437,6 +520,7 @@
             </Select.Content>
           </Select.Root>
         </div>
+        <FormError errors={formErrors.errors} field="taskRates" />
         {#if assignedRows.length === 0}
           <Empty.Root class="border px-3 py-4">
             <Empty.Header>
@@ -485,7 +569,7 @@
       </section>
 
       <Dialog.Footer>
-        <Button variant="outline"
+        <Button variant="ghost"
           type="button"
           onclick={() => (editorOpen = false)}
         >

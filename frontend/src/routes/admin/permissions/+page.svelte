@@ -1,5 +1,6 @@
 <script lang="ts">
   import * as Card from "$lib/components/ui/card/index.js";
+  import { Spinner } from "$lib/components/ui/spinner/index.js";
   import * as Table from "$lib/components/ui/table/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import PageHeader from "$lib/components/page-header.svelte";
@@ -219,14 +220,14 @@
         </Select.Root>
       </Field.Field>
       {#if roleLoading}
-        <span class="inline-block animate-spin rounded-full border-2 border-current border-t-transparent size-4 text-primary" role="status" aria-label="Loading"></span>
+        <Spinner class="size-4" />
       {/if}
     </DataTableToolbar>
 
     <div class="flex flex-col gap-3">
       {#if loading && !entities.length}
         <Card.Root class="flex min-h-48 items-center justify-center py-0">
-          <span class="inline-block animate-spin rounded-full border-2 border-current border-t-transparent text-primary size-8" role="status" aria-label="Loading"></span>
+          <Spinner class="size-8" />
         </Card.Root>
       {:else}
         <DataTableFrame caption="Role Permissions">
@@ -258,16 +259,16 @@
                       </div>
                       <div class="grid grid-cols-2 gap-2">
                         {#each permissionColumns as [key, label] (`mobile-${entity.name}-${key}`)}
-                          <label class="flex items-center justify-between gap-3 rounded-xl border border-border px-3 py-2 text-sm">
-                            {label}
+                          <Field.Field orientation="horizontal" class="justify-between rounded-xl border border-border px-3 py-2">
                             <Checkbox
+                              id={`perm-mobile-${entity.name}-${key}`}
                               checked={Boolean(rolePermissions[entity.name]?.[key])}
                               disabled={roleLoading || saving}
                               onCheckedChange={(checked) =>
                                 togglePermission(entity.name, key, checked === true)}
-                              aria-label={label}
                             />
-                          </label>
+                            <Field.Label for={`perm-mobile-${entity.name}-${key}`} class="font-normal">{label}</Field.Label>
+                          </Field.Field>
                         {/each}
                       </div>
                     </div>

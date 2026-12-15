@@ -5508,6 +5508,10 @@ export interface components {
             email: string;
             /** Full Name */
             full_name: string;
+            /** Nickname */
+            nickname?: string | null;
+            /** Avatar Url */
+            avatar_url?: string | null;
             /** Is Active */
             is_active: boolean;
         };
@@ -6310,25 +6314,6 @@ export interface components {
             /** Page Size */
             page_size?: number | null;
         };
-        /** PagedEnvelope[PayrollTaskTypeListItem] */
-        PagedEnvelope_PayrollTaskTypeListItem_: {
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "success" | "error";
-            /**
-             * Data
-             * @default []
-             */
-            data: components["schemas"]["PayrollTaskTypeListItem"][];
-            /** Total */
-            total?: number | null;
-            /** Page */
-            page?: number | null;
-            /** Page Size */
-            page_size?: number | null;
-        };
         /** PagedEnvelope[UserTaskRateRead] */
         PagedEnvelope_UserTaskRateRead_: {
             /**
@@ -6697,6 +6682,29 @@ export interface components {
             overtime_multiplier?: number | string | null;
             /** Work Week */
             work_week?: string | null;
+        };
+        /** PayrollTaskTypeCatalogPage */
+        PayrollTaskTypeCatalogPage: {
+            /** Status */
+            status: string;
+            /** Data */
+            data: components["schemas"]["PayrollTaskTypeListItem"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            summary: components["schemas"]["PayrollTaskTypeCatalogSummary"];
+        };
+        /** PayrollTaskTypeCatalogSummary */
+        PayrollTaskTypeCatalogSummary: {
+            /** Total */
+            total: number;
+            /** Requires Approval Count */
+            requires_approval_count: number;
+            /** Employee Rate Total */
+            employee_rate_total: number;
         };
         /** PayrollTaskTypeListItem */
         PayrollTaskTypeListItem: {
@@ -14262,6 +14270,9 @@ export interface operations {
         parameters: {
             query?: {
                 search?: string | null;
+                requires_approval?: boolean | null;
+                submission_mode?: string | null;
+                unit?: string | null;
                 page?: number;
                 page_size?: number;
             };
@@ -14279,7 +14290,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PagedEnvelope_PayrollTaskTypeListItem_"];
+                    "application/json": components["schemas"]["PayrollTaskTypeCatalogPage"];
                 };
             };
             /** @description Validation Error */
@@ -15547,6 +15558,8 @@ export interface operations {
         parameters: {
             query?: {
                 search?: string | null;
+                pay_types?: string[] | null;
+                task_rates?: string[] | null;
                 page?: number;
                 page_size?: number;
             };

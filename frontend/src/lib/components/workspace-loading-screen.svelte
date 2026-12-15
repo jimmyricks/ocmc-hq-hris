@@ -1,7 +1,8 @@
 <script lang="ts">
   let {
     message = "Checking your access...",
-  }: { message?: string } = $props();
+    progress,
+  }: { message?: string; progress?: number } = $props();
 </script>
 
 <div
@@ -17,13 +18,19 @@
     >
       OC
     </div>
-    <span class="inline-block animate-spin rounded-full border-2 border-current border-t-transparent size-6 text-primary"></span>
-    <h1 class="mt-5 text-xl font-semibold tracking-tight">
+    <h1 class="text-xl font-semibold tracking-tight">
       Preparing OC HQ
     </h1>
     <p class="mt-2 text-sm leading-6 text-foreground/60">{message}</p>
     <div class="mx-auto mt-7 h-1 w-40 overflow-hidden rounded-full bg-muted">
-      <div class="h-full w-2/5 animate-pulse rounded-full bg-primary"></div>
+      {#if progress !== undefined}
+        <div
+          class="h-full rounded-full bg-primary transition-[width] duration-300 ease-out"
+          style:width="{Math.min(100, Math.max(0, progress * 100))}%"
+        ></div>
+      {:else}
+        <div class="h-full w-2/5 animate-pulse rounded-full bg-primary"></div>
+      {/if}
     </div>
   </div>
 </div>

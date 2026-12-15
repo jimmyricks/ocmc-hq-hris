@@ -415,8 +415,7 @@
       onsubmit={(event) => {
         event.preventDefault();
         void send();
-      }}
-    >
+      }} novalidate>
       <Textarea
         bind:ref={textareaRef}
         bind:value={draft}

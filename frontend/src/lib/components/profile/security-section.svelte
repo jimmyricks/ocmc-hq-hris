@@ -1,6 +1,7 @@
 <script lang="ts">
   import { updatePassword } from "$lib/api/profile.js";
   import { Button } from "$lib/components/ui/button/index.js";
+  import { Spinner } from "$lib/components/ui/spinner/index.js";
   import * as Card from "$lib/components/ui/card/index.js";
   import * as Field from "$lib/components/ui/field/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
@@ -59,6 +60,12 @@
       Change the password you use to sign in. All other sessions will be signed out.
     </Card.Description>
   </Card.Header>
+  <form
+    class="contents"
+    onsubmit={(event) => {
+      event.preventDefault();
+      void changePassword();
+    }} novalidate>
   <Card.Content>
     <Field.FieldGroup>
       <div class="grid gap-4 sm:max-w-md">
@@ -105,16 +112,14 @@
       <ShieldCheckIcon class="size-4" aria-hidden="true" />
       Changing your password signs out all devices.
     </p>
-    <Button onclick={changePassword} disabled={!canSubmit}>
+    <Button type="submit" disabled={!canSubmit}>
       {#if saving}
-        <span
-          class="inline-block size-4 animate-spin rounded-full border-2 border-current border-t-transparent"
-          aria-hidden="true"
-        ></span>
+        <Spinner class="size-4" aria-hidden="true" />
         Updating…
       {:else}
         Update password
       {/if}
     </Button>
   </Card.Footer>
+  </form>
 </Card.Root>

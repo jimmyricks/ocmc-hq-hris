@@ -7,6 +7,7 @@
   import * as Select from "$lib/components/ui/select/index.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import DatePicker from "$lib/components/ui/date-picker.svelte";
+  import DateRangePicker from "$lib/components/ui/date-range-picker.svelte";
   import DateTimePicker from "$lib/components/ui/date-time-picker.svelte";
   import { workspaceApi } from "$lib/workspaces/api";
   import { listWorkspaceTeams } from "$lib/api/workspaces";
@@ -158,7 +159,14 @@
   }
 
   async function createActivity() {
-    if (!activityTitle.trim() || !activityStartsAt || !activityEndsAt) return;
+    if (!activityTitle.trim()) {
+      composerError = "Enter an activity title.";
+      return;
+    }
+    if (!activityStartsAt || !activityEndsAt) {
+      composerError = "Choose both the start and end.";
+      return;
+    }
     const workspaceId = composerWorkspaceId || undefined;
     if (new Date(activityEndsAt) <= new Date(activityStartsAt)) {
       composerError = "The activity end must be later than its start.";
@@ -261,13 +269,12 @@
     </Dialog.Header>
 
     <form
-      class="flex min-w-0 flex-col gap-4 py-4"
+      class="flex min-w-0 flex-col gap-5 py-4"
       aria-labelledby="planned-activity-title"
       onsubmit={(event) => {
         event.preventDefault();
         void createActivity();
-      }}
-    >
+      }} novalidate>
       <Field.Field>
         <Field.Label for="planner-title">Title</Field.Label>
         <Input
@@ -403,30 +410,21 @@
       {/if}
 
       {#if activityAllDay}
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field.Field>
-            <Field.Label for="planner-start-date">Starts</Field.Label>
-            <DatePicker
-              id="planner-start-date"
-              label="Start date"
-              value={activityStartsAt.slice(0, 10)}
-              onValueChange={(value) =>
-                setActivityDateTimePart("start", "date", value)}
-            />
-          </Field.Field>
-          <Field.Field>
-            <Field.Label for="planner-end-date">Ends</Field.Label>
-            <DatePicker
-              id="planner-end-date"
-              label="End date"
-              value={finalAllDayDate()}
-              min={activityStartsAt.slice(0, 10)}
-              onValueChange={setAllDayEndDate}
-            />
-          </Field.Field>
-        </div>
+        <Field.Field>
+          <Field.Label for="planner-dates">Dates</Field.Label>
+          <DateRangePicker
+            id="planner-dates"
+            label="Activity dates"
+            start={activityStartsAt.slice(0, 10)}
+            end={finalAllDayDate()}
+            onValueChange={(start, end) => {
+              setActivityDateTimePart("start", "date", start);
+              setAllDayEndDate(end);
+            }}
+          />
+        </Field.Field>
       {:else}
-        <div class="grid grid-cols-1 gap-4">
+        <div class="grid gap-4 sm:grid-cols-2">
           <Field.Field>
             <Field.Label for="planner-start-date">Starts</Field.Label>
             <DateTimePicker
@@ -447,7 +445,7 @@
         </div>
       {/if}
 
-      <label class="flex items-center gap-3 text-sm" for="planner-all-day">
+      <Field.Field orientation="horizontal">
         <Checkbox
           id="planner-all-day"
           checked={activityAllDay}
@@ -456,8 +454,8 @@
             if (activityAllDay) enableAllDay();
           }}
         />
-        All-day activity
-      </label>
+        <Field.Label for="planner-all-day" class="font-normal">All-day activity</Field.Label>
+      </Field.Field>
 
       {#if recurrence !== "none" && !activityAllDay}
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -520,7 +518,7 @@
       {/if}
 
       <Dialog.Footer class="mt-2 gap-2">
-        <Button variant="outline"
+        <Button variant="ghost"
           type="button"
           onclick={() => (open = false)}
         >

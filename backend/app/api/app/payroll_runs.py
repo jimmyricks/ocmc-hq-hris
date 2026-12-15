@@ -440,6 +440,8 @@ def _pay_profile(employee: User) -> dict:
 @router.get("/employees", response_model=ListPage[PayProfileListItem])
 async def list_employee_pay_profiles(
     search: str | None = Query(None),
+    pay_types: list[str] | None = Query(None),
+    task_rates: list[str] | None = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=200),
     user: CurrentUser = Depends(require_authenticated_user),
@@ -451,8 +453,9 @@ async def list_employee_pay_profiles(
         .group_by(UserTaskRate.user_id)
         .subquery()
     )
+    rate_count = func.coalesce(rate_counts.c.task_rate_count, 0)
     query = (
-        select(User, func.coalesce(rate_counts.c.task_rate_count, 0))
+        select(User, rate_count)
         .outerjoin(rate_counts, rate_counts.c.user_id == User.id)
         .where(User.is_active.is_(True))
     )
@@ -461,6 +464,22 @@ async def list_employee_pay_profiles(
         query = query.where(
             User.full_name.ilike(pattern) | User.username.ilike(pattern) | User.email.ilike(pattern)
         )
+    if pay_types:
+        pay_conditions = []
+        if "monthly" in pay_types:
+            pay_conditions.append(User.is_monthly.is_(True))
+        if "task_based" in pay_types:
+            pay_conditions.append(User.is_task_based.is_(True))
+        if pay_conditions:
+            query = query.where(or_(*pay_conditions))
+    if task_rates:
+        rate_conditions = []
+        if "set" in task_rates:
+            rate_conditions.append(rate_count > 0)
+        if "none" in task_rates:
+            rate_conditions.append(rate_count == 0)
+        if rate_conditions:
+            query = query.where(or_(*rate_conditions))
     total = await db.scalar(select(func.count()).select_from(query.order_by(None).subquery()))
     rows = (
         await db.execute(

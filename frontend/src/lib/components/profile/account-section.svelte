@@ -4,6 +4,7 @@
   import { useAppState } from "$lib/app-state.svelte.js";
   import { roleLabel } from "$lib/auth";
   import * as Avatar from "$lib/components/ui/avatar/index.js";
+  import { Spinner } from "$lib/components/ui/spinner/index.js";
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import * as Card from "$lib/components/ui/card/index.js";
@@ -193,10 +194,7 @@
         {#if avatarDirty}
           <Button onclick={saveAvatar} disabled={uploadingAvatar}>
             {#if uploadingAvatar}
-              <span
-                class="inline-block size-4 animate-spin rounded-full border-2 border-current border-t-transparent"
-                aria-hidden="true"
-              ></span>
+              <Spinner class="size-4" aria-hidden="true" />
               Uploading…
             {:else}
               <CheckIcon data-icon="inline-start" />
@@ -218,6 +216,13 @@
       </div>
     </Card.Header>
 
+    <form
+      id="profile-account-form"
+      class="contents"
+      onsubmit={(event) => {
+        event.preventDefault();
+        void saveProfile();
+      }} novalidate>
     <Card.Content class="flex flex-col gap-6">
       <Field.FieldGroup>
         <div class="grid gap-4 sm:grid-cols-2">
@@ -268,17 +273,15 @@
     </Card.Content>
 
     <Card.Footer class="justify-end">
-      <Button onclick={saveProfile} disabled={!dirty || saving}>
+      <Button type="submit" disabled={!dirty || saving}>
         {#if saving}
-          <span
-            class="inline-block size-4 animate-spin rounded-full border-2 border-current border-t-transparent"
-            aria-hidden="true"
-          ></span>
+          <Spinner class="size-4" aria-hidden="true" />
           Saving…
         {:else}
           Save changes
         {/if}
       </Button>
     </Card.Footer>
+    </form>
   </Card.Root>
 {/if}

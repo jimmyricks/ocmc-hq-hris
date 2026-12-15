@@ -10,6 +10,8 @@
   import PageHeader from "$lib/components/page-header.svelte";
   import { Textarea } from "$lib/components/ui/textarea/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
+  import { createFormErrors } from "$lib/forms/validation.svelte.js";
+  import FormError from "$lib/components/form-error.svelte";
   import * as Select from "$lib/components/ui/select/index.js";
   import { createQuery } from "@tanstack/svelte-query";
   import { defaults, superForm } from "sveltekit-superforms/client";
@@ -431,11 +433,14 @@
     showPanel("opening");
   }
 
+  const itemFormErrors = createFormErrors();
+
   async function saveItem(event: SubmitEvent) {
     event.preventDefault();
+    itemFormErrors.clearAll();
     const validation = inventoryItemSchema.safeParse(itemForm);
     if (!validation.success) {
-      toast.error(validation.error.issues[0]?.message ?? "Check the item details.");
+      itemFormErrors.applyZodIssues(validation.error.issues);
       return;
     }
     saving = true;
@@ -658,6 +663,8 @@
         emptyDescription={items.length
           ? "Try a different search term."
           : "Add an item to start tracking inventory."}
+        emptyCtaLabel={items.length ? undefined : "Add Item"}
+        onEmptyCta={newItem}
         onRowClick={openItem}
       />
     {/if}
@@ -737,6 +744,8 @@
         emptyDescription={requests.length
           ? "Try a different search or filter."
           : "Purchase requests you create will appear here."}
+        emptyCtaLabel={requests.length ? undefined : "New Request"}
+        onEmptyCta={newRequest}
         onRowClick={openRequest}
       />
     {/if}
@@ -776,15 +785,17 @@
 
       <div class="min-h-0 space-y-5 pt-5">
         {#if panel === "item"}
-          <form class="space-y-5" onsubmit={saveItem}>
+          <form class="space-y-5" onsubmit={saveItem} novalidate>
             <div class="min-w-0 flex-col gap-4 grid">
-              <Field.Field>
+              <Field.Field data-invalid={!!itemFormErrors.errors.code || undefined}>
                 <Field.Label for="item-code">Item Code</Field.Label>
-                <Input id="item-code" bind:value={itemForm.code} disabled={!isAdmin || itemMode !== "edit"} required />
+                <Input id="item-code" bind:value={itemForm.code} disabled={!isAdmin || itemMode !== "edit"} required maxlength={64} aria-invalid={!!itemFormErrors.errors.code || undefined} />
+                <FormError errors={itemFormErrors.errors} field="code" />
               </Field.Field>
-              <Field.Field>
+              <Field.Field data-invalid={!!itemFormErrors.errors.name || undefined}>
                 <Field.Label for="item-name">Name</Field.Label>
-                <Input id="item-name" bind:value={itemForm.name} disabled={!isAdmin || itemMode !== "edit"} required />
+                <Input id="item-name" bind:value={itemForm.name} disabled={!isAdmin || itemMode !== "edit"} required maxlength={200} aria-invalid={!!itemFormErrors.errors.name || undefined} />
+                <FormError errors={itemFormErrors.errors} field="name" />
               </Field.Field>
               <Field.Field>
                 <Field.Label for="item-group">Group</Field.Label>
@@ -804,13 +815,15 @@
                     {/each}
                   </Select.Content>
                 </Select.Root>
+                <FormError errors={itemFormErrors.errors} field="group_id" />
                 {#if isAdmin && itemMode === "edit"}
                   <Button variant="ghost" size="sm" type="button" class="w-fit px-0" onclick={openGroup}>Add Group</Button>
                 {/if}
               </Field.Field>
-              <Field.Field>
+              <Field.Field data-invalid={!!itemFormErrors.errors.unit || undefined}>
                 <Field.Label for="item-unit">Unit</Field.Label>
-                <Input id="item-unit" bind:value={itemForm.unit} disabled={!isAdmin || itemMode !== "edit"} required />
+                <Input id="item-unit" bind:value={itemForm.unit} disabled={!isAdmin || itemMode !== "edit"} required maxlength={32} aria-invalid={!!itemFormErrors.errors.unit || undefined} />
+                <FormError errors={itemFormErrors.errors} field="unit" />
               </Field.Field>
               <Field.Field>
                 <Field.Label for="item-reorder-level">Reorder Level</Field.Label>
@@ -822,7 +835,9 @@
                   bind:value={itemForm.reorder_level}
                   disabled={!isAdmin || itemMode !== "edit"}
                   required
+                  aria-invalid={!!itemFormErrors.errors.reorder_level || undefined}
                 />
+                <FormError errors={itemFormErrors.errors} field="reorder_level" />
                 <p class="font-medium text-foreground text-xs whitespace-normal">Show an alert at or below this stock level.</p>
               </Field.Field>
               {#if selectedItem}
@@ -832,10 +847,10 @@
                 </Field.Field>
               {/if}
               {#if isAdmin && itemMode === "edit"}
-                <label class="flex items-center justify-between gap-4 rounded-lg border border-border px-3 py-2.5 text-sm">
+                <Field.Label class="flex items-center justify-between gap-4 rounded-lg border border-border px-3 py-2.5 text-sm">
                   <span>Available for New Requests</span>
                   <Switch bind:checked={itemForm.is_active} aria-label="Available for New Requests" />
-                </label>
+                </Field.Label>
               {:else}
                 <div class="flex items-center justify-between text-sm">
                   <span class="text-foreground/60">Status</span>
@@ -862,7 +877,7 @@
             {/if}
           </form>
         {:else if panel === "group"}
-          <form class="space-y-5" onsubmit={saveGroup}>
+          <form class="space-y-5" onsubmit={saveGroup} novalidate>
             <div class="min-w-0 flex-col gap-4 grid">
               <Field.Field><Field.Label for="group-name">Name</Field.Label><Input id="group-name" bind:value={groupForm.name} required /></Field.Field>
               <Field.Field><Field.Label for="group-description">Description</Field.Label><Textarea id="group-description" class="min-h-12" bind:value={groupForm.description} rows={3}></Textarea></Field.Field>
@@ -873,7 +888,7 @@
             </div>
           </form>
         {:else if panel === "opening"}
-          <form class="space-y-5" onsubmit={saveOpeningBalance}>
+          <form class="space-y-5" onsubmit={saveOpeningBalance} novalidate>
             <p class="text-sm font-medium">{selectedItem?.name}</p>
             <div class="min-w-0 flex-col gap-4 grid">
               <Field.Field><Field.Label for="opening-quantity">Quantity</Field.Label><Input id="opening-quantity" type="number" min="0" step="1" bind:value={openingForm.quantity} required /></Field.Field>
@@ -885,7 +900,7 @@
             </div>
           </form>
         {:else if panel === "request-form"}
-          <form class="space-y-5" onsubmit={saveRequest}>
+          <form class="space-y-5" onsubmit={saveRequest} novalidate>
             <Field.Field>
               <Field.Label for="request-notes">Notes</Field.Label>
               <Textarea id="request-notes" class="min-h-12" bind:value={requestForm.notes} rows={3}></Textarea>
@@ -1020,7 +1035,7 @@
             </div>
           {/if}
         {:else if panel === "receipt-form" && selectedRequest}
-          <form class="space-y-5" onsubmit={saveReceipt}>
+          <form class="space-y-5" onsubmit={saveReceipt} novalidate>
             <p class="text-sm text-foreground/60">Request {selectedRequest.id.slice(0, 8)}</p>
             <Field.Set>
               <Field.Legend variant="label">Received Quantities</Field.Legend>

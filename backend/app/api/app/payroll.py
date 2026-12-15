@@ -41,6 +41,7 @@ from app.modules.payroll.schemas import (
     PayrollSettingsRead,
     PayrollSettingsSaved,
     PayrollSettingsUpdate,
+    PayrollTaskTypeCatalogPage,
 )
 from app.api.schemas.envelope import DataEnvelope, ListPage, PagedEnvelope
 from app.modules.identity_hr.schemas import (
@@ -167,9 +168,12 @@ async def _validate_employee_rate(db: AsyncSession, payload: EmployeeRateRequest
         raise NotFoundError("Active User", payload.user_id)
 
 
-@router.get("/task-types", response_model=PagedEnvelope[PayrollTaskTypeListItem])
+@router.get("/task-types", response_model=PayrollTaskTypeCatalogPage)
 async def list_payroll_task_types(
     search: str | None = Query(None),
+    requires_approval: bool | None = Query(None),
+    submission_mode: str | None = Query(None),
+    unit: str | None = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=200),
     current_user: CurrentUser = Depends(require_authenticated_user),
@@ -182,22 +186,51 @@ async def list_payroll_task_types(
         func.count(UserTaskRate.id).label("employee_count"),
     ).group_by(UserTaskRate.task_type_id)
     rate_counts = rate_counts.subquery()
-    query = (
-        select(TaskType, func.coalesce(rate_counts.c.employee_count, 0))
-        .outerjoin(rate_counts, rate_counts.c.task_type_id == TaskType.id)
-        .where(TaskType.superseded_by.is_(None))
-    )
+    filters = [TaskType.superseded_by.is_(None)]
     if search:
         pattern = f"%{search.strip()}%"
-        query = query.where(
+        filters.append(
             TaskType.name.ilike(pattern) | TaskType.description.ilike(pattern)
         )
-    total = await db.scalar(
-        select(func.count()).select_from(query.order_by(None).subquery())
+    if requires_approval is not None:
+        filters.append(TaskType.requires_approval.is_(requires_approval))
+    if submission_mode:
+        filters.append(TaskType.submission_mode == submission_mode)
+    if unit:
+        filters.append(TaskType.unit == unit)
+    base = (
+        select(TaskType, func.coalesce(rate_counts.c.employee_count, 0))
+        .outerjoin(rate_counts, rate_counts.c.task_type_id == TaskType.id)
+        .where(*filters)
     )
+    total = await db.scalar(
+        select(func.count()).select_from(base.order_by(None).subquery())
+    )
+    summary = (
+        await db.execute(
+            select(
+                func.count(TaskType.id),
+                func.coalesce(
+                    func.sum(
+                        case(
+                            (TaskType.requires_approval.is_(True), 1),
+                            else_=0,
+                        )
+                    ),
+                    0,
+                ),
+                func.coalesce(func.sum(rate_counts.c.employee_count), 0),
+            )
+            .select_from(TaskType)
+            .outerjoin(
+                rate_counts, rate_counts.c.task_type_id == TaskType.id
+            )
+            .where(*filters)
+        )
+    ).one()
     rows = (
         await db.execute(
-            query.order_by(TaskType.name)
+            base.order_by(TaskType.name)
             .offset((page - 1) * page_size)
             .limit(page_size)
         )
@@ -211,6 +244,11 @@ async def list_payroll_task_types(
         "total": total or 0,
         "page": page,
         "page_size": page_size,
+        "summary": {
+            "total": int(summary[0] or 0),
+            "requires_approval_count": int(summary[1] or 0),
+            "employee_rate_total": int(summary[2] or 0),
+        },
     }
 
 

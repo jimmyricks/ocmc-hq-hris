@@ -53,6 +53,7 @@
     };
   });
   let isPublic = $derived(["/login", "/register"].includes(page.url.pathname));
+  let isErrorPage = $derived(page.error != null);
   let createProjectOpen = $state(false);
   let projectUsers = $state<User[]>([]);
   let projectUsersRequested = false;
@@ -238,9 +239,14 @@
     <div class="min-h-dvh bg-muted text-foreground">
       {@render children()}
     </div>
+  {:else if isErrorPage}
+    <div class="min-h-dvh bg-muted text-foreground">
+      {@render children()}
+    </div>
   {:else if !browser || !appState.bootReady || !getToken()}
     <WorkspaceLoadingScreen
       message={appState.bootError || "Loading OC HQ..."}
+      progress={appState.prefetchProgress}
     />
   {:else}
     <Sidebar.Provider>

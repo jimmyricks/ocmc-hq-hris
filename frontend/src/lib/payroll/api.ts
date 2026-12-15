@@ -45,13 +45,31 @@ export const payrollApi = {
 		page = 1,
 		pageSize = 50,
 		search = '',
-	): Promise<PaginatedResult<Schemas['PayrollTaskTypeListItem']>> {
+		filters: {
+			requiresApproval?: boolean;
+			submissionMode?: string;
+			unit?: string;
+		} = {},
+	): Promise<
+		PaginatedResult<Schemas['PayrollTaskTypeListItem']> & {
+			summary: Schemas['PayrollTaskTypeCatalogSummary'];
+		}
+	> {
 		const body = await apiClient
 			.GET('/api/payroll/task-types', {
-				params: { query: { page, page_size: pageSize, search: search.trim() || undefined } },
+				params: {
+					query: {
+						page,
+						page_size: pageSize,
+						search: search.trim() || undefined,
+						requires_approval: filters.requiresApproval,
+						submission_mode: filters.submissionMode || undefined,
+						unit: filters.unit || undefined,
+					},
+				},
 			})
 			.then(unwrap);
-		return toPage(body, page, pageSize);
+		return { ...toPage(body, page, pageSize), summary: body.summary };
 	},
 
 	async getEmployeeRateOptions(workspaceId?: string): Promise<Schemas['RateOptions']> {
@@ -334,10 +352,19 @@ export const payrollApi = {
 		page = 1,
 		pageSize = 50,
 		search = '',
+		filters: { payTypes?: string[]; taskRates?: string[] } = {},
 	): Promise<PaginatedResult<Schemas['PayProfileListItem']>> {
 		const body = await apiClient
 			.GET('/api/payroll/employees', {
-				params: { query: { page, page_size: pageSize, search: search.trim() || undefined } },
+				params: {
+					query: {
+						page,
+						page_size: pageSize,
+						search: search.trim() || undefined,
+						pay_types: filters.payTypes?.length ? filters.payTypes : undefined,
+						task_rates: filters.taskRates?.length ? filters.taskRates : undefined,
+					},
+				},
 			})
 			.then(unwrap);
 		return toPage(body, page, pageSize);

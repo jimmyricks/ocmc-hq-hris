@@ -217,8 +217,7 @@
       onsubmit={(event) => {
         event.preventDefault();
         void handleAdd();
-      }}
-    >
+      }} novalidate>
       <Field.Field>
         <Field.Label for="project-member-user">User</Field.Label>
         <UserCombobox
@@ -236,16 +235,16 @@
           disabled={loading || Boolean(loadError)}
         />
         {#if memberError}
-          <p id="project-member-user-error" class="mt-1 text-sm text-destructive" role="alert">
+          <Field.Error id="project-member-user-error" class="mt-1">
             {memberError}
-          </p>
+          </Field.Error>
         {/if}
       </Field.Field>
 
       <Field.Set>
         <Field.Legend variant="label">Project role</Field.Legend>
         <RadioGroup.Root bind:value={selectedRole} class="grid gap-2">
-          <label
+          <Field.Label
             class={cn(
               "flex min-h-12 cursor-pointer items-start gap-3 rounded-xl border border-border p-3 transition-colors",
               selectedRole === "member" && "border-primary bg-primary/5",
@@ -256,8 +255,8 @@
               <span class="block font-medium">Member</span>
               <span class="block text-sm text-foreground/60">Works on assigned tasks</span>
             </span>
-          </label>
-          <label
+          </Field.Label>
+          <Field.Label
             class={cn(
               "flex min-h-12 cursor-pointer items-start gap-3 rounded-xl border border-border p-3 transition-colors",
               selectedRole === "manager" && "border-primary bg-primary/5",
@@ -268,7 +267,7 @@
               <span class="block font-medium">Manager</span>
               <span class="block text-sm text-foreground/60">Reviews submitted work</span>
             </span>
-          </label>
+          </Field.Label>
         </RadioGroup.Root>
       </Field.Set>
 

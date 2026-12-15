@@ -63,12 +63,16 @@ export class AppState {
 	boot = $state<BootPayload | null>(null);
 	bootLoading = $state(false);
 	bootError = $state('');
+	prefetchProgress = $state(0);
+	prefetchDone = $state(false);
+	private prefetchPromise: Promise<void> | null = null;
 	bootReady = $derived(
 		this.boot !== null &&
 			this.boot.user !== null &&
 			typeof this.boot.permissions === 'object' &&
 			this.boot.permissions !== null &&
-			!Array.isArray(this.boot.permissions),
+			!Array.isArray(this.boot.permissions) &&
+			this.prefetchDone,
 	);
 	workspaceContext = $derived(this.boot?.workspace_context ?? null);
 	capabilities = $derived(this.workspaceContext?.capabilities ?? null);
@@ -142,6 +146,46 @@ export class AppState {
 		this.bootError = '';
 		setUser(payload.user);
 		if (payload.user?.id) cacheUserAvatar(payload.user.id, payload.user.avatar_url ?? null);
+		void this.prefetchReferenceData();
+	}
+
+	/**
+	 * Warm the reference-data caches (users, task types/categories, projects)
+	 * while the post-login loading screen is visible, so the sidebar and the
+	 * first page render instantly. Non-fatal: failures just mean the page
+	 * fetches lazily as before. Capped so a slow network can never trap the
+	 * user on the loader.
+	 */
+	prefetchReferenceData(): Promise<void> {
+		if (!browser) return Promise.resolve();
+		if (this.prefetchDone) return Promise.resolve();
+		if (this.prefetchPromise) return this.prefetchPromise;
+		const tasks: Array<() => Promise<unknown>> = [
+			() => refCache.getUsers(),
+			() => refCache.getTaskTypes(),
+			() => refCache.getTaskCategories(),
+			() => refCache.getProjects(),
+		];
+		this.prefetchProgress = 1 / (tasks.length + 1);
+		this.prefetchPromise = (async () => {
+			let completed = 0;
+			const run = tasks.map((task) =>
+				task()
+					.catch(() => {})
+					.then(() => {
+						completed += 1;
+						this.prefetchProgress = (completed + 1) / (tasks.length + 1);
+					}),
+			);
+			const cap = new Promise<void>((resolve) => setTimeout(resolve, 6000));
+			await Promise.race([Promise.all(run), cap]);
+			this.prefetchProgress = 1;
+		})()
+			.finally(() => {
+				this.prefetchDone = true;
+				this.prefetchPromise = null;
+			});
+		return this.prefetchPromise;
 	}
 
 	signOut(): void {
@@ -152,6 +196,9 @@ export class AppState {
 		this.user = null;
 		this.bootError = '';
 		this.tablePages = {};
+		this.prefetchProgress = 0;
+		this.prefetchDone = false;
+		this.prefetchPromise = null;
 		refCache.invalidate();
 		clearAuth();
 	}

@@ -1,6 +1,6 @@
 ---
 date_created: 2026-12-07
-date_modified: 2026-12-10
+date_modified: 2026-12-15
 title: Agent Instructions
 description: Project rules for AI agents: commands, testing, auth, backend, frontend, git
 ---
@@ -90,8 +90,24 @@ Full reference: `docs/auth/README.md`. The rules that matter when coding:
 - Quick-login shortcuts exist only in development builds (`dev`).
 - For UI work, prefer clear labels and comfortably readable type. Avoid decorative
   numbering, eyebrow labels, and very small text.
+- Component usage must follow the shadcn-svelte docs, available as markdown at
+  `https://shadcn-svelte.com/docs/components/<name>.md` (index:
+  `https://shadcn-svelte.com/llms.txt`). Fetch the relevant page before composing
+  or restructuring a component — do not rely on memory. The project-local skill
+  at `frontend/.agents/skills/shadcn-svelte/` supplements this.
 - For web platform work (HTML, CSS, DOM APIs), search the guidance first:
   `.agents/skills/modern-web-guidance/SKILL.md`.
+- Form validation standard: every `<form>` uses `novalidate` — browser
+  validation tooltips are disabled app-wide. All input validation is inline:
+  validate on submit with `createFormErrors()` from
+  `src/lib/forms/validation.svelte.ts` (`requireText`, `requirePositiveNumber`,
+  `requireUrl`, `applyZodIssues`) and render messages with the `FormError`
+  component (`src/lib/components/form-error.svelte`) inside the field. Wire
+  `data-invalid` on `Field.Field` and `aria-invalid` on the control. Never use
+  a toast for input validation — toasts render below modal overlays. Toasts are
+  for network/server failures only. Keep native attributes (`required`,
+  `type`, `min`/`max`, `maxlength`) as semantic hints, but never rely on them
+  to block submission — they are inert under `novalidate`.
 
 ## Git and destructive actions
 

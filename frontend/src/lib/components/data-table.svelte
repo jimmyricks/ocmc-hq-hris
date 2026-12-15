@@ -26,6 +26,9 @@
     caption,
     emptyText = "No records yet",
     emptyDescription = "Add a record to get started.",
+    emptyCtaLabel,
+    onEmptyCta,
+    emptyCtaHref,
     size = "md",
     mobileColumns,
     hideMobileDetailLabels = false,
@@ -49,6 +52,9 @@
     caption: string;
     emptyText?: string;
     emptyDescription?: string;
+    emptyCtaLabel?: string;
+    onEmptyCta?: () => void;
+    emptyCtaHref?: string;
     size?: "sm" | "md";
     mobileColumns?: string[];
     hideMobileDetailLabels?: boolean;
@@ -254,14 +260,13 @@
               {#if cell.column.id === "select"}
                 <FlexRender {cell} />
               {:else if columnIndex === 0}
-                <div class="data-table-desktop-value text-sm font-normal">
+                <div
+                  class="data-table-desktop-value truncate text-sm font-normal"
+                  class:max-w-lg={cellDescription}
+                >
                   <FlexRender {cell} />
                   {#if cellDescription}
-                    <div
-                      class="max-w-lg truncate text-sm font-normal text-foreground/60"
-                    >
-                      {cellDescription}
-                    </div>
+                    <span class="text-foreground/60"> · {cellDescription}</span>
                   {/if}
                 </div>
                 {@const mobileDetailItems = mobileDetails
@@ -379,6 +384,9 @@
             <DataTableEmptyState
               title={emptyText}
               description={emptyDescription}
+              ctaLabel={emptyCtaLabel}
+              onCta={onEmptyCta}
+              ctaHref={emptyCtaHref}
             />
           </Table.Cell>
         </Table.Row>

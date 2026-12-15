@@ -38,9 +38,10 @@
     taskTypes: TaskType[];
     onOpen: (task: Task) => void;
     onChanged?: () => void;
+    onAdd?: () => void;
   };
 
-  let { tasks, loading, taskTypes, onOpen, onChanged }: Props = $props();
+  let { tasks, loading, taskTypes, onOpen, onChanged, onAdd }: Props = $props();
   const appState = useAppState();
 
   // A submission needs the drawer form when the task type collects pasted
@@ -365,6 +366,8 @@
   <DataTableEmptyState
     title="No tasks yet"
     description="Add a task to get started."
+    ctaLabel={onAdd ? "Add a task" : undefined}
+    onCta={onAdd}
   />
 {:else}
   <div class="kanban-board" aria-label="Task board">

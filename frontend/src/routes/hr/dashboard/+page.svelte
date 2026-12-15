@@ -1,5 +1,6 @@
 <script lang="ts">
   import * as Card from "$lib/components/ui/card/index.js";
+  import { Spinner } from "$lib/components/ui/spinner/index.js";
   import * as Empty from "$lib/components/ui/empty/index.js";
   import * as Item from "$lib/components/ui/item/index.js";
   import * as Alert from "$lib/components/ui/alert/index.js";
@@ -183,7 +184,7 @@
     role="status"
     aria-label="Loading HR dashboard"
   >
-    <span class="inline-block animate-spin rounded-full border-2 border-current border-t-transparent text-primary size-7" role="status" aria-label="Loading"></span>
+    <Spinner class="size-7" />
   </div>
 {:else}
   <div class="flex flex-col gap-6">

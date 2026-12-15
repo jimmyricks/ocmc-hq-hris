@@ -1,11 +1,15 @@
 <script lang="ts">
   import * as Card from "$lib/components/ui/card/index.js";
+  import { Spinner } from "$lib/components/ui/spinner/index.js";
   import * as Field from "$lib/components/ui/field/index.js";
   import { Badge } from "$lib/components/ui/badge/index.js";
   import * as Table from "$lib/components/ui/table/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import PageHeader from "$lib/components/page-header.svelte";
   import { Input } from "$lib/components/ui/input/index.js";
+  import * as RadioGroup from "$lib/components/ui/radio-group/index.js";
+  import { createFormErrors } from "$lib/forms/validation.svelte.js";
+  import FormError from "$lib/components/form-error.svelte";
   import * as Select from "$lib/components/ui/select/index.js";
   import { page } from "$app/state";
   import { goto } from "$app/navigation";
@@ -262,13 +266,20 @@
     }
   }
 
+  const workflowErrors = createFormErrors();
+
+  function formErrorsRequireName() {
+    return workflowErrors.requireText("name", formData.name, "Workflow name");
+  }
+
   function addState() {
     const label = newStateLabel.trim();
     if (!label) return;
+    workflowErrors.clearError("stateName");
     if (
       editorStates.some((state) => normalize(state.label) === normalize(label))
     ) {
-      toast.error("A state with that name already exists");
+      workflowErrors.setError("stateName", "A state with that name already exists.");
       return;
     }
     const catalogState = findState(label);
@@ -295,7 +306,10 @@
     if (selectedStateKey === stateKey) selectedStateKey = null;
   }
 
+  const initialStateKey = $derived(editorStates.find((state) => state.isInitial)?.key ?? "");
+
   function setInitial(stateKey: string) {
+    if (!stateKey) return;
     editorStates = editorStates.map((state) => ({
       ...state,
       isInitial: state.key === stateKey,
@@ -309,12 +323,13 @@
     memberAllowed = newTransition.memberAllowed,
     supervisorAllowed = newTransition.supervisorAllowed,
   ) {
+    workflowErrors.clearError("transition");
     if (!fromKey || !toKey || fromKey === toKey) {
-      toast.error("Choose two different states");
+      workflowErrors.setError("transition", "Choose two different states.");
       return;
     }
     if (!memberAllowed && !supervisorAllowed) {
-      toast.error("Select at least one project role for the transition");
+      workflowErrors.setError("transition", "Select at least one project role for the transition.");
       return;
     }
     const label = actionText.trim() || "Move";
@@ -324,7 +339,7 @@
           transition.fromKey === fromKey && transition.toKey === toKey,
       )
     ) {
-      toast.error("A transition already connects those states");
+      workflowErrors.setError("transition", "A transition already connects those states.");
       return;
     }
     const action = findAction(label);
@@ -396,18 +411,18 @@
   }
 
   async function save() {
-    if (!formData.name.trim()) {
-      toast.error("Workflow name is required");
-      return;
-    }
+    workflowErrors.clearError("name");
+    workflowErrors.clearError("states");
+    let valid = true;
+    if (!formErrorsRequireName()) valid = false;
     if (!editorStates.length) {
-      toast.error("Add at least one workflow state");
-      return;
+      workflowErrors.setError("states", "Add at least one workflow state.");
+      valid = false;
+    } else if (!editorStates.some((state) => state.isInitial)) {
+      workflowErrors.setError("states", "Choose an initial state.");
+      valid = false;
     }
-    if (!editorStates.some((state) => state.isInitial)) {
-      toast.error("Choose an initial state");
-      return;
-    }
+    if (!valid) return;
 
     saving = true;
     try {
@@ -507,22 +522,23 @@
     <Card.Root
       class="flex items-center justify-center py-20"
     >
-      <span
-        class="inline-block animate-spin rounded-full border-2 border-current border-t-transparent size-8 text-primary"
-        role="status"
-        aria-label="Loading"
-      ></span>
+      <Spinner class="size-8" />
     </Card.Root>
   {:else}
     <Card.Root role="region" class="py-0">
       <div class="p-5 grid gap-4 sm:px-6 md:grid-cols-5">
-        <Field.Field class="md:col-span-2">
+        <Field.Field class="md:col-span-2" data-invalid={!!workflowErrors.errors.name || undefined}>
           <Field.Label for="wf-name">Workflow Name</Field.Label>
           <Input
             id="wf-name"
             bind:value={formData.name}
             placeholder="Task workflow"
+            required
+            maxlength={255}
+            aria-invalid={!!workflowErrors.errors.name || undefined}
+            oninput={() => workflowErrors.clearError("name")}
           />
+          <FormError errors={workflowErrors.errors} field="name" />
         </Field.Field>
         <Field.Field>
           <span class="text-sm text-foreground font-semibold">Department</span>
@@ -609,22 +625,30 @@
               Rename states and choose the entry point for new tasks.
             </p>
           </div>
-          <div class="flex w-full gap-2 sm:w-auto">
+          <form
+            class="flex w-full gap-2 sm:w-auto"
+            onsubmit={(event) => {
+              event.preventDefault();
+              addState();
+            }} novalidate>
             <Input
+              id="new-state-label"
               bind:value={newStateLabel}
               placeholder="Add a state"
               list="workflow-state-options"
               aria-label="New State Name"
-              onkeydown={(event) => event.key === "Enter" && addState()}
             />
             <Button variant="outline" size="sm"
-              type="button"
-              onclick={addState}
+              type="submit"
               aria-label="Add State"
             >
               <PlusIcon class="size-4" />
               <span class="hidden sm:inline">Add State</span>
             </Button>
+          </form>
+          <div>
+            <FormError errors={workflowErrors.errors} field="stateName" />
+            <FormError errors={workflowErrors.errors} field="states" />
           </div>
           <datalist id="workflow-state-options">
             {#each catalogStates as state}
@@ -633,6 +657,11 @@
           </datalist>
         </div>
       </div>
+      <RadioGroup.Root
+        value={initialStateKey}
+        onValueChange={(value) => setInitial(value)}
+        class="contents"
+      >
       <DataTableFrame caption="Workflow States">
         <Table.Root>
           <Table.Header>
@@ -656,9 +685,8 @@
                   {String(index + 1).padStart(2, "0")}
                 </Table.Cell>
                 <Table.Cell class="min-w-52">
-                  <label class="sr-only" for={`state-${state.key}`}
-                    >State Name</label
-                  >
+                  <Field.Label class="sr-only" for={`state-${state.key}`}
+                    >State Name</Field.Label>
                   <Input
                     id={`state-${state.key}`}
                     class="max-w-sm"
@@ -667,23 +695,23 @@
                   />
                 </Table.Cell>
                 <Table.Cell>
-                  <label class="flex cursor-pointer items-center gap-2">
-                    <input
-                      type="radio"
-                      name="initial-workflow-state"
-                      class="shrink-0 accent-primary focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 size-3.5"
-                      checked={state.isInitial}
-                      onchange={() => setInitial(state.key)}
+                  <div class="flex items-center gap-2">
+                    <RadioGroup.Item
+                      value={state.key}
+                      id={`initial-${state.key}`}
                       aria-label={`Set ${state.label} as initial state`}
+                      onclick={(event) => event.stopPropagation()}
                     />
-                    {#if state.isInitial}
-                      <Badge variant="soft">Initial</Badge>
-                    {:else}
-                      <span class="text-sm text-foreground/60"
-                        >Set Initial</span
-                      >
-                    {/if}
-                  </label>
+                    <Field.Label for={`initial-${state.key}`} class="cursor-pointer">
+                      {#if state.isInitial}
+                        <Badge variant="soft">Initial</Badge>
+                      {:else}
+                        <span class="text-sm text-foreground/60"
+                          >Set Initial</span
+                        >
+                      {/if}
+                    </Field.Label>
+                  </div>
                 </Table.Cell>
                 <Table.Cell>
                   <div class="flex flex-wrap gap-1.5">
@@ -717,6 +745,8 @@
                   <DataTableEmptyState
                     title="No states yet"
                     description="Add a state to start building this workflow."
+                    ctaLabel="Add State"
+                    onCta={() => document.getElementById("new-state-label")?.focus()}
                   />
                 </Table.Cell>
               </Table.Row>
@@ -724,6 +754,7 @@
           </Table.Body>
         </Table.Root>
       </DataTableFrame>
+      </RadioGroup.Root>
     </Card.Root>
 
     <Card.Root role="region" class="py-0">
@@ -739,9 +770,12 @@
           </div>
           <Badge variant="outline">{editorTransitions.length} transitions</Badge>
         </div>
-        <div
+        <form
           class="grid gap-3 rounded-2xl bg-muted/60 p-4 lg:grid-cols-[1fr_1fr_1fr_auto] lg:items-end"
-        >
+          onsubmit={(event) => {
+            event.preventDefault();
+            addTransition();
+          }} novalidate>
           <Field.Field>
             <Field.Label for="new-transition-from"
               >Before</Field.Label>
@@ -789,25 +823,27 @@
             </Select.Root>
           </Field.Field>
           <Button size="sm"
-            type="button"
+            type="submit"
             class="lg:mb-0.5"
-            onclick={() => addTransition()}
             disabled={editorStates.length < 2}
           >
             <PlusIcon class="size-4" />
             Add Transition
           </Button>
           <div class="flex flex-wrap gap-4 lg:col-span-4">
-            <label class="flex cursor-pointer items-center gap-2 text-sm">
-              <Checkbox bind:checked={newTransition.memberAllowed} aria-label="Members can perform this transition" />
-              Project members can move
-            </label>
-            <label class="flex cursor-pointer items-center gap-2 text-sm">
-              <Checkbox bind:checked={newTransition.supervisorAllowed} aria-label="Supervisors can perform this transition" />
-              Project managers can move
-            </label>
+            <Field.Field orientation="horizontal">
+              <Checkbox id="nt-member-allowed" bind:checked={newTransition.memberAllowed} />
+              <Field.Label for="nt-member-allowed" class="font-normal">Project members can move</Field.Label>
+            </Field.Field>
+            <Field.Field orientation="horizontal">
+              <Checkbox id="nt-supervisor-allowed" bind:checked={newTransition.supervisorAllowed} />
+              <Field.Label for="nt-supervisor-allowed" class="font-normal">Project managers can move</Field.Label>
+            </Field.Field>
           </div>
-        </div>
+          <div class="lg:col-span-4">
+            <FormError errors={workflowErrors.errors} field="transition" />
+          </div>
+        </form>
 
         <datalist id="workflow-action-options">
           {#each catalogActions as action}
@@ -835,9 +871,8 @@
                     </Badge>
                   </Table.Cell>
                   <Table.Cell class="min-w-48">
-                    <label class="sr-only" for={`action-${transition.key}`}
-                      >Action Label</label
-                    >
+                    <Field.Label class="sr-only" for={`action-${transition.key}`}
+                      >Action Label</Field.Label>
                     <Input
                       id={`action-${transition.key}`}
                       bind:value={transition.actionText}
@@ -862,24 +897,24 @@
                   </Table.Cell>
                   <Table.Cell class="min-w-64">
                     <div class="flex flex-wrap gap-x-4 gap-y-2">
-                      <label
-                        class="flex cursor-pointer items-center gap-2 text-sm"
-                      >
-                        <Checkbox bind:checked={transition.memberAllowed} aria-label="Members can perform this transition" />
-                        <Badge variant={transition.memberAllowed ? "info" : "outline"}
-                        >
-                          Project member
-                        </Badge>
-                      </label>
-                      <label
-                        class="flex cursor-pointer items-center gap-2 text-sm"
-                      >
-                        <Checkbox bind:checked={transition.supervisorAllowed} aria-label="Supervisors can perform this transition" />
-                        <Badge variant={transition.supervisorAllowed ? "warning" : "outline"}
-                        >
-                          Project manager
-                        </Badge>
-                      </label>
+                      <Field.Field orientation="horizontal">
+                        <Checkbox id={`tm-${transition.key}`} bind:checked={transition.memberAllowed} aria-label="Members can perform this transition" />
+                        <Field.Label for={`tm-${transition.key}`} class="cursor-pointer">
+                          <Badge variant={transition.memberAllowed ? "info" : "outline"}
+                          >
+                            Project member
+                          </Badge>
+                        </Field.Label>
+                      </Field.Field>
+                      <Field.Field orientation="horizontal">
+                        <Checkbox id={`ts-${transition.key}`} bind:checked={transition.supervisorAllowed} aria-label="Supervisors can perform this transition" />
+                        <Field.Label for={`ts-${transition.key}`} class="cursor-pointer">
+                          <Badge variant={transition.supervisorAllowed ? "warning" : "outline"}
+                          >
+                            Project manager
+                          </Badge>
+                        </Field.Label>
+                      </Field.Field>
                     </div>
                   </Table.Cell>
                   <Table.Cell class="text-right">
@@ -898,6 +933,8 @@
                     <DataTableEmptyState
                       title="No transitions yet"
                       description="Connect states in the diagram or add a before/after action above."
+                      ctaLabel="Add Transition"
+                      onCta={() => document.getElementById("new-transition-from")?.focus()}
                     />
                   </Table.Cell>
                 </Table.Row>

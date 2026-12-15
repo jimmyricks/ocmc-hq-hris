@@ -1,5 +1,6 @@
 <script lang="ts">
   import * as Field from "$lib/components/ui/field/index.js";
+  import { Spinner } from "$lib/components/ui/spinner/index.js";
   import * as Alert from "$lib/components/ui/alert/index.js";
   import { Skeleton } from "$lib/components/ui/skeleton/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
@@ -506,6 +507,10 @@
           emptyDescription={statusFilters.length || periodMonthFilter
             ? "Try a different status or month."
             : "Create a period to begin reviewing approved work."}
+          emptyCtaLabel={statusFilters.length || periodMonthFilter
+            ? undefined
+            : "Create Period"}
+          onEmptyCta={openCreateDialog}
         />
       </div>
       <!-- TODO: Revisit Payroll period pagination behavior in a later sprint. -->
@@ -529,6 +534,12 @@
 
 <Dialog.Root bind:open={createOpen}>
   <Dialog.Content class="max-w-lg">
+    <form
+      class="contents"
+      onsubmit={(event) => {
+        event.preventDefault();
+        void handleCreate();
+      }} novalidate>
     <Dialog.Header>
       <Dialog.Title>Create a Pay Period</Dialog.Title>
       <Dialog.Description>
@@ -540,7 +551,7 @@
         <Field.Set>
           <Field.Legend variant="label">Month</Field.Legend>
           <div class="grid grid-cols-2 gap-2">
-            <label class="sr-only" for="period-create-month">Month</label>
+            <Field.Label class="sr-only" for="period-create-month">Month</Field.Label>
             <Select.Root
               type="single"
               value={createPeriodMonth}
@@ -559,7 +570,7 @@
                 {/each}
               </Select.Content>
             </Select.Root>
-            <label class="sr-only" for="period-create-year">Year</label>
+            <Field.Label class="sr-only" for="period-create-year">Year</Field.Label>
             <Select.Root
               type="single"
               value={createPeriodYear}
@@ -619,19 +630,18 @@
       </Field.Field>
     </div>
     <Dialog.Footer>
-      <Button variant="outline"
+      <Button variant="ghost"
         type="button"
         onclick={() => (createOpen = false)}>Cancel</Button>
       <Button
-        type="button"
+        type="submit"
         disabled={creating}
-        onclick={handleCreate}
       >
-        {#if creating}<span class="inline-block animate-spin rounded-full border-2 border-current border-t-transparent size-4"
-          ></span>{:else}<CheckIcon class="size-4" aria-hidden="true" />{/if}
+        {#if creating}<Spinner class="size-4" />{:else}<CheckIcon class="size-4" aria-hidden="true" />{/if}
         {creating ? "Creating..." : "Create Period"}
       </Button>
     </Dialog.Footer>
+    </form>
   </Dialog.Content>
 </Dialog.Root>
 

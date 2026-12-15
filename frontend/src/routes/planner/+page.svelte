@@ -670,21 +670,24 @@
     {#if insightPanelsOpen}
       <div class="flex min-w-0 flex-col gap-5">
         <Card.Root role="region" class="min-w-0 py-0">
-          <Card.Header class="flex flex-col gap-2 p-5 px-5 pb-3 pt-5">
-            <div class="flex items-center justify-between">
-              <div>
-                <Card.Title>Selected Day</Card.Title>
-                <Card.Description>
-                  {new Date(`${selectedDate}T00:00:00`).toLocaleDateString(
-                    "en-US",
-                    {
-                      weekday: "long",
-                      month: "long",
-                      day: "numeric",
-                    },
-                  )}
-                </Card.Description>
-              </div>
+          <Card.Header class="flex flex-row items-center justify-between gap-3 p-5 pb-3 pt-5">
+            <div class="min-w-0">
+              <Card.Title>Selected Day</Card.Title>
+              <Card.Description>
+                {new Date(`${selectedDate}T00:00:00`).toLocaleDateString(
+                  "en-US",
+                  {
+                    weekday: "long",
+                    month: "long",
+                    day: "numeric",
+                  },
+                )}
+              </Card.Description>
+            </div>
+            <div class="flex shrink-0 items-center gap-2">
+              {#if !loading && selectedActivities.length > 0}
+                <Badge variant="secondary">{selectedActivities.length}</Badge>
+              {/if}
               {@render calendarDaysIcon("size-5 text-primary")}
             </div>
           </Card.Header>
@@ -741,19 +744,18 @@
         </Card.Root>
 
         <Card.Root role="region" class="min-w-0 py-0">
-          <Card.Header class="flex flex-col gap-2 p-5 px-5 pb-3 pt-5">
-            <div class="flex items-center justify-between">
-              <div>
-                <Card.Title>Coming Up</Card.Title>
-                <Card.Description>
-                  Next Two Weeks
-                </Card.Description>
-              </div>
-              <span
-                class="rounded-md bg-muted px-2.5 py-1 text-xs font-bold text-foreground"
-              >
-                {nextUp.length}
-              </span>
+          <Card.Header class="flex flex-row items-center justify-between gap-3 p-5 pb-3 pt-5">
+            <div class="min-w-0">
+              <Card.Title>Coming Up</Card.Title>
+              <Card.Description>
+                Next Two Weeks
+              </Card.Description>
+            </div>
+            <div class="flex shrink-0 items-center gap-2">
+              {#if !loading && nextUp.length > 0}
+                <Badge variant="secondary">{nextUp.length}</Badge>
+              {/if}
+              {@render calendarDaysIcon("size-5 text-primary")}
             </div>
           </Card.Header>
           <Card.Content class="px-5 pb-5">

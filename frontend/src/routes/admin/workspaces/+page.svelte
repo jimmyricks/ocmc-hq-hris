@@ -189,7 +189,12 @@
               Available to book for events and recurring sessions.
             </p>
           </div>
-          <div class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_180px_auto] sm:items-end">
+          <form
+            class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_180px_auto] sm:items-end"
+            onsubmit={(event) => {
+              event.preventDefault();
+              void addResource();
+            }} novalidate>
             <Field.Field>
               <Field.Label for="resource-name">
                 Resource name
@@ -226,13 +231,12 @@
               </Select.Root>
             </Field.Field>
             <Button size="sm"
-              type="button"
+              type="submit"
               disabled={!workspaceId || !resourceName.trim() || savingResource}
-              onclick={addResource}
             >
               {savingResource ? "Saving…" : "Add resource"}
             </Button>
-          </div>
+          </form>
           <div class="flex flex-wrap gap-2">
             {#each resources as resource (resource.id)}
               <div class="flex items-center gap-2 rounded-lg bg-muted/50 px-3 py-2">

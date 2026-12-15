@@ -53,8 +53,7 @@
   <form
     method="POST"
     data-hydrated={hydrated ? "true" : undefined}
-    use:formEnhance
-  >
+    use:formEnhance novalidate>
     <Field.Group>
       <Field.Field data-invalid={$formErrors.username?.length ? true : undefined}>
         <Field.Label for="username-{id}">{usernameLabel}</Field.Label>

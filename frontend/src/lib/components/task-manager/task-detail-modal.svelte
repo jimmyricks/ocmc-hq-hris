@@ -1,5 +1,7 @@
 <script lang="ts">
   import * as Field from "$lib/components/ui/field/index.js";
+  import { createFormErrors } from "$lib/forms/validation.svelte.js";
+  import FormError from "$lib/components/form-error.svelte";
   import { Skeleton } from "$lib/components/ui/skeleton/index.js";
   import { Textarea } from "$lib/components/ui/textarea/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
@@ -488,7 +490,13 @@
     draft.due_date = value ? `${value}T00:00:00` : undefined;
   }
 
+  const detailErrors = createFormErrors();
+
   async function handleSave() {
+    detailErrors.clearAll();
+    if (!detailErrors.requireText("title", draft.title, "Task name")) {
+      return;
+    }
     saving = true;
     try {
       if (isNew) {
@@ -813,9 +821,15 @@
       <Tabs.Content value="details" class="pt-4">
 
         {#if task || isNew}
-          <div class="flex min-w-0 flex-col gap-2">
+          <form
+            id="task-details-form"
+            class="flex min-w-0 flex-col gap-5"
+            onsubmit={(event) => {
+              event.preventDefault();
+              void handleSave();
+            }} novalidate>
             <!-- Title -->
-            <Field.Field>
+            <Field.Field data-invalid={!!detailErrors.errors.title || undefined}>
               <Field.Label for="task-title">Task Name</Field.Label>
               <Input
                 type="text"
@@ -823,7 +837,12 @@
                 placeholder="Task Name"
                 bind:value={() => draft.title ?? "", (v) => (draft.title = v)}
                 disabled={fieldsLocked}
+                required
+                maxlength={255}
+                aria-invalid={!!detailErrors.errors.title || undefined}
+                oninput={() => detailErrors.clearError("title")}
               />
+              <FormError errors={detailErrors.errors} field="title" />
             </Field.Field>
 
             <!-- Description -->
@@ -915,7 +934,7 @@
                 />
               </Field.Field>
             </div>
-          </div>
+          </form>
 
           {#if !isNew}
             <section
@@ -977,8 +996,7 @@
                   onsubmit={(event) => {
                     event.preventDefault();
                     handleSubmit();
-                  }}
-                >
+                  }} novalidate>
                   {#if submissionMode === "text"}
                     <Field.Field>
                       <Field.Label for="submission-content">
@@ -1049,8 +1067,7 @@
                   onsubmit={(event) => {
                     event.preventDefault();
                     handleReview();
-                  }}
-                >
+                  }} novalidate>
                   <Field.Field>
                     <span class="text-sm font-medium text-foreground">Decision</span>
                     <div class="flex flex-wrap items-center gap-2">
@@ -1178,15 +1195,15 @@
           {deleteConfirm ? "Click again to confirm" : ""}
         </Button>
       {/if}
-      <Button variant="outline"
+      <Button variant="ghost"
         type="button"
         onclick={() => (open = false)}
       >
         Cancel
       </Button>
       <Button
-        type="button"
-        onclick={handleSave}
+        type="submit"
+        form="task-details-form"
         disabled={saving || (!isNew && isClosed)}
       >
         <SaveIcon />

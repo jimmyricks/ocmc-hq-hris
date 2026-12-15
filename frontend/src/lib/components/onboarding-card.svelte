@@ -29,11 +29,17 @@
 
 {#if incomplete.length > 0}
   <Card.Root>
-    <Card.Header>
-      <Card.Title>Complete your profile</Card.Title>
-      <Card.Description>
-        A few details help your teammates recognize you and reach you.
-      </Card.Description>
+    <Card.Header class="flex flex-row items-start justify-between gap-3">
+      <div class="min-w-0">
+        <Card.Title>Complete your profile</Card.Title>
+        <Card.Description>
+          A few details help your teammates recognize you and reach you.
+        </Card.Description>
+      </div>
+      <Button href="/profile" variant="outline" size="sm" class="shrink-0">
+        Go to your profile
+        <ArrowRightIcon data-icon="inline-end" />
+      </Button>
     </Card.Header>
     <Card.Content>
       <ul class="flex flex-col gap-2.5">
@@ -50,11 +56,5 @@
         {/each}
       </ul>
     </Card.Content>
-    <Card.Footer>
-      <Button href="/profile" variant="outline">
-        Go to your profile
-        <ArrowRightIcon data-icon="inline-end" />
-      </Button>
-    </Card.Footer>
   </Card.Root>
 {/if}

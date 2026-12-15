@@ -16,6 +16,7 @@
     loading: boolean;
     taskTypes: TaskType[];
     onOpen: (task: Task) => void;
+    onAdd?: () => void;
     page?: number;
     pageSize?: number;
     total?: number;
@@ -28,6 +29,7 @@
     loading,
     taskTypes,
     onOpen,
+    onAdd,
     page = 1,
     pageSize = 25,
     total = 0,
@@ -151,10 +153,16 @@
             </Table.Row>
           {:else}
             <Table.Row>
-              <Table.Cell colspan={visibleColumnCount} class="p-8">
+              <Table.Cell
+                colspan={visibleColumnCount}
+                class="p-8"
+                data-column-id="task"
+              >
                 <DataTableEmptyState
                   title="No tasks yet"
                   description="Add a task to get started."
+                  ctaLabel={onAdd ? "Add a task" : undefined}
+                  onCta={onAdd}
                 />
               </Table.Cell>
             </Table.Row>
@@ -163,7 +171,7 @@
       </Table.Body>
     </Table.Root>
   </DataTableFrame>
-  {#if onPageChange}
+  {#if onPageChange && total > 0}
     <Pagination
       size="sm"
       hideSummaryOnMobile

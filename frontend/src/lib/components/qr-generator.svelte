@@ -7,6 +7,8 @@
   import { Button } from "$lib/components/ui/button/index.js";
   import { Textarea } from "$lib/components/ui/textarea/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
+  import { createFormErrors } from "$lib/forms/validation.svelte.js";
+  import FormError from "$lib/components/form-error.svelte";
   import * as Select from "$lib/components/ui/select/index.js";
   import { onDestroy, onMount } from "svelte";
   import { toast } from "svelte-sonner";
@@ -172,10 +174,16 @@
     void saveQr();
   }
 
+  const qrErrors = createFormErrors();
+
   async function saveQr() {
+    qrErrors.clearAll();
+    if (!qrErrors.requireText("source", sourceValue, sourceType === "short_link" ? "Short link" : "QR content")) {
+      return;
+    }
     const payload = buildPayload();
     if (!payload) {
-      toast.error(sourceType === "short_link" ? "Select a short link first" : "Enter QR content first");
+      qrErrors.setError("source", sourceType === "short_link" ? "Select a short link first." : "Enter QR content first.");
       return;
     }
     saving = true;
@@ -283,7 +291,7 @@
         </p>
       </header>
 
-      <form class="mt-5 grid gap-4" onsubmit={handleSave}>
+      <form class="mt-5 grid gap-4" onsubmit={handleSave} novalidate>
         <Field.Field>
           <Field.Label for="qr-source-type">Source type</Field.Label>
           <Select.Root
@@ -328,7 +336,7 @@
             </Select.Root>
           </Field.Field>
         {:else if sourceType === "text"}
-          <Field.Field>
+          <Field.Field data-invalid={!!qrErrors.errors.source || undefined}>
             <Field.Label for="qr-text">Text</Field.Label>
             <Textarea
               id="qr-text"
@@ -337,10 +345,13 @@
               bind:value={sourceValue}
               maxlength={4096}
               required
+              aria-invalid={!!qrErrors.errors.source || undefined}
+              oninput={() => qrErrors.clearError("source")}
             ></Textarea>
+            <FormError errors={qrErrors.errors} field="source" />
           </Field.Field>
         {:else}
-          <Field.Field>
+          <Field.Field data-invalid={!!qrErrors.errors.source || undefined}>
             <Field.Label for="qr-url">URL</Field.Label>
             <Input
               id="qr-url"
@@ -352,7 +363,10 @@
               autocorrect="off"
               autocapitalize="none"
               spellcheck="false"
+              aria-invalid={!!qrErrors.errors.source || undefined}
+              oninput={() => qrErrors.clearError("source")}
             />
+            <FormError errors={qrErrors.errors} field="source" />
           </Field.Field>
         {/if}
 
@@ -439,14 +453,14 @@
           class="flex items-center gap-4"
           aria-label="Preview format"
         >
-          <label class="flex items-center gap-2 text-base" for="preview-svg">
+          <Field.Label class="flex items-center gap-2 text-base" for="preview-svg">
             <RadioGroup.Item id="preview-svg" value="svg" />
             SVG
-          </label>
-          <label class="flex items-center gap-2 text-base" for="preview-png">
+          </Field.Label>
+          <Field.Label class="flex items-center gap-2 text-base" for="preview-png">
             <RadioGroup.Item id="preview-png" value="png" />
             PNG
-          </label>
+          </Field.Label>
         </RadioGroup.Root>
       </div>
 
@@ -580,6 +594,8 @@
                   <DataTableEmptyState
                     title="No QR codes yet"
                     description="Saved QR codes will appear here with their seven-day expiry."
+                    ctaLabel="Create QR Code"
+                    onCta={() => (document.getElementById("qr-url") ?? document.getElementById("qr-text"))?.focus()}
                   />
                 </Table.Cell>
               </Table.Row>

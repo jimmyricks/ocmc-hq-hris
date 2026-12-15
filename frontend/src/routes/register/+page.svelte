@@ -128,7 +128,7 @@
           </div>
         {/if}
 
-        <form method="POST" action="/register" use:enhance aria-labelledby="register-title">
+        <form method="POST" action="/register" use:enhance aria-labelledby="register-title" novalidate>
           <div class="flex min-w-0 flex-col gap-4">
             {#if !invitedEmail}
               <Field.Field>
@@ -142,7 +142,7 @@
                   bind:value={emailInput}
                 />
                 {#if emailError}
-                  <p class="m-0 text-sm text-destructive">{emailError}</p>
+                  <Field.Error>{emailError}</Field.Error>
                 {/if}
               </Field.Field>
             {/if}
@@ -163,7 +163,7 @@
                 bind:value={$form.username}
               />
               {#each ($errors.username ?? []).filter(Boolean) as message}
-                <p class="m-0 text-sm text-destructive">{message}</p>
+                <Field.Error>{message}</Field.Error>
               {/each}
             </Field.Field>
 
@@ -180,7 +180,7 @@
                 bind:value={$form.full_name}
               />
               {#each ($errors.full_name ?? []).filter(Boolean) as message}
-                <p class="m-0 text-sm text-destructive">{message}</p>
+                <Field.Error>{message}</Field.Error>
               {/each}
             </Field.Field>
 
@@ -209,12 +209,12 @@
               </div>
               <p id="password-help-{id}" class="m-0 text-sm text-foreground/60">Use 12 to 128 characters. Do not use your username.</p>
               {#each ($errors.password ?? []).filter(Boolean) as message}
-                <p class="m-0 text-sm text-destructive">{message}</p>
+                <Field.Error>{message}</Field.Error>
               {/each}
             </Field.Field>
 
             {#if serverError}
-              <p class="m-0 text-sm text-destructive" role="alert">{serverError}</p>
+              <Field.Error>{serverError}</Field.Error>
             {/if}
             <Button type="submit" class="w-full" disabled={submitting}>
               {submitting ? "Submitting..." : "Submit for approval"}

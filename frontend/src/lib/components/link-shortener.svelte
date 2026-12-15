@@ -6,6 +6,8 @@
   import * as Table from "$lib/components/ui/table/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
+  import { createFormErrors } from "$lib/forms/validation.svelte.js";
+  import FormError from "$lib/components/form-error.svelte";
   import { onMount } from "svelte";
   import { toast } from "svelte-sonner";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
@@ -97,7 +99,13 @@
     void createLink();
   }
 
+  const createErrors = createFormErrors();
+
   async function createLink() {
+    createErrors.clearAll();
+    if (!createErrors.requireUrl("destination", destination, "Destination URL")) {
+      return;
+    }
     saving = true;
     try {
       const body: any = {
@@ -217,7 +225,7 @@
 
   <Card.Content class="flex flex-col gap-3 px-5 pb-4 md:flex-row md:items-end">
     <search class="w-full md:max-w-md">
-      <form class="flex gap-2" aria-label="Search short links" onsubmit={handleSearch}>
+      <form class="flex gap-2" aria-label="Search short links" onsubmit={handleSearch} novalidate>
         <Field.Field class="flex-1">
           <Field.Label for="short-link-search">Search</Field.Label>
           <Input
@@ -362,6 +370,8 @@
                   <DataTableEmptyState
                     title={search ? "No matching short links" : "No short links yet"}
                     description="Create a short link to start tracking clicks, referrers, devices, and browsers."
+                    ctaLabel={search ? undefined : "Shorten a Link"}
+                    onCta={() => document.getElementById("short-link-destination")?.focus()}
                   />
                 </Table.Cell>
               </Table.Row>
@@ -398,8 +408,8 @@
       </Dialog.Description>
     </Dialog.Header>
 
-    <form class="grid gap-4" aria-labelledby="create-short-link-title" onsubmit={handleCreateSubmit}>
-      <Field.Field>
+    <form class="grid gap-4" aria-labelledby="create-short-link-title" onsubmit={handleCreateSubmit} novalidate>
+      <Field.Field data-invalid={!!createErrors.errors.destination || undefined}>
         <Field.Label for="short-link-destination">Destination URL</Field.Label>
         <Input
           id="short-link-destination"
@@ -411,7 +421,10 @@
           autocorrect="off"
           autocapitalize="none"
           spellcheck="false"
+          aria-invalid={!!createErrors.errors.destination || undefined}
+          oninput={() => createErrors.clearError("destination")}
         />
+        <FormError errors={createErrors.errors} field="destination" />
       </Field.Field>
 
       <div class="grid gap-4 sm:grid-cols-2">
@@ -472,13 +485,13 @@
           name="show_preview"
           bind:checked={showPreview}
         />
-        <label for="short-link-preview" class="text-base">
+        <Field.Label for="short-link-preview" class="text-base">
           Show a safety preview before redirecting
-        </label>
+        </Field.Label>
       </div>
 
       <Dialog.Footer class="mt-2">
-        <Button variant="outline"
+        <Button variant="ghost"
           type="button"
           onclick={() => (createOpen = false)}
         >
@@ -630,7 +643,7 @@
     {/if}
 
     <Dialog.Footer class="mt-6">
-      <Button variant="outline"
+      <Button variant="ghost"
         type="button"
         onclick={() => (detailsOpen = false)}
       >

@@ -364,6 +364,21 @@ class PeriodOverviewSummary(BaseModel):
     paid_total: str
 
 
+class PayrollTaskTypeCatalogSummary(BaseModel):
+    total: int
+    requires_approval_count: int
+    employee_rate_total: int
+
+
+class PayrollTaskTypeCatalogPage(BaseModel):
+    status: str
+    data: list[PayrollTaskTypeListItem]
+    total: int
+    page: int
+    page_size: int
+    summary: PayrollTaskTypeCatalogSummary
+
+
 class PeriodsOverviewPage(BaseModel):
     status: str
     data: list[PeriodOverviewRow]

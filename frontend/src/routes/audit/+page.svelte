@@ -1,5 +1,6 @@
 <script lang="ts">
   import * as Card from "$lib/components/ui/card/index.js";
+  import { Spinner } from "$lib/components/ui/spinner/index.js";
   import * as Field from "$lib/components/ui/field/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import PageHeader from "$lib/components/page-header.svelte";
@@ -8,7 +9,7 @@
   import { goto } from "$app/navigation";
   import * as Tabs from "$lib/components/ui/tabs/index.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
-  import DatePicker from "$lib/components/ui/date-picker.svelte";
+  import DateRangePicker from "$lib/components/ui/date-range-picker.svelte";
   import { getToken } from "$lib/auth";
   import { auditApi, type AuditLogFilters, type ErrorLogFilters, type WorkflowLedgerFilters } from "$lib/audit/api.js";
   import type { AuditLog, ErrorLogDetail, ErrorLogEntry, WorkflowLedgerEntry } from "$lib/audit/types.js";
@@ -317,22 +318,21 @@
         </div>
       </div>
 
-      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field.Field>
-          <Field.Label for="audit-from">From</Field.Label>
-          <DatePicker id="audit-from" label="From Date" value={auditFilters.date_from} onValueChange={(value) => (auditFilters.date_from = value)} />
-        </Field.Field>
-        <Field.Field>
-          <Field.Label for="audit-to">To</Field.Label>
-          <DatePicker id="audit-to" label="To Date" value={auditFilters.date_to} onValueChange={(value) => (auditFilters.date_to = value)} />
-        </Field.Field>
-      </div>
+      <Field.Field>
+        <Field.Label for="audit-dates">Dates</Field.Label>
+        <DateRangePicker
+          id="audit-dates"
+          label="Audit dates"
+          bind:start={auditFilters.date_from}
+          bind:end={auditFilters.date_to}
+        />
+      </Field.Field>
 
       <p class="text-sm text-foreground/60">Total: {auditResult.total}</p>
 
       {#if !auditLoaded && auditResult.items.length === 0}
         <Card.Root class="flex min-h-48 items-center justify-center py-0">
-          <span class="inline-block animate-spin rounded-full border-2 border-current border-t-transparent text-primary size-8" role="status" aria-label="Loading"></span>
+          <Spinner class="size-8" />
         </Card.Root>
       {:else}
         <DataTable
@@ -381,22 +381,21 @@
         </div>
       </div>
 
-      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field.Field>
-          <Field.Label for="ledger-from">From</Field.Label>
-          <DatePicker id="ledger-from" label="From Date" value={ledgerFilters.date_from} onValueChange={(value) => (ledgerFilters.date_from = value)} />
-        </Field.Field>
-        <Field.Field>
-          <Field.Label for="ledger-to">To</Field.Label>
-          <DatePicker id="ledger-to" label="To Date" value={ledgerFilters.date_to} onValueChange={(value) => (ledgerFilters.date_to = value)} />
-        </Field.Field>
-      </div>
+      <Field.Field>
+        <Field.Label for="ledger-dates">Dates</Field.Label>
+        <DateRangePicker
+          id="ledger-dates"
+          label="Ledger dates"
+          bind:start={ledgerFilters.date_from}
+          bind:end={ledgerFilters.date_to}
+        />
+      </Field.Field>
 
       <p class="text-sm text-foreground/60">Total: {ledgerResult.total}</p>
 
       {#if !ledgerLoaded && ledgerResult.items.length === 0}
         <Card.Root class="flex min-h-48 items-center justify-center py-0">
-          <span class="inline-block animate-spin rounded-full border-2 border-current border-t-transparent text-primary size-8" role="status" aria-label="Loading"></span>
+          <Spinner class="size-8" />
         </Card.Root>
       {:else}
         <DataTable
@@ -424,16 +423,15 @@
     </Tabs.Content>
 
     <Tabs.Content value="errors" class="flex flex-col gap-4 pt-4">
-      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field.Field>
-          <Field.Label for="error-from">From</Field.Label>
-          <DatePicker id="error-from" label="From Date" value={errorFilters.date_from} onValueChange={(value) => (errorFilters.date_from = value)} />
-        </Field.Field>
-        <Field.Field>
-          <Field.Label for="error-to">To</Field.Label>
-          <DatePicker id="error-to" label="To Date" value={errorFilters.date_to} onValueChange={(value) => (errorFilters.date_to = value)} />
-        </Field.Field>
-      </div>
+      <Field.Field>
+        <Field.Label for="error-dates">Dates</Field.Label>
+        <DateRangePicker
+          id="error-dates"
+          label="Error dates"
+          bind:start={errorFilters.date_from}
+          bind:end={errorFilters.date_to}
+        />
+      </Field.Field>
       <div class="flex items-end">
         <Button size="sm" type="button" onclick={() => setErrorPage(1)} disabled={loading}>Search</Button>
       </div>
@@ -442,7 +440,7 @@
 
       {#if !errorLoaded && errorResult.items.length === 0}
         <Card.Root class="flex min-h-48 items-center justify-center py-0">
-          <span class="inline-block animate-spin rounded-full border-2 border-current border-t-transparent text-primary size-8" role="status" aria-label="Loading"></span>
+          <Spinner class="size-8" />
         </Card.Root>
       {:else}
         <DataTable
@@ -504,7 +502,7 @@
       </div>
     {/if}
     <Dialog.Footer>
-      <Button variant="outline" size="sm" type="button" onclick={() => (auditDetailOpen = false)}>Close</Button>
+      <Button variant="ghost" size="sm" type="button" onclick={() => (auditDetailOpen = false)}>Close</Button>
     </Dialog.Footer>
   </Dialog.Content>
 </Dialog.Root>
@@ -539,7 +537,7 @@
       </div>
     {/if}
     <Dialog.Footer>
-      <Button variant="outline" size="sm" type="button" onclick={() => (ledgerDetailOpen = false)}>Close</Button>
+      <Button variant="ghost" size="sm" type="button" onclick={() => (ledgerDetailOpen = false)}>Close</Button>
     </Dialog.Footer>
   </Dialog.Content>
 </Dialog.Root>
@@ -570,7 +568,7 @@
       </div>
     {/if}
     <Dialog.Footer>
-      <Button variant="outline" size="sm" type="button" onclick={() => (errorDetailOpen = false)}>Close</Button>
+      <Button variant="ghost" size="sm" type="button" onclick={() => (errorDetailOpen = false)}>Close</Button>
     </Dialog.Footer>
   </Dialog.Content>
 </Dialog.Root>

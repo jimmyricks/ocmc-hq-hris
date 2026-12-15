@@ -7,7 +7,7 @@
   import { untrack } from "svelte";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import * as Tabs from "$lib/components/ui/tabs/index.js";
-  import DatePicker from "$lib/components/ui/date-picker.svelte";
+  import DateRangePicker from "$lib/components/ui/date-range-picker.svelte";
   import UserCombobox from "$lib/components/user-combobox.svelte";
   import ProjectMembersPanel from "$lib/components/project-members-panel.svelte";
   import { lookupUsers } from "$lib/api/users";
@@ -166,16 +166,6 @@
       });
   });
 
-  function setStartDate(value: string) {
-    startDate = value;
-    dateError = "";
-  }
-
-  function setEndDate(value: string) {
-    endDate = value;
-    dateError = "";
-  }
-
   function updateContinuous() {
     if (isContinuous) endDate = "";
     dateError = "";
@@ -286,13 +276,12 @@
         <form
           id={fieldId("project-form")}
           aria-labelledby={fieldId("project-form-title")}
-          onsubmit={handleSubmit}
-        >
+          onsubmit={handleSubmit} novalidate>
           <section
             aria-labelledby={fieldId("project-identity-heading")}
             class="space-y-4"
           >
-            <div class="grid">
+            <div class="grid gap-4 sm:grid-cols-2">
               {#if canChooseDepartment}
                 <Field.Field>
                   <Field.Label for={fieldId("project-workspace")}>
@@ -377,13 +366,12 @@
                 oninvalid={() => (nameTouched = true)}
               />
               {#if showNameError}
-                <p
+                <Field.Error
                   id={fieldId("project-name-error")}
-                  class="mt-1 text-sm text-destructive"
-                  role="alert"
+                  class="mt-1"
                 >
                   Enter a project name.
-                </p>
+                </Field.Error>
               {/if}
             </Field.Field>
 
@@ -408,13 +396,12 @@
                   : undefined}
               />
               {#if managerError}
-                <p
+                <Field.Error
                   id={fieldId("project-manager-error")}
-                  class="mt-1 text-sm text-destructive"
-                  role="alert"
+                  class="mt-1"
                 >
                   {managerError}
-                </p>
+                </Field.Error>
               {/if}
             </Field.Field>
 
@@ -422,27 +409,18 @@
               <Field.Legend variant="label">Project Type</Field.Legend>
               <RadioGroup.Root bind:value={projectType} class="grid gap-2">
                 {#each PROJECT_TYPE_OPTIONS as option (option.value)}
-                  <label
-                    class={cn(
-                      "flex min-h-12 cursor-pointer items-start gap-3 rounded-xl border border-border p-3 transition-colors",
-                      projectType === option.value &&
-                        "border-primary bg-primary/5",
-                    )}
-                  >
-                    <RadioGroup.Item
-                      value={option.value}
-                      class="mt-1"
-                      aria-label={option.label}
-                    />
-                    <span>
-                      <span class="block font-medium">{option.label}</span>
-                      <span
-                        class="mt-1 block text-sm leading-5 text-foreground/65"
-                      >
-                        {option.description}
-                      </span>
-                    </span>
-                  </label>
+                  <Field.Label for={fieldId(`project-type-${option.value}`)}>
+                    <Field.Field orientation="horizontal">
+                      <RadioGroup.Item
+                        value={option.value}
+                        id={fieldId(`project-type-${option.value}`)}
+                      />
+                      <Field.Content>
+                        <Field.Title>{option.label}</Field.Title>
+                        <Field.Description>{option.description}</Field.Description>
+                      </Field.Content>
+                    </Field.Field>
+                  </Field.Label>
                 {/each}
               </RadioGroup.Root>
             </Field.Set>
@@ -467,57 +445,38 @@
             <h3 id={fieldId("project-schedule-heading")} class="font-semibold">
               Schedule
             </h3>
-            <div class="grid gap-4">
-              <Field.Field>
-                <Field.Label for={fieldId("project-start-date")}>
-                  Start Date
-                </Field.Label>
-                <DatePicker
-                  id={fieldId("project-start-date")}
-                  name="start_date"
-                  label="Start Date"
-                  value={startDate}
-                  onValueChange={setStartDate}
-                />
-              </Field.Field>
-              <Field.Field>
-                <Field.Label for={fieldId("project-end-date")}>
-                  End Date
-                </Field.Label>
-                {#if isContinuous}
-                  <Input
-                    id={fieldId("project-end-date")}
-                    value="Ongoing project"
-                    disabled
-                    readonly
-                  />
-                {:else}
-                  <DatePicker
-                    id={fieldId("project-end-date")}
-                    name="end_date"
-                    min={startDate || undefined}
-                    label="End Date"
-                    value={endDate}
-                    invalid={Boolean(dateError)}
-                    ariaDescribedby={dateError
-                      ? fieldId("project-date-error")
-                      : undefined}
-                    onValueChange={setEndDate}
-                  />
-                {/if}
-                {#if dateError}
-                  <p
-                    id={fieldId("project-date-error")}
-                    class="mt-1 text-sm text-destructive"
-                    role="alert"
-                  >
-                    {dateError}
-                  </p>
-                {/if}
-              </Field.Field>
-            </div>
-            <Field.Label class="w-fit cursor-pointer items-center gap-3 py-2">
+            <Field.Field data-invalid={Boolean(dateError) || undefined}>
+              <Field.Label for={fieldId("project-dates")}>
+                Start and End Dates
+              </Field.Label>
+              <DateRangePicker
+                id={fieldId("project-dates")}
+                label="Start and End Dates"
+                bind:start={startDate}
+                bind:end={endDate}
+                invalid={Boolean(dateError)}
+                ariaDescribedby={dateError
+                  ? fieldId("project-date-error")
+                  : undefined}
+                onValueChange={() => (dateError = "")}
+              />
+              {#if isContinuous}
+                <Field.Description>
+                  Continuous projects use the start date only — pick just the first date.
+                </Field.Description>
+              {/if}
+              {#if dateError}
+                <Field.Error
+                  id={fieldId("project-date-error")}
+                  class="mt-1"
+                >
+                  {dateError}
+                </Field.Error>
+              {/if}
+            </Field.Field>
+            <Field.Field orientation="horizontal">
               <Checkbox
+                id={fieldId("project-continuous")}
                 name="is_continuous"
                 checked={isContinuous}
                 onCheckedChange={(checked) => {
@@ -525,13 +484,11 @@
                   updateContinuous();
                 }}
               />
-              <span>
-                <span class="block font-medium">Continuous project</span>
-                <span class="block text-sm text-foreground/60">
-                  No fixed end date
-                </span>
-              </span>
-            </Field.Label>
+              <Field.Content>
+                <Field.Label for={fieldId("project-continuous")}>Continuous project</Field.Label>
+                <Field.Description>No fixed end date</Field.Description>
+              </Field.Content>
+            </Field.Field>
           </section>
 
           <section
@@ -611,7 +568,7 @@
 
     <Dialog.Footer class="gap-2 mt-8">
       {#if activeTab === "details"}
-        <Button variant="outline"
+        <Button variant="ghost"
           type="button"
           onclick={() => (open = false)}
         >

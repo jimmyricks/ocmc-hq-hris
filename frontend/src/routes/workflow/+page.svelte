@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Button } from "$lib/components/ui/button/index.js";
+  import { Spinner } from "$lib/components/ui/spinner/index.js";
   import PageHeader from "$lib/components/page-header.svelte";
   import { onDestroy, onMount } from "svelte";
   import { apiJSON, toPaginatedResult } from "$lib/api/index.js";
@@ -180,11 +181,7 @@
   <section class="flex flex-col gap-3">
     {#if loading}
       <div class="flex items-center justify-center py-12">
-        <span
-          class="inline-block animate-spin rounded-full border-2 border-current border-t-transparent size-8 text-primary"
-          role="status"
-          aria-label="Loading"
-        ></span>
+        <Spinner class="size-8" />
       </div>
     {:else}
       <DataTable
@@ -198,6 +195,8 @@
         emptyDescription={search || statusFilters.length
           ? "Try a different search or status filter."
           : "Create a workflow to get started."}
+        emptyCtaLabel={search || statusFilters.length ? undefined : "New Workflow"}
+        emptyCtaHref={search || statusFilters.length ? undefined : "/workflow/new"}
       >
         {#snippet rowActions(workflow: Workflow)}
           {#if !workflow.is_default}
@@ -251,7 +250,7 @@
         </AlertDialog.Description>
       </AlertDialog.Header>
       <AlertDialog.Footer>
-        <AlertDialog.Cancel variant="outline">Cancel</AlertDialog.Cancel>
+        <AlertDialog.Cancel variant="ghost">Cancel</AlertDialog.Cancel>
         <AlertDialog.Action variant="destructive" onclick={confirmDelete}>
           Delete
         </AlertDialog.Action>

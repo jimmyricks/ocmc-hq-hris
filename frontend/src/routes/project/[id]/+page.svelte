@@ -658,6 +658,7 @@
           loading={kanbanLoading}
           {taskTypes}
           onOpen={openTask}
+          onAdd={addTask}
         />
       {/if}
     {:else}
@@ -666,6 +667,7 @@
         {loading}
         {taskTypes}
         onOpen={openTask}
+        onAdd={addTask}
         page={tasksPage}
         pageSize={tasksPageSize}
         total={tasksTotal}
@@ -719,7 +721,7 @@
       </AlertDialog.Description>
     </AlertDialog.Header>
     <AlertDialog.Footer>
-      <AlertDialog.Cancel variant="outline">Cancel</AlertDialog.Cancel>
+      <AlertDialog.Cancel variant="ghost">Cancel</AlertDialog.Cancel>
       <AlertDialog.Action variant="destructive" onclick={closeProject}>
         Close Project
       </AlertDialog.Action>

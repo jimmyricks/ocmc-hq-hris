@@ -1,10 +1,13 @@
 <script lang="ts">
   import * as Card from "$lib/components/ui/card/index.js";
+  import { Spinner } from "$lib/components/ui/spinner/index.js";
   import * as Field from "$lib/components/ui/field/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import PageHeader from "$lib/components/page-header.svelte";
   import { Textarea } from "$lib/components/ui/textarea/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
+  import { createFormErrors } from "$lib/forms/validation.svelte.js";
+  import FormError from "$lib/components/form-error.svelte";
   import * as Select from "$lib/components/ui/select/index.js";
   import { onMount } from "svelte";
   import { toast } from "svelte-sonner";
@@ -22,6 +25,7 @@
   import Pagination from "$lib/components/pagination.svelte";
   import DataTable from "$lib/components/data-table.svelte";
   import DataTableToolbar from "$lib/components/data-table-toolbar.svelte";
+  import FilterPopover from "$lib/components/filter-popover.svelte";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import * as AlertDialog from "$lib/components/ui/alert-dialog/index.js";
   import PlusIcon from "@lucide/svelte/icons/plus";
@@ -46,6 +50,14 @@
   let error = $state("");
   let search = $state("");
   let appliedSearch = $state("");
+  let approvalFilters = $state<string[]>([]);
+  let submissionFilters = $state<string[]>([]);
+  let unitFilters = $state<string[]>([]);
+  let summary = $state<{
+    total: number;
+    requires_approval_count: number;
+    employee_rate_total: number;
+  } | null>(null);
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
   let modalOpen = $state(false);
   let deleteOpen = $state(false);
@@ -74,6 +86,42 @@
     };
   });
 
+  const APPROVAL_OPTIONS = [
+    { value: "true", label: "Required" },
+    { value: "false", label: "Not required" },
+  ];
+  const SUBMISSION_OPTIONS = [
+    { value: "link", label: "External Link" },
+    { value: "text", label: "Pasted Text" },
+  ];
+  const UNIT_FILTER_OPTIONS = UNIT_OPTIONS;
+
+  function requiresApprovalFilter(): boolean | undefined {
+    if (approvalFilters.length !== 1) return undefined;
+    return approvalFilters[0] === "true";
+  }
+
+  function singleFilter(selected: string[]): string | undefined {
+    return selected.length === 1 ? selected[0] : undefined;
+  }
+
+  function toggleFilter(
+    current: string[],
+    value: string,
+    selected: boolean,
+  ): string[] {
+    const next = new Set(current);
+    if (selected) next.add(value);
+    else next.delete(value);
+    return [...next].sort();
+  }
+
+  const filtersActive = $derived(
+    approvalFilters.length > 0 ||
+      submissionFilters.length > 0 ||
+      unitFilters.length > 0,
+  );
+
   async function loadData(page = recordsPage) {
     loading = true;
     error = "";
@@ -82,6 +130,11 @@
         page,
         recordsPageSize,
         appliedSearch,
+        {
+          requiresApproval: requiresApprovalFilter(),
+          submissionMode: singleFilter(submissionFilters),
+          unit: singleFilter(unitFilters),
+        },
       );
       if (!result.items.length && result.total > 0 && page > 1) {
         return loadData(Math.ceil(result.total / recordsPageSize));
@@ -89,6 +142,7 @@
       records = result.items;
       recordsTotal = result.total;
       recordsPage = result.page;
+      summary = result.summary;
       appState.rememberTablePage("task-rates", recordsPage);
     } catch (err: any) {
       error = err.message || "Failed to load task types";
@@ -109,6 +163,36 @@
       appliedSearch = search.trim();
       setRecordsPage(1);
     }, 300);
+  }
+
+  function setApprovalFilter(value: string, checked: boolean) {
+    approvalFilters = toggleFilter(approvalFilters, value, checked);
+    setRecordsPage(1);
+  }
+
+  function clearApprovalFilters() {
+    approvalFilters = [];
+    setRecordsPage(1);
+  }
+
+  function setSubmissionFilter(value: string, checked: boolean) {
+    submissionFilters = toggleFilter(submissionFilters, value, checked);
+    setRecordsPage(1);
+  }
+
+  function clearSubmissionFilters() {
+    submissionFilters = [];
+    setRecordsPage(1);
+  }
+
+  function setUnitFilter(value: string, checked: boolean) {
+    unitFilters = toggleFilter(unitFilters, value, checked);
+    setRecordsPage(1);
+  }
+
+  function clearUnitFilters() {
+    unitFilters = [];
+    setRecordsPage(1);
   }
 
   function unitLabel(value: string | null | undefined) {
@@ -158,6 +242,7 @@
   ];
 
   function openCreate() {
+    formErrors.clearAll();
     isEdit = false;
     editingId = null;
     name = "";
@@ -187,12 +272,15 @@
     unit = asUnit(record.unit);
     requiresApproval = record.requires_approval ?? true;
     submissionMode = asSubmissionMode(record.submission_mode);
+    formErrors.clearAll();
     modalOpen = true;
   }
 
+  const formErrors = createFormErrors();
+
   async function handleSave() {
-    if (!name.trim()) {
-      toast.error("Task type name is required");
+    formErrors.clearAll();
+    if (!formErrors.requireText("name", name, "Task type name")) {
       return;
     }
     saving = true;
@@ -265,31 +353,38 @@
   >
     <Card.Root class="grid gap-1 p-4">
       <div class="text-sm text-muted-foreground">Task Types</div>
-      <div class="text-2xl font-semibold tabular-nums">{recordsTotal}</div>
-      <div class="text-sm text-muted-foreground">in the catalog</div>
+      <div class="text-2xl font-semibold tabular-nums">
+        {summary?.total ?? recordsTotal}
+      </div>
+      <div class="text-sm text-muted-foreground">
+        {filtersActive ? "matching filters" : "in the catalog"}
+      </div>
     </Card.Root>
     <Card.Root class="grid gap-1 p-4">
       <div class="text-sm text-muted-foreground">Approval Required</div>
       <div class="text-2xl font-semibold tabular-nums"
-        >{records.filter((record) => record.requires_approval).length}</div
+        >{summary?.requires_approval_count ??
+          records.filter((record) => record.requires_approval).length}</div
       >
-      <div class="text-sm text-muted-foreground">on this page</div>
+      <div class="text-sm text-muted-foreground">
+        {filtersActive ? "matching filters" : "in the catalog"}
+      </div>
     </Card.Root>
     <Card.Root class="grid gap-1 p-4">
       <div class="text-sm text-muted-foreground">Employee Rates Set</div>
       <div class="text-2xl font-semibold tabular-nums"
-        >{records.reduce((total, record) => total + record.employee_rate_count, 0)}</div
+        >{summary?.employee_rate_total ??
+          records.reduce((total, record) => total + record.employee_rate_count, 0)}</div
       >
-      <div class="text-sm text-muted-foreground">on this page</div>
+      <div class="text-sm text-muted-foreground">
+        {filtersActive ? "matching filters" : "in the catalog"}
+      </div>
     </Card.Root>
   </div>
 
   <section class="flex flex-col gap-3" aria-labelledby="catalog-title">
     <header>
       <h2 id="catalog-title" class="font-semibold">Catalog</h2>
-      <p class="text-sm text-foreground/60">
-        Work is paid only after the assignee has a rate for its task type.
-      </p>
     </header>
     <DataTableToolbar
       label="Filter Task Types"
@@ -300,7 +395,31 @@
         search = value;
         queueSearch();
       }}
-    />
+    >
+      <div class="flex flex-wrap items-center gap-2">
+        <FilterPopover
+          label="Approval"
+          options={APPROVAL_OPTIONS}
+          selected={approvalFilters}
+          onchange={setApprovalFilter}
+          onclear={clearApprovalFilters}
+        />
+        <FilterPopover
+          label="Submission"
+          options={SUBMISSION_OPTIONS}
+          selected={submissionFilters}
+          onchange={setSubmissionFilter}
+          onclear={clearSubmissionFilters}
+        />
+        <FilterPopover
+          label="Rate Unit"
+          options={UNIT_FILTER_OPTIONS}
+          selected={unitFilters}
+          onchange={setUnitFilter}
+          onclear={clearUnitFilters}
+        />
+      </div>
+    </DataTableToolbar>
 
     {#if error}
       <div class="p-8 text-center" role="alert">
@@ -314,7 +433,7 @@
         class="flex items-center justify-center gap-2 p-8 text-sm text-foreground/60"
         aria-live="polite"
       >
-        <span class="inline-block animate-spin rounded-full border-2 border-current border-t-transparent size-4"></span>
+        <Spinner class="size-4" />
         Loading task types…
       </div>
     {:else}
@@ -323,10 +442,16 @@
         columns={catalogColumns}
         mobileColumns={["unit", "approval", "employees"]}
         caption="Task Types"
-        emptyText={search ? "No matching task types" : "No task types yet"}
-        emptyDescription={search
-          ? "Try another name."
+        emptyText={appliedSearch || filtersActive
+          ? "No matching task types"
+          : "No task types yet"}
+        emptyDescription={appliedSearch || filtersActive
+          ? "Try another search or filter."
           : "Add a task type so it can be assigned and paid."}
+        emptyCtaLabel={!appliedSearch && !filtersActive && canManageCatalog
+          ? "Add Task Type"
+          : undefined}
+        onEmptyCta={openCreate}
       >
         {#snippet rowActions(record: PayrollTaskType)}
           {#if canManageCatalog}
@@ -359,13 +484,12 @@
 </div>
 
 <Dialog.Root bind:open={modalOpen}>
-  <Dialog.Content class="relative max-w-xl" aria-labelledby="task-type-title">
+  <Dialog.Content class="max-w-xl" aria-labelledby="task-type-title">
     <form
       onsubmit={(event) => {
         event.preventDefault();
         handleSave();
-      }}
-    >
+      }} novalidate>
       <Dialog.Close>
         {#snippet child({ props })}
           <Button
@@ -390,8 +514,8 @@
         </Dialog.Description>
       </Dialog.Header>
 
-      <div class="flex min-w-0 flex-col gap-2">
-        <Field.Field>
+      <Field.Group>
+        <Field.Field data-invalid={!!formErrors.errors.name || undefined}>
           <Field.Label for="tt-name">
             Task Type Name <span class="text-primary">*</span>
           </Field.Label>
@@ -403,7 +527,11 @@
             placeholder="e.g. Audio mixing"
             required
             maxlength={255}
+            aria-invalid={!!formErrors.errors.name || undefined}
+            aria-describedby={formErrors.errors.name ? "tt-name-error" : undefined}
+            oninput={() => formErrors.clearError("name")}
           />
+          <FormError errors={formErrors.errors} field="name" id="tt-name-error" />
         </Field.Field>
 
         <Field.Field>
@@ -419,6 +547,7 @@
           ></Textarea>
         </Field.Field>
 
+        <div class="grid gap-4 sm:grid-cols-2">
         <Field.Field>
           <Field.Label for="tt-rate-unit">
             Rate Unit <span class="text-primary">*</span>
@@ -438,10 +567,10 @@
               {/each}
             </Select.Content>
           </Select.Root>
-          <p id="tt-rate-unit-help" class="text-sm font-medium text-foreground whitespace-normal">
+          <Field.Description id="tt-rate-unit-help" class="whitespace-normal">
             Payroll pays one approved deliverable at the employee's rate.
             Hourly rates stay unavailable until submissions capture hours.
-          </p>
+          </Field.Description>
         </Field.Field>
 
         <Field.Field>
@@ -465,26 +594,28 @@
               <Select.Item value="text" label="Pasted Text">Pasted Text</Select.Item>
             </Select.Content>
           </Select.Root>
-          <p id="tt-submission-mode-help" class="text-sm font-medium text-foreground whitespace-normal">
+          <Field.Description id="tt-submission-mode-help" class="whitespace-normal">
             Link tasks (reels, posters) take a URL; text tasks (articles,
             captions) take pasted content at submission.
-          </p>
+          </Field.Description>
         </Field.Field>
+        </div>
 
-        <Field.Label class="w-fit cursor-pointer items-start gap-3 py-2">
+        <Field.Field orientation="horizontal">
           <Checkbox
+            id="tt-requires-approval"
             name="requires_approval"
             class="mt-0.5"
             bind:checked={requiresApproval}
           />
-          <span>
-            <span class="block font-medium">Require Approval</span>
-            <span class="block text-sm text-foreground/60">
+          <Field.Content>
+            <Field.Label for="tt-requires-approval">Require Approval</Field.Label>
+            <Field.Description>
               Work must be approved before it can be included in payroll.
-            </span>
-          </span>
-        </Field.Label>
-      </div>
+            </Field.Description>
+          </Field.Content>
+        </Field.Field>
+      </Field.Group>
 
       <Dialog.Footer>
         {#if isEdit && canDeleteCatalog}
@@ -493,7 +624,7 @@
             Delete
           </Button>
         {/if}
-        <Button variant="outline" type="button" onclick={() => (modalOpen = false)}>
+        <Button variant="ghost" type="button" onclick={() => (modalOpen = false)}>
           Cancel
         </Button>
         <Button type="submit" disabled={saving}>
@@ -514,7 +645,7 @@
       </AlertDialog.Description>
     </AlertDialog.Header>
     <AlertDialog.Footer>
-      <AlertDialog.Cancel variant="outline">Cancel</AlertDialog.Cancel>
+      <AlertDialog.Cancel variant="ghost">Cancel</AlertDialog.Cancel>
       <AlertDialog.Action variant="destructive" onclick={handleDelete}>
         Delete
       </AlertDialog.Action>

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Button } from "$lib/components/ui/button/index.js";
+  import { Spinner } from "$lib/components/ui/spinner/index.js";
   import * as Avatar from "$lib/components/ui/avatar/index.js";
   import { avatarUrlForUser } from "$lib/user-avatar-cache.svelte.js";
   import * as Bubble from "$lib/components/ui/bubble/index.js";
@@ -216,7 +217,7 @@
       aria-label="Send Comment"
     >
       {#if commentSending}
-        <span class="inline-block animate-spin rounded-full border-2 border-current border-t-transparent size-3"></span>
+        <Spinner class="size-3" />
       {:else}
         <SendIcon class="size-4" />
       {/if}

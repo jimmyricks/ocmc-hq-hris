@@ -9,7 +9,7 @@
   import PageHeader from "$lib/components/page-header.svelte";
   import { Textarea } from "$lib/components/ui/textarea/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
-  import * as Select from "$lib/components/ui/select/index.js";
+  import FilterPopover from "$lib/components/filter-popover.svelte";
   import { payTypeLabel } from "$lib/payroll/pay-type.js";
   import { untrack } from "svelte";
   import { page } from "$app/state";
@@ -73,8 +73,7 @@
   let saving = $state(false);
   let statusMessage = $state("");
   let error = $state("");
-  let search = $state("");
-  let statusFilter = $state("");
+  let statusFilters = $state<string[]>([]);
   let activeTab = $state("tasks");
 
   const selectedRun = $derived(
@@ -127,14 +126,27 @@
   const dtrEditable = $derived(reviewOpen && !dtrApproved);
   const visibleRuns = $derived(
     runs
-      .filter((run) => {
-        const query = search.trim().toLowerCase();
-        const matchesSearch =
-          !query || run.employee_name.toLowerCase().includes(query);
-        return matchesSearch && (!statusFilter || run.status === statusFilter);
-      })
+      .filter(
+        (run) =>
+          statusFilters.length === 0 || statusFilters.includes(run.status),
+      )
       .sort((a, b) => a.employee_name.localeCompare(b.employee_name)),
   );
+  const RUN_STATUS_OPTIONS = [
+    { value: "DRAFT", label: "Draft" },
+    { value: "APPROVED", label: "Approved" },
+  ];
+
+  function setRunStatusFilter(value: string, selected: boolean) {
+    const next = new Set(statusFilters);
+    if (selected) next.add(value);
+    else next.delete(value);
+    statusFilters = [...next].sort();
+  }
+
+  function clearRunStatusFilters() {
+    statusFilters = [];
+  }
   const runColumns: {
     id: string;
     label: string;
@@ -896,39 +908,13 @@
             Select an employee to review DTR, approved tasks, and final pay.
           </p>
         </div>
-        <div class="flex flex-wrap items-end gap-2">
-          <Field.Field>
-            <Field.Label for="run-search">Find employee</Field.Label>
-            <Input
-              id="run-search"
-              class="w-48"
-              bind:value={search}
-              type="search"
-            />
-          </Field.Field>
-          <Field.Field>
-            <Field.Label for="run-status-filter">Run status</Field.Label>
-            <Select.Root
-              type="single"
-              value={statusFilter || "all"}
-              onValueChange={(v) => (statusFilter = v === "all" ? "" : v)}
-              items={[
-                { value: "all", label: "All statuses" },
-                { value: "DRAFT", label: "Draft" },
-                { value: "APPROVED", label: "Approved" },
-              ]}
-            >
-              <Select.Trigger size="sm" id="run-status-filter" class="w-full min-w-0">
-                <Select.Value />
-              </Select.Trigger>
-              <Select.Content>
-                <Select.Item value="all" label="All statuses">All statuses</Select.Item>
-                <Select.Item value="DRAFT" label="Draft">Draft</Select.Item>
-                <Select.Item value="APPROVED" label="Approved">Approved</Select.Item>
-              </Select.Content>
-            </Select.Root>
-          </Field.Field>
-        </div>
+        <FilterPopover
+          label="Run status"
+          options={RUN_STATUS_OPTIONS}
+          selected={statusFilters}
+          onchange={setRunStatusFilter}
+          onclear={clearRunStatusFilters}
+        />
       </div>
       <DataTable
         class="border-foreground/5"
@@ -1154,10 +1140,10 @@
                     {/if}
                     <div class="flex items-center justify-between">
                       {#if dtrAnomalies.length > 0}
-                        <Field.Label>
-                          <Checkbox bind:checked={acknowledgeAnomalies} aria-label="Acknowledge open punch anomalies" />
-                          I reviewed and acknowledge the open punch anomalies.
-                        </Field.Label>
+                        <Field.Field orientation="horizontal">
+                          <Checkbox id="ack-anomalies" bind:checked={acknowledgeAnomalies} />
+                          <Field.Label for="ack-anomalies" class="font-normal">I reviewed and acknowledge the open punch anomalies.</Field.Label>
+                        </Field.Field>
                       {/if}
                       <Button
                         type="button"
@@ -1528,7 +1514,7 @@
                       </Field.Field>
                     {/if}
                     <div class="flex justify-end gap-2">
-                      <Button variant="outline"
+                      <Button variant="ghost"
                         type="button"
                         onclick={cancelOverrideEdit}
                         disabled={saving}

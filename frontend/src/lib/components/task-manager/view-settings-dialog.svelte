@@ -1,5 +1,6 @@
 <script lang="ts">
   import * as Dialog from "$lib/components/ui/dialog/index.js";
+  import * as Field from "$lib/components/ui/field/index.js";
   import Checkbox from "$lib/components/ui/checkbox/checkbox.svelte";
   import {
     KANBAN_COLUMNS,
@@ -28,14 +29,14 @@
         <h3 class="text-sm font-semibold">Table columns</h3>
         <div class="flex flex-col gap-1.5">
           {#each tableKeys as key (key)}
-            <label class="flex cursor-pointer items-center gap-2.5">
+            <Field.Field orientation="horizontal">
               <Checkbox
+                id={`vs-col-${key}`}
                 checked={viewSettings.table[key]}
                 onCheckedChange={() => toggleTableColumn(key)}
-                aria-label={`Show ${TABLE_COLUMN_LABELS[key]} column`}
               />
-              <span class="text-sm">{TABLE_COLUMN_LABELS[key]}</span>
-            </label>
+              <Field.Label for={`vs-col-${key}`} class="font-normal">{TABLE_COLUMN_LABELS[key]}</Field.Label>
+            </Field.Field>
           {/each}
         </div>
       </section>
@@ -43,14 +44,14 @@
         <h3 class="text-sm font-semibold">Kanban columns</h3>
         <div class="flex flex-col gap-1.5">
           {#each KANBAN_COLUMNS as column (column.slug)}
-            <label class="flex cursor-pointer items-center gap-2.5">
+            <Field.Field orientation="horizontal">
               <Checkbox
+                id={`vs-kanban-${column.slug}`}
                 checked={!viewSettings.kanbanHidden.includes(column.slug)}
                 onCheckedChange={() => toggleKanbanColumn(column.slug)}
-                aria-label={`Show ${column.label} column`}
               />
-              <span class="text-sm">{column.label}</span>
-            </label>
+              <Field.Label for={`vs-kanban-${column.slug}`} class="font-normal">{column.label}</Field.Label>
+            </Field.Field>
           {/each}
         </div>
       </section>

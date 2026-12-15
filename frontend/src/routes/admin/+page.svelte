@@ -1,5 +1,6 @@
 <script lang="ts">
   import * as Card from "$lib/components/ui/card/index.js";
+  import { Spinner } from "$lib/components/ui/spinner/index.js";
   import * as Field from "$lib/components/ui/field/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import PageHeader from "$lib/components/page-header.svelte";
@@ -462,7 +463,7 @@
   <div class="flex flex-col gap-3">
     {#if loading}
       <Card.Root class="flex min-h-48 items-center justify-center py-0">
-        <span class="inline-block animate-spin rounded-full border-2 border-current border-t-transparent text-primary size-8" role="status" aria-label="Loading"></span>
+        <Spinner class="size-8" />
       </Card.Root>
     {:else}
       {#snippet userRowActions(user: User)}
@@ -498,6 +499,10 @@
         emptyDescription={userSearch || roleFilters.length || statusFilters.length
           ? "Try a different search or filter."
           : "Users will appear here once added."}
+        emptyCtaLabel={userSearch || roleFilters.length || statusFilters.length
+          ? undefined
+          : "Add User"}
+        onEmptyCta={openInviteDialog}
       />
       {#if usersTotal > 0}
         <Pagination
@@ -530,7 +535,7 @@
     </div>
     {#if invitesLoading}
       <Card.Root class="flex min-h-24 items-center justify-center py-0">
-        <span class="inline-block animate-spin rounded-full border-2 border-current border-t-transparent text-primary size-8" role="status" aria-label="Loading"></span>
+        <Spinner class="size-8" />
       </Card.Root>
     {:else}
       {#snippet inviteRowActions(invite: Invite)}
@@ -558,6 +563,8 @@
         hideMobileDetailLabels={true}
         emptyText="No invitations yet"
         emptyDescription="Use Add User to create one."
+        emptyCtaLabel="Add User"
+        onEmptyCta={openInviteDialog}
       />
       {#if invitesTotal > 0}
         <Pagination
@@ -599,13 +606,13 @@
           </p>
         </div>
         <Dialog.Footer>
-          <Button variant="outline" type="button" onclick={() => (inviteDialogOpen = false)}>Done</Button>
+          <Button variant="ghost" type="button" onclick={() => (inviteDialogOpen = false)}>Done</Button>
           <Button type="button" onclick={copyInviteLink}>
             {inviteCopied ? "Copied" : "Copy link"}
           </Button>
         </Dialog.Footer>
       {:else}
-        <form class="flex flex-col gap-3 py-2" onsubmit={(event) => { event.preventDefault(); void submitInvite(); }}>
+        <form class="flex flex-col gap-3 py-2" onsubmit={(event) => { event.preventDefault(); void submitInvite(); }} novalidate>
           <Field.Field>
             <Field.Label for="invite-email">
               Email <span class="font-normal text-foreground/60">(optional)</span>
@@ -613,10 +620,10 @@
             <Input id="invite-email" type="email" autocomplete="off" placeholder="person@example.com" bind:value={inviteEmail} />
           </Field.Field>
           {#if inviteError}
-            <p class="m-0 text-sm text-destructive" role="alert">{inviteError}</p>
+            <Field.Error>{inviteError}</Field.Error>
           {/if}
           <Dialog.Footer>
-            <Button variant="outline" type="button" onclick={() => (inviteDialogOpen = false)}>Cancel</Button>
+            <Button variant="ghost" type="button" onclick={() => (inviteDialogOpen = false)}>Cancel</Button>
             <Button type="submit" disabled={inviteCreating}>
               {inviteCreating ? "Creating..." : "Create invite"}
             </Button>
@@ -640,14 +647,14 @@
         <Field.Set>
           <Field.Legend variant="label">Roles</Field.Legend>
           {#each roles as role (role.id)}
-            <Field.Label>
+            <Field.Field orientation="horizontal">
               <Checkbox
+                id={`role-${role.id}`}
                 checked={editRoleIds.includes(role.id)}
                 onCheckedChange={(checked) => toggleEditRole(role.id, checked === true)}
-                aria-label={role.name}
               />
-              {role.name}
-            </Field.Label>
+              <Field.Label for={`role-${role.id}`} class="font-normal">{role.name}</Field.Label>
+            </Field.Field>
           {/each}
           {#if editRoleIds.length === 0}
             <p class="text-sm text-foreground/60">
@@ -655,13 +662,13 @@
             </p>
           {/if}
         </Field.Set>
-        <Field.Label>
-          <Checkbox bind:checked={editIsActive} aria-label="Account is active" />
-          Account is active
-        </Field.Label>
+        <Field.Field orientation="horizontal">
+          <Checkbox id="edit-is-active" bind:checked={editIsActive} />
+          <Field.Label for="edit-is-active" class="font-normal">Account is active</Field.Label>
+        </Field.Field>
       </div>
       <Dialog.Footer>
-        <Button variant="outline" size="sm" type="button" onclick={() => (editDialogOpen = false)}>
+        <Button variant="ghost" size="sm" type="button" onclick={() => (editDialogOpen = false)}>
           Cancel
         </Button>
         <Button size="sm" type="button" onclick={saveEdit} disabled={editSaving}>
@@ -681,7 +688,7 @@
         </Dialog.Description>
       </Dialog.Header>
       <Dialog.Footer>
-        <Button variant="outline" size="sm" type="button" onclick={() => (deleteDialogOpen = false)}>
+        <Button variant="ghost" size="sm" type="button" onclick={() => (deleteDialogOpen = false)}>
           Cancel
         </Button>
         <Button variant="destructive" size="sm" type="button" onclick={confirmDelete}>Delete</Button>

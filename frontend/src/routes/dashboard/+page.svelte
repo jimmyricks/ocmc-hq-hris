@@ -1,5 +1,6 @@
 <script lang="ts">
   import * as Card from "$lib/components/ui/card/index.js";
+  import { Spinner } from "$lib/components/ui/spinner/index.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import * as Empty from "$lib/components/ui/empty/index.js";
   import * as Item from "$lib/components/ui/item/index.js";
@@ -27,20 +28,14 @@
   import type { Project, Task } from "$lib/task-manager/types.js";
   import {
     formatDueDate,
-    PRIORITY_META,
-    priorityOf,
     stateBadge,
     taskState,
   } from "$lib/task-manager/utils.js";
 
   import ArrowUpRightIcon from "@lucide/svelte/icons/arrow-up-right";
-  import CalendarDaysIcon from "@lucide/svelte/icons/calendar-days";
   import CheckCircle2Icon from "@lucide/svelte/icons/check-circle-2";
-  import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
-  import ClipboardCheckIcon from "@lucide/svelte/icons/clipboard-check";
   import LogInIcon from "@lucide/svelte/icons/log-in";
   import LogOutIcon from "@lucide/svelte/icons/log-out";
-  import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
 
   let projects = $state<Project[]>([]);
   let tasks = $state<Task[]>([]);
@@ -71,6 +66,15 @@
   );
 
   let isPM = $derived(isProjectManager(currentUser));
+  let profileComplete = $derived.by(() => {
+    const user = appState.user;
+    if (!user) return true;
+    return (
+      Boolean(user.avatar_url) &&
+      Boolean(user.nickname?.trim()) &&
+      Boolean(user.contact_number?.trim())
+    );
+  });
   let assignedTaskIds = $derived(new Set(myTaskIds));
   let myTasks = $derived(
     tasks.filter((task) => {
@@ -149,13 +153,6 @@
       minute: "2-digit",
     }).format(now),
   );
-  const REASON_META: Record<AttentionItem["reason"], { label: string; className: string }> = {
-    review: { label: "Needs review", className: "text-warning" },
-    overdue: { label: "Overdue", className: "text-destructive" },
-    due_soon: { label: "Due soon", className: "text-foreground/60" },
-    open: { label: "Open", className: "text-foreground/60" },
-  };
-
   function projectName(id: string | null | undefined) {
     return (
       projects.find((project) => project.id === id)?.name ??
@@ -324,10 +321,14 @@
     </Alert.Root>
   {/if}
 
-  <OnboardingCard />
-
-  <div class="flex min-w-0 flex-col gap-5">
-      <Card.Root role="region" class="py-0">
+  <div class="grid gap-5 lg:grid-cols-4">
+    {#if !profileComplete}
+      <div class="min-w-0 lg:col-span-1">
+        <OnboardingCard />
+      </div>
+    {/if}
+    <div class="min-w-0" class:lg:col-span-3={!profileComplete} class:lg:col-span-4={profileComplete}>
+      <Card.Root role="region" class="h-full py-0">
         <Card.Header
           class="flex p-5 flex-row items-center justify-between gap-3 px-5 py-4 sm:px-6"
         >
@@ -342,11 +343,11 @@
             <ArrowUpRightIcon data-icon="inline-end" />
           </Button>
         </Card.Header>
-        <Card.Content class="p-0">
+        <Card.Content class="px-5 pb-5 sm:px-6">
           {#if loading}
-            <div class="flex flex-col gap-2 p-5 sm:px-6">
+            <div class="flex flex-col gap-3">
               {#each Array.from({ length: 4 }) as _, i (i)}
-                <Skeleton class="h-14 w-full" aria-hidden="true"></Skeleton>
+                <Skeleton class="h-14 w-full rounded-xl" aria-hidden="true"></Skeleton>
               {/each}
             </div>
           {:else if attentionItems.length === 0}
@@ -362,7 +363,7 @@
               </Empty.Header>
             </Empty.Root>
           {:else}
-            <Item.Group class="gap-0 divide-y divide-border/70">
+            <Item.Group class="gap-3">
               {#each attentionItems as item (item.task.id)}
                 {@const task = item.task}
                 {@const badge = stateBadge({
@@ -370,58 +371,35 @@
                   status: task.status,
                 })}
                 {@const due = formatDueDate(task.due_date)}
-                {@const reason = REASON_META[item.reason]}
                 <Item.Root
+                  variant="outline"
                   role="listitem"
-                  class="w-full rounded-none px-5 py-4 text-left hover:bg-muted/60 sm:px-6"
+                  class="w-full rounded-xl px-4 py-3.5 hover:bg-muted"
                 >
                   {#snippet child({ props })}
                     <button type="button" {...props} onclick={() => openTask(task)}>
-                      <Item.Media class="self-start pt-1.5">
-                        <span
-                          class="priority-mark"
-                          style="--priority: {PRIORITY_META[priorityOf(task.priority)]?.color ??
-                            'var(--color-foreground)'}"
-                          aria-label="{task.priority} priority"
-                        ></span>
-                      </Item.Media>
                       <Item.Content class="min-w-0">
                         <Item.Title class="w-full truncate">
                           {task.title}
                         </Item.Title>
-                        <Item.Description class="truncate">
-                          {projectName(task.project_id)}
+                        <Item.Description class="flex items-center gap-1.5">
+                          <span class="truncate">
+                            {projectName(task.project_id)}
+                          </span>
+                          <span class="text-foreground/30" aria-hidden="true">·</span>
+                          <span
+                            class="shrink-0 {due.isOverdue
+                              ? 'text-destructive'
+                              : 'text-foreground/60'}"
+                          >
+                            {due.relative}
+                          </span>
                         </Item.Description>
                       </Item.Content>
-                      <Item.Actions class="ml-auto hidden shrink-0 flex-col items-end gap-1 sm:flex">
-                        <span class="flex items-center gap-1.5">
-                          {#if item.reason === "review"}
-                            <ClipboardCheckIcon class="size-3.5 {reason.className}" aria-hidden="true" />
-                          {:else if item.reason === "overdue"}
-                            <TriangleAlertIcon class="size-3.5 {reason.className}" aria-hidden="true" />
-                          {:else}
-                            <CalendarDaysIcon class="size-3.5 {reason.className}" aria-hidden="true" />
-                          {/if}
-                          <span class="text-xs font-medium {reason.className}">
-                            {reason.label}
-                          </span>
-                        </span>
-                        <span
-                          class="text-xs font-medium {due.isOverdue
-                            ? 'text-destructive'
-                            : 'text-foreground/60'}"
-                        >
-                          {due.relative}
-                        </span>
+                      <Item.Actions class="ml-auto shrink-0">
                         <Badge variant={badge.badgeVariant}>
                           {badge.label}
                         </Badge>
-                      </Item.Actions>
-                      <Item.Actions class="shrink-0">
-                        <ChevronRightIcon
-                          class="size-4 text-foreground/40"
-                          aria-hidden="true"
-                        />
                       </Item.Actions>
                     </button>
                   {/snippet}
@@ -431,7 +409,9 @@
           {/if}
         </Card.Content>
       </Card.Root>
+    </div>
 
+    <div class="min-w-0 lg:col-span-4">
       <Card.Root role="region" class="py-0">
         <Card.Header
           class="flex p-5 flex-row items-center justify-between gap-3 px-5 py-4 sm:px-6"
@@ -462,30 +442,20 @@
                 <Item.Root
                   variant="outline"
                   role="listitem"
-                  class="h-full rounded-xl px-4 py-3.5 transition hover:border-primary/40"
+                  class="h-full rounded-xl px-4 py-3.5"
                 >
                   {#snippet child({ props })}
-                    <a href="/project/{project.id}" {...props} class="h-full">
-                      <Item.Media class="self-start pt-1">
-                        <span
-                          class="size-2.5 rounded-full"
-                          style="background-color: {project.color ||
-                            'var(--color-foreground)'}"
-                        ></span>
-                      </Item.Media>
+                    <a href="/project/{project.id}" {...props}>
                       <Item.Content class="min-w-0 gap-1.5">
-                        <Item.Title class="w-full truncate">
-                          {project.name}
-                        </Item.Title>
-                        <Item.Description>
-                          {entry.total} {entry.total === 1 ? "task" : "tasks"}
-                        </Item.Description>
-                        <div class="mt-1 flex items-center gap-2">
-                          <Progress value={entry.progress} class="h-1.5 flex-1" />
-                          <span class="text-xs font-semibold tabular-nums">
-                            {entry.progress}%
-                          </span>
+                        <div class="flex w-full items-center justify-between gap-2">
+                          <Item.Title class="min-w-0 truncate">
+                            {project.name}
+                          </Item.Title>
+                          <Badge variant="secondary" class="shrink-0">
+                            {entry.total}
+                          </Badge>
                         </div>
+                        <Progress value={entry.progress} class="h-1.5 w-full bg-border" />
                       </Item.Content>
                     </a>
                   {/snippet}
@@ -495,6 +465,7 @@
           {/if}
         </Card.Content>
       </Card.Root>
+    </div>
   </div>
 </div>
 
@@ -531,10 +502,7 @@
       </Button>
       <Button onclick={confirmPunch} disabled={attendanceSaving || !punchDirection}>
         {#if attendanceSaving}
-          <span
-            class="inline-block size-4 animate-spin rounded-full border-2 border-current border-t-transparent"
-            aria-hidden="true"
-          ></span>
+          <Spinner class="size-4" aria-hidden="true" />
         {/if}
         {punchDirection === "time-out" ? "Confirm time out" : "Confirm time in"}
       </Button>
@@ -556,14 +524,6 @@
 
   .greeting-mark {
     color: var(--color-primary);
-  }
-
-  .priority-mark {
-    width: 3px;
-    height: 2.2rem;
-    flex: 0 0 3px;
-    border-radius: 99px;
-    background: var(--priority);
   }
 
   @keyframes arrive {

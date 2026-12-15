@@ -1,8 +1,11 @@
 <script lang="ts">
   import * as Card from "$lib/components/ui/card/index.js";
+  import { Spinner } from "$lib/components/ui/spinner/index.js";
   import * as Field from "$lib/components/ui/field/index.js";
   import * as Alert from "$lib/components/ui/alert/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
+  import { createFormErrors } from "$lib/forms/validation.svelte.js";
+  import FormError from "$lib/components/form-error.svelte";
   import PageHeader from "$lib/components/page-header.svelte";
   import { Textarea } from "$lib/components/ui/textarea/index.js";
   import * as Select from "$lib/components/ui/select/index.js";
@@ -49,14 +52,22 @@
     correctionEndedAt = record?.ended_at?.slice(0, 16) ?? "";
   }
 
+  const correctionErrors = createFormErrors();
+
   async function submitCorrection(event: SubmitEvent) {
     event.preventDefault();
     const record = correctionRecords.find((entry) => entry.id === correctionRecordId);
     if (!record) return;
+    correctionErrors.clearAll();
+    let valid = true;
     if (!correctionStartedAt || !correctionEndedAt) {
-      toast.error("Choose both proposed times.");
-      return;
+      correctionErrors.setError("times", "Choose both proposed times.");
+      valid = false;
     }
+    if (!correctionErrors.requireText("reason", correctionReason, "Reason")) {
+      valid = false;
+    }
+    if (!valid) return;
     savingCorrection = true;
     try {
       await attendanceApi.requestCorrection(record.id, {
@@ -95,7 +106,7 @@
 
   {#if attendanceQuery.isPending}
     <div class="flex min-h-40 items-center justify-center">
-      <span class="inline-block animate-spin rounded-full border-2 border-current border-t-transparent text-primary size-7" role="status" aria-label="Loading"></span>
+      <Spinner class="size-7" />
     </div>
   {:else if attendanceQuery.isError}
     <Alert.Root variant="destructive">
@@ -111,7 +122,7 @@
         <p class="mt-1 text-sm text-foreground/70">
           Proposed times are interpreted in the workplace timezone shown for the selected record. HR must approve before the record changes.
         </p>
-        <form class="mt-4 grid gap-4 md:grid-cols-2" onsubmit={submitCorrection}>
+        <form class="mt-4 grid gap-4 md:grid-cols-2" onsubmit={submitCorrection} novalidate>
           <Field.Field>
             <Field.Label for="correction-record">Attendance Record</Field.Label>
             <Select.Root
@@ -146,9 +157,13 @@
             <Field.Label for="correction-ended-at">Proposed Time-out</Field.Label>
             <DateTimePicker id="correction-ended-at" label="Proposed Time-out" bind:value={correctionEndedAt} />
           </Field.Field>
-          <Field.Field class="md:col-span-2">
+          <div class="md:col-span-2">
+            <FormError errors={correctionErrors.errors} field="times" />
+          </div>
+          <Field.Field class="md:col-span-2" data-invalid={!!correctionErrors.errors.reason || undefined}>
             <Field.Label for="correction-reason">Reason</Field.Label>
-            <Textarea id="correction-reason" class="min-h-20" bind:value={correctionReason} maxlength={1000} required></Textarea>
+            <Textarea id="correction-reason" class="min-h-20" bind:value={correctionReason} maxlength={1000} required aria-invalid={!!correctionErrors.errors.reason || undefined} oninput={() => correctionErrors.clearError("reason")}></Textarea>
+            <FormError errors={correctionErrors.errors} field="reason" />
           </Field.Field>
           <div class="md:col-span-2">
             <Button size="sm" type="submit" disabled={savingCorrection || !correctionRecordId}>
