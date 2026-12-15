@@ -29,6 +29,7 @@
     size = "md",
     mobileColumns,
     hideMobileDetailLabels = false,
+    mobileRowActions = true,
     onRowClick,
     rowActions,
     rowActionsLabel = "Actions",
@@ -51,6 +52,7 @@
     size?: "sm" | "md";
     mobileColumns?: string[];
     hideMobileDetailLabels?: boolean;
+    mobileRowActions?: boolean;
     onRowClick?: (row: TData) => void;
     rowActions?: Snippet<[TData]>;
     rowActionsLabel?: string;
@@ -171,9 +173,14 @@
       {#each table.getHeaderGroups() as headerGroup (headerGroup.id)}
         <Table.Row>
           {#each headerGroup.headers as header (header.id)}
+            {@const headerColumnIndex = columns.findIndex(
+              (column) => column.id === header.column.id,
+            )}
             <Table.Head
               scope="col"
               class={`text-sm font-semibold leading-normal ${
+                header.column.id === "select" ? "data-table-select-col " : ""
+              }${headerColumnIndex === 0 ? "data-table-primary-col " : ""}${
                 header.column.getCanSort()
                   ? size === "sm"
                     ? "py-1.5"
@@ -237,7 +244,13 @@
             {@const cellDescription = columnIndex >= 0
               ? columns[columnIndex]?.description?.(row.original)
               : undefined}
-            <Table.Cell>
+            <Table.Cell
+              class={cell.column.id === "select"
+                ? "data-table-select-col"
+                : columnIndex === 0
+                  ? "data-table-primary-col"
+                  : undefined}
+            >
               {#if cell.column.id === "select"}
                 <FlexRender {cell} />
               {:else if columnIndex === 0}
@@ -251,49 +264,87 @@
                     </div>
                   {/if}
                 </div>
+                {@const mobileDetailItems = mobileDetails
+                  .map((detail) => ({
+                    detail,
+                    value: detail.value(row.original),
+                    badgeVariant: detail.badgeVariant?.(row.original),
+                  }))
+                  .filter(
+                    (item) =>
+                      item.value !== null &&
+                      item.value !== undefined &&
+                      item.value !== "",
+                  )}
+                {@const primaryDetail = mobileDetailItems[0]}
+                {@const secondaryDetails = mobileDetailItems.slice(1)}
+                {@const mobileDescription = columns[0]?.description?.(
+                  row.original,
+                )}
+                {@const showMobileActions = rowActions && mobileRowActions}
                 <div class="data-table-mobile-summary">
-                  <div class="break-words text-sm font-normal">
-                    {#if hideMobileDetailLabels}
-                      <span class="sr-only">{columns[0]?.label}: </span>
-                    {/if}
-                    {String(columns[0]?.value(row.original) ?? "")}
-                  </div>
-                  {#if columns[0]?.description}
-                    <div class="text-sm font-normal text-foreground/65">
-                      {columns[0].description(row.original)}
-                    </div>
-                  {/if}
-                  {#if mobileDetails.length}
-                    <div
-                      class="flex flex-wrap gap-x-3 gap-y-1 text-sm font-normal text-foreground/65"
-                    >
-                      {#each mobileDetails as detail (detail.id)}
-                        {@const value = detail.value(row.original)}
-                        {@const detailBadgeVariant = detail.badgeVariant?.(row.original)}
-                        {#if value !== null && value !== undefined && value !== ""}
-                          <span>
-                            {#if hideMobileDetailLabels}
-                              <span class="sr-only">{detail.label}: </span>
-                            {:else}
-                              <span class="font-normal">{detail.label}: </span>
-                            {/if}
-                            {#if detailBadgeVariant}
-                              <Badge variant={detailBadgeVariant}>
-                                {String(value)}
-                              </Badge>
-                            {:else}
-                              {String(value)}
-                            {/if}
-                          </span>
+                  <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <div class="flex items-center gap-2">
+                      <div class="min-w-0 truncate text-sm font-normal">
+                        {#if hideMobileDetailLabels}
+                          <span class="sr-only">{columns[0]?.label}: </span>
                         {/if}
-                      {/each}
+                        {String(columns[0]?.value(row.original) ?? "")}
+                      </div>
+                      {#if primaryDetail}
+                        <span class="shrink-0 text-sm font-normal">
+                          {#if hideMobileDetailLabels}
+                            <span class="sr-only">{primaryDetail.detail.label}: </span>
+                          {:else}
+                            <span class="text-foreground/65">{primaryDetail.detail.label}: </span>
+                          {/if}
+                          {#if primaryDetail.badgeVariant}
+                            <Badge variant={primaryDetail.badgeVariant}>
+                              {String(primaryDetail.value)}
+                            </Badge>
+                          {:else}
+                            {String(primaryDetail.value)}
+                          {/if}
+                        </span>
+                      {/if}
                     </div>
-                  {/if}
-                  {#if rowActions}
+                    {#if mobileDescription || secondaryDetails.length}
+                      <div
+                        class="flex items-center justify-between gap-3 text-sm font-normal text-foreground/65"
+                      >
+                        <div class="min-w-0 truncate">
+                          {mobileDescription ?? ""}
+                        </div>
+                        {#if secondaryDetails.length}
+                          <div
+                            class="flex shrink-0 flex-wrap items-center justify-end gap-x-3 gap-y-1 text-right"
+                          >
+                            {#each secondaryDetails as item (item.detail.id)}
+                              <span>
+                                {#if hideMobileDetailLabels}
+                                  <span class="sr-only">{item.detail.label}: </span>
+                                {:else}
+                                  <span class="font-normal">{item.detail.label}: </span>
+                                {/if}
+                                {#if item.badgeVariant}
+                                  <Badge variant={item.badgeVariant}>
+                                    {String(item.value)}
+                                  </Badge>
+                                {:else}
+                                  {String(item.value)}
+                                {/if}
+                              </span>
+                            {/each}
+                          </div>
+                        {/if}
+                      </div>
+                    {/if}
+                  </div>
+                  {#if showMobileActions}
                     <div
-                      class="data-table-row-actions flex flex-wrap items-center gap-1 text-sm font-normal"
+                      class="data-table-row-actions flex shrink-0 items-center gap-1"
                     >
-                      {@render rowActions(row.original)}
+                      {@render rowActions?.(row.original)}
                     </div>
                   {/if}
                 </div>

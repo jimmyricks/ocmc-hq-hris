@@ -512,52 +512,56 @@
       {/if}
     {/snippet}
     {#if canCreateTask}
-        <Button size="sm"
-          type="button"
-          onclick={addTask}
-          disabled={loading}
-          aria-label="Add Task"
-        >
-          <PlusIcon size={16} aria-hidden="true" />
-          <span class="hidden sm:inline">Add Task</span>
-        </Button>
-      {/if}
-      {#if browser && canManageCurrentProject}
-        <DropdownMenu.Root>
-          <DropdownMenu.Trigger>
-            {#snippet child({ props })}
-              <Button
-                {...props}
-                variant="outline"
-                size="icon-sm"
-                aria-label="More Project Actions"
-                title="More Project Actions"
-              >
-                <MoreVerticalIcon aria-hidden="true" />
-              </Button>
-            {/snippet}
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Content class="w-48" align="end">
-            <DropdownMenu.Item onclick={configureProject}>
-              <SettingsIcon class="size-4" />
-              Configure Project
-            </DropdownMenu.Item>
-            <DropdownMenu.Item onclick={addMember}>
-              <UserPlusIcon class="size-4" />
-              Add Member
-            </DropdownMenu.Item>
-            <DropdownMenu.Item onclick={() => (viewSettingsOpen = true)}>
-              <SlidersHorizontalIcon class="size-4" />
-              View Settings
-            </DropdownMenu.Item>
-            <DropdownMenu.Separator />
-            <DropdownMenu.Item onclick={() => (closeProjectOpen = true)} class="text-destructive">
-              <XIcon class="size-4" />
-              Close Project
-            </DropdownMenu.Item>
-          </DropdownMenu.Content>
-        </DropdownMenu.Root>
-      {/if}
+      <Button
+        size="sm"
+        type="button"
+        onclick={addTask}
+        disabled={loading}
+        aria-label="Add Task"
+      >
+        <PlusIcon size={16} aria-hidden="true" />
+        <span class="hidden sm:inline">Add Task</span>
+      </Button>
+    {/if}
+    {#if browser && canManageCurrentProject}
+      <DropdownMenu.Root>
+        <DropdownMenu.Trigger>
+          {#snippet child({ props })}
+            <Button
+              {...props}
+              variant="outline"
+              size="icon-sm"
+              aria-label="More Project Actions"
+              title="More Project Actions"
+            >
+              <MoreVerticalIcon aria-hidden="true" />
+            </Button>
+          {/snippet}
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Content class="w-48" align="end">
+          <DropdownMenu.Item onclick={configureProject}>
+            <SettingsIcon class="size-4" />
+            Configure Project
+          </DropdownMenu.Item>
+          <DropdownMenu.Item onclick={addMember}>
+            <UserPlusIcon class="size-4" />
+            Add Member
+          </DropdownMenu.Item>
+          <DropdownMenu.Item onclick={() => (viewSettingsOpen = true)}>
+            <SlidersHorizontalIcon class="size-4" />
+            View Settings
+          </DropdownMenu.Item>
+          <DropdownMenu.Separator />
+          <DropdownMenu.Item
+            onclick={() => (closeProjectOpen = true)}
+            class="text-destructive"
+          >
+            <XIcon class="size-4" />
+            Close Project
+          </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Root>
+    {/if}
   </PageHeader>
 
   <div class="flex flex-col gap-3">
@@ -582,7 +586,11 @@
               { value: "kanban", label: "Kanban" },
             ]}
           >
-            <Select.Trigger size="sm" class="w-[11.75rem] min-w-0" aria-label="Project view">
+            <Select.Trigger
+              size="sm"
+              class="w-28 min-w-0"
+              aria-label="Project view"
+            >
               <Select.Value />
             </Select.Trigger>
             <Select.Content>
@@ -600,9 +608,15 @@
           onclear={clearAssigneeFilters}
           loading={assigneeOptionsLoading}
           error={assigneeOptionsError}
-          loadingMessage={projectId === "all" ? "Loading users..." : "Loading project users..."}
-          errorMessage={projectId === "all" ? "Could not load users." : "Could not load project users."}
-          emptyMessage={projectId === "all" ? "No users found." : "No project users found."}
+          loadingMessage={projectId === "all"
+            ? "Loading users..."
+            : "Loading project users..."}
+          errorMessage={projectId === "all"
+            ? "Could not load users."
+            : "Could not load project users."}
+          emptyMessage={projectId === "all"
+            ? "No users found."
+            : "No project users found."}
           onretry={() =>
             void (projectId === "all"
               ? directoryUsersQuery.refetch()
@@ -624,9 +638,14 @@
     </DataTableToolbar>
     {#if viewMode === "kanban"}
       {#if kanbanTasksQuery.isError}
-        <Alert.Root variant="destructive" class="flex flex-wrap items-center justify-between gap-3">
+        <Alert.Root
+          variant="destructive"
+          class="flex flex-wrap items-center justify-between gap-3"
+        >
           <p>Tasks could not be loaded.</p>
-          <Button variant="ghost" size="sm"
+          <Button
+            variant="ghost"
+            size="sm"
             type="button"
             onclick={() => void kanbanTasksQuery.refetch()}
           >
@@ -690,8 +709,6 @@
   />
   <ViewSettingsDialog bind:open={viewSettingsOpen} />
 {/if}
-
-
 
 <AlertDialog.Root bind:open={closeProjectOpen}>
   <AlertDialog.Content size="sm">

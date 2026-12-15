@@ -46,20 +46,22 @@
       table-layout: fixed;
     }
 
-    :global(.data-table-responsive th:not(:first-child)),
-    :global(.data-table-responsive td:not(:first-child)) {
+    :global(.data-table-responsive th:not(:first-child):not(.data-table-primary-col)),
+    :global(.data-table-responsive td:not(:first-child):not(.data-table-primary-col)) {
       display: none;
     }
 
-    :global(.data-table-responsive th:first-child) {
-      inline-size: 100%;
+    :global(.data-table-responsive th.data-table-select-col),
+    :global(.data-table-responsive td.data-table-select-col) {
+      inline-size: 2.75rem;
     }
 
     :global(.data-table-mobile-summary) {
       display: flex;
       min-inline-size: 0;
-      flex-direction: column;
-      gap: 0.375rem;
+      align-items: center;
+      gap: 0.75rem;
+      line-height: 1.375;
     }
 
     :global(.data-table-desktop-value) {

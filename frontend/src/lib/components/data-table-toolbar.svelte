@@ -22,14 +22,11 @@
   const searchId = $props.id();
 </script>
 
-<search
-  aria-label={label}
-  class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between"
->
-  <div class="flex flex-wrap items-center gap-2">
+<search aria-label={label} class="data-table-toolbar">
+  <div class="data-table-toolbar-controls">
     {@render children?.()}
   </div>
-  <div class="w-full sm:ml-auto sm:w-64 lg:w-72">
+  <div class="data-table-toolbar-search">
     <label class="sr-only" for={searchId}>{searchLabel}</label>
     <InputGroup.Root>
       <InputGroup.Addon align="inline-start">
@@ -45,3 +42,33 @@
     </InputGroup.Root>
   </div>
 </search>
+
+<style>
+  .data-table-toolbar {
+    container: data-table-toolbar / inline-size;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .data-table-toolbar-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .data-table-toolbar-search {
+    flex: 1 1 100%;
+    min-inline-size: 0;
+  }
+
+  @container data-table-toolbar (inline-size >= 44rem) {
+    .data-table-toolbar-search {
+      flex: 1 1 16rem;
+      max-width: 22rem;
+      margin-inline-start: auto;
+    }
+  }
+</style>

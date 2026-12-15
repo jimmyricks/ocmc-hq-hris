@@ -19,6 +19,8 @@
   import DataTableToolbar from "$lib/components/data-table-toolbar.svelte";
   import PencilIcon from "@lucide/svelte/icons/pencil";
   import Trash2Icon from "@lucide/svelte/icons/trash-2";
+  import CheckIcon from "@lucide/svelte/icons/check";
+  import XIcon from "@lucide/svelte/icons/x";
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
 
   interface User {
@@ -333,7 +335,7 @@
           : invite.status === "registered"
             ? "Registered as"
             : "Submitted by";
-      return `${who} ${invite.applicant.full_name} (${invite.applicant.username}) · ${invite.applicant.email}`;
+      return `${who} ${invite.applicant.full_name} (${invite.applicant.username})`;
     }
     return invite.email ? "" : "Email is collected when they register";
   }
@@ -486,6 +488,10 @@
         selectable
         rowKey={(user) => user.id}
         rowActions={userRowActions}
+        mobileColumns={["status"]}
+        hideMobileDetailLabels={true}
+        mobileRowActions={false}
+        onRowClick={(user) => openEditDialog(user)}
         emptyText={userSearch || roleFilters.length || statusFilters.length
           ? "No matching users"
           : "No users found"}
@@ -529,15 +535,15 @@
     {:else}
       {#snippet inviteRowActions(invite: Invite)}
         {#if invite.status === "awaiting_approval"}
-          <Button variant="destructive" size="sm" type="button" onclick={() => reject(invite)}>
-            Reject
+          <Button variant="destructive" size="icon-sm" type="button" aria-label={`Reject ${invite.email ?? invite.applicant?.username ?? "registration"}`} onclick={() => reject(invite)}>
+            <XIcon size={15} />
           </Button>
-          <Button size="sm" type="button" onclick={() => approve(invite)}>
-            Approve
+          <Button size="icon-sm" type="button" aria-label={`Approve ${invite.email ?? invite.applicant?.username ?? "registration"}`} onclick={() => approve(invite)}>
+            <CheckIcon size={15} />
           </Button>
         {:else if invite.status === "pending" || invite.status === "expired"}
-          <Button variant="destructive" size="sm" type="button" onclick={() => revoke(invite)}>
-            Revoke
+          <Button variant="destructive" size="icon-sm" type="button" aria-label={`Revoke invitation for ${invite.email ?? "this invite"}`} onclick={() => revoke(invite)}>
+            <XIcon size={15} />
           </Button>
         {/if}
       {/snippet}
@@ -548,6 +554,8 @@
         selectable
         rowKey={(invite) => invite.id}
         rowActions={inviteRowActions}
+        mobileColumns={["status"]}
+        hideMobileDetailLabels={true}
         emptyText="No invitations yet"
         emptyDescription="Use Add User to create one."
       />
