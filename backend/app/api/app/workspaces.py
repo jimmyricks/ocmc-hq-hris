@@ -7,6 +7,7 @@ from uuid import uuid4
 from app.api.dependencies import get_db
 from app.core.exceptions import BadRequestError, ConflictError, ForbiddenError, NotFoundError
 from app.core.framework.models.auth import User
+from app.application.services.avatar_service import avatar_url_for
 from app.core.security import CurrentUser, require_authenticated_user
 from app.modules.project_tasks.models import Project, ProjectMember, Task
 from app.modules.workspaces.models import Workspace, WorkspaceMembership, WorkspaceTeam
@@ -47,27 +48,6 @@ def _require_admin(current_user: CurrentUser) -> None:
         raise ForbiddenError("Only HQ administrators can manage workspaces")
 
 
-def _capabilities(
-    current_user: CurrentUser,
-    active_role: str | None,
-    has_supervisor_membership: bool,
-) -> dict[str, bool]:
-    is_system_admin = WorkspaceService.is_system_admin(
-        current_user.roles, current_user.is_superuser
-    )
-    return {
-        "can_view_all_workspaces": is_system_admin,
-        "can_manage_active_workspace": is_system_admin or active_role == "supervisor",
-        "can_manage_payroll": WorkspaceService.is_payroll_admin(
-            current_user.roles, current_user.is_superuser
-        ),
-        "can_view_global_schedule": is_system_admin or has_supervisor_membership,
-        "can_view_hr_directory": is_system_admin
-        or WorkspaceService.is_hr(current_user.roles),
-        "is_system_admin": is_system_admin,
-    }
-
-
 @router.get("", response_model=DataEnvelope[List[WorkspaceListItem]])
 async def list_workspaces(
     current_user: CurrentUser = Depends(require_authenticated_user),
@@ -98,6 +78,18 @@ async def get_workspace_context(
             current_user,
             workspace_id,
         ),
+    }
+
+
+def _directory_user_payload(user: User) -> dict:
+    return {
+        "id": user.id,
+        "username": user.username,
+        "email": user.email,
+        "full_name": user.full_name,
+        "nickname": user.nickname,
+        "avatar_url": avatar_url_for(user.avatar_path),
+        "is_active": user.is_active,
     }
 
 
@@ -165,16 +157,7 @@ async def list_project_user_directory(
     users = await db.scalars(user_query.order_by(User.full_name, User.username))
     result = {
         "status": "success",
-        "data": [
-            {
-                "id": user.id,
-                "username": user.username,
-                "email": user.email,
-                "full_name": user.full_name,
-                "is_active": user.is_active,
-            }
-            for user in users
-        ],
+        "data": [_directory_user_payload(user) for user in users],
     }
     if page_size is not None:
         result.update({"total": total or 0, "page": page, "page_size": page_size})
@@ -211,16 +194,7 @@ async def list_hr_user_directory(
     )
     return {
         "status": "success",
-        "data": [
-            {
-                "id": user.id,
-                "username": user.username,
-                "email": user.email,
-                "full_name": user.full_name,
-                "is_active": user.is_active,
-            }
-            for user in users
-        ],
+        "data": [_directory_user_payload(user) for user in users],
         "total": total,
         "page": max(page, 1),
         "page_size": page_size,

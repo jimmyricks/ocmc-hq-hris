@@ -1,14 +1,20 @@
 <script lang="ts">
+  import * as Card from "$lib/components/ui/card/index.js";
+  import * as Table from "$lib/components/ui/table/index.js";
+  import { Button } from "$lib/components/ui/button/index.js";
+  import PageHeader from "$lib/components/page-header.svelte";
+  import * as Select from "$lib/components/ui/select/index.js";
+  import * as Field from "$lib/components/ui/field/index.js";
   import { listRoles } from "$lib/api/roles";
   import { onDestroy, onMount } from "svelte";
-  import * as Select from "$lib/components/ui/select/index.js";
   import { apiJSON } from "$lib/api/index.js";
-  import { toast } from "$lib/notifications";
+  import { toast } from "svelte-sonner";
   import { useAppState } from "$lib/app-state.svelte.js";
   import Pagination from "$lib/components/pagination.svelte";
   import DataTableEmptyState from "$lib/components/data-table-empty-state.svelte";
   import DataTableFrame from "$lib/components/data-table-frame.svelte";
   import DataTableToolbar from "$lib/components/data-table-toolbar.svelte";
+  import { Checkbox } from "$lib/components/ui/checkbox/index.js";
 
   interface EntityRow {
     name: string;
@@ -178,20 +184,13 @@
 </script>
 
 <div class="flex flex-col gap-6">
-  <div class="flex flex-wrap items-end justify-between gap-4">
-    <div>
-      <h1 class="text-2xl font-bold tracking-tight">Permissions</h1>
-      <p class="mt-1 text-sm text-base-content/60">
-        Choose what each role can do.
-      </p>
-    </div>
-    <button type="button"
+  <PageHeader title="Permissions" subtitle="Choose what each role can do.">
+    <Button size="sm" type="button"
       onclick={savePermissions}
-      disabled={saving || !selectedRole || roleLoading}
-    class="btn btn-primary btn-sm">
+      disabled={saving || !selectedRole || roleLoading}>
       {saving ? "Saving..." : "Save Changes"}
-    </button>
-  </div>
+    </Button>
+  </PageHeader>
 
   <div class="flex flex-col gap-4">
     <DataTableToolbar
@@ -201,97 +200,94 @@
       value={entitySearch}
       onsearch={queueEntitySearch}
     >
-      <div class="flex items-center gap-3">
-        <span class="text-sm font-medium">Role:</span>
+      <Field.Field orientation="horizontal" class="w-56">
+        <Field.Label for="permissions-role">Role</Field.Label>
         <Select.Root
           type="single"
           value={selectedRoleId}
-          onValueChange={(value) => (selectedRoleId = value ?? "")}
+          onValueChange={(v) => (selectedRoleId = v)}
+          items={roles.map((role) => ({ value: role.id, label: role.name }))}
         >
-          <Select.Trigger class="w-48">
-            {selectedRole?.name ?? "Select role..."}
+          <Select.Trigger id="permissions-role" size="sm" class="w-full">
+            <Select.Value placeholder="Select role..." />
           </Select.Trigger>
           <Select.Content>
             {#each roles as role (role.id)}
-              <Select.Item value={role.id} label={role.name}>
-                {role.name}
-              </Select.Item>
+              <Select.Item value={role.id} label={role.name}>{role.name}</Select.Item>
             {/each}
           </Select.Content>
         </Select.Root>
-      </div>
+      </Field.Field>
       {#if roleLoading}
-        <span class="loading loading-spinner loading-sm text-primary size-4" role="status" aria-label="Loading"></span>
+        <span class="inline-block animate-spin rounded-full border-2 border-current border-t-transparent size-4 text-primary" role="status" aria-label="Loading"></span>
       {/if}
     </DataTableToolbar>
 
     <div class="flex flex-col gap-3">
       {#if loading && !entities.length}
-        <div class="flex min-h-48 items-center justify-center rounded-box border border-base-300 bg-base-100">
-          <span class="loading loading-spinner loading-sm text-primary size-8" role="status" aria-label="Loading"></span>
-        </div>
+        <Card.Root class="flex min-h-48 items-center justify-center py-0">
+          <span class="inline-block animate-spin rounded-full border-2 border-current border-t-transparent text-primary size-8" role="status" aria-label="Loading"></span>
+        </Card.Root>
       {:else}
         <DataTableFrame caption="Role Permissions">
-          <table class="table table-zebra data-table-responsive">
-            <caption class="sr-only">Role Permissions</caption>
-            <thead>
-              <tr>
-                <th>Entity</th>
-                <th>Module</th>
+          <Table.Root class="data-table-responsive">
+            <Table.Caption class="sr-only">Role Permissions</Table.Caption>
+            <Table.Header>
+              <Table.Row>
+                <Table.Head>Entity</Table.Head>
+                <Table.Head>Module</Table.Head>
                 {#each permissionColumns as [, label] (label)}
-                  <th class="text-center">{label}</th>
+                  <Table.Head class="text-center">{label}</Table.Head>
                 {/each}
-              </tr>
-            </thead>
-            <tbody>
+              </Table.Row>
+            </Table.Header>
+            <Table.Body>
               {#each entities as entity (entity.name)}
-                <tr>
-                  <td>
+                <Table.Row>
+                  <Table.Cell>
                     <div class="data-table-desktop-value">
                       <div class="font-medium">{entity.label}</div>
-                      <div class="font-mono text-xs text-base-content/60">
+                      <div class="font-mono text-xs text-foreground/60">
                         {entity.name}
                       </div>
                     </div>
                     <div class="data-table-mobile-summary">
                       <div class="font-medium">{entity.label}</div>
-                      <div class="font-mono text-sm text-base-content/65">
+                      <div class="font-mono text-sm text-foreground/65">
                         {entity.name} · {entity.module}
                       </div>
                       <div class="grid grid-cols-2 gap-2">
                         {#each permissionColumns as [key, label] (`mobile-${entity.name}-${key}`)}
-                          <label class="flex items-center justify-between gap-3 rounded-box border border-base-300 px-3 py-2 text-sm">
+                          <label class="flex items-center justify-between gap-3 rounded-xl border border-border px-3 py-2 text-sm">
                             {label}
-                            <input
-                              type="checkbox"
-                              class="checkbox checkbox-primary"
+                            <Checkbox
                               checked={Boolean(rolePermissions[entity.name]?.[key])}
                               disabled={roleLoading || saving}
-                              onchange={(event) =>
-                                togglePermission(entity.name, key, event.currentTarget.checked)}
+                              onCheckedChange={(checked) =>
+                                togglePermission(entity.name, key, checked === true)}
+                              aria-label={label}
                             />
                           </label>
                         {/each}
                       </div>
                     </div>
-                  </td>
-                  <td class="capitalize">{entity.module}</td>
+                  </Table.Cell>
+                  <Table.Cell class="capitalize">{entity.module}</Table.Cell>
                   {#each permissionColumns as [key] (`${entity.name}-${key}`)}
-                    <td class="text-center">
-                      <input
-                        type="checkbox"
-                        class="checkbox checkbox-primary"
+                    <Table.Cell class="text-center">
+                      <Checkbox
                         checked={Boolean(rolePermissions[entity.name]?.[key])}
                         disabled={roleLoading || saving}
-                        onchange={(event) =>
-                          togglePermission(entity.name, key, event.currentTarget.checked)}
+                        onCheckedChange={(checked) =>
+                          togglePermission(entity.name, key, checked === true)}
+                        aria-label={`${entity.name} ${key}`}
                       />
-                    </td>
+                    </Table.Cell>
                   {/each}
-                </tr>
+                </Table.Row>
               {:else}
-                <tr>
-                  <td
+                <Table.Row>
+                  <Table.Cell
                     colspan={2 + permissionColumns.length}
                     class="text-center"
                   >
@@ -303,11 +299,11 @@
                         ? "Try another search term."
                         : "Permissions will appear here once entities are registered."}
                     />
-                  </td>
-                </tr>
+                  </Table.Cell>
+                </Table.Row>
               {/each}
-            </tbody>
-          </table>
+            </Table.Body>
+          </Table.Root>
         </DataTableFrame>
         {#if entitiesTotal > 0}
           <Pagination

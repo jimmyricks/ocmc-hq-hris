@@ -1,4 +1,12 @@
 <script lang="ts">
+  import * as Card from "$lib/components/ui/card/index.js";
+  import * as Field from "$lib/components/ui/field/index.js";
+  import { Badge } from "$lib/components/ui/badge/index.js";
+  import * as Table from "$lib/components/ui/table/index.js";
+  import { Button } from "$lib/components/ui/button/index.js";
+  import PageHeader from "$lib/components/page-header.svelte";
+  import { Input } from "$lib/components/ui/input/index.js";
+  import * as Select from "$lib/components/ui/select/index.js";
   import { page } from "$app/state";
   import { goto } from "$app/navigation";
   import WorkflowGraph from "$lib/components/workflow/workflow-graph.svelte";
@@ -10,12 +18,13 @@
   } from "$lib/workflow/types";
   import { getWorkspaceContext } from "$lib/api/workspaces";
   import type { WorkspaceContext } from "$lib/workspaces/types";
-  import { toast } from "$lib/notifications";
+  import { toast } from "svelte-sonner";
   import DataTableEmptyState from "$lib/components/data-table-empty-state.svelte";
   import DataTableFrame from "$lib/components/data-table-frame.svelte";
   import ArrowLeftIcon from "@lucide/svelte/icons/arrow-left";
   import PlusIcon from "@lucide/svelte/icons/plus";
   import Trash2Icon from "@lucide/svelte/icons/trash-2";
+  import { Checkbox } from "$lib/components/ui/checkbox/index.js";
 
   interface EditorState {
     key: string;
@@ -475,102 +484,97 @@
 </script>
 
 <div class="flex flex-col gap-6">
-  <header class="flex flex-wrap items-center gap-3">
-    <a class="btn btn-ghost btn-sm gap-1.5" href="/workflow">
-      <ArrowLeftIcon class="size-4" />
-      Back
-    </a>
-    <div class="min-w-0 flex-1">
-      <h1 class="truncate text-2xl font-bold tracking-tight">
-        {isNew ? "New Workflow" : formData.name || "Workflow"}
-      </h1>
-      <p class="mt-1 text-sm text-base-content/60">
-        Set states, transitions, and access rules.
-      </p>
-    </div>
-    <button
+  <PageHeader
+    title={isNew ? "New Workflow" : formData.name || "Workflow"}
+    subtitle="Set states, transitions, and access rules."
+  >
+    {#snippet above()}
+      <Button variant="ghost" size="sm" href="/workflow">
+        <ArrowLeftIcon class="size-4" />
+        Back
+      </Button>
+    {/snippet}
+    <Button size="sm"
       type="button"
-      class="btn btn-sm btn-primary"
       onclick={save}
       disabled={saving || loading}
     >
       {saving ? "Saving..." : isNew ? "Create workflow" : "Save workflow"}
-    </button>
-  </header>
+    </Button>
+  </PageHeader>
 
   {#if loading}
-    <div
-      class="card flex items-center justify-center bg-base-100 py-20 shadow-sm"
+    <Card.Root
+      class="flex items-center justify-center py-20"
     >
       <span
-        class="loading loading-spinner loading-lg text-primary"
+        class="inline-block animate-spin rounded-full border-2 border-current border-t-transparent size-8 text-primary"
         role="status"
         aria-label="Loading"
       ></span>
-    </div>
+    </Card.Root>
   {:else}
-    <section class="card bg-base-100 shadow-sm">
-      <div class="card-body grid gap-4 p-5 sm:px-6 md:grid-cols-5">
-        <fieldset class="fieldset min-w-0 gap-1 md:col-span-2">
-          <label class="label font-semibold" for="wf-name">Workflow Name</label>
-          <input
+    <Card.Root role="region" class="py-0">
+      <div class="p-5 grid gap-4 sm:px-6 md:grid-cols-5">
+        <Field.Field class="md:col-span-2">
+          <Field.Label for="wf-name">Workflow Name</Field.Label>
+          <Input
             id="wf-name"
-            class="input input-sm border-base-300 w-full"
             bind:value={formData.name}
             placeholder="Task workflow"
           />
-        </fieldset>
-        <fieldset class="fieldset min-w-0 gap-1">
-          <span class="label font-semibold">Department</span>
-          <select
-            class="select select-sm border-base-300 w-full"
-            bind:value={formData.workspace_id}
-            aria-label="Department"
+        </Field.Field>
+        <Field.Field>
+          <span class="text-sm text-foreground font-semibold">Department</span>
+          <Select.Root
+            type="single"
+            value={formData.workspace_id ?? "default"}
+            onValueChange={(v) => (formData.workspace_id = v === "default" ? null : v)}
+            items={[
+              { value: "default", label: "Default workflow" },
+              ...(workspaceContext?.workspaces ?? []).map((workspace) => ({
+                value: workspace.id,
+                label: workspace.name,
+              })),
+            ]}
           >
-            <option value={null}>Default workflow</option>
-            {#each workspaceContext?.workspaces ?? [] as workspace (workspace.id)}
-              <option value={workspace.id}>{workspace.name}</option>
-            {/each}
-          </select>
-        </fieldset>
-        <fieldset class="fieldset min-w-0 gap-1">
-          <label class="label font-semibold" for="wf-active">Active</label>
+            <Select.Trigger size="sm" class="w-full min-w-0" aria-label="Department">
+              <Select.Value />
+            </Select.Trigger>
+            <Select.Content>
+              <Select.Item value="default" label="Default workflow">Default workflow</Select.Item>
+              {#each workspaceContext?.workspaces ?? [] as workspace (workspace.id)}
+                <Select.Item value={workspace.id} label={workspace.name}>{workspace.name}</Select.Item>
+              {/each}
+            </Select.Content>
+          </Select.Root>
+        </Field.Field>
+        <Field.Field>
+          <Field.Label for="wf-active">Active</Field.Label>
           <div class="flex h-10 items-center">
-            <input
-              id="wf-active"
-              type="checkbox"
-              class="toggle toggle-primary"
-              bind:checked={formData.is_active}
-            />
+            <Checkbox id="wf-active" bind:checked={formData.is_active} />
           </div>
-        </fieldset>
-        <fieldset class="fieldset min-w-0 gap-1">
-          <label class="label font-semibold" for="wf-default">Default</label>
+        </Field.Field>
+        <Field.Field>
+          <Field.Label for="wf-default">Default</Field.Label>
           <div class="flex h-10 items-center">
-            <input
-              id="wf-default"
-              type="checkbox"
-              class="toggle toggle-primary"
-              bind:checked={formData.is_default}
-            />
+            <Checkbox id="wf-default" bind:checked={formData.is_default} />
           </div>
-        </fieldset>
+        </Field.Field>
       </div>
-    </section>
+    </Card.Root>
 
-    <section class="card overflow-hidden bg-base-100 shadow-sm">
-      <div class="card-body gap-4 p-5 sm:px-6">
+    <Card.Root role="region" class="py-0">
+      <div class="p-5 gap-4 sm:px-6">
         <div class="flex flex-row items-start justify-between gap-3">
           <div>
-            <h2 class="card-title text-base font-semibold">Workflow Diagram</h2>
-            <p class="mt-1 text-xs text-base-content/60">
+            <h2 class="font-semibold tracking-tight text-base">Workflow Diagram</h2>
+            <p class="mt-1 text-xs text-foreground/60">
               Connect states to add transitions. Select a state to find it in
               the table.
             </p>
           </div>
-          <span class="badge badge-soft badge-info"
-            >{editorStates.length} states</span
-          >
+          <Badge variant="info">{editorStates.length} states</Badge>
         </div>
         <WorkflowGraph
           states={editorStates.map((state) => ({
@@ -592,37 +596,35 @@
           onnodeselect={(stateKey) => (selectedStateKey = stateKey)}
         />
       </div>
-    </section>
+    </Card.Root>
 
-    <section class="card overflow-hidden bg-base-100 shadow-sm">
-      <div class="card-body gap-4 p-5 sm:px-6">
+    <Card.Root role="region" class="py-0">
+      <div class="p-5 gap-4 sm:px-6">
         <div
           class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
         >
           <div>
-            <h2 class="card-title text-base font-semibold">Workflow States</h2>
-            <p class="mt-1 text-xs text-base-content/60">
+            <h2 class="font-semibold tracking-tight text-base">Workflow States</h2>
+            <p class="mt-1 text-xs text-foreground/60">
               Rename states and choose the entry point for new tasks.
             </p>
           </div>
           <div class="flex w-full gap-2 sm:w-auto">
-            <input
-              class="input input-sm border-base-300 w-full"
+            <Input
               bind:value={newStateLabel}
               placeholder="Add a state"
               list="workflow-state-options"
               aria-label="New State Name"
               onkeydown={(event) => event.key === "Enter" && addState()}
             />
-            <button
+            <Button variant="outline" size="sm"
               type="button"
-              class="btn btn-sm btn-outline border-base-300"
               onclick={addState}
               aria-label="Add State"
             >
               <PlusIcon class="size-4" />
               <span class="hidden sm:inline">Add State</span>
-            </button>
+            </Button>
           </div>
           <datalist id="workflow-state-options">
             {#each catalogStates as state}
@@ -632,75 +634,73 @@
         </div>
       </div>
       <DataTableFrame caption="Workflow States">
-        <table class="table table-zebra">
-          <thead>
-            <tr>
-              <th class="w-14">#</th>
-              <th>State Name</th>
-              <th>Entry State</th>
-              <th>Outgoing Actions</th>
-              <th class="w-20 text-right">Remove</th>
-            </tr>
-          </thead>
-          <tbody>
+        <Table.Root>
+          <Table.Header>
+            <Table.Row>
+              <Table.Head class="w-14">#</Table.Head>
+              <Table.Head>State Name</Table.Head>
+              <Table.Head>Entry State</Table.Head>
+              <Table.Head>Outgoing Actions</Table.Head>
+              <Table.Head class="w-20 text-right">Remove</Table.Head>
+            </Table.Row>
+          </Table.Header>
+          <Table.Body>
             {#each editorStates as state, index (state.key)}
-              <tr
+              <Table.Row
                 class={selectedStateKey === state.key
                   ? "bg-primary/10"
-                  : "cursor-pointer hover:bg-base-200"}
+                  : "cursor-pointer hover:bg-muted"}
                 onclick={() => (selectedStateKey = state.key)}
               >
-                <td class="font-mono text-xs text-base-content/50">
+                <Table.Cell class="font-mono text-xs text-foreground/50">
                   {String(index + 1).padStart(2, "0")}
-                </td>
-                <td class="min-w-52">
+                </Table.Cell>
+                <Table.Cell class="min-w-52">
                   <label class="sr-only" for={`state-${state.key}`}
                     >State Name</label
                   >
-                  <input
+                  <Input
                     id={`state-${state.key}`}
-                    class="input input-sm border-base-300 w-full max-w-sm"
+                    class="max-w-sm"
                     bind:value={state.label}
                     aria-label={`State name for row ${index + 1}`}
                   />
-                </td>
-                <td>
+                </Table.Cell>
+                <Table.Cell>
                   <label class="flex cursor-pointer items-center gap-2">
                     <input
                       type="radio"
                       name="initial-workflow-state"
-                      class="radio radio-primary radio-sm"
+                      class="shrink-0 accent-primary focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 size-3.5"
                       checked={state.isInitial}
                       onchange={() => setInitial(state.key)}
                       aria-label={`Set ${state.label} as initial state`}
                     />
                     {#if state.isInitial}
-                      <span class="badge badge-soft badge-primary">Initial</span
-                      >
+                      <Badge variant="soft">Initial</Badge>
                     {:else}
-                      <span class="text-sm text-base-content/60"
+                      <span class="text-sm text-foreground/60"
                         >Set Initial</span
                       >
                     {/if}
                   </label>
-                </td>
-                <td>
+                </Table.Cell>
+                <Table.Cell>
                   <div class="flex flex-wrap gap-1.5">
                     {#each editorTransitions.filter((transition) => transition.fromKey === state.key) as transition (transition.key)}
-                      <span class="badge badge-outline">
+                      <Badge variant="outline">
                         {stateLabel(transition.toKey)}
-                      </span>
+                      </Badge>
                     {:else}
-                      <span class="text-sm text-base-content/45"
+                      <span class="text-sm text-foreground/45"
                         >No Next State</span
                       >
                     {/each}
                   </div>
-                </td>
-                <td class="text-right">
-                  <button
+                </Table.Cell>
+                <Table.Cell class="text-right">
+                  <Button variant="ghost" size="icon-sm"
                     type="button"
-                    class="btn btn-ghost btn-sm btn-square"
                     aria-label={`Remove ${state.label}`}
                     onclick={(event) => {
                       event.stopPropagation();
@@ -708,108 +708,102 @@
                     }}
                   >
                     <Trash2Icon class="size-4" />
-                  </button>
-                </td>
-              </tr>
+                  </Button>
+                </Table.Cell>
+              </Table.Row>
             {:else}
-              <tr>
-                <td colspan={5} class="text-center">
+              <Table.Row>
+                <Table.Cell colspan={5} class="text-center">
                   <DataTableEmptyState
                     title="No states yet"
                     description="Add a state to start building this workflow."
                   />
-                </td>
-              </tr>
+                </Table.Cell>
+              </Table.Row>
             {/each}
-          </tbody>
-        </table>
+          </Table.Body>
+        </Table.Root>
       </DataTableFrame>
-    </section>
+    </Card.Root>
 
-    <section class="card overflow-hidden bg-base-100 shadow-sm">
-      <div class="card-body gap-5 p-5 sm:px-6">
+    <Card.Root role="region" class="py-0">
+      <div class="p-5 gap-5 sm:px-6">
         <div class="flex flex-row items-start justify-between gap-3">
           <div>
-            <h2 class="card-title text-base font-semibold">
+            <h2 class="font-semibold tracking-tight text-base">
               Transition Matrix
             </h2>
-            <p class="mt-1 text-xs text-base-content/60">
+            <p class="mt-1 text-xs text-foreground/60">
               Set allowed moves between task states.
             </p>
           </div>
-          <span class="badge badge-outline"
-            >{editorTransitions.length} transitions</span
-          >
+          <Badge variant="outline">{editorTransitions.length} transitions</Badge>
         </div>
         <div
-          class="grid gap-3 rounded-2xl bg-base-200/60 p-4 lg:grid-cols-[1fr_1fr_1fr_auto] lg:items-end"
+          class="grid gap-3 rounded-2xl bg-muted/60 p-4 lg:grid-cols-[1fr_1fr_1fr_auto] lg:items-end"
         >
-          <fieldset class="fieldset min-w-0 gap-1.5">
-            <label class="label font-semibold" for="new-transition-from"
-              >Before</label
-            >
-            <select
-              id="new-transition-from"
-              class="select select-sm border-base-300 w-full"
+          <Field.Field>
+            <Field.Label for="new-transition-from"
+              >Before</Field.Label>
+            <Select.Root
+              type="single"
               bind:value={newTransition.fromKey}
+              items={editorStates.map((state) => ({ value: state.key, label: state.label }))}
             >
-              <option value="" disabled>Choose Current State</option>
-              {#each editorStates as state (state.key)}
-                <option value={state.key}>{state.label}</option>
-              {/each}
-            </select>
-          </fieldset>
-          <fieldset class="fieldset min-w-0 gap-1.5">
-            <label class="label font-semibold" for="new-transition-action"
-              >Action Label</label
-            >
-            <input
+              <Select.Trigger size="sm" id="new-transition-from" class="w-full min-w-0">
+                <Select.Value placeholder="Choose Current State" />
+              </Select.Trigger>
+              <Select.Content>
+                {#each editorStates as state (state.key)}
+                  <Select.Item value={state.key} label={state.label}>{state.label}</Select.Item>
+                {/each}
+              </Select.Content>
+            </Select.Root>
+          </Field.Field>
+          <Field.Field>
+            <Field.Label for="new-transition-action"
+              >Action Label</Field.Label>
+            <Input
               id="new-transition-action"
-              class="input input-sm border-base-300 w-full"
               bind:value={newTransition.actionText}
               placeholder="e.g. Submit for review"
               list="workflow-action-options"
             />
-          </fieldset>
-          <fieldset class="fieldset min-w-0 gap-1.5">
-            <label class="label font-semibold" for="new-transition-to"
-              >After / Next State</label
-            >
-            <select
-              id="new-transition-to"
-              class="select select-sm border-base-300 w-full"
+          </Field.Field>
+          <Field.Field>
+            <Field.Label for="new-transition-to"
+              >After / Next State</Field.Label>
+            <Select.Root
+              type="single"
               bind:value={newTransition.toKey}
+              items={editorStates.map((state) => ({ value: state.key, label: state.label }))}
             >
-              <option value="" disabled>Choose Next State</option>
-              {#each editorStates as state (state.key)}
-                <option value={state.key}>{state.label}</option>
-              {/each}
-            </select>
-          </fieldset>
-          <button
+              <Select.Trigger size="sm" id="new-transition-to" class="w-full min-w-0">
+                <Select.Value placeholder="Choose Next State" />
+              </Select.Trigger>
+              <Select.Content>
+                {#each editorStates as state (state.key)}
+                  <Select.Item value={state.key} label={state.label}>{state.label}</Select.Item>
+                {/each}
+              </Select.Content>
+            </Select.Root>
+          </Field.Field>
+          <Button size="sm"
             type="button"
-            class="btn btn-sm btn-primary lg:mb-0.5"
+            class="lg:mb-0.5"
             onclick={() => addTransition()}
             disabled={editorStates.length < 2}
           >
             <PlusIcon class="size-4" />
             Add Transition
-          </button>
+          </Button>
           <div class="flex flex-wrap gap-4 lg:col-span-4">
             <label class="flex cursor-pointer items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                class="checkbox checkbox-sm checkbox-primary"
-                bind:checked={newTransition.memberAllowed}
-              />
+              <Checkbox bind:checked={newTransition.memberAllowed} aria-label="Members can perform this transition" />
               Project members can move
             </label>
             <label class="flex cursor-pointer items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                class="checkbox checkbox-sm checkbox-primary"
-                bind:checked={newTransition.supervisorAllowed}
-              />
+              <Checkbox bind:checked={newTransition.supervisorAllowed} aria-label="Supervisors can perform this transition" />
               Project managers can move
             </label>
           </div>
@@ -822,108 +816,96 @@
         </datalist>
 
         <DataTableFrame caption="Workflow Transitions">
-          <table class="table table-zebra">
-            <thead>
-              <tr>
-                <th>Before</th>
-                <th>Action</th>
-                <th>After / Next State</th>
-                <th>Who Can Move It?</th>
-                <th class="w-16"><span class="sr-only">Remove</span></th>
-              </tr>
-            </thead>
-            <tbody>
+          <Table.Root>
+            <Table.Header>
+              <Table.Row>
+                <Table.Head>Before</Table.Head>
+                <Table.Head>Action</Table.Head>
+                <Table.Head>After / Next State</Table.Head>
+                <Table.Head>Who Can Move It?</Table.Head>
+                <Table.Head class="w-16"><span class="sr-only">Remove</span></Table.Head>
+              </Table.Row>
+            </Table.Header>
+            <Table.Body>
               {#each editorTransitions as transition (transition.key)}
-                <tr>
-                  <td class="min-w-44">
-                    <span class="badge badge-soft badge-neutral">
+                <Table.Row>
+                  <Table.Cell class="min-w-44">
+                    <Badge variant="muted">
                       {stateLabel(transition.fromKey)}
-                    </span>
-                  </td>
-                  <td class="min-w-48">
+                    </Badge>
+                  </Table.Cell>
+                  <Table.Cell class="min-w-48">
                     <label class="sr-only" for={`action-${transition.key}`}
                       >Action Label</label
                     >
-                    <input
+                    <Input
                       id={`action-${transition.key}`}
-                      class="input input-sm border-base-300 w-full"
                       bind:value={transition.actionText}
                       placeholder="Action label"
                     />
-                  </td>
-                  <td class="min-w-52">
-                    <select
-                      class="select select-sm border-base-300 w-full"
+                  </Table.Cell>
+                  <Table.Cell class="min-w-52">
+                    <Select.Root
+                      type="single"
                       bind:value={transition.toKey}
-                      aria-label={`Next state after ${stateLabel(transition.fromKey)}`}
+                      items={editorStates.map((state) => ({ value: state.key, label: state.label }))}
                     >
-                      <option value="" disabled>Select State</option>
-                      {#each editorStates as state (state.key)}
-                        <option value={state.key}>{state.label}</option>
-                      {/each}
-                    </select>
-                  </td>
-                  <td class="min-w-64">
+                      <Select.Trigger size="sm" class="w-full min-w-0" aria-label={`Next state after ${stateLabel(transition.fromKey)}`}>
+                        <Select.Value placeholder="Select State" />
+                      </Select.Trigger>
+                      <Select.Content>
+                        {#each editorStates as state (state.key)}
+                          <Select.Item value={state.key} label={state.label}>{state.label}</Select.Item>
+                        {/each}
+                      </Select.Content>
+                    </Select.Root>
+                  </Table.Cell>
+                  <Table.Cell class="min-w-64">
                     <div class="flex flex-wrap gap-x-4 gap-y-2">
                       <label
                         class="flex cursor-pointer items-center gap-2 text-sm"
                       >
-                        <input
-                          type="checkbox"
-                          class="checkbox checkbox-sm checkbox-primary"
-                          bind:checked={transition.memberAllowed}
-                        />
-                        <span
-                          class={transition.memberAllowed
-                            ? "badge badge-soft badge-info"
-                            : "badge badge-ghost"}
+                        <Checkbox bind:checked={transition.memberAllowed} aria-label="Members can perform this transition" />
+                        <Badge variant={transition.memberAllowed ? "info" : "outline"}
                         >
                           Project member
-                        </span>
+                        </Badge>
                       </label>
                       <label
                         class="flex cursor-pointer items-center gap-2 text-sm"
                       >
-                        <input
-                          type="checkbox"
-                          class="checkbox checkbox-sm checkbox-primary"
-                          bind:checked={transition.supervisorAllowed}
-                        />
-                        <span
-                          class={transition.supervisorAllowed
-                            ? "badge badge-soft badge-warning"
-                            : "badge badge-ghost"}
+                        <Checkbox bind:checked={transition.supervisorAllowed} aria-label="Supervisors can perform this transition" />
+                        <Badge variant={transition.supervisorAllowed ? "warning" : "outline"}
                         >
                           Project manager
-                        </span>
+                        </Badge>
                       </label>
                     </div>
-                  </td>
-                  <td class="text-right">
-                    <button
+                  </Table.Cell>
+                  <Table.Cell class="text-right">
+                    <Button variant="ghost" size="icon-sm"
                       type="button"
-                      class="btn btn-ghost btn-sm btn-square"
                       aria-label={`Remove transition from ${stateLabel(transition.fromKey)} to ${stateLabel(transition.toKey)}`}
                       onclick={() => removeTransition(transition.key)}
                     >
                       <Trash2Icon class="size-4" />
-                    </button>
-                  </td>
-                </tr>
+                    </Button>
+                  </Table.Cell>
+                </Table.Row>
               {:else}
-                <tr>
-                  <td colspan={5} class="text-center">
+                <Table.Row>
+                  <Table.Cell colspan={5} class="text-center">
                     <DataTableEmptyState
                       title="No transitions yet"
                       description="Connect states in the diagram or add a before/after action above."
                     />
-                  </td>
-                </tr>
+                  </Table.Cell>
+                </Table.Row>
               {/each}
-            </tbody>
-          </table>
+            </Table.Body>
+          </Table.Root>
         </DataTableFrame>
       </div>
-    </section>
+    </Card.Root>
   {/if}
 </div>

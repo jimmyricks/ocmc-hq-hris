@@ -76,6 +76,23 @@ class WorkspaceService:
         )
 
     @staticmethod
+    def is_payroll_viewer(roles: list[str], is_superuser: bool) -> bool:
+        """Roles that may read payroll periods, runs, and pay profiles.
+
+        Supervisors review task inclusion and maintain employee pay profiles,
+        so they get read access to the payroll surface. Mutations stay gated
+        by ``is_payroll_admin`` or the per-task supervisor scope check.
+        """
+        return WorkspaceService.is_payroll_admin(
+            roles, is_superuser
+        ) or WorkspaceService.is_supervisor(roles)
+
+    @staticmethod
+    def can_manage_pay_profiles(roles: list[str], is_superuser: bool) -> bool:
+        """Roles that may edit employee pay types, base rates, and task rates."""
+        return WorkspaceService.is_payroll_viewer(roles, is_superuser)
+
+    @staticmethod
     async def seed_defaults(db: AsyncSession) -> None:
         for data in WORKSPACE_DEFAULTS:
             workspace = await db.scalar(
@@ -180,6 +197,13 @@ class WorkspaceService:
             "can_view_all_workspaces": True,
             "can_manage_active_workspace": is_department_manager,
             "can_manage_payroll": WorkspaceService.is_payroll_admin(roles, is_superuser),
+            "can_access_payroll": WorkspaceService.is_payroll_viewer(roles, is_superuser),
+            "can_manage_pay_profiles": WorkspaceService.can_manage_pay_profiles(
+                roles, is_superuser
+            ),
+            "can_review_payroll_tasks": WorkspaceService.is_payroll_viewer(
+                roles, is_superuser
+            ),
             "can_view_global_schedule": is_department_manager,
             "can_view_hr_directory": is_system_admin or WorkspaceService.is_hr(roles),
             "is_system_admin": is_system_admin,

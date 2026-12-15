@@ -1,6 +1,6 @@
 ---
 date_created: 2026-07-14
-date_modified: 2026-12-10
+date_modified: 2026-12-15
 title: Documentation Index
 description: Table of contents for the OC HQ product, architecture, operations, and testing documentation
 ---
@@ -25,6 +25,7 @@ Use this index to find the right document for your question.
 | Local isolated user-testing environment | [`local-user-testing.md`](local-user-testing.md) |
 | Production Docker deployment and GitHub Actions | [`operations/deployment.md`](operations/deployment.md) |
 | Browser-tested per-module action tracker | [`user-journeys/README.md`](user-journeys/README.md) |
+| DaisyUI-to-shadcn-svelte migration tracker | [`SHADCN_MIGRATION.md`](SHADCN_MIGRATION.md) |
 | Dated Monday–Friday sprint schedules | [`sprints/`](sprints/) |
 | Product epics and backlog | [`../epics/README.md`](../epics/README.md) |
 | How to write epics, stories, and sprints | [`../epics/DEVIN.md`](../epics/DEVIN.md) |
@@ -38,6 +39,7 @@ Use this index to find the right document for your question.
 | Projects and tasks | [`features/projects/GUIDE.md`](features/projects/GUIDE.md) |
 | Project type reference | [`features/projects/PROJECT_TYPES.md`](features/projects/PROJECT_TYPES.md) |
 | Task type and pay-rate reference | [`features/projects/TASK_TYPES.md`](features/projects/TASK_TYPES.md) |
+| Notifications and realtime inbox | [`features/notifications/GUIDE.md`](features/notifications/GUIDE.md) |
 | Tools: short links and QR codes | [`features/creator-tools/GUIDE.md`](features/creator-tools/GUIDE.md) |
 | Inventory management | [`features/inventory-management/GUIDE.md`](features/inventory-management/GUIDE.md) |
 | HR dashboard | [`features/hr-dashboard/GUIDE.md`](features/hr-dashboard/GUIDE.md) |

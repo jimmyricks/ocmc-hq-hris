@@ -1,11 +1,17 @@
 <script lang="ts">
+  import * as Field from "$lib/components/ui/field/index.js";
+  import { Button } from "$lib/components/ui/button/index.js";
+  import { Textarea } from "$lib/components/ui/textarea/index.js";
+  import { Input } from "$lib/components/ui/input/index.js";
+  import * as Select from "$lib/components/ui/select/index.js";
   import { untrack } from "svelte";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
+  import * as Tabs from "$lib/components/ui/tabs/index.js";
   import DatePicker from "$lib/components/ui/date-picker.svelte";
   import UserCombobox from "$lib/components/user-combobox.svelte";
   import ProjectMembersPanel from "$lib/components/project-members-panel.svelte";
   import { lookupUsers } from "$lib/api/users";
-  import { toast } from "$lib/notifications";
+  import { toast } from "svelte-sonner";
   import { createProject, updateProject } from "$lib/api/project-tasks";
   import { listWorkspaceTeams } from "$lib/api/workspaces";
   import { useAppState } from "$lib/app-state.svelte.js";
@@ -31,6 +37,8 @@
   import UsersIcon from "@lucide/svelte/icons/users";
   import SaveIcon from "@lucide/svelte/icons/save";
   import CheckIcon from "@lucide/svelte/icons/check";
+  import { Checkbox } from "$lib/components/ui/checkbox/index.js";
+  import * as RadioGroup from "$lib/components/ui/radio-group/index.js";
 
   interface Props {
     open?: boolean;
@@ -63,6 +71,15 @@
   let icon = $state("folder");
   let managerId = $state("");
   let managerError = $state("");
+
+  function searchManagers(search: string) {
+    return lookupUsers({ search, pageSize: 8 });
+  }
+
+  function selectManager(user: User) {
+    managerId = user.id;
+    managerError = "";
+  }
   let description = $state("");
   let projectType = $state<ProjectType>("general");
   let workspaceId = $state("");
@@ -77,9 +94,7 @@
   let teamsRequestId = 0;
   let wasOpen = false;
 
-  const canChooseDepartment = $derived(
-    Boolean(workspaceContext?.can_manage),
-  );
+  const canChooseDepartment = $derived(Boolean(workspaceContext?.can_manage));
   const showNameError = $derived(nameTouched && !name.trim());
 
   const COLORS = [
@@ -121,8 +136,7 @@
     isContinuous = project?.is_continuous ?? false;
     nameTouched = false;
     dateError = "";
-    activeTab =
-      isEdit && initialTab === "members" ? "members" : "details";
+    activeTab = isEdit && initialTab === "members" ? "members" : "details";
   }
 
   $effect(() => {
@@ -152,20 +166,6 @@
       });
   });
 
-  function userName(id: string) {
-    const user = users.find((user) => user.id === id);
-    return user ? user.full_name || user.username || user.email : "";
-  }
-
-  function searchManagers(search: string) {
-    return lookupUsers({ search, pageSize: 8 });
-  }
-
-  function selectManager(user: User) {
-    managerId = user.id;
-    managerError = "";
-  }
-
   function setStartDate(value: string) {
     startDate = value;
     dateError = "";
@@ -176,8 +176,8 @@
     dateError = "";
   }
 
-  function updateContinuous(event: Event) {
-    if ((event.currentTarget as HTMLInputElement).checked) endDate = "";
+  function updateContinuous() {
+    if (isContinuous) endDate = "";
     dateError = "";
   }
 
@@ -226,13 +226,16 @@
         end_date: isContinuous ? null : endDate || null,
         is_continuous: isContinuous,
       };
-      const saved = isEdit && project?.id
-        ? (await updateProject(project.id, data)).data
-        : (await createProject({
-            ...data,
-            manager_id: managerId,
-            status: "active",
-          })).data;
+      const saved =
+        isEdit && project?.id
+          ? (await updateProject(project.id, data)).data
+          : (
+              await createProject({
+                ...data,
+                manager_id: managerId,
+                status: "active",
+              })
+            ).data;
       toast.success(isEdit ? "Project updated" : "Project created");
       open = false;
       onSaved?.(saved);
@@ -250,7 +253,9 @@
 </script>
 
 <Dialog.Root bind:open>
-  <Dialog.Content class="max-h-[95vh] max-w-2xl! overflow-y-auto" resetScrollOnOpen>
+  <Dialog.Content
+    class="max-h-[95dvh] max-w-2xl! overflow-y-auto"
+  >
     <Dialog.Header class="mb-0">
       <Dialog.Title id={fieldId("project-form-title")}>
         {isEdit ? "Configure Project" : "New Project"}
@@ -262,97 +267,135 @@
       </Dialog.Description>
     </Dialog.Header>
 
-    <div class="tabs tabs-border mt-4">
-      <label class="tab gap-2">
-        <input
-          type="radio"
-          name="project-tabs-{instanceId}"
-          value="details"
-          bind:group={activeTab}
-        />
-        <SettingsIcon class="size-4" aria-hidden="true" />
-        Details
-      </label>
-      <div class="tab-content bg-base-100 border-t-base-300 rounded-t-none pt-2">
+    <Tabs.Root bind:value={activeTab} class="mt-4">
+      <Tabs.List class="w-full">
+        <Tabs.Trigger value="details">
+          <SettingsIcon aria-hidden="true" />
+          Details
+        </Tabs.Trigger>
+        {#if isEdit}
+          <Tabs.Trigger value="members">
+            <UsersIcon aria-hidden="true" />
+            Members
+          </Tabs.Trigger>
+        {/if}
+      </Tabs.List>
+
+      <Tabs.Content value="details" class="pt-4">
+
         <form
           id={fieldId("project-form")}
           aria-labelledby={fieldId("project-form-title")}
-          class="space-y-5"
           onsubmit={handleSubmit}
         >
-          <section aria-labelledby={fieldId("project-identity-heading")} class="space-y-4">
-            <h3 id={fieldId("project-identity-heading")} class="font-semibold">
-              Project identity
-            </h3>
-            <div class="grid gap-4">
+          <section
+            aria-labelledby={fieldId("project-identity-heading")}
+            class="space-y-4"
+          >
+            <div class="grid">
               {#if canChooseDepartment}
-                <fieldset class="fieldset">
-                  <label class="label" for={fieldId("project-workspace")}>Department</label>
-                  <select
-                    id={fieldId("project-workspace")}
-                    class="select w-full project-field"
-                    bind:value={workspaceId}
-                    oninput={() => (teamId = "")}
+                <Field.Field>
+                  <Field.Label for={fieldId("project-workspace")}>
+                    Department
+                  </Field.Label>
+                  <Select.Root
+                    type="single"
+                    value={workspaceId || "none"}
+                    onValueChange={(v) => {
+                      workspaceId = v === "none" ? "" : v;
+                      teamId = "";
+                    }}
+                    items={[
+                      { value: "none", label: "No department" },
+                      ...(workspaceContext?.workspaces ?? []).map((workspace) => ({
+                        value: workspace.id,
+                        label: workspace.name,
+                      })),
+                    ]}
                   >
-                    <option value="">No department</option>
-                    {#each workspaceContext?.workspaces ?? [] as workspace (workspace.id)}
-                      <option value={workspace.id}>{workspace.name}</option>
-                    {/each}
-                  </select>
-                </fieldset>
+                    <Select.Trigger id={fieldId("project-workspace")} class="w-full min-w-0 project-field">
+                      <Select.Value />
+                    </Select.Trigger>
+                    <Select.Content>
+                      <Select.Item value="none" label="No department">No department</Select.Item>
+                      {#each workspaceContext?.workspaces ?? [] as workspace (workspace.id)}
+                        <Select.Item value={workspace.id} label={workspace.name}>{workspace.name}</Select.Item>
+                      {/each}
+                    </Select.Content>
+                  </Select.Root>
+                </Field.Field>
               {/if}
 
               {#if teams.length > 0 || loadingTeams}
-                <fieldset class="fieldset">
-                  <label class="label" for={fieldId("project-team")}>Team</label>
-                  <select
-                    id={fieldId("project-team")}
-                    class="select w-full project-field"
-                    bind:value={teamId}
+                <Field.Field>
+                  <Field.Label for={fieldId("project-team")}>
+                    Team
+                  </Field.Label>
+                  <Select.Root
+                    type="single"
+                    value={teamId || "none"}
+                    onValueChange={(v) => (teamId = v === "none" ? "" : v)}
                     disabled={loadingTeams}
+                    items={[
+                      { value: "none", label: loadingTeams ? "Loading teams..." : "No team" },
+                      ...teams.map((team) => ({ value: team.id, label: team.name })),
+                    ]}
                   >
-                    <option value="">{loadingTeams ? "Loading teams..." : "No team"}</option>
-                    {#each teams as team (team.id)}
-                      <option value={team.id}>{team.name}</option>
-                    {/each}
-                  </select>
-                </fieldset>
+                    <Select.Trigger id={fieldId("project-team")} class="w-full min-w-0 project-field">
+                      <Select.Value />
+                    </Select.Trigger>
+                    <Select.Content>
+                      <Select.Item value="none" label={loadingTeams ? "Loading teams..." : "No team"}>
+                        {loadingTeams ? "Loading teams..." : "No team"}
+                      </Select.Item>
+                      {#each teams as team (team.id)}
+                        <Select.Item value={team.id} label={team.name}>{team.name}</Select.Item>
+                      {/each}
+                    </Select.Content>
+                  </Select.Root>
+                </Field.Field>
               {/if}
             </div>
 
-            <fieldset class="fieldset">
-              <label class="label" for={fieldId("project-name")}>
+            <Field.Field>
+              <Field.Label for={fieldId("project-name")}>
                 Project Name <span aria-hidden="true">*</span>
-              </label>
-              <input
+              </Field.Label>
+              <Input
                 id={fieldId("project-name")}
                 name="name"
-                class="input w-full project-field"
-                class:border-error={showNameError}
+                class={cn("project-field", showNameError && "border-destructive")}
                 bind:value={name}
                 placeholder="Project name"
                 required
                 maxlength={255}
                 aria-invalid={showNameError}
-                aria-describedby={showNameError ? fieldId("project-name-error") : undefined}
+                aria-describedby={showNameError
+                  ? fieldId("project-name-error")
+                  : undefined}
                 onblur={() => (nameTouched = true)}
                 oninvalid={() => (nameTouched = true)}
               />
               {#if showNameError}
-                <p id={fieldId("project-name-error")} class="mt-1 text-sm text-error" role="alert">
+                <p
+                  id={fieldId("project-name-error")}
+                  class="mt-1 text-sm text-destructive"
+                  role="alert"
+                >
                   Enter a project name.
                 </p>
               {/if}
-            </fieldset>
+            </Field.Field>
 
-            <fieldset class="fieldset">
-              <label class="label" for={fieldId("project-manager")}>
+            <Field.Field>
+              <Field.Label for={fieldId("project-manager")}>
                 Project Manager <span aria-hidden="true">*</span>
-              </label>
+              </Field.Label>
               <UserCombobox
                 id={fieldId("project-manager")}
                 bind:value={managerId}
-                selectedLabel={userName(managerId)}
+                selectedLabel={users.find((u) => u.id === managerId)
+                  ?.full_name ?? ""}
                 fetchOptions={searchManagers}
                 onSelect={selectManager}
                 placeholder="Search managers..."
@@ -360,61 +403,75 @@
                 showAvatars
                 clearOnInput
                 invalid={Boolean(managerError)}
-                ariaDescribedby={managerError ? fieldId("project-manager-error") : undefined}
+                ariaDescribedby={managerError
+                  ? fieldId("project-manager-error")
+                  : undefined}
               />
               {#if managerError}
-                <p id={fieldId("project-manager-error")} class="mt-1 text-sm text-error" role="alert">
+                <p
+                  id={fieldId("project-manager-error")}
+                  class="mt-1 text-sm text-destructive"
+                  role="alert"
+                >
                   {managerError}
                 </p>
               {/if}
-            </fieldset>
+            </Field.Field>
 
-            <fieldset class="fieldset">
-              <legend class="label">Project Type</legend>
-              <div class="grid gap-2">
+            <Field.Set>
+              <Field.Legend variant="label">Project Type</Field.Legend>
+              <RadioGroup.Root bind:value={projectType} class="grid gap-2">
                 {#each PROJECT_TYPE_OPTIONS as option (option.value)}
                   <label
                     class={cn(
-                      "flex min-h-12 cursor-pointer items-start gap-3 rounded-xl border border-base-300 p-3 transition-colors",
-                      projectType === option.value && "border-primary bg-primary/5",
+                      "flex min-h-12 cursor-pointer items-start gap-3 rounded-xl border border-border p-3 transition-colors",
+                      projectType === option.value &&
+                        "border-primary bg-primary/5",
                     )}
                   >
-                    <input
-                      type="radio"
-                      name={fieldId("project-type")}
+                    <RadioGroup.Item
                       value={option.value}
-                      bind:group={projectType}
-                      required
-                      class="radio radio-primary mt-1"
+                      class="mt-1"
+                      aria-label={option.label}
                     />
                     <span>
                       <span class="block font-medium">{option.label}</span>
-                      <span class="mt-1 block text-sm leading-5 text-base-content/65">
+                      <span
+                        class="mt-1 block text-sm leading-5 text-foreground/65"
+                      >
                         {option.description}
                       </span>
                     </span>
                   </label>
                 {/each}
-              </div>
-            </fieldset>
+              </RadioGroup.Root>
+            </Field.Set>
 
-            <fieldset class="fieldset">
-              <label class="label" for={fieldId("project-description")}>Description</label>
-              <textarea
+            <Field.Field>
+              <Field.Label for={fieldId("project-description")}>
+                Description
+              </Field.Label>
+              <Textarea
                 id={fieldId("project-description")}
                 name="description"
-                class="textarea min-h-24 w-full resize-none project-field"
+                class="min-h-24 resize-none project-field"
                 bind:value={description}
-                placeholder="Add project details..."
-              ></textarea>
-            </fieldset>
+                placeholder="Add project details..."></Textarea>
+            </Field.Field>
           </section>
 
-          <section aria-labelledby={fieldId("project-schedule-heading")} class="space-y-4">
-            <h3 id={fieldId("project-schedule-heading")} class="font-semibold">Schedule</h3>
+          <section
+            aria-labelledby={fieldId("project-schedule-heading")}
+            class="space-y-4"
+          >
+            <h3 id={fieldId("project-schedule-heading")} class="font-semibold">
+              Schedule
+            </h3>
             <div class="grid gap-4">
-              <fieldset class="fieldset">
-                <label class="label" for={fieldId("project-start-date")}>Start Date</label>
+              <Field.Field>
+                <Field.Label for={fieldId("project-start-date")}>
+                  Start Date
+                </Field.Label>
                 <DatePicker
                   id={fieldId("project-start-date")}
                   name="start_date"
@@ -422,13 +479,18 @@
                   value={startDate}
                   onValueChange={setStartDate}
                 />
-              </fieldset>
-              <fieldset class="fieldset">
-                <label class="label" for={fieldId("project-end-date")}>End Date</label>
+              </Field.Field>
+              <Field.Field>
+                <Field.Label for={fieldId("project-end-date")}>
+                  End Date
+                </Field.Label>
                 {#if isContinuous}
-                  <div class="input flex w-full items-center border-base-300 bg-base-200/50 text-base-content/50">
-                    Ongoing project
-                  </div>
+                  <Input
+                    id={fieldId("project-end-date")}
+                    value="Ongoing project"
+                    disabled
+                    readonly
+                  />
                 {:else}
                   <DatePicker
                     id={fieldId("project-end-date")}
@@ -437,43 +499,60 @@
                     label="End Date"
                     value={endDate}
                     invalid={Boolean(dateError)}
-                    ariaDescribedby={dateError ? fieldId("project-date-error") : undefined}
+                    ariaDescribedby={dateError
+                      ? fieldId("project-date-error")
+                      : undefined}
                     onValueChange={setEndDate}
                   />
                 {/if}
                 {#if dateError}
-                  <p id={fieldId("project-date-error")} class="mt-1 text-sm text-error" role="alert">
+                  <p
+                    id={fieldId("project-date-error")}
+                    class="mt-1 text-sm text-destructive"
+                    role="alert"
+                  >
                     {dateError}
                   </p>
                 {/if}
-              </fieldset>
+              </Field.Field>
             </div>
-            <label class="label w-fit cursor-pointer items-center gap-3 py-2">
-              <input
-                type="checkbox"
+            <Field.Label class="w-fit cursor-pointer items-center gap-3 py-2">
+              <Checkbox
                 name="is_continuous"
-                class="checkbox checkbox-primary"
-                bind:checked={isContinuous}
-                onchange={updateContinuous}
+                checked={isContinuous}
+                onCheckedChange={(checked) => {
+                  isContinuous = checked === true;
+                  updateContinuous();
+                }}
               />
               <span>
                 <span class="block font-medium">Continuous project</span>
-                <span class="block text-sm text-base-content/60">No fixed end date</span>
+                <span class="block text-sm text-foreground/60">
+                  No fixed end date
+                </span>
               </span>
-            </label>
+            </Field.Label>
           </section>
 
-          <section aria-labelledby={fieldId("project-appearance-heading")} class="space-y-4">
-            <h3 id={fieldId("project-appearance-heading")} class="font-semibold">Appearance</h3>
+          <section
+            aria-labelledby={fieldId("project-appearance-heading")}
+            class="space-y-4"
+          >
+            <h3
+              id={fieldId("project-appearance-heading")}
+              class="font-semibold"
+            >
+              Appearance
+            </h3>
             <div class="grid gap-4">
-              <fieldset class="fieldset">
-                <legend class="label">Color</legend>
+              <Field.Set>
+                <Field.Legend variant="label">Color</Field.Legend>
                 <div class="flex flex-wrap gap-2">
                   {#each COLORS as choice (choice)}
                     <button
                       type="button"
                       class="grid size-12 place-items-center rounded-full border-2 border-transparent transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                      class:border-base-content={color === choice}
+                      class:border-foreground={color === choice}
                       style:background-color={choice}
                       onclick={() => (color = choice)}
                       aria-label={`Select color ${choice}`}
@@ -489,18 +568,19 @@
                     </button>
                   {/each}
                 </div>
-              </fieldset>
+              </Field.Set>
 
-              <fieldset class="fieldset">
-                <legend class="label">Icon</legend>
+              <Field.Set>
+                <Field.Legend variant="label">Icon</Field.Legend>
                 <div class="project-icon-grid">
                   {#each ICON_OPTIONS as option (option.value)}
                     {@const IconComponent = option.icon}
                     <button
                       type="button"
                       class={cn(
-                        "flex min-h-12 flex-col items-center justify-center gap-1 rounded-lg border border-base-300 px-2 py-2 text-sm transition-colors hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
-                        icon === option.value && "border-primary bg-primary/5 text-primary",
+                        "flex min-h-12 flex-col items-center justify-center gap-1 rounded-lg border border-border px-2 py-2 text-sm transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                        icon === option.value &&
+                          "border-primary bg-primary/5 text-primary",
                       )}
                       onclick={() => (icon = option.value)}
                       aria-pressed={icon === option.value}
@@ -510,60 +590,48 @@
                     </button>
                   {/each}
                 </div>
-              </fieldset>
+              </Field.Set>
             </div>
           </section>
         </form>
-      </div>
+      </Tabs.Content>
 
       {#if isEdit}
-        <label class="tab gap-2">
-          <input
-            type="radio"
-            name="project-tabs-{instanceId}"
-            value="members"
-            bind:group={activeTab}
-          />
-          <UsersIcon class="size-4" aria-hidden="true" />
-          Members
-        </label>
-        <div class="tab-content bg-base-100 border-t-base-300 rounded-t-none pt-2">
+        <Tabs.Content value="members" class="pt-4">
+
           <ProjectMembersPanel
             {project}
             {open}
             active={open && activeTab === "members"}
             onChanged={onMembersChanged}
           />
-        </div>
+        </Tabs.Content>
       {/if}
-    </div>
+    </Tabs.Root>
 
     <Dialog.Footer class="gap-2 mt-8">
       {#if activeTab === "details"}
-        <button
+        <Button variant="outline"
           type="button"
-          class="btn btn-outline border-base-300 btn-sm"
           onclick={() => (open = false)}
         >
           Cancel
-        </button>
-        <button
+        </Button>
+        <Button
           type="submit"
           form={fieldId("project-form")}
-          class="btn btn-primary btn-sm gap-1.5"
           disabled={saving}
         >
           <SaveIcon class="size-4" aria-hidden="true" />
           {saving ? "Saving..." : isEdit ? "Save Changes" : "Create Project"}
-        </button>
+        </Button>
       {:else}
-        <button
+        <Button
           type="button"
-          class="btn btn-primary btn-sm"
           onclick={() => (open = false)}
         >
           Done
-        </button>
+        </Button>
       {/if}
     </Dialog.Footer>
   </Dialog.Content>
@@ -571,7 +639,7 @@
 
 <style>
   .project-field:user-invalid {
-    border-color: var(--color-error);
+    border-color: var(--color-destructive);
   }
 
   .project-icon-grid {

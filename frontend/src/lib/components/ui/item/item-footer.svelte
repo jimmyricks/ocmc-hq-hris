@@ -1,16 +1,20 @@
 <script lang="ts">
-  import type { Snippet } from "svelte";
-  import type { HTMLAttributes } from "svelte/elements";
-  let {
-    children,
-    class: className = "",
-    ...rest
-  }: HTMLAttributes<HTMLElement> & {
-    children?: Snippet;
-    class?: string;
-  } = $props();
+	import { cn, type WithElementRef } from "$lib/utils.js";
+	import type { HTMLAttributes } from "svelte/elements";
+
+	let {
+		ref = $bindable(null),
+		class: className,
+		children,
+		...restProps
+	}: WithElementRef<HTMLAttributes<HTMLDivElement>> = $props();
 </script>
 
-<div class="mt-2 border-t border-base-300 pt-2 {className}" {...rest}>
-  {@render children?.()}
+<div
+	bind:this={ref}
+	data-slot="item-footer"
+	class={cn("gap-2 flex basis-full items-center justify-between", className)}
+	{...restProps}
+>
+	{@render children?.()}
 </div>

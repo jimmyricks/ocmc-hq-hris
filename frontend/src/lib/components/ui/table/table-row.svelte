@@ -1,17 +1,20 @@
 <script lang="ts">
-  import type { Snippet } from "svelte";
-  import type { HTMLAttributes } from "svelte/elements";
-  import { cn } from "$lib/utils.js";
-  let {
-    children,
-    class: className,
-    ...rest
-  }: HTMLAttributes<HTMLTableRowElement> & {
-    children?: Snippet;
-    class?: string;
-  } = $props();
+	import { cn, type WithElementRef } from "$lib/utils.js";
+	import type { HTMLAttributes } from "svelte/elements";
+
+	let {
+		ref = $bindable(null),
+		class: className,
+		children,
+		...restProps
+	}: WithElementRef<HTMLAttributes<HTMLTableRowElement>> = $props();
 </script>
 
-<tr class={cn("border-base-300 hover:bg-base-200/50", className)} {...rest}>
-  {@render children?.()}
+<tr
+	bind:this={ref}
+	data-slot="table-row"
+	class={cn("hover:bg-muted/50 data-[state=selected]:bg-muted border-b transition-colors has-aria-expanded:bg-muted/50", className)}
+	{...restProps}
+>
+	{@render children?.()}
 </tr>

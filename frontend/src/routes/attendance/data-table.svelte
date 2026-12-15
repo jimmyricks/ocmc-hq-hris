@@ -1,4 +1,5 @@
 <script lang="ts">
+  import * as Table from "$lib/components/ui/table/index.js";
   import DataTableEmptyState from "$lib/components/data-table-empty-state.svelte";
   import DataTableFrame from "$lib/components/data-table-frame.svelte";
   import {
@@ -19,44 +20,44 @@
 </script>
 
 <DataTableFrame caption="Attendance Records">
-  <table class="table table-zebra">
-    <caption class="sr-only">Attendance Records</caption>
-    <thead>
-      <tr>
-        <th>Date</th>
-        <th>Time-in</th>
-        <th>Time-out</th>
-        <th class="text-right">Total Hours</th>
-        <th>Status</th>
-      </tr>
-    </thead>
-    <tbody>
+  <Table.Root>
+    <Table.Caption class="sr-only">Attendance Records</Table.Caption>
+    <Table.Header>
+      <Table.Row>
+        <Table.Head>Date</Table.Head>
+        <Table.Head>Time-in</Table.Head>
+        <Table.Head>Time-out</Table.Head>
+        <Table.Head class="text-right">Total Hours</Table.Head>
+        <Table.Head>Status</Table.Head>
+      </Table.Row>
+    </Table.Header>
+    <Table.Body>
       {#each data as record (record.id)}
-        <tr>
-          <td class="whitespace-nowrap">
+        <Table.Row>
+          <Table.Cell class="whitespace-nowrap">
             {formatAttendanceDate(record.work_date, record.timezone)}
-          </td>
-          <td class="whitespace-nowrap">
+          </Table.Cell>
+          <Table.Cell class="whitespace-nowrap">
             {formatAttendanceTime(record.started_at, record.timezone)}
-          </td>
-          <td class="whitespace-nowrap">
+          </Table.Cell>
+          <Table.Cell class="whitespace-nowrap">
             {formatAttendanceTime(record.ended_at, record.timezone)}
-          </td>
-          <td class="text-right font-medium tabular-nums">
+          </Table.Cell>
+          <Table.Cell class="text-right font-medium tabular-nums">
             {formatAttendanceHours(record.hours)}
-          </td>
-          <td>{STATUS_LABELS[record.status]}</td>
-        </tr>
+          </Table.Cell>
+          <Table.Cell>{STATUS_LABELS[record.status]}</Table.Cell>
+        </Table.Row>
       {:else}
-        <tr>
-          <td colspan={5} class="text-center">
+        <Table.Row>
+          <Table.Cell colspan={5} class="text-center">
             <DataTableEmptyState
               title="No DTR logs"
               description="Your attendance records will appear here after a completed session."
             />
-          </td>
-        </tr>
+          </Table.Cell>
+        </Table.Row>
       {/each}
-    </tbody>
-  </table>
+    </Table.Body>
+  </Table.Root>
 </DataTableFrame>

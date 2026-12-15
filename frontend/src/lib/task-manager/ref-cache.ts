@@ -135,3 +135,20 @@ export const refCache = {
 		}
 	},
 };
+
+// Reference data mutations anywhere in the app (and realtime entity signals)
+// drop the affected cache entries through this event instead of importing
+// refCache, which would create circular imports for the API modules.
+import { REFCACHE_INVALIDATE_EVENT } from "$lib/entity-sync.js";
+
+if (typeof window !== "undefined") {
+	window.addEventListener(REFCACHE_INVALIDATE_EVENT, (event) => {
+		const key = (event as CustomEvent).detail as
+			| "users"
+			| "task_types"
+			| "task_categories"
+			| "projects"
+			| null;
+		refCache.invalidate(key ?? undefined);
+	});
+}

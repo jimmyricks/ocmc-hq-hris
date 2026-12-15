@@ -1,8 +1,13 @@
 <script lang="ts">
+  import * as Card from "$lib/components/ui/card/index.js";
+  import * as Empty from "$lib/components/ui/empty/index.js";
+  import { Skeleton } from "$lib/components/ui/skeleton/index.js";
+  import { Badge } from "$lib/components/ui/badge/index.js";
+  import * as Table from "$lib/components/ui/table/index.js";
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import { getToken } from "$lib/auth";
-  import { toast } from "$lib/notifications";
+  import { toast } from "svelte-sonner";
   import { OFFICIAL_CURRENCY } from "$lib/constants.js";
   import { payrollApi } from "$lib/payroll/api.js";
   import type { PayrollPayslip } from "$lib/payroll/types.js";
@@ -67,109 +72,94 @@
   }
 </script>
 
-<section class="flex flex-col gap-4" aria-labelledby="payslips-heading">
-  <header class="flex items-center gap-2.5">
-    <ReceiptTextIcon class="size-5 text-primary" aria-hidden="true" />
-    <div>
-      <h2 id="payslips-heading" class="text-xl font-semibold tracking-tight">
-        My Payslips
-      </h2>
-      <p class="mt-1 text-sm text-base-content/60">
-        Approved payroll snapshots and their earnings and deductions.
-      </p>
-    </div>
-  </header>
-
+<section class="flex flex-col gap-4">
   {#if loading}
     {#each Array.from({ length: 2 }) as _, index (index)}
-      <div class="skeleton h-48 w-full" aria-hidden="true"></div>
+      <Skeleton class="h-48 w-full" aria-hidden="true"></Skeleton>
     {/each}
   {:else if payslips.length === 0}
-    <section class="card bg-base-100 shadow-sm">
+    <Card.Root role="region" class="py-0">
       <div class="px-5 pb-5 pt-6">
-        <div class="grid justify-items-center gap-3 p-9 text-center">
-          <div class="grid size-10 place-items-center rounded-lg border border-base-300 bg-base-200 text-base-content/60">
-            <ReceiptTextIcon />
-          </div>
-          <div class="grid justify-items-center gap-1">
-            <h3 class="m-0 text-base font-semibold">No payslips yet</h3>
-            <p class="m-0 max-w-md text-sm leading-5 text-base-content/60">
-              Approved payroll snapshots will appear here.
-            </p>
-          </div>
-        </div>
+        <Empty.Root class="p-9">
+          <Empty.Header>
+            <Empty.Media variant="icon">
+              <ReceiptTextIcon />
+            </Empty.Media>
+            <Empty.Title>No payslips yet</Empty.Title>
+            <Empty.Description>Approved payroll snapshots will appear here.</Empty.Description>
+          </Empty.Header>
+        </Empty.Root>
       </div>
-    </section>
+    </Card.Root>
   {:else}
     <div class="flex flex-col gap-4">
       {#each payslips as payslip (payslip.id)}
-        <section class="card bg-base-100 shadow-sm">
-          <header class="flex flex-col gap-2 p-5 pb-4">
+        <Card.Root role="region" class="py-0">
+          <Card.Header class="flex flex-col gap-2 p-5 pb-4">
             <div class="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h3 class="card-title text-base font-semibold">
+                <Card.Title>
                   Payslip {payslip.id}
-                </h3>
-                <p class="text-sm text-base-content/60">
+                </Card.Title>
+                <Card.Description>
                   {payslip.period_label}
                   · {formatDate(payslip.period_start_date)}–{formatDate(
                     payslip.period_end_date,
                   )}
                   · Approved {formatDate(payslip.created_at)}
-                </p>
+                </Card.Description>
               </div>
-              <div
-                class={`badge badge-soft ${payslip.status === "paid" ? "badge-success" : "badge-secondary"}`}
+              <Badge variant={payslip.status === "paid" ? "success" : "secondary"}
               >
                 {payslip.status === "paid" ? "Paid" : "Approved"}
-              </div>
+              </Badge>
             </div>
-          </header>
-          <div class="px-5 pb-5">
+          </Card.Header>
+          <Card.Content class="px-5 pb-5">
             <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
             <div
-              class="overflow-x-auto rounded-box border border-base-300"
+              class="overflow-x-auto rounded-xl border border-border"
               role="region"
               aria-label={`Payslip ${payslip.id} earnings and deductions`}
               tabindex="0"
             >
-              <table class="table table-zebra">
-                <caption class="sr-only">
+              <Table.Root>
+                <Table.Caption class="sr-only">
                   Earnings and deductions for payslip {payslip.id}
-                </caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Description</th>
-                    <th scope="col">Type</th>
-                    <th scope="col">Source</th>
-                    <th scope="col" class="text-right">Amount</th>
-                  </tr>
-                </thead>
-                <tbody>
+                </Table.Caption>
+                <Table.Header>
+                  <Table.Row>
+                    <Table.Head scope="col">Description</Table.Head>
+                    <Table.Head scope="col">Type</Table.Head>
+                    <Table.Head scope="col">Source</Table.Head>
+                    <Table.Head scope="col" class="text-right">Amount</Table.Head>
+                  </Table.Row>
+                </Table.Header>
+                <Table.Body>
                   {#each payslip.line_items as line (line.id)}
-                    <tr>
-                      <th scope="row" class="font-medium">{line.description}</th>
-                      <td class="capitalize">{line.line_type}</td>
-                      <td class="capitalize">{line.source.replaceAll("_", " ")}</td>
-                      <td class="text-right font-medium tabular-nums">
+                    <Table.Row>
+                      <Table.Head scope="row" class="font-medium">{line.description}</Table.Head>
+                      <Table.Cell class="capitalize">{line.line_type}</Table.Cell>
+                      <Table.Cell class="capitalize">{line.source.replaceAll("_", " ")}</Table.Cell>
+                      <Table.Cell class="text-right font-medium tabular-nums">
                         {formatCurrency(line.amount)}
-                      </td>
-                    </tr>
+                      </Table.Cell>
+                    </Table.Row>
                   {:else}
-                    <tr>
-                      <td colspan={4} class="text-center">
+                    <Table.Row>
+                      <Table.Cell colspan={4} class="text-center">
                         <DataTableEmptyState
                           title="No line items"
                           description="This payslip has no earnings or deductions."
                         />
-                      </td>
-                    </tr>
+                      </Table.Cell>
+                    </Table.Row>
                   {/each}
-                </tbody>
-              </table>
+                </Table.Body>
+              </Table.Root>
             </div>
             <div
-              class="mt-4 flex justify-end gap-8 border-t border-base-300 pt-4"
+              class="mt-4 flex justify-end gap-8 border-t border-border pt-4"
             >
               <div class="text-right text-sm">
                 <p>Gross {formatCurrency(payslip.gross_pay)}</p>
@@ -179,8 +169,8 @@
                 </p>
               </div>
             </div>
-          </div>
-        </section>
+          </Card.Content>
+        </Card.Root>
       {/each}
       <Pagination
         {page}

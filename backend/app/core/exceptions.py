@@ -31,10 +31,12 @@ from app.application.services.integrations.error_logger import log_error
 
 
 def _should_log_error(status_code: int | None) -> bool:
-    """System-level logging only for security/database/internal errors."""
+    """Persist only genuine server errors. 4xx responses are expected client
+    or business outcomes (permission denials, conflicts, validation) and would
+    flood the error log without indicating a bug."""
     if status_code is None:
         return False
-    return status_code >= 500 or status_code in {401, 403, 409}
+    return status_code >= 500
 
 
 class APIException(Exception):
@@ -88,7 +90,7 @@ class InternalServerError(APIException):
 async def api_exception_handler(request: Request, exc: APIException) -> JSONResponse:
     """Handle custom API exceptions."""
     if _should_log_error(exc.status_code):
-        await log_error(exc.status_code, exc.__class__.__name__, exc.message)
+        await log_error(exc.status_code, exc.__class__.__name__, exc.message, path=request.url.path)
     return JSONResponse(
         status_code=exc.status_code,
         content={
@@ -128,7 +130,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
         })
 
     if _should_log_error(status.HTTP_422_UNPROCESSABLE_ENTITY):
-        await log_error(status.HTTP_422_UNPROCESSABLE_ENTITY, "ValidationError", str(errors))
+        await log_error(status.HTTP_422_UNPROCESSABLE_ENTITY, "ValidationError", str(errors), path=request.url.path)
     return JSONResponse(
         status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
         content={
@@ -149,7 +151,7 @@ async def sqlalchemy_exception_handler(request: Request, exc: SQLAlchemyError) -
         
         if "unique constraint" in error_lower or "unique constraint failed" in error_lower or "duplicate key" in error_lower:
             if _should_log_error(status.HTTP_409_CONFLICT):
-                await log_error(status.HTTP_409_CONFLICT, "IntegrityError", error_str)
+                await log_error(status.HTTP_409_CONFLICT, "IntegrityError", error_str, path=request.url.path)
             return JSONResponse(
                 status_code=status.HTTP_409_CONFLICT,
                 content={
@@ -163,7 +165,7 @@ async def sqlalchemy_exception_handler(request: Request, exc: SQLAlchemyError) -
         if "foreign key constraint" in error_lower or "foreign key" in error_lower:
             if _should_log_error(status.HTTP_400_BAD_REQUEST):
                 if _should_log_error(status.HTTP_400_BAD_REQUEST):
-                    await log_error(status.HTTP_400_BAD_REQUEST, "NotNullViolation", error_str)
+                    await log_error(status.HTTP_400_BAD_REQUEST, "NotNullViolation", error_str, path=request.url.path)
             return JSONResponse(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 content={
@@ -202,7 +204,7 @@ async def sqlalchemy_exception_handler(request: Request, exc: SQLAlchemyError) -
     except Exception:
         error_str = ""
     if _should_log_error(status.HTTP_500_INTERNAL_SERVER_ERROR):
-        await log_error(status.HTTP_500_INTERNAL_SERVER_ERROR, "DatabaseError", error_str)
+        await log_error(status.HTTP_500_INTERNAL_SERVER_ERROR, "DatabaseError", error_str, path=request.url.path)
     return JSONResponse(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         content={
@@ -220,7 +222,7 @@ async def generic_exception_handler(request: Request, exc: Exception) -> JSONRes
     print(f"Unhandled exception: {exc}")
     traceback.print_exc()
     if _should_log_error(status.HTTP_500_INTERNAL_SERVER_ERROR):
-        await log_error(status.HTTP_500_INTERNAL_SERVER_ERROR, exc.__class__.__name__, traceback.format_exc())
+        await log_error(status.HTTP_500_INTERNAL_SERVER_ERROR, exc.__class__.__name__, traceback.format_exc(), path=request.url.path)
     return JSONResponse(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         content={

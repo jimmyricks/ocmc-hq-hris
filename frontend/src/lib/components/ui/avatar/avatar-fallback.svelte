@@ -1,23 +1,20 @@
 <script lang="ts">
-  import type { Snippet } from "svelte";
-  import type { HTMLAttributes } from "svelte/elements";
-  import { cn } from "$lib/utils.js";
-  let {
-    children,
-    class: className,
-    ...rest
-  }: HTMLAttributes<HTMLSpanElement> & {
-    children?: Snippet;
-    class?: string;
-  } = $props();
+	import { Avatar as AvatarPrimitive } from "bits-ui";
+	import { cn } from "$lib/utils.js";
+
+	let {
+		ref = $bindable(null),
+		class: className,
+		...restProps
+	}: AvatarPrimitive.FallbackProps = $props();
 </script>
 
-<span
-  class={cn(
-    "inline-flex size-full items-center justify-center rounded-full",
-    className,
-  )}
-  {...rest}
->
-  {@render children?.()}
-</span>
+<AvatarPrimitive.Fallback
+	bind:ref
+	data-slot="avatar-fallback"
+	class={cn(
+		"bg-muted text-muted-foreground rounded-full flex size-full items-center justify-center text-sm group-data-[size=sm]/avatar:text-xs",
+		className
+	)}
+	{...restProps}
+/>

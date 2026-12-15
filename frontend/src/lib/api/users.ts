@@ -1,12 +1,21 @@
 import { apiClient, unwrap } from "./client";
 import type { components } from "./schema";
 import type { User } from "$lib/task-manager/types.js";
+import { cacheUsers } from "$lib/user-avatar-cache.svelte.js";
 
 export type UserCreateBody = components["schemas"]["UserCreate"];
 export type UserUpdateBody = components["schemas"]["UserUpdate"];
 
 export function listUsers(
-  query: { page?: number; page_size?: number; search?: string; role?: string[]; is_active?: boolean[] } = {},
+  query: {
+    page?: number;
+    page_size?: number;
+    search?: string;
+    role?: string[];
+    is_active?: boolean[];
+    sort?: string;
+    order?: "asc" | "desc";
+  } = {},
 ) {
   return apiClient.GET("/api/admin/users", { params: { query } }).then(unwrap);
 }
@@ -47,5 +56,7 @@ export async function lookupUsers(options: {
       },
     })
     .then(unwrap);
-  return (response.data ?? []) as User[];
+  const users = (response.data ?? []) as User[];
+  cacheUsers(users);
+  return users;
 }

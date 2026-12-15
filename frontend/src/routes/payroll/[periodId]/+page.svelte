@@ -1,9 +1,22 @@
 <script lang="ts">
+  import * as Field from "$lib/components/ui/field/index.js";
+  import * as Alert from "$lib/components/ui/alert/index.js";
+  import { Skeleton } from "$lib/components/ui/skeleton/index.js";
+  import { Badge } from "$lib/components/ui/badge/index.js";
+  import type { BadgeVariant } from "$lib/components/ui/badge/badge.svelte";
+  import * as Table from "$lib/components/ui/table/index.js";
+  import { Button } from "$lib/components/ui/button/index.js";
+  import PageHeader from "$lib/components/page-header.svelte";
+  import { Textarea } from "$lib/components/ui/textarea/index.js";
+  import { Input } from "$lib/components/ui/input/index.js";
+  import * as Select from "$lib/components/ui/select/index.js";
   import { payTypeLabel } from "$lib/payroll/pay-type.js";
   import { untrack } from "svelte";
   import { page } from "$app/state";
-  import { toast } from "$lib/notifications";
+  import { toast } from "svelte-sonner";
   import { payrollApi } from "$lib/payroll/api.js";
+  import { subscribeEntityInvalidation } from "$lib/entity-sync.js";
+  import { onMount } from "svelte";
   import type {
     PayrollDtrRow,
     PayrollPeriod,
@@ -15,9 +28,11 @@
   import { useAppState } from "$lib/app-state.svelte.js";
   import { OFFICIAL_CURRENCY } from "$lib/constants.js";
   import DataTable from "$lib/components/data-table.svelte";
+  import DataTableEmptyState from "$lib/components/data-table-empty-state.svelte";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import * as Tabs from "$lib/components/ui/tabs/index.js";
   import XIcon from "@lucide/svelte/icons/x";
+  import { Checkbox } from "$lib/components/ui/checkbox/index.js";
 
   type DtrDraft = { punch_in: string; punch_out: string };
   type OverrideDraft = { description: string; amount: string };
@@ -61,7 +76,6 @@
   let search = $state("");
   let statusFilter = $state("");
   let activeTab = $state("tasks");
-  let selectAllTasks = $state<HTMLInputElement | undefined>();
 
   const selectedRun = $derived(
     runs.find((run) => run.id === selectedRunId) ?? null,
@@ -71,12 +85,10 @@
       (appState.user?.roles ?? []).map((role) => String(role).toLowerCase()),
     ),
   );
+  const capabilities = $derived(appState.workspaceContext?.capabilities);
   const canManage = $derived(
     Boolean(
-      appState.user?.is_superuser ||
-        roles.has("hr") ||
-        roles.has("hr_admin") ||
-        roles.has("administrator"),
+      appState.user?.is_superuser || capabilities?.can_manage_payroll,
     ),
   );
   const canMarkPaid = $derived(
@@ -88,10 +100,23 @@
         roles.has("administrator"),
     ),
   );
+  const canReviewTasks = $derived(
+    Boolean(
+      appState.user?.is_superuser || capabilities?.can_review_payroll_tasks,
+    ),
+  );
   const zone = $derived(detail?.timezone ?? "Asia/Manila");
   const reviewOpen = $derived(
     Boolean(
       canManage &&
+        period?.status === "IN_REVIEW" &&
+        detail &&
+        detail.run.status !== "APPROVED",
+    ),
+  );
+  const tasksReviewOpen = $derived(
+    Boolean(
+      canReviewTasks &&
         period?.status === "IN_REVIEW" &&
         detail &&
         detail.run.status !== "APPROVED",
@@ -115,7 +140,7 @@
     label: string;
     value: (run: PayrollRunSummary) => string;
     sortable?: boolean;
-    badgeClass?: (run: PayrollRunSummary) => string;
+    badgeVariant?: (run: PayrollRunSummary) => BadgeVariant | undefined;
   }[] = [
     {
       id: "employee",
@@ -139,7 +164,7 @@
       label: "Run status",
       value: (run) => run.status,
       sortable: true,
-      badgeClass: () => "badge-soft",
+      badgeVariant: (run) => payrollRunBadgeVariant(run.status),
     },
     {
       id: "net",
@@ -148,9 +173,18 @@
     },
   ];
 
+  function payrollRunBadgeVariant(status: string): BadgeVariant {
+    if (["APPROVED", "PAID"].includes(status)) return "success";
+    if (["IN_REVIEW", "PENDING"].includes(status)) return "warning";
+    return "secondary";
+  }
+
   const eligibleTasks = $derived(tasks.filter((task) => !task.carried_over));
+  const reviewScopeTasks = $derived(
+    canManage ? eligibleTasks : eligibleTasks.filter((task) => task.reviewable),
+  );
   const changedTasks = $derived(
-    eligibleTasks.filter(
+    reviewScopeTasks.filter(
       (task) => task.included !== taskBaseline[task.task_id],
     ),
   );
@@ -161,14 +195,19 @@
     ),
   );
   const allTasksIncluded = $derived(
-    eligibleTasks.length > 0 && eligibleTasks.every((task) => task.included),
+    reviewScopeTasks.length > 0 &&
+      reviewScopeTasks.every((task) => task.included),
   );
   const someTasksIncluded = $derived(
-    eligibleTasks.some((task) => task.included),
+    reviewScopeTasks.some((task) => task.included),
   );
-  const tasksEditable = $derived(reviewOpen);
+  const tasksIndeterminate = $derived(
+    someTasksIncluded && !allTasksIncluded,
+  );
+  const tasksEditable = $derived(tasksReviewOpen);
   const tasksApproved = $derived(
-    eligibleTasks.every((task) => Boolean(task.included_at)) &&
+    reviewScopeTasks.length > 0 &&
+      reviewScopeTasks.every((task) => Boolean(task.included_at)) &&
       changedTasks.length === 0,
   );
 
@@ -307,10 +346,6 @@
     ].filter((item): item is string => item !== null),
   );
 
-  $effect(() => {
-    if (selectAllTasks)
-      selectAllTasks.indeterminate = someTasksIncluded && !allTasksIncluded;
-  });
 
   function formatCurrency(value: number | string | undefined): string {
     return new Intl.NumberFormat("en-PH", {
@@ -639,18 +674,20 @@
     }
   }
 
-  function toggleAllTasks(event: Event) {
-    const included = (event.currentTarget as HTMLInputElement).checked;
-    for (const task of eligibleTasks) task.included = included;
+  function toggleAllTasks(included: boolean) {
+    for (const task of reviewScopeTasks) task.included = included;
   }
 
   async function approveTasks() {
     if (!selectedRunId) return;
     saving = true;
     try {
+      // Every in-scope row is submitted, not just checkbox changes: rows are
+      // generated unreviewed (included_at NULL) and final payslip approval is
+      // blocked until each one is affirmed by an authorized reviewer.
       await payrollApi.setRunTasks(
         selectedRunId,
-        eligibleTasks.map((task) => ({
+        reviewScopeTasks.map((task) => ({
           task_id: task.task_id,
           included: task.included,
         })),
@@ -764,6 +801,17 @@
       void reload();
     });
   });
+
+  onMount(() =>
+    subscribeEntityInvalidation(
+      (entity) => entity.startsWith("payroll") || entity === "payslip",
+      () => {
+        if (detailOpen && selectedRunId) void refreshRun();
+        else void reload();
+      },
+      500,
+    ),
+  );
 </script>
 
 <svelte:head>
@@ -777,35 +825,32 @@
 <div class="space-y-6">
   <p class="sr-only" role="status" aria-live="polite">{statusMessage}</p>
   {#if error && !detailOpen}
-    <div class="alert alert-error text-sm" role="alert">
+    <Alert.Root variant="destructive" class="flex flex-wrap items-center justify-between gap-3">
       <span>{error}</span>
-      <button
-        class="btn btn-ghost btn-sm"
+      <Button variant="ghost" size="sm"
         type="button"
         onclick={() => void reload()}
       >
         Try again
-      </button>
-    </div>
+      </Button>
+    </Alert.Root>
   {/if}
 
   {#if loading}
-    <div class="skeleton h-20 w-full rounded-box" aria-hidden="true"></div>
-    <div class="skeleton h-72 w-full rounded-box" aria-hidden="true"></div>
+    <Skeleton class="h-20 w-full rounded-xl" aria-hidden="true"></Skeleton>
+    <Skeleton class="h-72 w-full rounded-xl" aria-hidden="true"></Skeleton>
   {:else if period}
-    <header class="flex flex-wrap items-center justify-between gap-4">
-      <div class="space-y-2">
+    <PageHeader title={period.label ?? "Payroll period"}>
+      {#snippet above()}
         <a class="link link-hover text-sm" href="/payroll">Payroll periods</a>
-        <div class="flex flex-wrap items-center gap-3">
-          <h1 class="text-xl font-semibold">{period.label}</h1>
-          <span class="badge badge-primary badge-soft text-sm">
-            {period.status.replaceAll("_", " ")}
-          </span>
-        </div>
-      </div>
+      {/snippet}
+      {#snippet titleExtras()}
+        <Badge variant="muted">
+          {period!.status.replaceAll("_", " ")}
+        </Badge>
+      {/snippet}
       {#if canManage && period.status === "OPEN"}
-        <button
-          class="btn btn-primary btn-sm"
+        <Button size="sm"
           type="button"
           onclick={() =>
             runPeriodAction(
@@ -815,10 +860,9 @@
           disabled={saving}
         >
           Lock period
-        </button>
+        </Button>
       {:else if canManage && period.status === "IN_REVIEW" && runs.every((run) => run.status === "APPROVED")}
-        <button
-          class="btn btn-primary btn-sm"
+        <Button size="sm"
           type="button"
           onclick={() =>
             runPeriodAction(
@@ -828,10 +872,9 @@
           disabled={saving}
         >
           Approve period
-        </button>
+        </Button>
       {:else if canMarkPaid && period.status === "APPROVED"}
-        <button
-          class="btn btn-primary btn-sm"
+        <Button size="sm"
           type="button"
           onclick={() =>
             runPeriodAction(
@@ -841,39 +884,54 @@
           disabled={saving}
         >
           Mark paid
-        </button>
+        </Button>
       {/if}
-    </header>
+    </PageHeader>
 
     <section class="space-y-4">
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 class="text-base font-semibold">Employee pay runs</h2>
-          <p class="text-sm text-base-content/70">
+          <p class="text-sm text-foreground/70">
             Select an employee to review DTR, approved tasks, and final pay.
           </p>
         </div>
         <div class="flex flex-wrap items-end gap-2">
-          <label class="form-control gap-1">
-            <span class="text-sm">Find employee</span>
-            <input
-              class="input input-sm w-48"
+          <Field.Field>
+            <Field.Label for="run-search">Find employee</Field.Label>
+            <Input
+              id="run-search"
+              class="w-48"
               bind:value={search}
               type="search"
             />
-          </label>
-          <label class="form-control gap-1">
-            <span class="text-sm">Run status</span>
-            <select class="select select-sm" bind:value={statusFilter}>
-              <option value="">All statuses</option>
-              <option value="DRAFT">Draft</option>
-              <option value="APPROVED">Approved</option>
-            </select>
-          </label>
+          </Field.Field>
+          <Field.Field>
+            <Field.Label for="run-status-filter">Run status</Field.Label>
+            <Select.Root
+              type="single"
+              value={statusFilter || "all"}
+              onValueChange={(v) => (statusFilter = v === "all" ? "" : v)}
+              items={[
+                { value: "all", label: "All statuses" },
+                { value: "DRAFT", label: "Draft" },
+                { value: "APPROVED", label: "Approved" },
+              ]}
+            >
+              <Select.Trigger size="sm" id="run-status-filter" class="w-full min-w-0">
+                <Select.Value />
+              </Select.Trigger>
+              <Select.Content>
+                <Select.Item value="all" label="All statuses">All statuses</Select.Item>
+                <Select.Item value="DRAFT" label="Draft">Draft</Select.Item>
+                <Select.Item value="APPROVED" label="Approved">Approved</Select.Item>
+              </Select.Content>
+            </Select.Root>
+          </Field.Field>
         </div>
       </div>
       <DataTable
-        class="border-base-content/5"
+        class="border-foreground/5"
         data={visibleRuns}
         columns={runColumns}
         caption={`Employee payroll runs for ${period.label}`}
@@ -896,7 +954,7 @@
                   selectedRun?.employee_name ??
                   "Employee payroll"}
               </Dialog.Title>
-              <Dialog.Description class="text-sm text-base-content/70">
+              <Dialog.Description class="text-sm text-foreground/70">
                 {#if detail}
                   {payTypeLabel(detail.employee)} · {titleCase(
                     detail.run.status,
@@ -906,40 +964,44 @@
                 {/if}
               </Dialog.Description>
             </div>
-            <Dialog.Close
-              class="btn btn-ghost btn-sm btn-square"
-              aria-label="Close employee payroll"
-            >
-              <XIcon class="size-4" aria-hidden="true" />
+            <Dialog.Close>
+              {#snippet child({ props })}
+                <Button
+                  {...props}
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Close employee payroll"
+                >
+                  <XIcon aria-hidden="true" />
+                </Button>
+              {/snippet}
             </Dialog.Close>
           </div>
         </Dialog.Header>
 
         <div class="space-y-4" aria-busy={detailLoading}>
           {#if detailLoading}
-            <div class="skeleton h-64 w-full" aria-hidden="true"></div>
+            <Skeleton class="h-64 w-full" aria-hidden="true"></Skeleton>
           {:else if error}
-            <div class="alert alert-error text-sm" role="alert">
+            <Alert.Root variant="destructive" class="flex flex-wrap items-center justify-between gap-3">
               <span>{error}</span>
-              <button
-                class="btn btn-outline btn-sm"
+              <Button variant="outline" size="sm"
                 type="button"
                 onclick={() => void openRun(selectedRunId)}
               >
                 Try again
-              </button>
-            </div>
+              </Button>
+            </Alert.Root>
           {:else if detail}
             <Tabs.Root bind:value={activeTab}>
               <Tabs.List
                 aria-label="Employee payroll details"
-                class="max-w-full flex-nowrap overflow-x-auto"
+                class="w-full"
               >
                 {#if isMonthly}
                   <Tabs.Trigger
                     id="employee-dtr-tab"
                     value="dtr"
-                    class="flex-none text-sm"
                   >
                     DTR
                   </Tabs.Trigger>
@@ -947,14 +1009,12 @@
                 <Tabs.Trigger
                   id="employee-tasks-tab"
                   value="tasks"
-                  class="flex-none text-sm"
                 >
                   Tasks
                 </Tabs.Trigger>
                 <Tabs.Trigger
                   id="employee-final-tab"
                   value="final"
-                  class="flex-none text-sm"
                 >
                   Final Pay
                 </Tabs.Trigger>
@@ -969,7 +1029,7 @@
                   class="space-y-4 pt-4"
                 >
                   {#if dtrAnomalies.length > 0 && !dtrApproved}
-                    <div role="alert" class="alert alert-warning">
+                    <Alert.Root variant="warning" class="flex items-start gap-3">
                       <svg
                         xmlns="http://www.w3.org/2000/svg"
                         class="h-6 w-6 shrink-0 stroke-current"
@@ -990,38 +1050,38 @@
                           : "anomalies"}. Enter the missing time or acknowledge
                         below.
                       </span>
-                    </div>
+                    </Alert.Root>
                   {/if}
 
                   <div
-                    class="overflow-x-auto rounded-box border border-base-content/5 bg-base-100"
+                    class="overflow-x-auto rounded-xl border border-foreground/5 bg-card"
                   >
-                    <table class="table">
-                      <caption class="sr-only">
+                    <Table.Root>
+                      <Table.Caption class="sr-only">
                         Daily attendance detail for {detail.employee.full_name}
-                      </caption>
-                      <thead>
-                        <tr>
-                          <th scope="col">Date</th>
-                          <th scope="col">In</th>
-                          <th scope="col">Out</th>
-                          <th scope="col">Worked</th>
-                          <th scope="col">Late</th>
-                          <th scope="col">Undertime</th>
-                          <th scope="col">OT</th>
-                          <th scope="col">Flags</th>
-                        </tr>
-                      </thead>
-                      <tbody>
+                      </Table.Caption>
+                      <Table.Header>
+                        <Table.Row>
+                          <Table.Head scope="col">Date</Table.Head>
+                          <Table.Head scope="col">In</Table.Head>
+                          <Table.Head scope="col">Out</Table.Head>
+                          <Table.Head scope="col">Worked</Table.Head>
+                          <Table.Head scope="col">Late</Table.Head>
+                          <Table.Head scope="col">Undertime</Table.Head>
+                          <Table.Head scope="col">OT</Table.Head>
+                          <Table.Head scope="col">Flags</Table.Head>
+                        </Table.Row>
+                      </Table.Header>
+                      <Table.Body>
                         {#each dtrRows as row (row.work_date)}
-                          <tr class={isDtrChanged(row) ? "bg-warning/15" : ""}>
-                            <th scope="row" class="whitespace-nowrap">
+                          <Table.Row class={isDtrChanged(row) ? "bg-warning/15" : ""}>
+                            <Table.Head scope="row" class="whitespace-nowrap">
                               {row.work_date}
-                            </th>
-                            <td>
+                            </Table.Head>
+                            <Table.Cell>
                               {#if dtrEditable && dtrDraft[row.work_date]}
-                                <input
-                                  class="input input-sm w-32"
+                                <Input
+                                  class="w-32"
                                   type="time"
                                   step="60"
                                   aria-label="Time in on {row.work_date}"
@@ -1030,11 +1090,11 @@
                               {:else}
                                 {formatPunch(row.punch_in)}
                               {/if}
-                            </td>
-                            <td>
+                            </Table.Cell>
+                            <Table.Cell>
                               {#if dtrEditable && dtrDraft[row.work_date]}
-                                <input
-                                  class="input input-sm w-32"
+                                <Input
+                                  class="w-32"
                                   type="time"
                                   step="60"
                                   aria-label="Time out on {row.work_date}"
@@ -1043,43 +1103,40 @@
                               {:else}
                                 {formatPunch(row.punch_out)}
                               {/if}
-                            </td>
-                            <td class="tabular-nums">
+                            </Table.Cell>
+                            <Table.Cell class="tabular-nums">
                               {formatMinutes(row.worked_minutes)}
-                            </td>
-                            <td class="tabular-nums">
+                            </Table.Cell>
+                            <Table.Cell class="tabular-nums">
                               {formatMinutes(row.late_minutes)}
-                            </td>
-                            <td class="tabular-nums">
+                            </Table.Cell>
+                            <Table.Cell class="tabular-nums">
                               {formatMinutes(row.undertime_minutes)}
-                            </td>
-                            <td class="tabular-nums">
+                            </Table.Cell>
+                            <Table.Cell class="tabular-nums">
                               {formatMinutes(row.potential_overtime_minutes)}
-                            </td>
-                            <td>
+                            </Table.Cell>
+                            <Table.Cell>
                               {[
                                 ...(row.absent ? ["Absent"] : []),
                                 ...row.anomalies,
                               ].join(", ") || "—"}
-                            </td>
-                          </tr>
+                            </Table.Cell>
+                          </Table.Row>
                         {:else}
-                          <tr>
-                            <td
-                              colspan="8"
-                              class="py-6 text-center text-base-content/70"
-                            >
-                              No punch records or working days.
-                            </td>
-                          </tr>
+                          <Table.Row>
+                            <Table.Cell colspan={8} class="py-6 text-center">
+                              <DataTableEmptyState title="No punch records or working days" />
+                            </Table.Cell>
+                          </Table.Row>
                         {/each}
-                      </tbody>
-                    </table>
+                      </Table.Body>
+                    </Table.Root>
                   </div>
 
                   {#if dtrEditable}
                     {#if changedDtrRows.length > 0}
-                      <p class="text-sm italic text-base-content/70">
+                      <p class="text-sm italic text-foreground/70">
                         {changedDtrRows.length} time {changedDtrRows.length ===
                         1
                           ? "change"
@@ -1087,36 +1144,34 @@
                       </p>
                     {/if}
                     {#if dtrNeedsReason}
-                      <textarea
-                        class="textarea mb-4 w-full"
-                        bind:value={reviewReason}
-                        placeholder="Enter reason for changes..."></textarea>
+                      <Field.Field class="mb-4">
+                        <Field.Label for="dtr-change-reason">Reason for changes</Field.Label>
+                        <Textarea
+                          id="dtr-change-reason"
+                          bind:value={reviewReason}
+                          placeholder="Explain what was corrected and why"></Textarea>
+                      </Field.Field>
                     {/if}
                     <div class="flex items-center justify-between">
                       {#if dtrAnomalies.length > 0}
-                        <label class="label text-sm">
-                          <input
-                            type="checkbox"
-                            class="checkbox"
-                            bind:checked={acknowledgeAnomalies}
-                          />
+                        <Field.Label>
+                          <Checkbox bind:checked={acknowledgeAnomalies} aria-label="Acknowledge open punch anomalies" />
                           I reviewed and acknowledge the open punch anomalies.
-                        </label>
+                        </Field.Label>
                       {/if}
-                      <button
-                        class="btn btn-primary btn-sm"
+                      <Button
                         type="button"
                         onclick={approveDtr}
                         disabled={!canApproveDtr}
                       >
                         Approve DTR
-                      </button>
+                      </Button>
                     </div>
                   {:else if dtrApproved}
                     <p class="text-sm">
-                      <span class="badge badge-success badge-soft">
+                      <Badge variant="muted">
                         DTR approved
-                      </span>
+                      </Badge>
                     </p>
                   {/if}
                 </Tabs.Content>
@@ -1130,148 +1185,141 @@
                 class="space-y-4 pt-4"
               >
                 <div
-                  class="overflow-x-auto rounded-box border border-base-content/5 bg-base-100"
+                  class="overflow-x-auto rounded-xl border border-foreground/5 bg-card"
                 >
-                  <table class="table min-w-[620px]">
-                    <caption class="sr-only">
+                  <Table.Root class="min-w-[620px]">
+                    <Table.Caption class="sr-only">
                       Locked approved tasks for {detail.employee.full_name}
-                    </caption>
-                    <thead>
-                      <tr>
-                        <th scope="col" class="w-12">
-                          <input
-                            bind:this={selectAllTasks}
-                            class="checkbox checkbox-sm"
-                            type="checkbox"
+                    </Table.Caption>
+                    <Table.Header>
+                      <Table.Row>
+                        <Table.Head scope="col" class="w-12">
+                          <Checkbox
                             aria-label="Include all eligible tasks"
                             checked={allTasksIncluded}
+                            indeterminate={tasksIndeterminate}
                             disabled={!tasksEditable ||
-                              eligibleTasks.length === 0}
-                            onchange={toggleAllTasks}
+                              reviewScopeTasks.length === 0}
+                            onCheckedChange={(checked) => toggleAllTasks(checked === true)}
                           />
-                        </th>
-                        <th scope="col">Task</th>
-                        <th scope="col">Project</th>
-                        <th scope="col">Approved by / date</th>
-                        <th scope="col">Status</th>
-                        <th scope="col" class="text-right">Amount</th>
-                      </tr>
-                    </thead>
-                    <tbody>
+                        </Table.Head>
+                        <Table.Head scope="col">Task</Table.Head>
+                        <Table.Head scope="col">Project</Table.Head>
+                        <Table.Head scope="col">Approved by / date</Table.Head>
+                        <Table.Head scope="col">Status</Table.Head>
+                        <Table.Head scope="col" class="text-right">Amount</Table.Head>
+                      </Table.Row>
+                    </Table.Header>
+                    <Table.Body>
                       {#each tasks as task (task.task_id)}
-                        <tr
+                        <Table.Row
                           class={!task.carried_over &&
                           task.included !== taskBaseline[task.task_id]
                             ? "bg-warning/15"
                             : ""}
                         >
-                          <td>
+                          <Table.Cell>
                             {#if !task.carried_over}
-                              <input
-                                class="checkbox checkbox-sm"
-                                type="checkbox"
+                              <Checkbox
                                 aria-label={`Include ${task.task_name}`}
                                 bind:checked={task.included}
-                                disabled={!tasksEditable}
+                                disabled={!tasksEditable ||
+                                  !(canManage || task.reviewable)}
                               />
                             {/if}
-                          </td>
-                          <th scope="row" class="font-medium">
+                          </Table.Cell>
+                          <Table.Head scope="row" class="font-medium">
                             {task.task_name}
-                          </th>
-                          <td>{task.project_name ?? "—"}</td>
-                          <td>
+                          </Table.Head>
+                          <Table.Cell>{task.project_name ?? "—"}</Table.Cell>
+                          <Table.Cell>
                             {task.approved_by ?? "—"}
-                            <span class="block text-base-content/70">
+                            <span class="block text-foreground/70">
                               {task.approved_at
                                 ? new Date(
                                     task.approved_at,
                                   ).toLocaleDateString()
                                 : "—"}
                             </span>
-                          </td>
-                          <td>
+                          </Table.Cell>
+                          <Table.Cell>
                             {#if task.carried_over}
-                              <span class="badge badge-soft">Carried over</span>
+                              <Badge variant="muted">Carried over</Badge>
                             {:else if task.included !== taskBaseline[task.task_id]}
-                              <span class="badge badge-warning badge-soft">
+                              <Badge variant="muted">
                                 Unsaved
-                              </span>
+                              </Badge>
                             {:else if task.included_at}
-                              <span class="badge badge-soft">Reviewed</span>
+                              <Badge variant="muted">Reviewed</Badge>
                             {:else}
-                              <span class="badge badge-soft">
+                              <Badge variant="muted">
                                 Needs decision
-                              </span>
+                              </Badge>
                             {/if}
-                          </td>
-                          <td class="text-right tabular-nums">
+                          </Table.Cell>
+                          <Table.Cell class="text-right tabular-nums">
                             {formatCurrency(task.amount)}
-                          </td>
-                        </tr>
+                          </Table.Cell>
+                        </Table.Row>
                       {:else}
-                        <tr>
-                          <td
-                            colspan="6"
-                            class="py-6 text-center text-base-content/70"
-                          >
-                            No eligible approved tasks were locked into this
-                            run.
-                          </td>
-                        </tr>
+                        <Table.Row>
+                          <Table.Cell colspan={6} class="py-6 text-center">
+                            <DataTableEmptyState title="No eligible approved tasks were locked into this run" />
+                          </Table.Cell>
+                        </Table.Row>
                       {/each}
-                    </tbody>
-                    <tfoot>
-                      <tr>
-                        <th colspan="5">Included task total</th>
-                        <td class="text-right tabular-nums">
+                    </Table.Body>
+                    <Table.Footer>
+                      <Table.Row>
+                        <Table.Head colspan={5}>Included task total</Table.Head>
+                        <Table.Cell class="text-right tabular-nums">
                           {formatCurrency(includedTaskTotal)}
-                        </td>
-                      </tr>
-                    </tfoot>
-                  </table>
+                        </Table.Cell>
+                      </Table.Row>
+                    </Table.Footer>
+                  </Table.Root>
                 </div>
 
                 {#if tasksEditable}
                   <div class="flex flex-wrap items-center justify-end gap-3">
-                    {#if tasksApproved && eligibleTasks.length > 0}
-                      <span class="badge badge-success badge-soft">
+                    {#if tasksApproved && reviewScopeTasks.length > 0}
+                      <Badge variant="muted">
                         Tasks approved
-                      </span>
+                      </Badge>
                     {/if}
-                    <button
-                      class="btn btn-primary btn-sm"
+                    <Button
                       type="button"
                       onclick={approveTasks}
                       disabled={saving ||
-                        eligibleTasks.length === 0 ||
+                        reviewScopeTasks.length === 0 ||
                         tasksApproved}
                     >
                       Approve tasks
-                    </button>
+                    </Button>
                   </div>
                 {/if}
 
                 {#if canManage && detail.run.status === "APPROVED" && tasks.some((task) => !task.included && !task.carried_over)}
-                  <div class="space-y-3 rounded-box border border-base-300 p-4">
-                    <textarea
-                      class="textarea w-full"
-                      aria-label="Reason for task carry-over"
-                      bind:value={carryOverReason}
-                      minlength={3}
-                      maxlength={1000}
-                      placeholder="Why these tasks are carried over"
-                    ></textarea>
+                  <div class="space-y-3 rounded-xl border border-border p-4">
+                    <Field.Field>
+                      <Field.Label for="carry-over-reason">Reason for carry-over</Field.Label>
+                      <Textarea
+                        id="carry-over-reason"
+                        bind:value={carryOverReason}
+                        minlength={3}
+                        maxlength={1000}
+                        placeholder="Why these tasks are carried over"
+                      ></Textarea>
+                    </Field.Field>
                     <div class="flex flex-wrap gap-2">
                       {#each tasks.filter((task) => !task.included && !task.carried_over) as task (task.task_id)}
-                        <button
-                          class="btn btn-outline btn-sm"
+                        <Button variant="outline" 
                           type="button"
                           onclick={() => void carryOver(task.task_id)}
                           disabled={saving || carryOverReason.trim().length < 3}
                         >
                           Carry over {task.task_name}
-                        </button>
+                        </Button>
                       {/each}
                     </div>
                   </div>
@@ -1286,7 +1334,7 @@
                 class="space-y-4 pt-4"
               >
                 {#if isMonthly}
-                  <p class="rounded-box bg-base-200 p-3 text-sm">
+                  <p class="rounded-xl bg-muted p-3 text-sm">
                     Base pay {formatCurrency(basePay)} minus attendance deductions
                     {formatCurrency(attendanceDeductions)} equals
                     {formatCurrency(Number(basePay) - attendanceDeductions)} before
@@ -1295,25 +1343,25 @@
                 {/if}
 
                 <div
-                  class="overflow-x-auto rounded-box border border-base-content/5 bg-base-100"
+                  class="overflow-x-auto rounded-xl border border-foreground/5 bg-card"
                 >
-                  <table class="table">
-                    <caption class="sr-only">
+                  <Table.Root>
+                    <Table.Caption class="sr-only">
                       Final pay calculation for {detail.employee.full_name}
-                    </caption>
-                    <thead>
-                      <tr>
-                        <th scope="col">Line</th>
-                        <th scope="col">Type</th>
-                        <th scope="col" class="text-right">Amount</th>
+                    </Table.Caption>
+                    <Table.Header>
+                      <Table.Row>
+                        <Table.Head scope="col">Line</Table.Head>
+                        <Table.Head scope="col">Type</Table.Head>
+                        <Table.Head scope="col" class="text-right">Amount</Table.Head>
                         {#if showNewAmount}
-                          <th scope="col" class="text-right">New Amount</th>
+                          <Table.Head scope="col" class="text-right">New Amount</Table.Head>
                         {/if}
-                      </tr>
-                    </thead>
-                    <tbody>
+                      </Table.Row>
+                    </Table.Header>
+                    <Table.Body>
                       {#each adjustableRows as row (row.id)}
-                        <tr
+                        <Table.Row
                           class={overrideEditing &&
                           changedAdjustments.some(
                             (item) => item.key === row.key,
@@ -1321,18 +1369,18 @@
                             ? "bg-warning/15"
                             : ""}
                         >
-                          <th scope="row">{row.label}</th>
-                          <td>
+                          <Table.Head scope="row">{row.label}</Table.Head>
+                          <Table.Cell>
                             {titleCase(row.line_type)} · {titleCase(row.source)}
-                          </td>
-                          <td class="text-right tabular-nums">
+                          </Table.Cell>
+                          <Table.Cell class="text-right tabular-nums">
                             {formatCurrency(row.total)}
-                          </td>
+                          </Table.Cell>
                           {#if showNewAmount}
-                            <td class="text-right tabular-nums">
+                            <Table.Cell class="text-right tabular-nums">
                               {#if overrideEditing}
-                                <input
-                                  class="input input-sm validator w-32"
+                                <Input
+                                  class="w-32"
                                   type="number"
                                   required
                                   min="0"
@@ -1340,30 +1388,29 @@
                                   aria-label="New amount for {row.label}"
                                   bind:value={adjustDrafts[row.key]}
                                 />
-                                <p class="validator-hint hidden">
+                                <p class="hidden text-sm text-destructive">
                                   Must be 0 or more
                                 </p>
                               {:else}
                                 {formatCurrency(row.final)}
                               {/if}
-                            </td>
+                            </Table.Cell>
                           {/if}
-                        </tr>
+                        </Table.Row>
                       {/each}
                       {#each otherLines as line (line.id)}
                         {@const editable =
                           overrideEditing &&
                           line.source === "override" &&
                           overrideDrafts[line.id] !== undefined}
-                        <tr
+                        <Table.Row
                           class={editable && isOverrideChanged(line)
                             ? "bg-warning/15"
                             : ""}
                         >
-                          <th scope="row">
+                          <Table.Head scope="row">
                             {#if editable}
-                              <input
-                                class="input input-sm w-full"
+                              <Input
                                 aria-label="Override description"
                                 bind:value={overrideDrafts[line.id].description}
                                 maxlength={500}
@@ -1371,25 +1418,25 @@
                             {:else}
                               {line.description}
                               {#if line.override_reason}
-                                <span class="block text-base-content/70">
+                                <span class="block text-foreground/70">
                                   {line.override_reason}
                                 </span>
                               {/if}
                             {/if}
-                          </th>
-                          <td>
+                          </Table.Head>
+                          <Table.Cell>
                             {titleCase(line.line_type)} · {titleCase(
                               line.source,
                             )}
-                          </td>
-                          <td class="text-right tabular-nums">
+                          </Table.Cell>
+                          <Table.Cell class="text-right tabular-nums">
                             {formatCurrency(line.amount)}
-                          </td>
+                          </Table.Cell>
                           {#if showNewAmount}
-                            <td class="text-right tabular-nums">
+                            <Table.Cell class="text-right tabular-nums">
                               {#if editable}
-                                <input
-                                  class="input input-sm validator w-32 text-right"
+                                <Input
+                                  class="w-32 text-right"
                                   type="number"
                                   required
                                   min="0.01"
@@ -1397,138 +1444,137 @@
                                   aria-label="New amount for {line.description}"
                                   bind:value={overrideDrafts[line.id].amount}
                                 />
-                                <p class="validator-hint hidden">
+                                <p class="hidden text-sm text-destructive">
                                   Must be greater than 0
                                 </p>
                               {:else}
                                 {formatCurrency(line.amount)}
                               {/if}
-                            </td>
+                            </Table.Cell>
                           {/if}
-                        </tr>
+                        </Table.Row>
                       {:else}
-                        <tr>
-                          <td
+                        <Table.Row>
+                          <Table.Cell
                             colspan={showNewAmount ? 4 : 3}
-                            class="py-6 text-center text-base-content/70"
+                            class="py-6 text-center"
                           >
-                            No pay lines are ready yet.
-                          </td>
-                        </tr>
+                            <DataTableEmptyState title="No pay lines are ready yet" />
+                          </Table.Cell>
+                        </Table.Row>
                       {/each}
-                    </tbody>
-                    <tfoot>
-                      <tr>
-                        <th colspan="2" class="pb-1 pt-4">
+                    </Table.Body>
+                    <Table.Footer>
+                      <Table.Row>
+                        <Table.Head colspan={2} class="pb-1 pt-4">
                           Gross pay after attendance deductions
-                        </th>
-                        <td class="pt-4 pb-1 text-right tabular-nums">
+                        </Table.Head>
+                        <Table.Cell class="pt-4 pb-1 text-right tabular-nums">
                           {formatCurrency(calcGrossPay)}
-                        </td>
+                        </Table.Cell>
                         {#if showNewAmount}
-                          <td class="pt-4 pb-1 text-right tabular-nums">
+                          <Table.Cell class="pt-4 pb-1 text-right tabular-nums">
                             {formatCurrency(newGrossPay)}
-                          </td>
+                          </Table.Cell>
                         {/if}
-                      </tr>
-                      <tr>
-                        <th colspan="2" class="pb-3 pt-1">Other deductions</th>
-                        <td class="pt-1 pb-3 text-right tabular-nums">
+                      </Table.Row>
+                      <Table.Row>
+                        <Table.Head colspan={2} class="pb-3 pt-1">Other deductions</Table.Head>
+                        <Table.Cell class="pt-1 pb-3 text-right tabular-nums">
                           {formatCurrency(calcOtherDeductions)}
-                        </td>
+                        </Table.Cell>
                         {#if showNewAmount}
-                          <td class="pt-1 pb-3 text-right tabular-nums">
+                          <Table.Cell class="pt-1 pb-3 text-right tabular-nums">
                             {formatCurrency(newOtherDeductions)}
-                          </td>
+                          </Table.Cell>
                         {/if}
-                      </tr>
-                      <tr>
-                        <th
-                          colspan="2"
-                          class="pb-4 pt-3 border-t-2 border-base-content/5"
+                      </Table.Row>
+                      <Table.Row>
+                        <Table.Head
+                          colspan={2}
+                          class="pb-4 pt-3 border-t-2 border-foreground/5"
                         >
                           Net pay
-                        </th>
-                        <td
-                          class="pb-4 pt-3 text-right font-semibold tabular-nums border-t-2 border-base-content/5"
+                        </Table.Head>
+                        <Table.Cell
+                          class="pb-4 pt-3 text-right font-semibold tabular-nums border-t-2 border-foreground/5"
                         >
                           {formatCurrency(calcNetPay)}
-                        </td>
+                        </Table.Cell>
                         {#if showNewAmount}
-                          <td
-                            class="pt-3 pb-4 text-right font-semibold tabular-nums border-t-2 border-base-content/5"
+                          <Table.Cell
+                            class="pt-3 pb-4 text-right font-semibold tabular-nums border-t-2 border-foreground/5"
                           >
                             {formatCurrency(newNetPay)}
-                          </td>
+                          </Table.Cell>
                         {/if}
-                      </tr>
-                    </tfoot>
-                  </table>
+                      </Table.Row>
+                    </Table.Footer>
+                  </Table.Root>
                 </div>
 
                 {#if reviewOpen}
                   {#if overrideEditing}
                     {#if overridePending}
-                      <textarea
-                        class="textarea mb-4 w-full"
-                        bind:value={overrideReason}
-                        minlength={3}
-                        maxlength={1000}
-                        placeholder="Why these overrides apply"
-                      ></textarea>
+                      <Field.Field class="mb-4">
+                        <Field.Label for="override-reason">Reason for overrides</Field.Label>
+                        <Textarea
+                          id="override-reason"
+                          bind:value={overrideReason}
+                          minlength={3}
+                          maxlength={1000}
+                          placeholder="Why these overrides apply"
+                        ></Textarea>
+                      </Field.Field>
                     {/if}
                     <div class="flex justify-end gap-2">
-                      <button
-                        class="btn btn-ghost btn-sm"
+                      <Button variant="outline"
                         type="button"
                         onclick={cancelOverrideEdit}
                         disabled={saving}
                       >
                         Cancel
-                      </button>
-                      <button
-                        class="btn btn-primary btn-sm"
+                      </Button>
+                      <Button
                         type="button"
                         onclick={saveOverrides}
                         disabled={!canSaveOverrides}
                       >
                         Save override
-                      </button>
+                      </Button>
                     </div>
                   {:else}
                     <div class="flex flex-wrap items-center justify-end gap-3">
                       {#if payslipBlockers.length > 0}
-                        <p class="text-sm text-base-content/70">
+                        <p class="text-sm text-foreground/70">
                           Before approving: {payslipBlockers.join(", ")}.
                         </p>
                       {/if}
-                      <button
-                        class="btn btn-soft btn-sm"
+                      <Button variant="secondary" 
                         type="button"
                         onclick={startOverrideEdit}
                       >
                         {overrideLines.length > 0 ? "Edit override" : "Add override"}
-                      </button>
-                      <button
-                        class="btn btn-primary btn-sm"
+                      </Button>
+                      <Button
                         type="button"
                         onclick={approvePayslip}
                         disabled={saving || payslipBlockers.length > 0}
                       >
                         Approve payslip
-                      </button>
+                      </Button>
                     </div>
                   {/if}
                 {:else if snapshot}
                   <section
-                    class="space-y-5 rounded-box border border-base-300 p-4"
+                    class="space-y-5 rounded-xl border border-border p-4"
                     aria-labelledby="snapshot-heading"
                   >
                     <div>
                       <h3 id="snapshot-heading" class="text-base font-semibold">
                         Approved payslip
                       </h3>
-                      <p class="text-sm text-base-content/70">
+                      <p class="text-sm text-foreground/70">
                         Figures were fixed at approval and do not change when
                         rates are updated.
                       </p>
@@ -1536,7 +1582,7 @@
 
                     <dl class="grid gap-4 text-sm sm:grid-cols-3">
                       <div>
-                        <dt class="text-base-content/70">Pay period</dt>
+                        <dt class="text-foreground/70">Pay period</dt>
                         <dd class="font-medium">
                           {formatDate(snapshot.period_start)} – {formatDate(
                             snapshot.period_end,
@@ -1544,7 +1590,7 @@
                         </dd>
                       </div>
                       <div>
-                        <dt class="text-base-content/70">Pay date</dt>
+                        <dt class="text-foreground/70">Pay date</dt>
                         <dd class="font-medium">
                           {snapshot.pay_date
                             ? formatDate(snapshot.pay_date)
@@ -1552,7 +1598,7 @@
                         </dd>
                       </div>
                       <div>
-                        <dt class="text-base-content/70">Locked on</dt>
+                        <dt class="text-foreground/70">Locked on</dt>
                         <dd class="font-medium">
                           {snapshot.locked_at
                             ? formatDateTime(snapshot.locked_at)
@@ -1560,14 +1606,14 @@
                         </dd>
                       </div>
                       <div>
-                        <dt class="text-base-content/70">Pay type</dt>
+                        <dt class="text-foreground/70">Pay type</dt>
                         <dd class="font-medium">
                           {payTypeLabel(snapshot)}
                         </dd>
                       </div>
                       {#if snapshot.base_rate}
                         <div>
-                          <dt class="text-base-content/70">
+                          <dt class="text-foreground/70">
                             Monthly base rate
                           </dt>
                           <dd class="font-medium tabular-nums">
@@ -1576,13 +1622,13 @@
                         </div>
                       {/if}
                       <div>
-                        <dt class="text-base-content/70">Daily rate</dt>
+                        <dt class="text-foreground/70">Daily rate</dt>
                         <dd class="font-medium tabular-nums">
                           {formatCurrency(snapshot.daily_rate)}
                         </dd>
                       </div>
                       <div>
-                        <dt class="text-base-content/70">Hourly rate</dt>
+                        <dt class="text-foreground/70">Hourly rate</dt>
                         <dd class="font-medium tabular-nums">
                           {formatCurrency(snapshot.hourly_rate)}
                         </dd>
@@ -1593,37 +1639,37 @@
                       <div class="space-y-2">
                         <p class="text-sm font-semibold">HR adjustments</p>
                         <div
-                          class="overflow-x-auto rounded-box border border-base-content/5 bg-base-100"
+                          class="overflow-x-auto rounded-xl border border-foreground/5 bg-card"
                         >
-                          <table class="table">
-                            <caption class="sr-only">
+                          <Table.Root>
+                            <Table.Caption class="sr-only">
                               HR adjustments applied to this payslip
-                            </caption>
-                            <thead>
-                              <tr>
-                                <th scope="col">Date</th>
-                                <th scope="col">Adjustment</th>
-                                <th scope="col" class="text-right">Minutes</th>
-                                <th scope="col">Reason</th>
-                              </tr>
-                            </thead>
-                            <tbody>
+                            </Table.Caption>
+                            <Table.Header>
+                              <Table.Row>
+                                <Table.Head scope="col">Date</Table.Head>
+                                <Table.Head scope="col">Adjustment</Table.Head>
+                                <Table.Head scope="col" class="text-right">Minutes</Table.Head>
+                                <Table.Head scope="col">Reason</Table.Head>
+                              </Table.Row>
+                            </Table.Header>
+                            <Table.Body>
                               {#each snapshot.dtr_adjustments as adjustment, index (index)}
-                                <tr>
-                                  <th scope="row">
+                                <Table.Row>
+                                  <Table.Head scope="row">
                                     {formatDate(adjustment.work_date)}
-                                  </th>
-                                  <td>
+                                  </Table.Head>
+                                  <Table.Cell>
                                     {titleCase(adjustment.adjustment_type)}
-                                  </td>
-                                  <td class="text-right tabular-nums">
+                                  </Table.Cell>
+                                  <Table.Cell class="text-right tabular-nums">
                                     {adjustment.minutes ?? "—"}
-                                  </td>
-                                  <td>{adjustment.reason}</td>
-                                </tr>
+                                  </Table.Cell>
+                                  <Table.Cell>{adjustment.reason}</Table.Cell>
+                                </Table.Row>
                               {/each}
-                            </tbody>
-                          </table>
+                            </Table.Body>
+                          </Table.Root>
                         </div>
                       </div>
                     {/if}
@@ -1639,7 +1685,7 @@
               </Tabs.Content>
             </Tabs.Root>
           {:else}
-            <p class="py-10 text-center text-base-content/70">
+            <p class="py-10 text-center text-foreground/70">
               Employee payroll detail is unavailable.
             </p>
           {/if}
@@ -1649,13 +1695,3 @@
   {/if}
 </div>
 
-<style>
-  :global(dialog:modal) {
-    overscroll-behavior: contain;
-  }
-
-  :global(dialog::backdrop) {
-    overflow: hidden;
-    overscroll-behavior: contain;
-  }
-</style>

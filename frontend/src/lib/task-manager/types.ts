@@ -43,9 +43,11 @@ export interface User {
 	username?: string;
 	email: string;
 	full_name: string;
+	nickname?: string | null;
+	avatar_url?: string | null;
 	first_name?: string;
 	last_name?: string;
-	contact_number?: string;
+	contact_number?: string | null;
 	department?: string;
 	site?: string;
 	employee_id?: string;

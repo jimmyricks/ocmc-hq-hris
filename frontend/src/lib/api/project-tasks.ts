@@ -1,11 +1,24 @@
 import { apiClient, unwrap } from "./client";
 import { apiFetch } from "$lib/api/index";
 import { invalidateQueryKey } from "./query-keys";
+import { invalidateRefCache } from "$lib/entity-sync";
 import type { components } from "./schema";
 
 async function mutated<T>(request: Promise<T>): Promise<T> {
   const result = await request;
   invalidateQueryKey(["tasks"]);
+  return result;
+}
+
+async function mutatedProjects<T>(request: Promise<T>): Promise<T> {
+  const result = await request;
+  invalidateRefCache("projects");
+  return result;
+}
+
+async function mutatedTaskTypes<T>(request: Promise<T>): Promise<T> {
+  const result = await request;
+  invalidateRefCache("task_types");
   return result;
 }
 
@@ -49,13 +62,15 @@ export function getProject(projectId: string) {
 }
 
 export function createProject(body: ProjectCreateBody) {
-  return apiClient.POST("/api/project-tasks/projects", { body }).then(unwrap);
+  return mutatedProjects(apiClient.POST("/api/project-tasks/projects", { body }).then(unwrap));
 }
 
 export function updateProject(projectId: string, body: ProjectUpdateBody) {
-  return apiClient
-    .PATCH("/api/project-tasks/projects/{project_id}", { params: { path: { project_id: projectId } }, body })
-    .then(unwrap);
+  return mutatedProjects(
+    apiClient
+      .PATCH("/api/project-tasks/projects/{project_id}", { params: { path: { project_id: projectId } }, body })
+      .then(unwrap),
+  );
 }
 
 export type ProjectMemberCreateBody = components["schemas"]["ProjectMemberCreate"];
@@ -101,20 +116,24 @@ export function listTaskTypes(query: { page?: number; page_size?: number } = {})
 }
 
 export function createTaskType(body: TaskTypeCreateBody) {
-  return apiClient.POST("/api/project-tasks/task-types", { body }).then(unwrap);
+  return mutatedTaskTypes(apiClient.POST("/api/project-tasks/task-types", { body }).then(unwrap));
 }
 
 export function updateTaskType(taskTypeId: string, body: TaskTypeUpdateBody) {
-  return apiClient
-    .PATCH("/api/project-tasks/task-types/{task_type_id}", { params: { path: { task_type_id: taskTypeId } }, body })
-    .then(unwrap);
+  return mutatedTaskTypes(
+    apiClient
+      .PATCH("/api/project-tasks/task-types/{task_type_id}", { params: { path: { task_type_id: taskTypeId } }, body })
+      .then(unwrap),
+  );
 }
 
 export function deleteTaskType(taskTypeId: string) {
-  return mutated(
-    apiClient
-      .DELETE("/api/project-tasks/task-types/{task_type_id}", { params: { path: { task_type_id: taskTypeId } } })
-      .then(unwrap),
+  return mutatedTaskTypes(
+    mutated(
+      apiClient
+        .DELETE("/api/project-tasks/task-types/{task_type_id}", { params: { path: { task_type_id: taskTypeId } } })
+        .then(unwrap),
+    ),
   );
 }
 

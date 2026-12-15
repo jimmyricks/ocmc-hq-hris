@@ -1,34 +1,19 @@
 <script lang="ts">
-  import { setContext, type Snippet } from "svelte";
-  import type { HTMLAttributes } from "svelte/elements";
-  import { cn } from "$lib/utils.js";
-  import { TABS_CONTEXT, type TabsContext } from "./context.js";
+	import { Tabs as TabsPrimitive } from "bits-ui";
+	import { cn } from "$lib/utils.js";
 
-  let {
-    value = $bindable(""),
-    onValueChange,
-    children,
-    class: className,
-    ...rest
-  }: HTMLAttributes<HTMLElement> & {
-    value?: string;
-    onValueChange?: (value: string) => void;
-    children?: Snippet;
-    class?: string;
-  } = $props();
-
-  const context: TabsContext = {
-    get value() {
-      return value;
-    },
-    setValue(next) {
-      value = next;
-      onValueChange?.(next);
-    },
-  };
-  setContext(TABS_CONTEXT, context);
+	let {
+		ref = $bindable(null),
+		value = $bindable(""),
+		class: className,
+		...restProps
+	}: TabsPrimitive.RootProps = $props();
 </script>
 
-<div class={cn("flex min-w-0 flex-col", className)} {...rest}>
-  {@render children?.()}
-</div>
+<TabsPrimitive.Root
+	bind:ref
+	bind:value
+	data-slot="tabs"
+	class={cn("gap-2 group/tabs flex data-horizontal:flex-col", className)}
+	{...restProps}
+/>

@@ -1,5 +1,12 @@
 <script lang="ts">
-  import { toast } from "$lib/notifications";
+  import { Button } from "$lib/components/ui/button/index.js";
+  import * as Avatar from "$lib/components/ui/avatar/index.js";
+  import { avatarUrlForUser } from "$lib/user-avatar-cache.svelte.js";
+  import * as Bubble from "$lib/components/ui/bubble/index.js";
+  import * as Empty from "$lib/components/ui/empty/index.js";
+  import * as Message from "$lib/components/ui/message/index.js";
+  import { Textarea } from "$lib/components/ui/textarea/index.js";
+  import { toast } from "svelte-sonner";
   import { addTaskComment, deleteTaskComment, updateTaskComment } from "$lib/api/comments";
   import type { Comment, User } from "$lib/task-manager/types.js";
   import { timeAgo } from "$lib/task-manager/utils.js";
@@ -99,99 +106,101 @@
 
 <div class="flex flex-col gap-3">
   {#if comments.length === 0}
-    <div
-      class="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-base-300 py-10 text-center"
-    >
-      <span
-        class="grid size-10 place-items-center rounded-full bg-base-200 text-base-content/50"
-      >
-        <MessageSquareIcon class="size-5" aria-hidden="true" />
-      </span>
-      <p class="text-sm font-semibold">No comments yet</p>
-      <p class="text-xs text-base-content/60">
-        Start the conversation with the project manager.
-      </p>
-    </div>
+    <Empty.Root class="py-10">
+      <Empty.Header>
+        <Empty.Media variant="icon">
+          <MessageSquareIcon aria-hidden="true" />
+        </Empty.Media>
+        <Empty.Title>No comments yet</Empty.Title>
+        <Empty.Description>
+          Start the conversation with the project manager.
+        </Empty.Description>
+      </Empty.Header>
+    </Empty.Root>
   {:else}
-    <div class="comment-scroll flex flex-col">
+    <div class="comment-scroll flex flex-col gap-4">
       {#each comments as comment (comment.id)}
         {@const isOwn = comment.author_id === currentUser?.id}
-        <div class="chat chat-start">
-          <div class="chat-image">
-            <span
-              class="grid size-8 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary"
-            >
-              {userInitials(comment.author_id)}
-            </span>
-          </div>
-          <div class="chat-header items-center gap-1.5">
-            <span class="text-xs font-semibold text-base-content"
-              >{userName(comment.author_id)}</span
-            >
-            <time class="text-base-content/50"
-              >{timeAgo(comment.created_at)}</time
-            >
-            {#if isOwn && editingCommentId !== comment.id}
-              <DropdownMenu.DropdownMenu class="ml-auto">
-                <DropdownMenu.DropdownMenuTrigger
-                  class="grid size-5 place-items-center rounded-md text-base-content/40 hover:bg-base-200 hover:text-base-content"
-                  aria-label="Comment Options"
-                >
-                  <EllipsisIcon class="size-3.5" />
-                </DropdownMenu.DropdownMenuTrigger>
-                <DropdownMenu.DropdownMenuContent align="end" class="w-32">
-                  <DropdownMenu.DropdownMenuItem
-                    onclick={() => startEditComment(comment.id, comment.body)}
+        <Message.Root align={isOwn ? "end" : "start"}>
+          <Message.Avatar>
+            {@const authorAvatar = avatarUrlForUser(comment.author_id)}
+            <Avatar.Root>
+              {#if authorAvatar}
+                <Avatar.Image src={authorAvatar} alt={userName(comment.author_id)} />
+              {/if}
+              <Avatar.Fallback>{userInitials(comment.author_id)}</Avatar.Fallback>
+            </Avatar.Root>
+          </Message.Avatar>
+          <Message.Content>
+            <Message.Header>{userName(comment.author_id)}</Message.Header>
+            {#if editingCommentId === comment.id}
+              <div class="flex flex-col gap-2 px-3">
+                <Textarea
+                  class="min-h-12 resize-none"
+                  rows={2}
+                  aria-label="Edit comment"
+                  bind:value={editBody}></Textarea>
+                <div class="flex gap-2">
+                  <Button size="sm"
+                    onclick={() => saveEditComment(comment.id)}
+                    disabled={!editBody.trim()}
                   >
-                    <PencilIcon class="size-4" />
-                    Edit
-                  </DropdownMenu.DropdownMenuItem>
-                  <DropdownMenu.DropdownMenuItem
-                    variant="destructive"
-                    onclick={() => deleteComment(comment.id)}
+                    Save
+                  </Button>
+                  <Button variant="ghost" size="sm"
+                    onclick={cancelEditComment}
                   >
-                    <Trash2Icon class="size-4" />
-                    Delete
-                  </DropdownMenu.DropdownMenuItem>
-                </DropdownMenu.DropdownMenuContent>
-              </DropdownMenu.DropdownMenu>
-            {/if}
-          </div>
-          {#if editingCommentId === comment.id}
-            <div class="col-start-2 row-start-2 flex flex-col gap-2">
-              <textarea
-                class="textarea textarea-sm w-full resize-none border-base-300"
-                rows="2"
-                bind:value={editBody}></textarea>
-              <div class="flex gap-2">
-                <button
-                  class="btn btn-primary btn-sm"
-                  onclick={() => saveEditComment(comment.id)}
-                  disabled={!editBody.trim()}
-                >
-                  Save
-                </button>
-                <button
-                  class="btn btn-ghost btn-sm"
-                  onclick={cancelEditComment}
-                >
-                  Cancel
-                </button>
+                    Cancel
+                  </Button>
+                </div>
               </div>
-            </div>
-          {:else}
-            <div class="chat-bubble text-sm whitespace-pre-wrap">
-              {comment.body}
-            </div>
-          {/if}
-        </div>
+            {:else}
+              <Bubble.Root variant={isOwn ? "default" : "muted"}>
+                <Bubble.Content class="whitespace-pre-wrap">
+                  {comment.body}
+                </Bubble.Content>
+              </Bubble.Root>
+            {/if}
+            <Message.Footer>
+              <time class="text-foreground/50"
+                >{timeAgo(comment.created_at)}</time
+              >
+              {#if isOwn && editingCommentId !== comment.id}
+                <DropdownMenu.DropdownMenu>
+                  <DropdownMenu.DropdownMenuTrigger
+                    class="ml-1 grid size-5 place-items-center rounded-md text-foreground/40 hover:bg-muted hover:text-foreground"
+                    aria-label="Comment Options"
+                  >
+                    <EllipsisIcon class="size-3.5" />
+                  </DropdownMenu.DropdownMenuTrigger>
+                  <DropdownMenu.DropdownMenuContent align="end" class="w-32">
+                    <DropdownMenu.DropdownMenuItem
+                      onclick={() => startEditComment(comment.id, comment.body)}
+                    >
+                      <PencilIcon class="size-4" />
+                      Edit
+                    </DropdownMenu.DropdownMenuItem>
+                    <DropdownMenu.DropdownMenuItem
+                      variant="destructive"
+                      onclick={() => deleteComment(comment.id)}
+                    >
+                      <Trash2Icon class="size-4" />
+                      Delete
+                    </DropdownMenu.DropdownMenuItem>
+                  </DropdownMenu.DropdownMenuContent>
+                </DropdownMenu.DropdownMenu>
+              {/if}
+            </Message.Footer>
+          </Message.Content>
+        </Message.Root>
       {/each}
     </div>
   {/if}
 
   <div class="relative">
-    <textarea
-      class="textarea textarea-sm min-h-16 w-full resize-none border-base-300 pr-12"
+    <Textarea
+      class="min-h-12 resize-none pr-12"
+      aria-label="Write a comment"
       placeholder="Write a comment..."
       bind:value={commentBody}
       onkeydown={(event) => {
@@ -199,25 +208,25 @@
           event.preventDefault();
           sendComment();
         }
-      }}></textarea>
-    <button
-      class="btn btn-primary btn-sm btn-square absolute bottom-2 right-2"
+      }}></Textarea>
+    <Button size="icon-sm"
+      class="absolute bottom-2 right-2"
       onclick={sendComment}
       disabled={!commentBody.trim() || commentSending}
       aria-label="Send Comment"
     >
       {#if commentSending}
-        <span class="loading loading-spinner loading-xs"></span>
+        <span class="inline-block animate-spin rounded-full border-2 border-current border-t-transparent size-3"></span>
       {:else}
         <SendIcon class="size-4" />
       {/if}
-    </button>
+    </Button>
   </div>
 </div>
 
 <style>
   .comment-scroll {
-    max-height: 50vh;
+    max-height: 50dvh;
     overflow-y: auto;
     border-radius: 8px;
   }

@@ -16,13 +16,21 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_db, get_rbac_service
 from app.application.services.access_control.rbac_service import RBACAppService
-from app.core.exceptions import ForbiddenError
+from app.core.exceptions import ForbiddenError, NotFoundError
 from app.core.security import require_authenticated_user, CurrentUser
 from app.core.serialization import record_to_dict
 from app.api.schemas.envelope import DataResponse, ItemsPage
+from app.core.framework.models.auth import User
+from app.core.framework.models.infrastructure import ErrorLog, WorkflowLedger
 from app.modules.collaboration_audit.models.ledger import Ledger
 from app.modules.collaboration_audit.models.oc_audit_log import OcAuditLog
-from app.modules.collaboration_audit.schemas import AuditLogRead, LedgerRead
+from app.modules.collaboration_audit.schemas import (
+    AuditLogRead,
+    ErrorLogRead,
+    ErrorLogSummary,
+    LedgerRead,
+    WorkflowLedgerRead,
+)
 from app.schemas.base import ActionResponse
 
 router = APIRouter(prefix="/audit-ledger", tags=["audit-ledger"])
@@ -92,13 +100,31 @@ async def list_audit_logs(
         await db.execute(q.offset((page - 1) * page_size).limit(page_size))
     ).scalars().all()
 
+    # List rows stay light: old_values/new_values can be large JSON blobs and
+    # are only loaded by the detail endpoint when a row is opened.
+    items = [
+        AuditLogRead.model_validate(
+            {
+                "id": r.id,
+                "reference_entity": r.reference_entity,
+                "reference_id": r.reference_id,
+                "action": r.action,
+                "actor_id": r.actor_id,
+                "ip_address": r.ip_address,
+                "timestamp": r.timestamp,
+                "created_at": r.created_at,
+            }
+        )
+        for r in records
+    ]
+
     return DataResponse[ItemsPage[AuditLogRead]](
         message="Audit logs retrieved",
         data=ItemsPage[AuditLogRead](
             total=total,
             page=page,
             page_size=page_size,
-            items=[AuditLogRead.model_validate(_parse_json_values(record_to_dict(r))) for r in records],
+            items=items,
         ),
     )
 
@@ -148,6 +174,152 @@ async def audit_log_report(
             "totals": totals,
             "detail": [_parse_json_values(record_to_dict(r)) for r in records],
         },
+    )
+
+
+@router.get("/audit-logs/{log_id}", response_model=DataResponse[AuditLogRead])
+async def get_audit_log(
+    log_id: str,
+    current_user: CurrentUser = Depends(require_authenticated_user),
+    db: AsyncSession = Depends(get_db),
+    rbac: RBACAppService = Depends(get_rbac_service),
+):
+    """Full audit log entry including old/new value snapshots."""
+    await _check_read_permission(current_user, rbac, "oc_audit_log")
+
+    record = await db.get(OcAuditLog, log_id)
+    if record is None:
+        raise NotFoundError("Audit log", log_id)
+
+    return DataResponse[AuditLogRead](
+        message="Audit log retrieved",
+        data=AuditLogRead.model_validate(_parse_json_values(record_to_dict(record))),
+    )
+
+
+@router.get("/workflow-ledger", response_model=DataResponse[ItemsPage[WorkflowLedgerRead]])
+async def list_workflow_ledger(
+    current_user: CurrentUser = Depends(require_authenticated_user),
+    db: AsyncSession = Depends(get_db),
+    rbac: RBACAppService = Depends(get_rbac_service),
+    entity_type: str | None = Query(None),
+    record_id: str | None = Query(None),
+    action: str | None = Query(None),
+    changed_by: str | None = Query(None),
+    date_from: date | None = Query(None),
+    date_to: date | None = Query(None),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(50, ge=1, le=200),
+):
+    """Workflow transition ledger: every state change with actor and trigger."""
+    await _check_read_permission(current_user, rbac, "oc_audit_log")
+
+    q = (
+        select(WorkflowLedger, User.full_name, User.username)
+        .outerjoin(User, User.id == WorkflowLedger.changed_by)
+    )
+    if entity_type:
+        q = q.where(WorkflowLedger.entity_type == entity_type)
+    if record_id:
+        q = q.where(WorkflowLedger.record_id == record_id)
+    if action:
+        q = q.where(WorkflowLedger.action == action)
+    if changed_by:
+        q = q.where(WorkflowLedger.changed_by == changed_by)
+    if date_from:
+        q = q.where(WorkflowLedger.changed_at >= datetime.combine(date_from, time.min))
+    if date_to:
+        q = q.where(WorkflowLedger.changed_at <= datetime.combine(date_to, time.max))
+
+    q = q.order_by(desc(WorkflowLedger.changed_at), desc(WorkflowLedger.id))
+    total = (
+        await db.execute(select(func.count()).select_from(q.order_by(None).subquery()))
+    ).scalar()
+    rows = (
+        await db.execute(q.offset((page - 1) * page_size).limit(page_size))
+    ).all()
+
+    items = [
+        WorkflowLedgerRead.model_validate(
+            {
+                **record_to_dict(entry),
+                "changed_by_name": full_name or username or ("System" if entry.changed_by is None else None),
+            }
+        )
+        for entry, full_name, username in rows
+    ]
+
+    return DataResponse[ItemsPage[WorkflowLedgerRead]](
+        message="Workflow ledger entries retrieved",
+        data=ItemsPage[WorkflowLedgerRead](
+            total=total,
+            page=page,
+            page_size=page_size,
+            items=items,
+        ),
+    )
+
+
+@router.get("/error-logs", response_model=DataResponse[ItemsPage[ErrorLogSummary]])
+async def list_error_logs(
+    current_user: CurrentUser = Depends(require_authenticated_user),
+    db: AsyncSession = Depends(get_db),
+    rbac: RBACAppService = Depends(get_rbac_service),
+    date_from: date | None = Query(None),
+    date_to: date | None = Query(None),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(50, ge=1, le=200),
+):
+    """Server error log. List rows carry a truncated message; fetch the detail for the full text."""
+    await _check_read_permission(current_user, rbac, "error_log")
+
+    q = select(ErrorLog)
+    if date_from:
+        q = q.where(ErrorLog.created_at >= datetime.combine(date_from, time.min))
+    if date_to:
+        q = q.where(ErrorLog.created_at <= datetime.combine(date_to, time.max))
+
+    q = q.order_by(desc(ErrorLog.created_at), desc(ErrorLog.id))
+    total = (await db.execute(select(func.count()).select_from(q.order_by(None).subquery()))).scalar()
+    records = (
+        await db.execute(q.offset((page - 1) * page_size).limit(page_size))
+    ).scalars().all()
+
+    items = []
+    for r in records:
+        data = record_to_dict(r)
+        if data.get("message") and len(data["message"]) > 500:
+            data["message"] = data["message"][:500] + "…"
+        items.append(ErrorLogSummary.model_validate(data))
+
+    return DataResponse[ItemsPage[ErrorLogSummary]](
+        message="Error logs retrieved",
+        data=ItemsPage[ErrorLogSummary](
+            total=total,
+            page=page,
+            page_size=page_size,
+            items=items,
+        ),
+    )
+
+
+@router.get("/error-logs/{error_id}", response_model=DataResponse[ErrorLogRead])
+async def get_error_log(
+    error_id: str,
+    current_user: CurrentUser = Depends(require_authenticated_user),
+    db: AsyncSession = Depends(get_db),
+    rbac: RBACAppService = Depends(get_rbac_service),
+):
+    """Full error log entry including the complete message/traceback."""
+    await _check_read_permission(current_user, rbac, "error_log")
+
+    record = await db.get(ErrorLog, error_id)
+    if record is None:
+        raise NotFoundError("Error log", error_id)
+
+    return DataResponse[ErrorLogRead](
+        message="Error log retrieved",
+        data=ErrorLogRead.model_validate(record_to_dict(record)),
     )
 
 

@@ -1,7 +1,17 @@
 <script lang="ts">
-  import type { HTMLImgAttributes } from "svelte/elements";
-  import { cn } from "$lib/utils.js";
-  let { class: className, ...rest }: HTMLImgAttributes = $props();
+	import { Avatar as AvatarPrimitive } from "bits-ui";
+	import { cn } from "$lib/utils.js";
+
+	let {
+		ref = $bindable(null),
+		class: className,
+		...restProps
+	}: AvatarPrimitive.ImageProps = $props();
 </script>
 
-<img class={cn("size-full rounded-full object-cover", className)} {...rest} />
+<AvatarPrimitive.Image
+	bind:ref
+	data-slot="avatar-image"
+	class={cn("rounded-full aspect-square size-full object-cover", className)}
+	{...restProps}
+/>

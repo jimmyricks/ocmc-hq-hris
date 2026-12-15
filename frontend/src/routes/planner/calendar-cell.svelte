@@ -46,9 +46,9 @@
     min-width: 0;
     min-height: var(--calendar-cell-min-height, 7.2rem);
     padding: 0.6rem 0.55rem 0.5rem;
-    border-right: 1px solid var(--color-base-300);
-    border-bottom: 1px solid var(--color-base-300);
-    background: var(--color-base-100);
+    border-right: 1px solid var(--color-border);
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-card);
   }
 
   .calendar-cell:nth-child(7n) {
@@ -56,15 +56,15 @@
   }
 
   .calendar-cell:hover {
-    background: var(--color-base-200);
+    background: var(--color-muted);
   }
 
   .calendar-cell.outside {
-    background: var(--color-base-200);
+    background: var(--color-muted);
   }
 
   .calendar-cell.outside .day-number {
-    color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+    color: color-mix(in oklab, var(--color-foreground) 62%, transparent);
   }
 
   .calendar-cell.selected {
@@ -82,7 +82,7 @@
     align-items: center;
     justify-content: center;
     border-radius: 999px;
-    color: var(--color-base-content);
+    color: var(--color-foreground);
     font-size: 0.75rem;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
@@ -90,17 +90,17 @@
 
   .calendar-cell.today .day-number {
     background: var(--color-primary);
-    color: var(--color-primary-content);
+    color: var(--color-primary-foreground);
   }
 
   .calendar-cell.selected .day-number {
-    color: var(--color-base-content);
+    color: var(--color-foreground);
     font-weight: 800;
   }
 
   .calendar-cell.today.selected .day-number {
     background: var(--color-primary);
-    color: var(--color-primary-content);
+    color: var(--color-primary-foreground);
   }
 
   @media (max-width: 639px) {

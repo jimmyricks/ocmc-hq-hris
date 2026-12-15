@@ -2,6 +2,7 @@ import { browser } from '$app/environment';
 import { getContext, setContext } from 'svelte';
 import { apiJSON, clearGetCache, restoreSession } from '$lib/api/index.js';
 import { clearAuth, getToken, getUser, setAuth, setUser, type User } from '$lib/auth';
+import { cacheUserAvatar } from '$lib/user-avatar-cache.svelte.js';
 import { refCache } from '$lib/task-manager/ref-cache.js';
 import { clearQueryCache } from '$lib/api/query-keys';
 import type { WorkspaceContext } from '$lib/workspaces/types';
@@ -140,6 +141,7 @@ export class AppState {
 		this.user = payload.user;
 		this.bootError = '';
 		setUser(payload.user);
+		if (payload.user?.id) cacheUserAvatar(payload.user.id, payload.user.avatar_url ?? null);
 	}
 
 	signOut(): void {

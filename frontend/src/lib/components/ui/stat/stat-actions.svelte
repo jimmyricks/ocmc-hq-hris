@@ -12,6 +12,6 @@
   } = $props();
 </script>
 
-<div class={cn("stat-actions", className)} {...rest}>
+<div class={cn("mt-3 flex items-center gap-2", className)} {...rest}>
   {@render children?.()}
 </div>

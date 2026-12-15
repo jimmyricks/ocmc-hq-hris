@@ -11,6 +11,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import selectinload
 
 from app.core.database import get_db
+from app.application.services.avatar_service import avatar_url_for
 from app.core.config import settings
 from app.core.framework.models.auth import User
 from app.core.exceptions import APIException
@@ -180,6 +181,9 @@ def _user_payload(user: User) -> dict:
         "username": user.username,
         "email": user.email,
         "full_name": user.full_name,
+        "nickname": user.nickname,
+        "contact_number": user.contact_number,
+        "avatar_url": avatar_url_for(user.avatar_path),
         "is_superuser": user.is_superuser,
         "roles": [r.code for r in user.roles],
     }

@@ -2,6 +2,8 @@
   import { tick } from "svelte";
   import { fly } from "svelte/transition";
   import { dismiss, notices } from "$lib/notifications";
+  import * as Alert from "$lib/components/ui/alert/index.js";
+  import { Button } from "$lib/components/ui/button/index.js";
   import CheckIcon from "@lucide/svelte/icons/check";
   import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
   import XIcon from "@lucide/svelte/icons/x";
@@ -19,14 +21,20 @@
   const shown = new Set<number>();
 
   $effect(() => {
-    const sync = () =>
-      (modalOpen = document.querySelector("dialog:modal") !== null);
+    const modalSelector = [
+      '[data-slot="dialog-content"]:not([data-state="closed"])',
+      '[data-slot="alert-dialog-content"]:not([data-state="closed"])',
+      '[data-slot="sheet-content"]:not([data-state="closed"])',
+      '[data-slot="drawer-content"]:not([data-state="closed"])',
+    ].join(", ");
+    const sync = () => (modalOpen = document.querySelector(modalSelector) !== null);
     sync();
     const observer = new MutationObserver(sync);
     observer.observe(document.body, {
       subtree: true,
+      childList: true,
       attributes: true,
-      attributeFilter: ["open"],
+      attributeFilter: ["open", "data-state"],
     });
     const remember = (event: FocusEvent) => {
       if (event.target instanceof HTMLElement && !region.contains(event.target))
@@ -88,29 +96,36 @@
 >
   {#each $notices as notice (notice.id)}
     <div
-      class="alert alert-soft flex items-center gap-3 border border-base-300 bg-base-100 text-base-content shadow-xl {notice.kind === 'success' ? 'border-success/30' : 'border-error/30'}"
       role={notice.kind === "error" ? "alert" : "status"}
       in:fly={{ y: reduceMotion ? 0 : 8, duration: reduceMotion ? 0 : 150 }}
     >
-      <span
-        class="grid size-6 shrink-0 place-items-center rounded-full bg-base-content/5 {notice.kind === 'success' ? 'text-success' : 'text-error'}"
-        aria-hidden="true"
+      <Alert.Root
+        variant={notice.kind === "error" ? "destructive" : "default"}
+        class="flex items-center gap-3 bg-card py-3 shadow-xl"
       >
-        {#if notice.kind === "success"}
-          <CheckIcon size={16} />
-        {:else}
-          <TriangleAlertIcon size={16} />
-        {/if}
-      </span>
-      <span class="min-w-0 flex-1 text-sm">{notice.message}</span>
-      <button
-        type="button"
-        aria-label="Dismiss Notification"
-        onclick={() => dismissNotice(notice.id)}
-        class="btn btn-ghost btn-sm btn-square"
-      >
-        <XIcon size={16} aria-hidden="true" />
-      </button>
+        <span
+          class="grid size-6 shrink-0 place-items-center rounded-full bg-foreground/5 {notice.kind === 'success' ? 'text-success' : 'text-destructive'}"
+          aria-hidden="true"
+        >
+          {#if notice.kind === "success"}
+            <CheckIcon size={16} />
+          {:else}
+            <TriangleAlertIcon size={16} />
+          {/if}
+        </span>
+        <Alert.Description class="min-w-0 flex-1 text-sm text-foreground">
+          {notice.message}
+        </Alert.Description>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Dismiss Notification"
+          onclick={() => dismissNotice(notice.id)}
+        >
+          <XIcon aria-hidden="true" />
+        </Button>
+      </Alert.Root>
     </div>
   {/each}
 </div>

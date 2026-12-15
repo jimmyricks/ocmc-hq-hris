@@ -23,6 +23,7 @@ from app.application.services.access_control.row_scope_service import RowScopeSe
 from app.modules.collaboration_audit.services import AuditLogService
 from app.core.exceptions import BadRequestError, ConflictError, ForbiddenError, NotFoundError
 from app.core.framework.models.auth import User
+from app.application.services.avatar_service import avatar_url_for
 from app.core.framework.models.infrastructure import WorkflowLedger
 from app.core.security import require_authenticated_user, CurrentUser
 from app.core.serialization import record_to_dict
@@ -137,7 +138,7 @@ async def _check_submission_reviewer(
 ) -> None:
     if WorkspaceService.is_admin(
         current_user.roles, current_user.is_superuser
-    ):
+    ) or WorkspaceService.is_supervisor(current_user.roles):
         return
 
     project_member_role = await db.scalar(
@@ -148,7 +149,7 @@ async def _check_submission_reviewer(
         )
     )
     if project_member_role != "manager" and project.manager_id != current_user.id:
-        raise ForbiddenError("Only project managers can review submissions")
+        raise ForbiddenError("Only supervisors and project managers can review submissions")
 
 
 async def _check_task_assignment_access(
@@ -218,6 +219,8 @@ async def list_project_member_candidates(
             "username": user.username,
             "email": user.email,
             "full_name": user.full_name or user.username,
+            "nickname": user.nickname,
+            "avatar_url": avatar_url_for(user.avatar_path),
             "is_active": user.is_active,
             "memberships": [],
         }

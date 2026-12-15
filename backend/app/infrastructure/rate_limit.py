@@ -14,4 +14,5 @@ limiter = Limiter(
     key_func=get_remote_address,
     enabled=settings.RATE_LIMIT_ENABLED,
     storage_uri=settings.RATE_LIMIT_STORAGE_URI,
+    default_limits=[settings.RATE_LIMIT_DEFAULT],
 )

@@ -130,10 +130,10 @@
     align-items: center;
     justify-content: center;
     gap: 2px;
-    border: 1px solid var(--color-base-300);
+    border: 1px solid var(--color-border);
     border-radius: 10px;
-    background: var(--color-base-100);
-    color: var(--color-base-content);
+    background: var(--color-card);
+    color: var(--color-foreground);
     font-weight: 600;
     box-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
   }
@@ -141,7 +141,7 @@
   .workflow-state-node.selected {
     border-color: var(--color-primary);
     background: var(--color-primary);
-    color: var(--color-primary-content);
+    color: var(--color-primary-foreground);
   }
 
   .workflow-state-node.initial:not(.selected) {
@@ -149,7 +149,7 @@
     background: color-mix(
       in srgb,
       var(--color-info) 12%,
-      var(--color-base-100)
+      var(--color-card)
     );
   }
 
@@ -171,13 +171,13 @@
     height: 560px;
     min-height: 420px;
     overflow: hidden;
-    border: 1px solid var(--color-border-subtle);
+    border: 1px solid var(--color-border);
     border-radius: 12px;
     background:
-      linear-gradient(in oklab, var(--color-base-200) 1px, transparent 1px),
+      linear-gradient(in oklab, var(--color-muted) 1px, transparent 1px),
       linear-gradient(
         90deg in oklab,
-        var(--color-base-200) 1px,
+        var(--color-muted) 1px,
         transparent 1px
       );
     background-size: 24px 24px;

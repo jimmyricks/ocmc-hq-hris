@@ -1,4 +1,8 @@
 <script lang="ts">
+  import * as Field from "$lib/components/ui/field/index.js";
+  import { Button } from "$lib/components/ui/button/index.js";
+  import { Textarea } from "$lib/components/ui/textarea/index.js";
+  import { Input } from "$lib/components/ui/input/index.js";
   import { untrack } from "svelte";
   import { defaults, superForm } from "sveltekit-superforms/client";
   import { zod4Client } from "sveltekit-superforms/adapters";
@@ -83,64 +87,59 @@
     <form method="POST" use:enhance>
       <div class="flex min-w-0 flex-col gap-4">
       {#if submissionMode === "text"}
-        <div class="fieldset min-w-0">
-          <label class="label font-semibold text-base-content" for="submission-content"
-            >Content *</label
-          >
-          <textarea
+        <Field.Field>
+          <Field.Label for="submission-content"
+            >Content *</Field.Label>
+          <Textarea
             id="submission-content"
             name="content"
-            class="textarea border-base-300 w-full textarea-sm min-h-[160px]"
+            class="min-h-[160px]"
             bind:value={$form.content}
             placeholder="Paste the completed text (e.g. article, caption)"
-          ></textarea>
+          ></Textarea>
           {#each fieldErrors($errors.content) as error (error.message)}
-            <p class="m-0 text-xs text-error">{error.message}</p>
+            <p class="m-0 text-xs text-destructive">{error.message}</p>
           {/each}
-        </div>
+        </Field.Field>
       {:else}
-        <div class="fieldset min-w-0">
-          <label class="label font-semibold text-base-content" for="external-link"
-            >External Link *</label
-          >
-          <input
+        <Field.Field>
+          <Field.Label for="external-link"
+            >External Link *</Field.Label>
+          <Input
             id="external-link"
             name="externalLink"
             type="url"
-            class="input border-base-300 w-full input-sm"
             bind:value={$form.externalLink}
             placeholder="https://drive.google.com/..."
           />
           {#each fieldErrors($errors.externalLink) as error (error.message)}
-            <p class="m-0 text-xs text-error">{error.message}</p>
+            <p class="m-0 text-xs text-destructive">{error.message}</p>
           {/each}
-        </div>
+        </Field.Field>
       {/if}
-      <div class="fieldset min-w-0">
-        <label class="label font-semibold text-base-content" for="submit-notes"
-          >Notes</label
-        >
-        <textarea
+      <Field.Field>
+        <Field.Label for="submit-notes"
+          >Notes</Field.Label>
+        <Textarea
           id="submit-notes"
           name="notes"
-          class="textarea border-base-300 w-full textarea-sm min-h-[100px]"
+          class="min-h-[100px]"
           bind:value={$form.notes}
           placeholder="Describe what was completed"
-        ></textarea>
-      </div>
+        ></Textarea>
+      </Field.Field>
       </div>
       <Dialog.Footer>
-      <button type="button" onclick={() => (open = false)} class="btn btn-outline border-base-300 btn-sm">
+      <Button variant="outline" type="button" onclick={() => (open = false)}>
         Cancel
-      </button>
-      <button
+      </Button>
+      <Button
         type="submit"
         disabled={submitting}
-        class="btn btn-primary btn-sm gap-1.5"
       >
         <SendIcon class="size-4" />
         {submitting ? "Submitting..." : "Submit for Review"}
-      </button>
+      </Button>
       </Dialog.Footer>
     </form>
   </Dialog.Content>

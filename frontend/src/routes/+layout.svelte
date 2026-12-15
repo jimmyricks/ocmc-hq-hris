@@ -17,11 +17,12 @@
   import AppSidebar from "$lib/components/app-sidebar.svelte";
   import ProjectFormModal from "$lib/components/project-form-modal.svelte";
   import Breadcrumbs from "$lib/components/breadcrumbs.svelte";
-  import Toaster from "$lib/components/toaster.svelte";
+  import { Toaster } from "$lib/components/ui/sonner/index.js";
   import WorkspaceLoadingScreen from "$lib/components/workspace-loading-screen.svelte";
-  import MenuIcon from "@lucide/svelte/icons/menu";
-  import PanelLeftCloseIcon from "@lucide/svelte/icons/panel-left-close";
-  import PanelLeftOpenIcon from "@lucide/svelte/icons/panel-left-open";
+  import NotificationBell from "$lib/components/notification-bell.svelte";
+  import { Button } from "$lib/components/ui/button/index.js";
+  import { Separator } from "$lib/components/ui/separator/index.js";
+  import * as Sidebar from "$lib/components/ui/sidebar/index.js";
   import MoonIcon from "@lucide/svelte/icons/moon";
   import SunIcon from "@lucide/svelte/icons/sun";
 
@@ -52,8 +53,6 @@
     };
   });
   let isPublic = $derived(["/login", "/register"].includes(page.url.pathname));
-  let navOpen = $state(false);
-  let desktopSidebarCollapsed = $state(false);
   let createProjectOpen = $state(false);
   let projectUsers = $state<User[]>([]);
   let projectUsersRequested = false;
@@ -236,7 +235,7 @@
 
 <QueryClientProvider client={queryClient}>
   {#if isPublic}
-    <div class="min-h-dvh bg-base-200 text-base-content">
+    <div class="min-h-dvh bg-muted text-foreground">
       {@render children()}
     </div>
   {:else if !browser || !appState.bootReady || !getToken()}
@@ -244,96 +243,65 @@
       message={appState.bootError || "Loading OC HQ..."}
     />
   {:else}
-    <div class="drawer min-h-dvh lg:drawer-open">
-    <input
-      id="app-nav-drawer"
-      type="checkbox"
-      class="drawer-toggle"
-      bind:checked={navOpen}
-    />
-    <div class="drawer-content min-h-dvh">
-      <header
-        class="sticky top-0 z-20 flex min-h-16 items-center gap-3 border-b border-base-300 bg-base-100/90 px-4 backdrop-blur sm:px-6"
-      >
-        <button type="button"
-          class="btn btn-ghost btn-sm btn-square drawer-button lg:hidden"
-          aria-label={navOpen ? "Close navigation" : "Open navigation"}
-          aria-controls="app-sidebar"
-          aria-expanded={navOpen}
-          onclick={() => (navOpen = !navOpen)}
+    <Sidebar.Provider>
+      <AppSidebar onCreateProject={requestProjectCreate} />
+      <Sidebar.Inset>
+        <header
+          class="sticky top-0 z-10 flex h-16 shrink-0 items-center gap-2 border-b bg-background px-4"
         >
-          <MenuIcon size={16} aria-hidden="true" />
-        </button>
-        <button type="button"
-          class="btn btn-ghost btn-sm btn-square hidden lg:inline-flex"
-          aria-label={desktopSidebarCollapsed ? "Show sidebar" : "Hide sidebar"}
-          aria-controls="app-sidebar"
-          aria-expanded={!desktopSidebarCollapsed}
-          onclick={() => (desktopSidebarCollapsed = !desktopSidebarCollapsed)}
-        >
-          {#if desktopSidebarCollapsed}
-            <PanelLeftOpenIcon size={16} aria-hidden="true" />
-          {:else}
-            <PanelLeftCloseIcon size={16} aria-hidden="true" />
-          {/if}
-        </button>
-        <Breadcrumbs items={crumbs} class="text-sm" />
-        <div class="ml-auto flex items-center gap-2">
-          <button type="button"
-            aria-label={$theme === "hq-dark"
-              ? "Switch to light theme"
-              : "Switch to dark theme"}
-            aria-pressed={$theme === "hq-dark"}
-            title={$theme === "hq-dark"
-              ? "Switch to light theme"
-              : "Switch to dark theme"}
-            onclick={toggleTheme}
-          class="btn btn-ghost btn-sm btn-square">
-            {#if $theme === "hq-dark"}
-              <span
-                class="inline-flex"
-                in:fade={{ duration: 140 }}
-                out:blur={{ amount: 4, duration: 140 }}
-              >
-                <SunIcon size={16} strokeWidth={1.75} aria-hidden="true" />
-              </span>
-            {:else}
-              <span
-                class="inline-flex"
-                in:fade={{ duration: 140 }}
-                out:blur={{ amount: 4, duration: 140 }}
-              >
-                <MoonIcon size={16} strokeWidth={1.75} aria-hidden="true" />
-              </span>
+          <Sidebar.Trigger class="-ms-1" />
+          <Separator
+            orientation="vertical"
+            class="me-2 data-vertical:h-4 data-vertical:self-auto"
+          />
+          <Breadcrumbs items={crumbs} class="min-w-0 text-sm" />
+          <div class="ms-auto flex items-center gap-2">
+            {#if user}
+              <NotificationBell />
             {/if}
-          </button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label={$theme === "dark"
+                ? "Switch to light theme"
+                : "Switch to dark theme"}
+              aria-pressed={$theme === "dark"}
+              title={$theme === "dark"
+                ? "Switch to light theme"
+                : "Switch to dark theme"}
+              onclick={toggleTheme}
+            >
+              {#if $theme === "dark"}
+                <span
+                  class="inline-flex"
+                  in:fade={{ duration: 140 }}
+                  out:blur={{ amount: 4, duration: 140 }}
+                >
+                  <SunIcon strokeWidth={1.75} aria-hidden="true" />
+                </span>
+              {:else}
+                <span
+                  class="inline-flex"
+                  in:fade={{ duration: 140 }}
+                  out:blur={{ amount: 4, duration: 140 }}
+                >
+                  <MoonIcon strokeWidth={1.75} aria-hidden="true" />
+                </span>
+              {/if}
+            </Button>
+          </div>
+        </header>
+        <div class="flex flex-1 flex-col px-4 py-5 sm:px-6 sm:py-6">
+          {@render children()}
         </div>
-      </header>
-      <main class="w-full min-w-0 px-4 py-5 sm:px-6 sm:py-6">
-        {@render children()}
-      </main>
-    </div>
-    <div
-      class={desktopSidebarCollapsed
-        ? "drawer-side z-40 lg:hidden"
-        : "drawer-side z-40"}
-    >
-      <label
-        for="app-nav-drawer"
-        aria-label="Close Navigation"
-        class="drawer-overlay"
-      ></label>
-      <AppSidebar
-        onClose={() => (navOpen = false)}
-        onCreateProject={requestProjectCreate}
+      </Sidebar.Inset>
+      <ProjectFormModal
+        bind:open={createProjectOpen}
+        users={projectUsers}
+        onSaved={handleProjectSaved}
       />
-    </div>
-    </div>
-    <ProjectFormModal
-      bind:open={createProjectOpen}
-      users={projectUsers}
-      onSaved={handleProjectSaved}
-    />
+    </Sidebar.Provider>
   {/if}
 
   <Toaster />

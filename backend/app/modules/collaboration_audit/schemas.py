@@ -36,3 +36,34 @@ class LedgerRead(BaseModel):
     period: Optional[date] = None
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
+
+
+class WorkflowLedgerRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    entity_type: Optional[str] = None
+    record_id: Optional[str] = None
+    previous_state: Optional[str] = None
+    next_state: Optional[str] = None
+    action: Optional[str] = None
+    changed_by: Optional[str] = None
+    changed_by_name: Optional[str] = None
+    changed_at: Optional[datetime] = None
+    triggered_by_entity_type: Optional[str] = None
+    triggered_by_record_id: Optional[str] = None
+    notes: Optional[str] = None
+
+
+class ErrorLogSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    status: Optional[int] = None
+    title: Optional[str] = None
+    message: Optional[str] = None
+    created_at: Optional[datetime] = None
+
+
+class ErrorLogRead(ErrorLogSummary):
+    pass

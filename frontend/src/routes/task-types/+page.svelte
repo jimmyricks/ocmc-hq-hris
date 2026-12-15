@@ -1,6 +1,13 @@
 <script lang="ts">
+  import * as Card from "$lib/components/ui/card/index.js";
+  import * as Field from "$lib/components/ui/field/index.js";
+  import { Button } from "$lib/components/ui/button/index.js";
+  import PageHeader from "$lib/components/page-header.svelte";
+  import { Textarea } from "$lib/components/ui/textarea/index.js";
+  import { Input } from "$lib/components/ui/input/index.js";
+  import * as Select from "$lib/components/ui/select/index.js";
   import { onMount } from "svelte";
-  import { toast } from "$lib/notifications";
+  import { toast } from "svelte-sonner";
   import {
     createTaskType,
     deleteTaskType,
@@ -10,16 +17,18 @@
   import { payrollApi } from "$lib/payroll/api.js";
   import type { PayrollTaskType } from "$lib/payroll/types.js";
   import { refCache } from "$lib/task-manager/ref-cache.js";
+  import { subscribeEntityInvalidation } from "$lib/entity-sync.js";
   import { useAppState } from "$lib/app-state.svelte.js";
   import Pagination from "$lib/components/pagination.svelte";
   import DataTable from "$lib/components/data-table.svelte";
   import DataTableToolbar from "$lib/components/data-table-toolbar.svelte";
-  import * as Select from "$lib/components/ui/select/index.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
+  import * as AlertDialog from "$lib/components/ui/alert-dialog/index.js";
   import PlusIcon from "@lucide/svelte/icons/plus";
   import PencilIcon from "@lucide/svelte/icons/pencil";
   import Trash2Icon from "@lucide/svelte/icons/trash-2";
   import XIcon from "@lucide/svelte/icons/x";
+  import { Checkbox } from "$lib/components/ui/checkbox/index.js";
 
   const UNIT_OPTIONS = [
     { value: "per_task", label: "Per Task" },
@@ -39,6 +48,7 @@
   let appliedSearch = $state("");
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
   let modalOpen = $state(false);
+  let deleteOpen = $state(false);
   let isEdit = $state(false);
   let editingId = $state<string | null>(null);
   let saving = $state(false);
@@ -48,14 +58,20 @@
   let requiresApproval = $state(true);
   let submissionMode = $state<TaskTypeCreateBody["submission_mode"]>("link");
 
-  const canManageCatalog = $derived(
-    Boolean(appState.workspaceContext?.capabilities?.can_manage_payroll),
-  );
+  const canManageCatalog = $derived(appState.can("task_type", "can_create"));
+  const canDeleteCatalog = $derived(appState.can("task_type", "can_delete"));
 
   onMount(() => {
     void appState.ensureBoot();
     void loadData(recordsPage);
-    return () => clearTimeout(searchTimer);
+    const stopSync = subscribeEntityInvalidation(
+      (entity) => entity === "task_type",
+      () => void loadData(recordsPage),
+    );
+    return () => {
+      clearTimeout(searchTimer);
+      stopSync();
+    };
   });
 
   async function loadData(page = recordsPage) {
@@ -129,10 +145,8 @@
       label: "Approval",
       value: (record: PayrollTaskType) =>
         record.requires_approval ? "Required" : "Not required",
-      badgeClass: (record: PayrollTaskType) =>
-        record.requires_approval
-          ? "badge-sm badge-success badge-outline"
-          : "badge-sm badge-ghost",
+      badgeVariant: (record: PayrollTaskType) =>
+        record.requires_approval ? "success" : "outline",
       sortable: false,
     },
     {
@@ -207,7 +221,7 @@
   }
 
   async function handleDelete() {
-    if (!editingId || !confirm("Delete this task type?")) return;
+    if (!editingId) return;
     saving = true;
     try {
       await deleteTaskType(editingId);
@@ -232,54 +246,48 @@
 </svelte:head>
 
 <div class="flex flex-col gap-6">
-  <header class="flex flex-wrap items-end justify-between gap-4">
-    <div>
-      <h1 class="text-2xl font-bold tracking-tight">Task Types</h1>
-      <p class="mt-1 text-sm text-base-content/60">
-        One catalog shared by every department. Pay is set per employee on the
-        Employees page.
-      </p>
-    </div>
-    <div class="flex flex-wrap gap-2">
-      <a class="btn btn-outline btn-sm" href="/employees">Employees</a>
-      {#if canManageCatalog}
-        <button type="button" onclick={openCreate} class="btn btn-primary btn-sm">
-          <PlusIcon size={16} />
-          Add Task Type
-        </button>
-      {/if}
-    </div>
-  </header>
+  <PageHeader
+    title="Task Types"
+    subtitle="One catalog shared by every department. Pay is set per employee on the Employees page."
+  >
+    <Button variant="outline" size="sm" href="/employees">Employees</Button>
+    {#if canManageCatalog}
+      <Button size="sm" type="button" onclick={openCreate}>
+        <PlusIcon size={16} />
+        Add Task Type
+      </Button>
+    {/if}
+  </PageHeader>
 
   <div
-    class="stats w-full stats-vertical border border-base-300 bg-base-100 lg:stats-horizontal"
+    class="grid gap-3 w-full grid-flow-row border border-border bg-card lg:grid-flow-col lg:auto-cols-fr"
     aria-label="Task Type Summary"
   >
-    <div class="stat">
-      <div class="stat-title">Task Types</div>
-      <div class="stat-value tabular-nums">{recordsTotal}</div>
-      <div class="stat-desc">in the catalog</div>
-    </div>
-    <div class="stat">
-      <div class="stat-title">Approval Required</div>
-      <div class="stat-value tabular-nums"
+    <Card.Root class="grid gap-1 p-4">
+      <div class="text-sm text-muted-foreground">Task Types</div>
+      <div class="text-2xl font-semibold tabular-nums">{recordsTotal}</div>
+      <div class="text-sm text-muted-foreground">in the catalog</div>
+    </Card.Root>
+    <Card.Root class="grid gap-1 p-4">
+      <div class="text-sm text-muted-foreground">Approval Required</div>
+      <div class="text-2xl font-semibold tabular-nums"
         >{records.filter((record) => record.requires_approval).length}</div
       >
-      <div class="stat-desc">on this page</div>
-    </div>
-    <div class="stat">
-      <div class="stat-title">Employee Rates Set</div>
-      <div class="stat-value tabular-nums"
+      <div class="text-sm text-muted-foreground">on this page</div>
+    </Card.Root>
+    <Card.Root class="grid gap-1 p-4">
+      <div class="text-sm text-muted-foreground">Employee Rates Set</div>
+      <div class="text-2xl font-semibold tabular-nums"
         >{records.reduce((total, record) => total + record.employee_rate_count, 0)}</div
       >
-      <div class="stat-desc">on this page</div>
-    </div>
+      <div class="text-sm text-muted-foreground">on this page</div>
+    </Card.Root>
   </div>
 
   <section class="flex flex-col gap-3" aria-labelledby="catalog-title">
     <header>
       <h2 id="catalog-title" class="font-semibold">Catalog</h2>
-      <p class="text-sm text-base-content/60">
+      <p class="text-sm text-foreground/60">
         Work is paid only after the assignee has a rate for its task type.
       </p>
     </header>
@@ -296,17 +304,17 @@
 
     {#if error}
       <div class="p-8 text-center" role="alert">
-        <p class="font-medium text-error">Could Not Load Task Types</p>
-        <p class="mt-1 text-sm text-base-content/60">{error}</p>
-        <button type="button" class="btn btn-primary btn-sm mt-4" onclick={() => loadData(recordsPage)}
-          >Try Again</button>
+        <p class="font-medium text-destructive">Could Not Load Task Types</p>
+        <p class="mt-1 text-sm text-foreground/60">{error}</p>
+        <Button size="sm" type="button" class="mt-4" onclick={() => loadData(recordsPage)}
+          >Try Again</Button>
       </div>
     {:else if loading}
       <div
-        class="flex items-center justify-center gap-2 p-8 text-sm text-base-content/60"
+        class="flex items-center justify-center gap-2 p-8 text-sm text-foreground/60"
         aria-live="polite"
       >
-        <span class="loading loading-spinner loading-sm"></span>
+        <span class="inline-block animate-spin rounded-full border-2 border-current border-t-transparent size-4"></span>
         Loading task types…
       </div>
     {:else}
@@ -322,14 +330,13 @@
       >
         {#snippet rowActions(record: PayrollTaskType)}
           {#if canManageCatalog}
-            <button
+            <Button variant="ghost" size="icon-sm"
               type="button"
-              class="btn btn-ghost btn-sm btn-square"
               aria-label={`Edit ${record.name} task type`}
               onclick={() => openEdit(record)}
             >
               <PencilIcon size={15} aria-hidden="true" />
-            </button>
+            </Button>
           {/if}
         {/snippet}
       </DataTable>
@@ -359,11 +366,18 @@
         handleSave();
       }}
     >
-      <Dialog.Close
-        class="btn btn-ghost btn-sm btn-circle absolute right-2 top-2"
-        aria-label="Close Dialog"
-      >
-        <XIcon size={16} />
+      <Dialog.Close>
+        {#snippet child({ props })}
+          <Button
+            {...props}
+            variant="ghost"
+            size="icon-sm"
+            class="absolute top-2 right-2 rounded-full"
+            aria-label="Close Dialog"
+          >
+            <XIcon />
+          </Button>
+        {/snippet}
       </Dialog.Close>
       <Dialog.Header>
         <Dialog.Title id="task-type-title">
@@ -376,148 +390,134 @@
         </Dialog.Description>
       </Dialog.Header>
 
-      <div class="flex flex-col gap-4">
-        <label class="form-field">
-          <span>Task Type Name <b>*</b></span>
-          <input
+      <div class="flex min-w-0 flex-col gap-2">
+        <Field.Field>
+          <Field.Label for="tt-name">
+            Task Type Name <span class="text-primary">*</span>
+          </Field.Label>
+          <Input
             id="tt-name"
-            class="input border-base-300 w-full input-sm"
+            name="name"
+            type="text"
             bind:value={name}
             placeholder="e.g. Audio mixing"
             required
             maxlength={255}
           />
-        </label>
+        </Field.Field>
 
-        <label class="form-field">
-          <span>Description <small>Optional</small></span>
-          <textarea
+        <Field.Field>
+          <Field.Label for="tt-description">Description</Field.Label>
+          <Textarea
             id="tt-description"
-            class="textarea border-base-300 w-full textarea-sm min-h-20 resize-y"
+            name="description"
+            class="min-h-[80px] resize-none"
             bind:value={description}
             placeholder="A short note to help the team choose the right type"
             rows={3}
             maxlength={1000}
-          ></textarea>
-        </label>
+          ></Textarea>
+        </Field.Field>
 
-        <label class="form-field">
-          <span>Rate Unit <b>*</b></span>
-          <Select.Root type="single" bind:value={unit}>
-            <Select.Trigger
-              class="w-full"
-              aria-label="Rate Unit"
-              aria-required="true"
-            >
-              {unitLabel(unit)}
+        <Field.Field>
+          <Field.Label for="tt-rate-unit">
+            Rate Unit <span class="text-primary">*</span>
+          </Field.Label>
+          <Select.Root
+            type="single"
+            value={unit}
+            onValueChange={(v) => (unit = v as typeof unit)}
+            items={UNIT_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+          >
+            <Select.Trigger size="sm" id="tt-rate-unit" class="w-full min-w-0" aria-describedby="tt-rate-unit-help">
+              <Select.Value />
             </Select.Trigger>
             <Select.Content>
               {#each UNIT_OPTIONS as option (option.value)}
-                <Select.Item value={option.value} label={option.label}>
-                  {option.label}
-                </Select.Item>
+                <Select.Item value={option.value} label={option.label}>{option.label}</Select.Item>
               {/each}
             </Select.Content>
           </Select.Root>
-          <small>
+          <p id="tt-rate-unit-help" class="text-sm font-medium text-foreground whitespace-normal">
             Payroll pays one approved deliverable at the employee's rate.
             Hourly rates stay unavailable until submissions capture hours.
-          </small>
-        </label>
+          </p>
+        </Field.Field>
 
-        <label class="form-field">
-          <span>Submission Format <b>*</b></span>
-          <Select.Root type="single" bind:value={submissionMode}>
-            <Select.Trigger
-              class="w-full"
-              aria-label="Submission Format"
-              aria-required="true"
-            >
-              {submissionMode === "text" ? "Pasted text" : "External link"}
+        <Field.Field>
+          <Field.Label for="tt-submission-mode">
+            Submission Format <span class="text-primary">*</span>
+          </Field.Label>
+          <Select.Root
+            type="single"
+            value={submissionMode}
+            onValueChange={(v) => (submissionMode = v as typeof submissionMode)}
+            items={[
+              { value: "link", label: "External Link" },
+              { value: "text", label: "Pasted Text" },
+            ]}
+          >
+            <Select.Trigger size="sm" id="tt-submission-mode" class="w-full min-w-0" aria-describedby="tt-submission-mode-help">
+              <Select.Value />
             </Select.Trigger>
             <Select.Content>
-              <Select.Item value="link" label="External Link">
-                External Link
-              </Select.Item>
-              <Select.Item value="text" label="Pasted Text">
-                Pasted Text
-              </Select.Item>
+              <Select.Item value="link" label="External Link">External Link</Select.Item>
+              <Select.Item value="text" label="Pasted Text">Pasted Text</Select.Item>
             </Select.Content>
           </Select.Root>
-          <small>
+          <p id="tt-submission-mode-help" class="text-sm font-medium text-foreground whitespace-normal">
             Link tasks (reels, posters) take a URL; text tasks (articles,
             captions) take pasted content at submission.
-          </small>
-        </label>
+          </p>
+        </Field.Field>
 
-        <label class="approval-setting">
-          <input
-            type="checkbox"
-            class="checkbox checkbox-primary mt-0.5"
+        <Field.Label class="w-fit cursor-pointer items-start gap-3 py-2">
+          <Checkbox
+            name="requires_approval"
+            class="mt-0.5"
             bind:checked={requiresApproval}
           />
           <span>
-            <strong>Require Approval</strong>
-            <small
-              >Work must be approved before it can be included in payroll.</small
-            >
+            <span class="block font-medium">Require Approval</span>
+            <span class="block text-sm text-foreground/60">
+              Work must be approved before it can be included in payroll.
+            </span>
           </span>
-        </label>
+        </Field.Label>
       </div>
 
-      <Dialog.Footer class="justify-between">
-        {#if isEdit}
-          <button type="button" disabled={saving} onclick={handleDelete} class="btn btn-soft btn-error btn-sm">
-            <Trash2Icon size={16} />
+      <Dialog.Footer>
+        {#if isEdit && canDeleteCatalog}
+          <Button variant="destructive" type="button" class="me-auto" disabled={saving} onclick={() => (deleteOpen = true)}>
+            <Trash2Icon />
             Delete
-          </button>
-        {:else}
-          <span></span>
+          </Button>
         {/if}
-        <div class="flex gap-2">
-          <button type="button" onclick={() => (modalOpen = false)} class="btn btn-outline border-base-300 btn-sm">
-            Cancel
-          </button>
-          <button type="submit" disabled={saving} class="btn btn-primary btn-sm">
-            {saving ? "Saving…" : isEdit ? "Save changes" : "Create task type"}
-          </button>
-        </div>
+        <Button variant="outline" type="button" onclick={() => (modalOpen = false)}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={saving}>
+          {saving ? "Saving…" : isEdit ? "Save changes" : "Create task type"}
+        </Button>
       </Dialog.Footer>
     </form>
   </Dialog.Content>
 </Dialog.Root>
 
-<style>
-  .form-field {
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
-    color: var(--color-base-content);
-    font-size: 0.875rem;
-    font-weight: 650;
-  }
-  .form-field > span b {
-    color: var(--color-primary);
-  }
-  .form-field > span small {
-    margin-left: 4px;
-    color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
-    font-weight: 450;
-  }
-  .form-field > small {
-    color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
-    font-size: 0.8125rem;
-    font-weight: 450;
-  }
-  .approval-setting {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    font-size: 0.875rem;
-  }
-  .approval-setting small {
-    display: block;
-    color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
-    font-weight: 450;
-  }
-</style>
+
+<AlertDialog.Root bind:open={deleteOpen}>
+  <AlertDialog.Content size="sm">
+    <AlertDialog.Header>
+      <AlertDialog.Title>Delete Task Type</AlertDialog.Title>
+      <AlertDialog.Description>
+        Delete this task type? This action cannot be undone.
+      </AlertDialog.Description>
+    </AlertDialog.Header>
+    <AlertDialog.Footer>
+      <AlertDialog.Cancel variant="outline">Cancel</AlertDialog.Cancel>
+      <AlertDialog.Action variant="destructive" onclick={handleDelete}>
+        Delete
+      </AlertDialog.Action>
+    </AlertDialog.Footer>
+  </AlertDialog.Content>
+</AlertDialog.Root>

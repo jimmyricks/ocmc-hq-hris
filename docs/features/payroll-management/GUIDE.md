@@ -1,14 +1,16 @@
 ---
 date_created: 2026-11-25
-date_modified: 2026-12-10
+date_modified: 2026-12-15
 title: Payroll Management
 description: Client-facing guide to payroll periods, employee pay runs, task pay, and payment recording in OCMC HQ
 ---
 
 # Payroll management
 
-HR administrators use Payroll to review attendance, choose payable task work,
-approve employee payslips, and record payment for each semi-monthly period.
+HR administrators use Payroll to review attendance, approve employee
+payslips, and record payment for each semi-monthly period. Supervisors
+review which locked tasks enter pay for the projects they supervise, and
+manage employee pay types and task rates from Employees.
 
 The technical calculation and locking rules are in
 [Payroll Workflow](../../payroll.md).
@@ -33,6 +35,9 @@ Open a period, then select an employee.
    anomalies, and choose **Approve DTR**.
 2. **Tasks** — review locked approved tasks. Tick the tasks that should be
    paid, then choose **Approve tasks**. Tasks left unticked stay excluded.
+   Supervisors can only review tasks in projects they supervise; HR can
+   review every task. Task decisions are a separate verification step from
+   DTR, which stays with HR.
 3. **Final Pay** — review base pay, attendance deductions or additions, task
    pay, overrides, and net pay. Use **Add override** or **Edit override** for a
    documented manual adjustment.

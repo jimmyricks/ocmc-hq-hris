@@ -1,4 +1,6 @@
 <script lang="ts">
+  import * as Breadcrumb from "$lib/components/ui/breadcrumb/index.js";
+
   type BreadcrumbItem = {
     label: string;
     href?: string;
@@ -15,22 +17,19 @@
   } = $props();
 </script>
 
-<nav aria-label={ariaLabel} class="breadcrumbs min-w-0 text-sm {className}">
-  <ul>
+<Breadcrumb.Root aria-label={ariaLabel} class={className}>
+  <Breadcrumb.List>
     {#each items as item, index (item.href ?? `${item.label}-${index}`)}
-      <li>
+      {#if index > 0}
+        <Breadcrumb.Separator />
+      {/if}
+      <Breadcrumb.Item>
         {#if item.href && index < items.length - 1}
-          <a
-            class="text-base-content/60 no-underline hover:text-primary"
-            href={item.href}>{item.label}</a
-          >
+          <Breadcrumb.Link href={item.href}>{item.label}</Breadcrumb.Link>
         {:else}
-          <span
-            class="truncate font-medium text-base-content"
-            aria-current="page">{item.label}</span
-          >
+          <Breadcrumb.Page>{item.label}</Breadcrumb.Page>
         {/if}
-      </li>
+      </Breadcrumb.Item>
     {/each}
-  </ul>
-</nav>
+  </Breadcrumb.List>
+</Breadcrumb.Root>

@@ -34,8 +34,15 @@ async def _build_error_log_instance(
     )
 
 
-async def log_error(status: Optional[int], title: Optional[str], message: Optional[str]) -> None:
+async def log_error(
+    status: Optional[int],
+    title: Optional[str],
+    message: Optional[str],
+    path: Optional[str] = None,
+) -> None:
     """Persist an error entry. Failures are swallowed but logged."""
+    if path:
+        message = f"{message}\nRequest: {path}" if message else f"Request: {path}"
     try:
         async with async_session_maker() as db:
             error_log = await _build_error_log_instance(db, status, title, message)

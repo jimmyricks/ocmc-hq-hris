@@ -170,10 +170,13 @@
     ]
   },
   "user": {
+    "avatar_url": null,
+    "contact_number": null,
     "email": "snap_human resource admin@example.com",
     "full_name": "Snapshot Human Resource Admin",
     "id": "snap-user-human resource admin",
     "is_superuser": false,
+    "nickname": null,
     "roles": [
       "hr"
     ],
@@ -184,8 +187,11 @@
     "active_workspace_id": null,
     "can_manage": false,
     "capabilities": {
+      "can_access_payroll": true,
       "can_manage_active_workspace": false,
+      "can_manage_pay_profiles": true,
       "can_manage_payroll": true,
+      "can_review_payroll_tasks": true,
       "can_view_all_workspaces": true,
       "can_view_global_schedule": false,
       "can_view_hr_directory": true,

@@ -39,8 +39,8 @@ DEFAULT_TASK_STATES: list[tuple[str, str, int, int]] = [
 DEFAULT_TASK_TRANSITIONS: list[tuple[str, str, str, list[str]]] = [
     ("to_do", "start", "in_progress", ["project:member", "project:manager"]),
     ("in_progress", "submit", "for_review", ["project:member"]),
-    ("for_review", "approve", "approved", ["project:manager"]),
-    ("for_review", "revise", "in_progress", ["project:manager"]),
+    ("for_review", "approve", "approved", ["project:manager", "project_manager"]),
+    ("for_review", "revise", "in_progress", ["project:manager", "project_manager"]),
     ("approved", "close", "closed", ["system:payroll"]),
 ]
 

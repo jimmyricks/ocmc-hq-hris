@@ -1,2 +1,7 @@
-export { default as Textarea } from "./textarea.svelte";
-export { default as Root } from "./textarea.svelte";
+import Root from "./textarea.svelte";
+
+export {
+	Root,
+	//
+	Root as Textarea,
+};

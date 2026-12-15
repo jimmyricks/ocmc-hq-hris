@@ -1,19 +1,25 @@
 <script lang="ts">
+  import * as Card from "$lib/components/ui/card/index.js";
+  import * as Field from "$lib/components/ui/field/index.js";
+  import { Button } from "$lib/components/ui/button/index.js";
+  import PageHeader from "$lib/components/page-header.svelte";
+  import { Input } from "$lib/components/ui/input/index.js";
   import { deleteUser, listUsers, updateUser } from "$lib/api/users";
   import { approveInvite, createInvite, listInvites, rejectInvite, revokeInvite, type Invite } from "$lib/api/invites";
   import { listRoles } from "$lib/api/roles";
   import { onDestroy, onMount } from "svelte";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
-  import { apiJSON, toPaginatedResult } from "$lib/api/index.js";
-  import { toast } from "$lib/notifications";
+  import { toPaginatedResult } from "$lib/api/index.js";
+  import { toast } from "svelte-sonner";
   import { useAppState } from "$lib/app-state.svelte.js";
   import Pagination from "$lib/components/pagination.svelte";
-  import DataTableEmptyState from "$lib/components/data-table-empty-state.svelte";
-  import DataTableFrame from "$lib/components/data-table-frame.svelte";
+  import DataTable from "$lib/components/data-table.svelte";
   import DataTableFilter from "$lib/components/data-table-filter.svelte";
+  import DataTableSort from "$lib/components/data-table-sort.svelte";
   import DataTableToolbar from "$lib/components/data-table-toolbar.svelte";
   import PencilIcon from "@lucide/svelte/icons/pencil";
   import Trash2Icon from "@lucide/svelte/icons/trash-2";
+  import { Checkbox } from "$lib/components/ui/checkbox/index.js";
 
   interface User {
     id: string;
@@ -39,6 +45,8 @@
   let userSearch = $state("");
   let roleFilters = $state<string[]>([]);
   let statusFilters = $state<string[]>([]);
+  let userSortField = $state("full_name");
+  let userSortOrder = $state<"asc" | "desc">("asc");
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
   let deleteDialogOpen = $state(false);
   let userToDelete = $state<string | null>(null);
@@ -55,6 +63,72 @@
   let inviteCopied = $state(false);
   let invites = $state<Invite[]>([]);
   let invitesLoading = $state(true);
+  let invitesPage = $state(appState.tablePage("admin-invites"));
+  let invitesPageSize = $state(25);
+  let invitesTotal = $state(0);
+  let inviteSortField = $state("created_at");
+  let inviteSortOrder = $state<"asc" | "desc">("desc");
+
+  const userSortOptions = [
+    { value: "full_name", label: "Name" },
+    { value: "username", label: "Username" },
+    { value: "email", label: "Email" },
+    { value: "is_active", label: "Status" },
+    { value: "created_at", label: "Created" },
+  ];
+  const inviteSortOptions = [
+    { value: "email", label: "Email" },
+    { value: "status", label: "Status" },
+    { value: "created_at", label: "Created" },
+    { value: "expires_at", label: "Expires" },
+  ];
+  const userColumns = [
+    {
+      id: "user",
+      label: "User",
+      value: (user: User) => user.full_name,
+      description: (user: User) => user.username,
+    },
+    { id: "email", label: "Email", value: (user: User) => user.email },
+    {
+      id: "roles",
+      label: "Roles",
+      value: (user: User) =>
+        user.roles.map((role) => role.name).join(", ") || "No role",
+    },
+    {
+      id: "status",
+      label: "Status",
+      value: (user: User) => (user.is_active ? "Active" : "Inactive"),
+      badgeVariant: (user: User) =>
+        user.is_active ? "success" : "secondary",
+    },
+  ];
+  const inviteColumns = [
+    {
+      id: "invite",
+      label: "Email",
+      value: (invite: Invite) =>
+        invite.email ?? invite.applicant?.email ?? "Open invite",
+      description: inviteDescription,
+    },
+    {
+      id: "status",
+      label: "Status",
+      value: (invite: Invite) => inviteStatusLabel(invite.status),
+      badgeVariant: (invite: Invite) => inviteStatusVariant(invite.status),
+    },
+    {
+      id: "created",
+      label: "Created",
+      value: (invite: Invite) => formatDate(invite.created_at),
+    },
+    {
+      id: "expires",
+      label: "Expires",
+      value: (invite: Invite) => formatDate(invite.expires_at),
+    },
+  ];
 
   const roleOptions = $derived(
     roles.map((role) => ({ value: role.id, label: role.name })),
@@ -73,6 +147,8 @@
         search: userSearch.trim() || undefined,
         role: roleFilters,
         is_active: statusFilters.map((status) => status === "active"),
+        sort: userSortField,
+        order: userSortOrder,
       });
       const result = toPaginatedResult<User>(usersData, page, usersPageSize, [
         "users",
@@ -112,15 +188,54 @@
     searchTimer = setTimeout(() => setUsersPage(1), 250);
   }
 
-  async function loadInvites() {
+  function setUserSortField(field: string) {
+    userSortField = field;
+    setUsersPage(1);
+  }
+
+  function setUserSortOrder(order: "asc" | "desc") {
+    userSortOrder = order;
+    setUsersPage(1);
+  }
+
+  async function loadInvites(page = invitesPage) {
     invitesLoading = true;
     try {
-      invites = await listInvites();
+      const result = await listInvites({
+        page,
+        page_size: invitesPageSize,
+        sort: inviteSortField,
+        order: inviteSortOrder,
+      });
+      if (!result.invites.length && result.total > 0 && page > 1) {
+        const lastPage = Math.ceil(result.total / invitesPageSize);
+        return loadInvites(lastPage);
+      }
+      invites = result.invites;
+      invitesTotal = result.total;
+      invitesPage = result.page;
+      appState.rememberTablePage("admin-invites", invitesPage);
     } catch (error) {
       console.error("Failed to load invites:", error);
     } finally {
       invitesLoading = false;
     }
+  }
+
+  function setInvitesPage(page: number) {
+    invitesPage = page;
+    appState.rememberTablePage("admin-invites", page);
+    void loadInvites(page);
+  }
+
+  function setInviteSortField(field: string) {
+    inviteSortField = field;
+    setInvitesPage(1);
+  }
+
+  function setInviteSortOrder(order: "asc" | "desc") {
+    inviteSortOrder = order;
+    setInvitesPage(1);
   }
 
   function openInviteDialog() {
@@ -186,6 +301,41 @@
       console.error("Failed to reject registration:", error);
       toast.error(error instanceof Error ? error.message : "Failed to reject registration");
     }
+  }
+
+  function inviteStatusLabel(status: Invite["status"]) {
+    return status === "registered"
+      ? "Registered"
+      : status === "awaiting_approval"
+        ? "Awaiting approval"
+        : status === "pending"
+          ? "Pending"
+          : status === "revoked"
+            ? "Revoked"
+            : "Expired";
+  }
+
+  function inviteStatusVariant(status: Invite["status"]) {
+    return status === "registered"
+      ? "success"
+      : status === "awaiting_approval"
+        ? "warning"
+        : status === "pending"
+          ? "info"
+          : "secondary";
+  }
+
+  function inviteDescription(invite: Invite) {
+    if (invite.applicant) {
+      const who =
+        invite.status === "awaiting_approval"
+          ? "Requested by"
+          : invite.status === "registered"
+            ? "Registered as"
+            : "Submitted by";
+      return `${who} ${invite.applicant.full_name} (${invite.applicant.username}) · ${invite.applicant.email}`;
+    }
+    return invite.email ? "" : "Email is collected when they register";
   }
 
   function formatDate(value: string | null) {
@@ -256,10 +406,9 @@
 </script>
 
 <div class="flex flex-col gap-6">
-  <div class="flex flex-wrap items-end justify-between gap-4">
-    <h1 class="text-2xl font-bold tracking-tight">Users</h1>
-    <button type="button" class="btn btn-primary btn-sm" onclick={openInviteDialog}>Add User</button>
-  </div>
+  <PageHeader title="Users">
+    <Button size="sm" type="button" onclick={openInviteDialog}>Add User</Button>
+  </PageHeader>
 
   <DataTableToolbar
     label="Filter Admin Users"
@@ -268,6 +417,14 @@
     value={userSearch}
     onsearch={queueUserSearch}
   >
+    <DataTableSort
+      label="Sort Users"
+      options={userSortOptions}
+      field={userSortField}
+      order={userSortOrder}
+      onfieldchange={setUserSortField}
+      onorderchange={setUserSortOrder}
+    />
     <DataTableFilter
       label="Role"
       options={roleOptions}
@@ -302,103 +459,40 @@
 
   <div class="flex flex-col gap-3">
     {#if loading}
-      <div class="flex min-h-48 items-center justify-center rounded-box border border-base-300 bg-base-100">
-        <span class="loading loading-spinner loading-sm text-primary size-8" role="status" aria-label="Loading"></span>
-      </div>
+      <Card.Root class="flex min-h-48 items-center justify-center py-0">
+        <span class="inline-block animate-spin rounded-full border-2 border-current border-t-transparent text-primary size-8" role="status" aria-label="Loading"></span>
+      </Card.Root>
     {:else}
-      <DataTableFrame caption="Admin Users">
-        <table class="table table-zebra data-table-responsive">
-          <caption class="sr-only">Admin Users</caption>
-          <thead>
-            <tr>
-              <th>User</th>
-              <th>Email</th>
-              <th>Roles</th>
-              <th>Status</th>
-              <th class="text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {#each users as user (user.id)}
-              <tr>
-                <td>
-                  <div class="data-table-desktop-value">
-                    <div class="font-medium">{user.full_name}</div>
-                    <div class="text-sm text-base-content/60">
-                      {user.username}
-                    </div>
-                  </div>
-                  <div class="data-table-mobile-summary">
-                    <div class="font-medium">{user.full_name}</div>
-                    <div class="flex flex-wrap gap-x-3 gap-y-1 text-sm text-base-content/65">
-                      <span>{user.username}</span>
-                      <span>{user.email}</span>
-                      <span>{user.roles.map((role) => role.name).join(", ") || "No role"}</span>
-                      <span>{user.is_active ? "Active" : "Inactive"}</span>
-                    </div>
-                    <div class="flex gap-1">
-                      <button class="btn btn-ghost btn-sm btn-square" type="button" aria-label={`Edit ${user.full_name}`} onclick={() => openEditDialog(user)}>
-                        <PencilIcon size={15} />
-                      </button>
-                      <button class="btn btn-ghost btn-sm btn-square text-error" type="button" aria-label={`Delete ${user.full_name}`} onclick={() => openDeleteDialog(user.id)}>
-                        <Trash2Icon size={15} />
-                      </button>
-                    </div>
-                  </div>
-                </td>
-                <td>{user.email}</td>
-                <td>
-                  <div class="flex flex-wrap gap-1">
-                    {#each user.roles as role (role.name)}
-                      <div class="badge badge-soft badge-secondary">
-                        {role.name}
-                      </div>
-                    {/each}
-                  </div>
-                </td>
-                <td>
-                  <div
-                    class={`badge badge-soft ${user.is_active ? "badge-success" : "badge-secondary"}`}
-                  >
-                    {user.is_active ? "Active" : "Inactive"}
-                  </div>
-                </td>
-                <td class="text-right">
-                  <button
-                    class="btn btn-ghost btn-sm btn-square"
-                    type="button"
-                    aria-label={`Edit ${user.full_name}`}
-                    onclick={() => openEditDialog(user)}
-                  >
-                    <PencilIcon size={15} />
-                  </button>
-                  <button
-                    class="btn btn-ghost btn-sm btn-square text-error"
-                    type="button"
-                    aria-label="Delete User"
-                    onclick={() => openDeleteDialog(user.id)}
-                  >
-                    <Trash2Icon size={15} />
-                  </button>
-                </td>
-              </tr>
-            {:else}
-              <tr>
-                <td colspan={5} class="text-center">
-                  <DataTableEmptyState
-                    title={userSearch || roleFilters.length || statusFilters.length
-                      ? "No matching users"
-                      : "No users found"}
-                    description={userSearch || roleFilters.length || statusFilters.length
-                      ? "Try a different search or filter."
-                      : "Users will appear here once added."}
-                  />
-                </td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </DataTableFrame>
+      {#snippet userRowActions(user: User)}
+        <Button variant="ghost" size="icon-sm"
+          type="button"
+          aria-label={`Edit ${user.full_name}`}
+          onclick={() => openEditDialog(user)}
+        >
+          <PencilIcon size={15} />
+        </Button>
+        <Button variant="destructive" size="icon-sm"
+          type="button"
+          aria-label={`Delete ${user.full_name}`}
+          onclick={() => openDeleteDialog(user.id)}
+        >
+          <Trash2Icon size={15} />
+        </Button>
+      {/snippet}
+      <DataTable
+        data={users}
+        columns={userColumns}
+        caption="Admin Users"
+        selectable
+        rowKey={(user) => user.id}
+        rowActions={userRowActions}
+        emptyText={userSearch || roleFilters.length || statusFilters.length
+          ? "No matching users"
+          : "No users found"}
+        emptyDescription={userSearch || roleFilters.length || statusFilters.length
+          ? "Try a different search or filter."
+          : "Users will appear here once added."}
+      />
       {#if usersTotal > 0}
         <Pagination
           page={usersPage}
@@ -417,73 +511,60 @@
   </div>
 
   <div class="flex flex-col gap-3">
-    <h2 class="text-xl font-semibold tracking-tight">Invitations</h2>
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h2 class="text-xl font-semibold tracking-tight">Invitations</h2>
+      <DataTableSort
+        label="Sort Invitations"
+        options={inviteSortOptions}
+        field={inviteSortField}
+        order={inviteSortOrder}
+        onfieldchange={setInviteSortField}
+        onorderchange={setInviteSortOrder}
+      />
+    </div>
     {#if invitesLoading}
-      <div class="flex min-h-24 items-center justify-center rounded-box border border-base-300 bg-base-100">
-        <span class="loading loading-spinner loading-sm text-primary size-8" role="status" aria-label="Loading"></span>
-      </div>
-    {:else if invites.length === 0}
-      <div class="rounded-box border border-base-300 bg-base-100 p-6 text-sm text-base-content/60">
-        No invitations yet. Use Add User to create one.
-      </div>
+      <Card.Root class="flex min-h-24 items-center justify-center py-0">
+        <span class="inline-block animate-spin rounded-full border-2 border-current border-t-transparent text-primary size-8" role="status" aria-label="Loading"></span>
+      </Card.Root>
     {:else}
-      <DataTableFrame caption="Invitations">
-        <table class="table table-zebra">
-          <caption class="sr-only">Invitations</caption>
-          <thead>
-            <tr>
-              <th>Email</th>
-              <th>Status</th>
-              <th>Created</th>
-              <th>Expires</th>
-              <th class="text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {#each invites as invite (invite.id)}
-              <tr>
-                <td>
-                  <div>{invite.applicant?.email ?? invite.email ?? "Open invite"}</div>
-                  {#if invite.applicant}
-                    <div class="text-sm text-base-content/60">{invite.applicant.full_name} ({invite.applicant.username})</div>
-                  {/if}
-                </td>
-                <td>
-                  <span class={`badge badge-soft ${
-                    invite.status === "registered" ? "badge-success" :
-                    invite.status === "awaiting_approval" ? "badge-warning" :
-                    invite.status === "pending" ? "badge-info" :
-                    "badge-secondary"
-                  }`}>
-                    {invite.status === "registered" ? "Registered" :
-                     invite.status === "awaiting_approval" ? "Awaiting approval" :
-                     invite.status === "pending" ? "Pending" :
-                     invite.status === "revoked" ? "Revoked" : "Expired"}
-                  </span>
-                </td>
-                <td>{formatDate(invite.created_at)}</td>
-                <td>{formatDate(invite.expires_at)}</td>
-                <td class="text-right">
-                  {#if invite.status === "awaiting_approval"}
-                    <div class="flex justify-end gap-2">
-                      <button type="button" class="btn btn-ghost btn-sm text-error" onclick={() => reject(invite)}>
-                        Reject
-                      </button>
-                      <button type="button" class="btn btn-primary btn-sm" onclick={() => approve(invite)}>
-                        Approve
-                      </button>
-                    </div>
-                  {:else if invite.status === "pending" || invite.status === "expired"}
-                    <button type="button" class="btn btn-ghost btn-sm text-error" onclick={() => revoke(invite)}>
-                      Revoke
-                    </button>
-                  {/if}
-                </td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </DataTableFrame>
+      {#snippet inviteRowActions(invite: Invite)}
+        {#if invite.status === "awaiting_approval"}
+          <Button variant="destructive" size="sm" type="button" onclick={() => reject(invite)}>
+            Reject
+          </Button>
+          <Button size="sm" type="button" onclick={() => approve(invite)}>
+            Approve
+          </Button>
+        {:else if invite.status === "pending" || invite.status === "expired"}
+          <Button variant="destructive" size="sm" type="button" onclick={() => revoke(invite)}>
+            Revoke
+          </Button>
+        {/if}
+      {/snippet}
+      <DataTable
+        data={invites}
+        columns={inviteColumns}
+        caption="Invitations"
+        selectable
+        rowKey={(invite) => invite.id}
+        rowActions={inviteRowActions}
+        emptyText="No invitations yet"
+        emptyDescription="Use Add User to create one."
+      />
+      {#if invitesTotal > 0}
+        <Pagination
+          page={invitesPage}
+          pageSize={invitesPageSize}
+          total={invitesTotal}
+          loading={invitesLoading}
+          pageSizeOptions={[10, 25, 50, 100]}
+          onchange={setInvitesPage}
+          onpagesizechange={(size) => {
+            invitesPageSize = size;
+            setInvitesPage(1);
+          }}
+        />
+      {/if}
     {/if}
   </div>
 
@@ -501,34 +582,36 @@
       </Dialog.Header>
       {#if createdInvite}
         <div class="flex flex-col gap-3 py-2">
-          <label class="flex flex-col gap-1 text-sm font-semibold" for="invite-link">
-            Registration link
-            <input id="invite-link" type="text" readonly class="input input-bordered w-full text-sm" value={createdInvite.registration_url} onclick={(e) => e.currentTarget.select()} />
-          </label>
-          <p class="text-sm text-base-content/60">
+          <Field.Field>
+            <Field.Label for="invite-link">Registration link</Field.Label>
+            <Input id="invite-link" type="text" readonly value={createdInvite.registration_url} onclick={(e) => e.currentTarget.select()} />
+          </Field.Field>
+          <p class="text-sm text-foreground/60">
             Expires {formatDate(createdInvite.expires_at)}. Every link is tracked in the Invitations list below.
           </p>
         </div>
         <Dialog.Footer>
-          <button type="button" class="btn btn-outline border-base-300 btn-sm" onclick={() => (inviteDialogOpen = false)}>Done</button>
-          <button type="button" class="btn btn-primary btn-sm" onclick={copyInviteLink}>
+          <Button variant="outline" type="button" onclick={() => (inviteDialogOpen = false)}>Done</Button>
+          <Button type="button" onclick={copyInviteLink}>
             {inviteCopied ? "Copied" : "Copy link"}
-          </button>
+          </Button>
         </Dialog.Footer>
       {:else}
         <form class="flex flex-col gap-3 py-2" onsubmit={(event) => { event.preventDefault(); void submitInvite(); }}>
-          <label class="flex flex-col gap-1 text-sm font-semibold" for="invite-email">
-            Email <span class="font-normal text-base-content/60">(optional)</span>
-            <input id="invite-email" type="email" autocomplete="off" class="input input-bordered w-full" placeholder="person@example.com" bind:value={inviteEmail} />
-          </label>
+          <Field.Field>
+            <Field.Label for="invite-email">
+              Email <span class="font-normal text-foreground/60">(optional)</span>
+            </Field.Label>
+            <Input id="invite-email" type="email" autocomplete="off" placeholder="person@example.com" bind:value={inviteEmail} />
+          </Field.Field>
           {#if inviteError}
-            <p class="m-0 text-sm text-error" role="alert">{inviteError}</p>
+            <p class="m-0 text-sm text-destructive" role="alert">{inviteError}</p>
           {/if}
           <Dialog.Footer>
-            <button type="button" class="btn btn-outline border-base-300 btn-sm" onclick={() => (inviteDialogOpen = false)}>Cancel</button>
-            <button type="submit" class="btn btn-primary btn-sm" disabled={inviteCreating}>
+            <Button variant="outline" type="button" onclick={() => (inviteDialogOpen = false)}>Cancel</Button>
+            <Button type="submit" disabled={inviteCreating}>
               {inviteCreating ? "Creating..." : "Create invite"}
-            </button>
+            </Button>
           </Dialog.Footer>
         </form>
       {/if}
@@ -546,37 +629,36 @@
         </Dialog.Description>
       </Dialog.Header>
       <div class="flex flex-col gap-4 py-2">
-        <fieldset class="flex flex-col gap-2">
-          <legend class="text-sm font-semibold">Roles</legend>
+        <Field.Set>
+          <Field.Legend variant="label">Roles</Field.Legend>
           {#each roles as role (role.id)}
-            <label class="flex cursor-pointer items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                class="checkbox checkbox-sm"
+            <Field.Label>
+              <Checkbox
                 checked={editRoleIds.includes(role.id)}
-                onchange={(event) => toggleEditRole(role.id, event.currentTarget.checked)}
+                onCheckedChange={(checked) => toggleEditRole(role.id, checked === true)}
+                aria-label={role.name}
               />
               {role.name}
-            </label>
+            </Field.Label>
           {/each}
           {#if editRoleIds.length === 0}
-            <p class="text-sm text-base-content/60">
+            <p class="text-sm text-foreground/60">
               With no roles, this user lands on the awaiting-access page after signing in.
             </p>
           {/if}
-        </fieldset>
-        <label class="flex cursor-pointer items-center gap-2 text-sm font-semibold">
-          <input type="checkbox" class="checkbox checkbox-sm" bind:checked={editIsActive} />
+        </Field.Set>
+        <Field.Label>
+          <Checkbox bind:checked={editIsActive} aria-label="Account is active" />
           Account is active
-        </label>
+        </Field.Label>
       </div>
       <Dialog.Footer>
-        <button type="button" onclick={() => (editDialogOpen = false)} class="btn btn-outline border-base-300 btn-sm">
+        <Button variant="outline" size="sm" type="button" onclick={() => (editDialogOpen = false)}>
           Cancel
-        </button>
-        <button type="button" onclick={saveEdit} disabled={editSaving} class="btn btn-primary btn-sm">
+        </Button>
+        <Button size="sm" type="button" onclick={saveEdit} disabled={editSaving}>
           {editSaving ? "Saving..." : "Save"}
-        </button>
+        </Button>
       </Dialog.Footer>
     </Dialog.Content>
   </Dialog.Root>
@@ -591,10 +673,10 @@
         </Dialog.Description>
       </Dialog.Header>
       <Dialog.Footer>
-        <button type="button" onclick={() => (deleteDialogOpen = false)} class="btn btn-outline border-base-300 btn-sm">
+        <Button variant="outline" size="sm" type="button" onclick={() => (deleteDialogOpen = false)}>
           Cancel
-        </button>
-        <button type="button" onclick={confirmDelete} class="btn btn-soft btn-error btn-sm">Delete</button>
+        </Button>
+        <Button variant="destructive" size="sm" type="button" onclick={confirmDelete}>Delete</Button>
       </Dialog.Footer>
     </Dialog.Content>
   </Dialog.Root>

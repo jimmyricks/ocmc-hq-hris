@@ -18,6 +18,9 @@ export interface WorkspaceContext {
   capabilities?: {
     can_manage_active_workspace: boolean;
     can_manage_payroll: boolean;
+    can_access_payroll?: boolean;
+    can_manage_pay_profiles?: boolean;
+    can_review_payroll_tasks?: boolean;
     can_view_global_schedule: boolean;
     can_view_hr_directory: boolean;
     is_system_admin: boolean;

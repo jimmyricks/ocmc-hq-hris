@@ -103,6 +103,53 @@ async def _apply_task_workflow_transition(
         db=db,
         notes="Task lifecycle service transition",
     )
+    await notify_task_watchers(db, task, exclude_user_id=get_user_id(user))
+
+
+async def _notification_actor_name(db: AsyncSession, actor_id: str | None) -> str:
+    """Return a human display name for notification copy."""
+    if not actor_id:
+        return "Someone"
+    if actor_id == "system":
+        return "System"
+    actor = await db.get(User, actor_id)
+    if not actor:
+        return "Someone"
+    return (actor.full_name or actor.username or "Someone").strip() or "Someone"
+
+
+async def notify_task_watchers(
+    db: AsyncSession, task: Task, exclude_user_id: str | None = None
+) -> None:
+    """Publish invalidation-only realtime signals to everyone watching the task.
+
+    Unlike ``create_notification`` this writes no inbox rows — it only tells
+    connected clients that task data changed so boards, tables, and modals
+    refresh without a manual reload. Watchers are the project members, the
+    project manager, and the active assignees.
+    """
+    watcher_ids: set[str] = set()
+    if task.project_id:
+        member_ids = await db.scalars(
+            select(ProjectMember.user_id).where(
+                ProjectMember.project_id == task.project_id,
+                ProjectMember.is_active.is_(True),
+            )
+        )
+        watcher_ids.update(member_ids.all())
+        project = await db.get(Project, task.project_id)
+        if project and project.manager_id:
+            watcher_ids.add(project.manager_id)
+    assignee_ids = await db.scalars(
+        select(TaskAssignment.user_id).where(
+            TaskAssignment.task_id == task.id,
+        )
+    )
+    watcher_ids.update(assignee_ids.all())
+    watcher_ids.discard(exclude_user_id)
+    watcher_ids.discard(None)
+    for watcher_id in watcher_ids:
+        await NotificationService.notify_recipient_changed(db, watcher_id, "task")
 
 
 class ProjectTaskService:
@@ -208,6 +255,7 @@ class ProjectTaskService:
         if record.payroll_period_id:
             raise ConflictError("A payroll-locked task cannot be deleted")
         old_values = record_to_dict(record)
+        await notify_task_watchers(db, record, exclude_user_id=user.id)
         try:
             await db.delete(record)
             await db.flush()
@@ -263,11 +311,11 @@ class ProjectTaskService:
             old_values=old_values,
             new_values=jsonable_encoder(changes),
         )
+        await notify_task_watchers(db, record, exclude_user_id=user.id)
         await db.commit()
         await db.refresh(record)
         return record
 
-    @staticmethod
     @staticmethod
     async def create_task(db: AsyncSession, user: Any, data: dict[str, Any]) -> Task:
         """Create a task, generate its key, and write an audit log."""
@@ -300,6 +348,7 @@ class ProjectTaskService:
             old_values=None,
             new_values=record_to_dict(record),
         )
+        await notify_task_watchers(db, record, exclude_user_id=user.id)
         await db.commit()
         await db.refresh(record)
         return record
@@ -356,15 +405,17 @@ class ProjectTaskService:
 
         task.last_modified_by = user.id
 
+        actor_name = await _notification_actor_name(db, user.id)
         await NotificationService.create_notification(
             db,
             user_id=record.user_id,
             reference_entity="task",
             reference_id=record.task_id,
             type="task_assigned",
-            message=f"You have been assigned to task {task.id}: {task.title}",
+            message=f"{actor_name} assigned you to “{task.title}”.",
             actor_id=user.id,
         )
+        await notify_task_watchers(db, task, exclude_user_id=user.id)
 
         if old_status != new_status:
             await AuditLogService.log_event(
@@ -641,13 +692,14 @@ class TaskSubmissionService:
         project = await db.get(Project, task.project_id)
         manager_id = project.manager_id if project else None
         if manager_id:
+            actor_name = await _notification_actor_name(db, user.id)
             await NotificationService.create_notification(
                 db,
                 user_id=manager_id,
                 reference_entity="task_submission",
                 reference_id=record.id,
                 type="submission_reviewed",
-                message=f"New submission (v{version}) for task {task.id}: {task.title}",
+                message=f"{actor_name} submitted v{version} of “{task.title}” for review.",
                 actor_id=user.id,
             )
 
@@ -893,7 +945,7 @@ class TaskApprovalService:
             reference_entity="task_submission",
             reference_id=submission.id,
             type="revision_requested" if decision == "needs_revision" else "submission_reviewed",
-            message=TaskApprovalService._notification_message(decision, task, submission, remarks),
+            message=await TaskApprovalService._notification_message(db, user.id, decision, task, remarks),
             actor_id=user.id,
         )
 
@@ -911,10 +963,19 @@ class TaskApprovalService:
         return submission.approved_amount
 
     @staticmethod
-    def _notification_message(
-        decision: str, task: Task, submission: TaskSubmission, remarks: str | None
+    async def _notification_message(
+        db: AsyncSession,
+        actor_id: str,
+        decision: str,
+        task: Task,
+        remarks: str | None,
     ) -> str:
-        base = f"Your submission for task {task.id}: {task.title} was {decision}."
+        actor_name = await _notification_actor_name(db, actor_id)
+        if decision == "needs_revision":
+            base = f"{actor_name} sent your submission for “{task.title}” back for revision."
+        else:
+            action = decision.replace("_", " ")
+            base = f"{actor_name} {action} your submission for “{task.title}”."
         if remarks:
             return f"{base} Remarks: {remarks}"
         return base

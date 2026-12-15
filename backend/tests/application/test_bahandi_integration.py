@@ -1,5 +1,5 @@
 import json
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -110,6 +110,9 @@ def test_press_submission_payload_requires_bahandi_artist_mapping():
 @pytest.mark.asyncio
 async def test_artist_feed_only_contains_opted_in_public_work(db_session, monkeypatch):
     monkeypatch.setattr(settings, "BAHANDI_WORKSPACE_ID", "workspace-bahandi")
+    session_date = (datetime.now(timezone.utc) + timedelta(days=7)).date()
+    session_start = datetime(session_date.year, session_date.month, session_date.day, 2)
+    session_end = datetime(session_date.year, session_date.month, session_date.day, 4)
     await WorkspaceService.seed_defaults(db_session)
     project = Project(
         id=f"PROJ-{uuid4().hex[:8]}",
@@ -173,8 +176,8 @@ async def test_artist_feed_only_contains_opted_in_public_work(db_session, monkey
                 title="Recording session",
                 event_type="recording",
                 status="scheduled",
-                starts_at=datetime(2026, 11, 15, 2),
-                ends_at=datetime(2026, 11, 15, 4),
+                starts_at=session_start,
+                ends_at=session_end,
                 timezone="Asia/Manila",
                 artist_portal_visible=True,
             ),
@@ -191,4 +194,4 @@ async def test_artist_feed_only_contains_opted_in_public_work(db_session, monkey
     assert items["Public song"]["progress"] == 100
     assert items["Done song"]["progress"] == 100
     assert items["Public song"]["notes"] == "Artist-safe note"
-    assert feed["schedules"][0]["startsAt"] == "2026-11-15T10:00:00+08:00"
+    assert feed["schedules"][0]["startsAt"] == f"{session_date.isoformat()}T10:00:00+08:00"

@@ -1,6 +1,6 @@
 ---
 date_created: 2026-12-05
-date_modified: 2026-12-10
+date_modified: 2026-12-15
 title: Payroll Workflow
 description: Technical source of truth for payroll periods, runs, DTR, task pay, and payslip snapshots
 ---
@@ -69,11 +69,18 @@ or DTR calculations; their pay comes from included tasks and overrides.
 
 ## Review and approval
 
+Supervisors have read access to payroll so they can verify task inclusion.
+They also manage employee pay profiles and task rates. DTR review, overrides,
+and final payslip approval remain with HR or system administrators.
+
 1. HR reviews and corrects DTR. `set_punch` adjustments replace the effective
    in/out times for calculation while raw punches remain unchanged.
 2. Open-punch anomalies must be acknowledged with a reason before DTR approval.
-3. HR chooses the included tasks and may add documented earning or deduction
-   overrides.
+3. Task inclusion is a two-step verification. Supervisors review which
+   tasks enter the payroll run, limited to tasks in projects they supervise
+   (project manager or active manager member). HR may review any task and
+   may add documented earning or deduction overrides. Every attached task
+   must be explicitly included or excluded before payslip approval.
 4. Monthly runs require approved DTR before payslip approval.
 5. Payslip approval stores an immutable snapshot of rates, settings, DTR
    summary, adjustments, included task IDs, amounts, and pay lines.

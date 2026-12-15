@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Button } from "$lib/components/ui/button/index.js";
   import { onMount } from "svelte";
   import { dev } from "$app/environment";
   import { env } from "$env/dynamic/public";
@@ -151,48 +152,50 @@
   />
 {:else}
   <div
-    class="flex min-h-dvh flex-col items-center justify-center gap-4 bg-base-200 p-4 md:flex-row"
+    class="flex min-h-svh flex-col items-center justify-center gap-6 bg-background p-6 md:p-10"
   >
-    <LoginForm
-      formState={loginForm.form}
-      formErrors={loginForm.errors}
-      formEnhance={loginForm.enhance}
-      {hydrated}
-      {loading}
-      {error}
-    />
-    {#if dev}
-      <section class="card bg-base-100 shadow-sm w-full max-w-sm">
-        <header class="flex flex-col gap-2 p-5 pb-4">
-          <h3 class="card-title text-base font-semibold text-2xl">Quick Login</h3>
-          <p class="text-sm text-base-content/60">
-            Development account shortcuts.
-          </p>
-        </header>
-        <div class="px-5 pb-5 flex flex-col gap-3">
-          {#each quickLoginGroups as group (group.label)}
-            <div>
-              <p class="mb-1 text-xs font-medium text-base-content/60">
-                {group.label}
-              </p>
-              <div class="grid gap-1">
-                {#each group.accounts as account (account.username)}
-                  <button type="button"
-                    class="btn btn-outline border-base-300 btn-sm w-full justify-between font-normal"
-                    onclick={() => quickLogin(account)}
-                    disabled={loading || !account.password}
-                  >
-                    <span class="truncate">{account.label}</span>
-                    <span class="truncate text-xs text-base-content/60">
-                      {account.detail ?? account.username}
-                    </span>
-                  </button>
-                {/each}
+    <div class="flex w-full max-w-sm flex-col gap-6">
+      <LoginForm
+        formState={loginForm.form}
+        formErrors={loginForm.errors}
+        formEnhance={loginForm.enhance}
+        {hydrated}
+        {loading}
+        {error}
+      />
+      {#if dev}
+        <section aria-labelledby="quick-login-heading" class="border-t border-border pt-6">
+          <div class="mb-4 flex flex-col gap-1">
+            <h2 id="quick-login-heading" class="text-base font-semibold">Quick login</h2>
+            <p class="text-sm text-muted-foreground">
+              Development account shortcuts.
+            </p>
+          </div>
+          <div class="flex flex-col gap-4">
+            {#each quickLoginGroups as group (group.label)}
+              <div>
+                <h3 class="mb-2 text-sm font-medium text-foreground">
+                  {group.label}
+                </h3>
+                <div class="grid gap-2">
+                  {#each group.accounts as account (account.username)}
+                    <Button variant="outline" type="button"
+                      class="w-full justify-between font-normal"
+                      onclick={() => quickLogin(account)}
+                      disabled={loading || !account.password}
+                    >
+                      <span class="truncate">{account.label}</span>
+                      <span class="truncate text-muted-foreground">
+                        {account.detail ?? account.username}
+                      </span>
+                    </Button>
+                  {/each}
+                </div>
               </div>
-            </div>
-          {/each}
-        </div>
-      </section>
-    {/if}
+            {/each}
+          </div>
+        </section>
+      {/if}
+    </div>
   </div>
 {/if}

@@ -8,6 +8,9 @@ export interface User {
 	username: string;
 	email: string;
 	full_name: string;
+	nickname?: string | null;
+	contact_number?: string | null;
+	avatar_url?: string | null;
 	is_superuser: boolean;
 	roles: string[];
 }

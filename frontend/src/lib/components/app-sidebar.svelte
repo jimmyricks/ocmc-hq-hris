@@ -1,11 +1,14 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
-  import { page } from "$app/state";
-  import logo from "$lib/assets/OCMClogo.png";
   import { useAppState } from "$lib/app-state.svelte.js";
+  import NavMain from "./nav-main.svelte";
+  import NavProjects from "./nav-projects.svelte";
+  import NavUser from "./nav-user.svelte";
+  import TeamSwitcher from "./team-switcher.svelte";
+  import * as Sidebar from "$lib/components/ui/sidebar/index.js";
   import { refCache } from "$lib/task-manager/ref-cache.js";
   import type { Project } from "$lib/task-manager/types.js";
-  import NavUser from "./nav-user.svelte";
+  import type { Component, ComponentProps } from "svelte";
 
   import LayoutDashboardIcon from "@lucide/svelte/icons/layout-dashboard";
   import CalendarDaysIcon from "@lucide/svelte/icons/calendar-days";
@@ -17,26 +20,32 @@
   import PackageIcon from "@lucide/svelte/icons/package";
   import Settings2Icon from "@lucide/svelte/icons/settings-2";
   import WrenchIcon from "@lucide/svelte/icons/wrench";
-  import XIcon from "@lucide/svelte/icons/x";
-  import PlusIcon from "@lucide/svelte/icons/plus";
-  import LayersIcon from "@lucide/svelte/icons/layers";
   import SparklesIcon from "@lucide/svelte/icons/sparkles";
 
+  type NavMainItem = {
+    title: string;
+    url?: string;
+    icon?: Component;
+    disabled?: boolean;
+    disabledReason?: string;
+    items?: {
+      title: string;
+      url: string;
+    }[];
+  };
+
   let {
-    onClose,
+    ref = $bindable(null),
+    collapsible = "icon",
     onCreateProject,
-  }: {
-    onClose?: () => void;
+    ...restProps
+  }: ComponentProps<typeof Sidebar.Root> & {
     onCreateProject?: (onSaved: (project: Project) => void) => void;
   } = $props();
 
   let projects = $state<Project[]>([]);
   let projectsLoading = $state(true);
 
-  const overviewItems = [
-    { title: "Overview", url: "/dashboard", icon: LayoutDashboardIcon },
-    { title: "Planner", url: "/planner", icon: CalendarDaysIcon },
-  ];
   const inventoryItems = [
     { title: "Items", url: "/inventory?view=items", icon: PackageIcon },
     { title: "Inventory", url: "/inventory?view=inventory", icon: BoxesIcon },
@@ -58,9 +67,6 @@
   const peopleItems = [
     { title: "Employees", url: "/employees", icon: ClipboardListIcon },
   ];
-  const toolsItem = { title: "Tools", url: "/utils", icon: WrenchIcon };
-  const assistantItem = { title: "AI Chatbot", url: "/assistant", icon: SparklesIcon };
-
   const adminItems = [
     { title: "Departments", url: "/admin/workspaces", icon: Settings2Icon },
     { title: "Audit & Ledger", url: "/audit", icon: ClipboardListIcon },
@@ -90,54 +96,75 @@
   const canViewHRDirectory = $derived(
     Boolean(workspaceContext?.capabilities?.can_view_hr_directory),
   );
+  const canAccessPayroll = $derived(
+    Boolean(workspaceContext?.capabilities?.can_access_payroll),
+  );
+  const canManagePayProfiles = $derived(
+    Boolean(workspaceContext?.capabilities?.can_manage_pay_profiles),
+  );
   const canViewPayroll = $derived(
-    canManagePayroll || isSystemAdmin || canViewHRDirectory,
+    canManagePayroll || isSystemAdmin || canViewHRDirectory || canAccessPayroll,
   );
+  const canViewPeople = $derived(canViewHRDirectory || canManagePayProfiles);
   const canViewInventory = $derived(
-    isSystemAdmin ||
-      Boolean(workspaceContext?.can_manage),
+    isSystemAdmin || Boolean(workspaceContext?.can_manage),
   );
-  const visiblePeopleItems = $derived(canViewHRDirectory ? peopleItems : []);
-  const visibleAdminItems = $derived(isSystemAdmin ? adminItems : []);
-  const visibleOverviewItems = overviewItems;
+  const activeWorkspace = $derived(
+    workspaceContext?.workspaces.find(
+      (workspace) => workspace.id === workspaceContext.active_workspace_id,
+    ),
+  );
+  const workspaceLabel = $derived(
+    workspaceContext?.is_global || !workspaceContext?.active_workspace_id
+      ? "All workspaces"
+      : (activeWorkspace?.name ?? "Operations"),
+  );
 
+  const mainNavItems = $derived.by((): NavMainItem[] => {
+    const items: NavMainItem[] = [
+      { title: "Overview", url: "/dashboard", icon: LayoutDashboardIcon },
+      { title: "Planner", url: "/planner", icon: CalendarDaysIcon },
+      { title: "Tools", url: "/utils", icon: WrenchIcon },
+      {
+        title: "AI Chatbot",
+        url: "/assistant",
+        icon: SparklesIcon,
+        disabled: true,
+        disabledReason: "AI Chatbot is coming soon",
+      },
+    ];
 
-  function isActive(url: string) {
-    if (url.startsWith("/inventory?")) {
-      const view = new URLSearchParams(url.split("?")[1] ?? "").get("view");
-      return (
-        page.url.pathname === "/inventory" &&
-        (page.url.searchParams.get("view") ?? "items") === view
-      );
+    if (canViewInventory) {
+      items.push({
+        title: "Inventory",
+        icon: BoxesIcon,
+        items: inventoryItems.map(({ title, url }) => ({ title, url })),
+      });
     }
-    if (url === "/inventory") return page.url.pathname === url;
-    if (url === "/attendance" || url === "/hr/attendance")
-      return page.url.pathname === url;
-    if (url === "/payroll/invoices")
-      return page.url.pathname === "/payroll/invoices";
-    if (url === "/task-types") return page.url.pathname === url;
-    if (url === "/payroll")
-      return (
-        page.url.pathname === "/payroll" ||
-        (page.url.pathname.startsWith("/payroll/") &&
-          !page.url.pathname.startsWith("/payroll/invoices"))
-      );
-    if (url === "/workflow") {
-      return (
-        page.url.pathname === url || page.url.pathname.startsWith("/workflow/")
-      );
-    }
-    if (url === "/utils") {
-      return (
-        page.url.pathname === url || page.url.pathname.startsWith("/utils/")
-      );
-    }
-    return page.url.pathname === url;
-  }
 
-  function closeAfterNavigate() {
-    onClose?.();
-  }
+    const hrisItems = [
+      ...(isHRAdmin ? [hrDashboardItem] : []),
+      ...(canViewPayroll ? payrollItems : []),
+      ...(canViewPeople ? peopleItems : []),
+    ];
+    if (hrisItems.length) {
+      items.push({
+        title: "HRIS",
+        icon: ClipboardListIcon,
+        items: hrisItems.map(({ title, url }) => ({ title, url })),
+      });
+    }
+
+    if (isSystemAdmin) {
+      items.push({
+        title: "Admin Config",
+        icon: Settings2Icon,
+        items: adminItems.map(({ title, url }) => ({ title, url })),
+      });
+    }
+
+    return items;
+  });
 
   $effect(() => {
     if (!appState.bootReady) return;
@@ -176,256 +203,27 @@
   }
 </script>
 
-<aside
-  id="app-sidebar"
-  class="flex h-dvh w-64 flex-col border-r border-base-300 bg-base-100"
-  aria-label="Main Navigation"
->
-  <!-- Header -->
-  <div class="flex min-h-12 shrink-0 items-center gap-3 px-4 py-2">
-    <a
-      href="/dashboard"
-      class="flex min-w-0 flex-1 items-center gap-2.5 text-base-content no-underline"
-      onclick={closeAfterNavigate}
-    >
-      <span class="grid size-11 shrink-0 place-items-center bg-base-100">
-        <img class="size-11 object-contain" src={logo} alt="" />
-      </span>
-      <span class="grid min-w-0 gap-0.5">
-        <strong class="text-sm font-semibold tracking-tight">OCMC HQ</strong>
-      </span>
-    </a>
-    <label
-      for="app-nav-drawer"
-      class="ml-auto grid size-8 place-items-center rounded-lg border border-base-300 bg-base-100 text-base-content hover:bg-base-200 lg:hidden"
-      aria-label="Close Navigation"
-    >
-      <XIcon size={16} aria-hidden="true" />
-    </label>
-  </div>
-
-  <!-- Navigation -->
-  <nav
-    class="min-h-0 flex-1 overflow-y-auto py-4"
-    aria-label="Primary Navigation"
-  >
-    <div class="flex flex-col space-y-4 mx-2">
-      <!-- Overview -->
-      {#if visibleOverviewItems.length}
-        <ul class="menu menu-md w-full gap-0.5 p-0">
-          {#each visibleOverviewItems as item (item.url)}
-            <li>
-              <a
-                class={{ "menu-active": isActive(item.url) }}
-                href={item.url}
-                aria-current={isActive(item.url) ? "page" : undefined}
-                onclick={closeAfterNavigate}
-              >
-                <item.icon size={16} aria-hidden="true" />
-                {item.title}
-              </a>
-            </li>
-          {/each}
-          <ul class="menu menu-md w-full gap-0.5 p-0">
-            <li>
-              <a
-                class={{ "menu-active": isActive(toolsItem.url) }}
-                href={toolsItem.url}
-                aria-current={isActive(toolsItem.url) ? "page" : undefined}
-                onclick={closeAfterNavigate}
-              >
-                <toolsItem.icon size={16} aria-hidden="true" />
-                {toolsItem.title}
-              </a>
-            </li>
-            <li>
-              <span
-                class="flex cursor-not-allowed items-center gap-2 opacity-55"
-                aria-disabled="true"
-                title="AI Chatbot is coming soon"
-              >
-                <assistantItem.icon size={16} aria-hidden="true" />
-                <span class="flex-1">{assistantItem.title}</span>
-                <span class="badge badge-neutral badge-sm">soon</span>
-              </span>
-            </li>
-          </ul>
-        </ul>
-      {/if}
-
-      <!-- Projects -->
-      <ul class="menu menu-md w-full gap-0.5 p-0">
-        <li class="menu-title flex flex-row items-center justify-between py-0">
-          <span class="uppercase text-sm">Projects</span>
-          {#if canManageProjects}
-            <button type="button"
-              aria-label="Add Project"
-              onclick={handleCreateProject}
-            class="btn btn-ghost btn-sm btn-square">
-              <PlusIcon size={14} aria-hidden="true" />
-            </button>
-          {/if}
-        </li>
-        <li>
-          <a
-            class={{ "menu-active": page.url.pathname === "/project/all" }}
-            href="/project/all"
-            aria-current={page.url.pathname === "/project/all"
-              ? "page"
-              : undefined}
-            onclick={closeAfterNavigate}
-          >
-            <LayersIcon size={16} aria-hidden="true" />
-            All Tasks
-          </a>
-        </li>
-        {#if projectsLoading}
-          <li class="menu-disabled">
-            <span class="sr-only">Loading Projects</span>
-            <span class="grid gap-2" aria-hidden="true">
-              <div class="skeleton h-2.5 w-4/5" aria-hidden="true"></div>
-              <div class="skeleton h-2.5 w-3/5" aria-hidden="true"></div>
-            </span>
-          </li>
-        {:else if projects.length === 0}
-          <li class="menu-disabled"><span>No projects yet</span></li>
-        {:else}
-          {#each projects as project (project.id)}
-            <li>
-              <a
-                class={{
-                  "menu-active": page.url.pathname === `/project/${project.id}`,
-                }}
-                href="/project/{project.id}"
-                aria-current={page.url.pathname === `/project/${project.id}`
-                  ? "page"
-                  : undefined}
-                onclick={closeAfterNavigate}
-              >
-                <span
-                  class="size-2 shrink-0 rounded-sm"
-                  style:background-color={project.color ||
-                    "var(--color-base-content)"}
-                  aria-hidden="true"
-                ></span>
-                <span class="truncate">{project.name}</span>
-              </a>
-            </li>
-          {/each}
-        {/if}
-      </ul>
-
-      <!-- Inventory -->
-      {#if canViewInventory}
-        <ul class="menu menu-md w-full gap-0.5 p-0">
-          <li
-            class="menu-title flex flex-row items-center justify-between py-0"
-          >
-            <span class="uppercase text-sm">Inventory</span>
-          </li>
-          {#each inventoryItems as item (item.url)}
-            <li class="pr-3">
-              <a
-                class={{ "menu-active": isActive(item.url) }}
-                href={item.url}
-                aria-current={isActive(item.url) ? "page" : undefined}
-                onclick={closeAfterNavigate}
-              >
-                <item.icon size={16} aria-hidden="true" />
-                {item.title}
-              </a>
-            </li>
-          {/each}
-        </ul>
-      {/if}
-
-      <!-- HRIS -->
-      {#if isHRAdmin ||
-        canViewPayroll ||
-        visiblePeopleItems.length}
-        <ul class="menu menu-md w-full gap-0.5 p-0">
-          <li
-            class="menu-title flex flex-row items-center justify-between py-0"
-          >
-            <span class="uppercase text-sm">HRIS</span>
-          </li>
-          {#if isHRAdmin}
-            <li>
-              <a
-                class={{ "menu-active": isActive(hrDashboardItem.url) }}
-                href={hrDashboardItem.url}
-                aria-current={isActive(hrDashboardItem.url) ? "page" : undefined}
-                onclick={closeAfterNavigate}
-              >
-                <hrDashboardItem.icon size={16} aria-hidden="true" />
-                {hrDashboardItem.title}
-              </a>
-            </li>
-          {/if}
-          {#if canViewPayroll}
-            {#each payrollItems as item (item.url)}
-              <li>
-                <a
-                  class={{ "menu-active": isActive(item.url) }}
-                  href={item.url}
-                  aria-current={isActive(item.url) ? "page" : undefined}
-                  onclick={closeAfterNavigate}
-                >
-                  <item.icon size={16} aria-hidden="true" />
-                  {item.title}
-                </a>
-              </li>
-            {/each}
-          {/if}
-          {#each visiblePeopleItems as item (item.url)}
-            <li>
-              <a
-                class={{ "menu-active": isActive(item.url) }}
-                href={item.url}
-                aria-current={isActive(item.url) ? "page" : undefined}
-                onclick={closeAfterNavigate}
-              >
-                <item.icon size={16} aria-hidden="true" />
-                {item.title}
-              </a>
-            </li>
-          {/each}
-        </ul>
-      {/if}
-
-      <!-- Admin config -->
-      {#if visibleAdminItems.length}
-        <ul class="menu menu-md w-full gap-0.5 p-0">
-          <li
-            class="menu-title flex flex-row items-center justify-between py-0"
-          >
-            <span class="uppercase text-sm">Admin Config</span>
-          </li>
-          {#each visibleAdminItems as item (item.url)}
-            <li>
-              <a
-                class={{ "menu-active": isActive(item.url) }}
-                href={item.url}
-                aria-current={isActive(item.url) ? "page" : undefined}
-                onclick={closeAfterNavigate}
-              >
-                <item.icon size={16} aria-hidden="true" />
-                {item.title}
-              </a>
-            </li>
-          {/each}
-        </ul>
-      {/if}
-    </div>
-  </nav>
-
-  <div class="border-t p-2">
+<Sidebar.Root bind:ref {collapsible} {...restProps}>
+  <Sidebar.Header>
+    <TeamSwitcher {workspaceLabel} />
+  </Sidebar.Header>
+  <Sidebar.Content>
+    <NavMain items={mainNavItems} />
+    <NavProjects
+      {projects}
+      loading={projectsLoading}
+      canManage={canManageProjects}
+      onCreateProject={handleCreateProject}
+    />
+  </Sidebar.Content>
+  <Sidebar.Footer>
     <NavUser
       user={{
-        name: user?.full_name || user?.username || "User",
+        name: user?.nickname || user?.full_name || user?.username || "User",
         email: user?.email ?? "",
+        avatar: user?.avatar_url ?? undefined,
       }}
-      {onClose}
     />
-  </div>
-</aside>
+  </Sidebar.Footer>
+  <Sidebar.Rail />
+</Sidebar.Root>

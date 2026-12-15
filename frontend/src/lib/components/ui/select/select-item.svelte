@@ -1,27 +1,42 @@
 <script lang="ts">
-  import { getContext, type Snippet } from "svelte";
-  import type { HTMLAttributes } from "svelte/elements";
-  import { SELECT_CONTEXT, type SelectContext, type SelectOption } from "./context.js";
+	import { Select as SelectPrimitive } from "bits-ui";
+	import CheckIcon from '@lucide/svelte/icons/check';
+	import { cn, type WithoutChild } from "$lib/utils.js";
 
-  let {
-    value,
-    label = String(value),
-    disabled = false,
-    children,
-    ...rest
-  }: HTMLAttributes<HTMLElement> & {
-    value: string;
-    label?: string;
-    disabled?: boolean;
-    children?: Snippet;
-  } = $props();
-  const select = getContext<SelectContext>(SELECT_CONTEXT);
-  const option: SelectOption = {
-    get value() { return value; },
-    get label() { return label; },
-    get disabled() { return disabled; },
-    get children() { return children; },
-  } as SelectOption;
-
-  $effect(() => select.register(option));
+	let {
+		ref = $bindable(null),
+		class: className,
+		value,
+		label,
+		children: childrenProp,
+		...restProps
+	}: WithoutChild<SelectPrimitive.ItemProps> = $props();
 </script>
+
+<SelectPrimitive.Item
+	bind:ref
+	{value}
+	{label}
+	data-slot="select-item"
+	class={cn(
+		"focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground gap-1.5 rounded-md py-1 pr-8 pl-1.5 text-sm [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2 relative flex w-full cursor-default items-center outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+		"data-highlighted:bg-accent data-highlighted:text-accent-foreground",
+		className
+	)}
+	{...restProps}
+>
+	{#snippet children({ selected, highlighted })}
+		<span class="pointer-events-none absolute right-2 flex size-4 items-center justify-center">
+			{#if selected}
+				<CheckIcon class="pointer-events-none" />
+			{/if}
+		</span>
+		<span class="flex flex-1 gap-2 shrink-0 whitespace-nowrap">
+			{#if childrenProp}
+				{@render childrenProp({ selected, highlighted })}
+			{:else}
+				{label || value}
+			{/if}
+		</span>
+	{/snippet}
+</SelectPrimitive.Item>

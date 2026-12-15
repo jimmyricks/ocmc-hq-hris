@@ -5,19 +5,23 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
     <meta name="text-scale" content="scale" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <script>
       (() => {
         try {
           const stored = window.localStorage.getItem("ocmc-theme");
           const theme =
-            stored === "hq" || stored === "hq-dark"
-              ? stored
-              : window.matchMedia("(prefers-color-scheme: dark)").matches
-                ? "hq-dark"
-                : "hq";
-          document.documentElement.dataset.theme = theme;
-          document.documentElement.style.colorScheme =
-            theme === "hq-dark" ? "dark" : "light";
+            stored === "dark" || stored === "hq-dark"
+              ? "dark"
+              : stored === "light" || stored === "hq"
+                ? "light"
+                : window.matchMedia("(prefers-color-scheme: dark)").matches
+                  ? "dark"
+                  : "light";
+          document.documentElement.classList.toggle("dark", theme === "dark");
+          document.documentElement.style.colorScheme = theme;
         } catch {}
       })();
     </script>

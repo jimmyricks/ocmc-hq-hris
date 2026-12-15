@@ -1,9 +1,19 @@
 <script lang="ts">
+  import * as Field from "$lib/components/ui/field/index.js";
+  import * as Alert from "$lib/components/ui/alert/index.js";
+  import { Skeleton } from "$lib/components/ui/skeleton/index.js";
+  import { Badge } from "$lib/components/ui/badge/index.js";
+  import * as Table from "$lib/components/ui/table/index.js";
+  import { Button } from "$lib/components/ui/button/index.js";
+  import { Textarea } from "$lib/components/ui/textarea/index.js";
+  import { Input } from "$lib/components/ui/input/index.js";
+  import * as Select from "$lib/components/ui/select/index.js";
   import { payTypeLabel } from "$lib/payroll/pay-type.js";
   import { goto } from "$app/navigation";
-  import { toast } from "$lib/notifications";
+  import { toast } from "svelte-sonner";
   import * as Tabs from "$lib/components/ui/tabs/index.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
+  import DatePicker from "$lib/components/ui/date-picker.svelte";
   import { payrollApi } from "$lib/payroll/api.js";
   import type {
     PayrollDtrRow,
@@ -16,6 +26,8 @@
   } from "$lib/payroll/types.js";
   import { useAppState } from "$lib/app-state.svelte.js";
   import { OFFICIAL_CURRENCY } from "$lib/constants.js";
+  import { Checkbox } from "$lib/components/ui/checkbox/index.js";
+  import DataTableEmptyState from "$lib/components/data-table-empty-state.svelte";
 
   let { periodId }: { periodId: string } = $props();
   const appState = useAppState();
@@ -73,6 +85,15 @@
         roles.has("hr_admin") ||
         roles.has("administrator"),
     ),
+  );
+  const isSupervisor = $derived(roles.has("project_manager"));
+  const canEditTasks = $derived(
+    (canManage || isSupervisor) &&
+      tasks.some(
+        (task) =>
+          (canManage || task.reviewable) &&
+          !task.carried_over,
+      ),
   );
   const visibleRuns = $derived.by(() => {
     const query = search.trim().toLowerCase();
@@ -237,6 +258,10 @@
   async function submitAdjustment(event: SubmitEvent) {
     event.preventDefault();
     if (!selectedRunId) return;
+    if (!adjustmentDate) {
+      toast.error("Choose a work date for the adjustment.");
+      return;
+    }
     saving = true;
     try {
       await payrollApi.addDtrAdjustment(selectedRunId, {
@@ -284,9 +309,12 @@
     if (!selectedRunId) return;
     saving = true;
     try {
+      const editableTasks = canManage
+        ? tasks
+        : tasks.filter((task) => task.reviewable && !task.carried_over);
       await payrollApi.setRunTasks(
         selectedRunId,
-        tasks.map((task) => ({
+        editableTasks.map((task) => ({
           task_id: task.task_id,
           included: task.included,
           reason: taskReason,
@@ -371,48 +399,57 @@
 <div class="space-y-6">
   <p class="sr-only" role="status" aria-live="polite">{statusMessage}</p>
   {#if error}
-    <div class="alert alert-error" role="alert">
+    <Alert.Root variant="destructive" class="flex flex-wrap items-center justify-between gap-3">
       <span>{error}</span>
-      <button class="btn btn-ghost btn-sm" type="button" onclick={() => void reload()}>Try again</button>
-    </div>
+      <Button variant="ghost" size="sm" type="button" onclick={() => void reload()}>Try again</Button>
+    </Alert.Root>
   {/if}
 
   {#if loading}
-    <div class="skeleton h-20 w-full rounded-box" aria-hidden="true"></div>
-    <div class="skeleton h-72 w-full rounded-box" aria-hidden="true"></div>
+    <Skeleton class="h-20 w-full rounded-xl" aria-hidden="true"></Skeleton>
+    <Skeleton class="h-72 w-full rounded-xl" aria-hidden="true"></Skeleton>
   {:else if period}
     <header class="flex flex-wrap items-center justify-between gap-4">
       <div class="space-y-2">
         <a class="link link-hover text-sm" href="/payroll">Payroll periods</a>
         <div class="flex flex-wrap items-center gap-3">
           <h1 class="text-2xl font-bold tracking-tight">{period.label}</h1>
-          <span class="badge badge-primary">{period.status.replaceAll("_", " ")}</span>
+          <Badge variant="soft">{period.status.replaceAll("_", " ")}</Badge>
         </div>
         <label class="flex items-center gap-2 text-sm">
           <span>Period</span>
-          <select
-            class="select select-bordered select-sm min-h-11"
+          <Select.Root
+            type="single"
             value={periodId}
-            onchange={(event) => void goto(`/payroll/${event.currentTarget.value}`)}
+            onValueChange={(v) => void goto(`/payroll/${v}`)}
+            items={periods.map((item) => ({
+              value: item.id,
+              label: `${item.label} · ${item.status.replaceAll("_", " ")}`,
+            }))}
           >
-            {#each periods as item (item.id)}
-              <option value={item.id}>{item.label} · {item.status.replaceAll("_", " ")}</option>
-            {/each}
-          </select>
+            <Select.Trigger size="sm" class="w-full min-w-0" aria-label="Period">
+              <Select.Value />
+            </Select.Trigger>
+            <Select.Content>
+              {#each periods as item (item.id)}
+                <Select.Item value={item.id} label={`${item.label} · ${item.status.replaceAll("_", " ")}`}>{item.label} · {item.status.replaceAll("_", " ")}</Select.Item>
+              {/each}
+            </Select.Content>
+          </Select.Root>
         </label>
       </div>
       {#if canManage && period.status === "OPEN"}
-        <button class="btn btn-primary min-h-11" type="button" onclick={lockPeriod} disabled={saving}>
+        <Button class="min-h-11" type="button" onclick={lockPeriod} disabled={saving}>
           Lock period
-        </button>
+        </Button>
       {:else if canManage && period.status === "IN_REVIEW" && runs.every((run) => run.status === "APPROVED")}
-        <button class="btn btn-primary min-h-11" type="button" onclick={approvePeriod} disabled={saving}>
+        <Button class="min-h-11" type="button" onclick={approvePeriod} disabled={saving}>
           Approve period
-        </button>
+        </Button>
       {:else if canMarkPaid && period.status === "APPROVED"}
-        <button class="btn btn-primary min-h-11" type="button" onclick={markPaid} disabled={saving}>
+        <Button class="min-h-11" type="button" onclick={markPaid} disabled={saving}>
           Mark paid
-        </button>
+        </Button>
       {/if}
     </header>
 
@@ -421,71 +458,89 @@
         <div class="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 class="text-lg font-semibold">Employee pay runs</h2>
-            <p class="text-sm text-base-content/70">Review DTR, approved tasks, and final pay for each employee.</p>
+            <p class="text-sm text-foreground/70">Review DTR, approved tasks, and final pay for each employee.</p>
           </div>
           <div class="flex flex-wrap items-end gap-2">
-            <label class="form-control">
-              <span class="label-text mb-1">Find employee</span>
-              <input class="input input-bordered min-h-11 w-48" bind:value={search} type="search" />
-            </label>
-            <label class="form-control">
-              <span class="label-text mb-1">Run status</span>
-              <select class="select select-bordered min-h-11" bind:value={statusFilter}>
-                <option value="">All statuses</option>
-                <option value="DRAFT">Draft</option>
-                <option value="APPROVED">Approved</option>
-              </select>
-            </label>
-            <button
-              class="btn btn-outline min-h-11"
+            <Field.Field>
+              <Field.Label for="find-employee">Find employee</Field.Label>
+              
+              <Input id="find-employee" class="w-48" bind:value={search} type="search" />
+            </Field.Field>
+            <Field.Field>
+              <Field.Label for="run-status">Run status</Field.Label>
+              
+              <Select.Root
+                type="single"
+                value={statusFilter || "all"}
+                onValueChange={(v) => (statusFilter = v === "all" ? "" : v)}
+                items={[
+                  { value: "all", label: "All statuses" },
+                  { value: "DRAFT", label: "Draft" },
+                  { value: "APPROVED", label: "Approved" },
+                ]}
+              >
+                <Select.Trigger size="sm" id="run-status" class="w-full min-w-0">
+                  <Select.Value />
+                </Select.Trigger>
+                <Select.Content>
+                  <Select.Item value="all" label="All statuses">All statuses</Select.Item>
+                  <Select.Item value="DRAFT" label="Draft">Draft</Select.Item>
+                  <Select.Item value="APPROVED" label="Approved">Approved</Select.Item>
+                </Select.Content>
+              </Select.Root>
+            </Field.Field>
+            <Button variant="outline"
+              class="min-h-11"
               type="button"
               aria-label={`Sort by status ${statusAscending ? "ascending" : "descending"}`}
               onclick={() => (statusAscending = !statusAscending)}
             >
               Status: {statusAscending ? "Asc" : "Desc"}
-            </button>
+            </Button>
           </div>
         </div>
 
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-        <div class="overflow-x-auto rounded-box border border-base-300" role="region" aria-label="Employee payroll runs" tabindex="0">
-          <table class="table min-w-[760px]">
-            <caption class="sr-only">Employee payroll runs for {period.label}</caption>
-            <thead>
-              <tr>
-                <th scope="col">Employee</th>
-                <th scope="col">Type</th>
-                <th scope="col">DTR</th>
-                <th scope="col">Tasks</th>
-                <th scope="col">Run status</th>
-                <th scope="col" class="text-right">Draft net</th>
-              </tr>
-            </thead>
-            <tbody>
+        <div class="overflow-x-auto rounded-xl border border-border" role="region" aria-label="Employee payroll runs" tabindex="0">
+          <Table.Root class="min-w-[760px]">
+            <Table.Caption class="sr-only">Employee payroll runs for {period.label}</Table.Caption>
+            <Table.Header>
+              <Table.Row>
+                <Table.Head scope="col">Employee</Table.Head>
+                <Table.Head scope="col">Type</Table.Head>
+                <Table.Head scope="col">DTR</Table.Head>
+                <Table.Head scope="col">Tasks</Table.Head>
+                <Table.Head scope="col">Run status</Table.Head>
+                <Table.Head scope="col" class="text-right">Draft net</Table.Head>
+              </Table.Row>
+            </Table.Header>
+            <Table.Body>
               {#each visibleRuns as run (run.id)}
-                <tr class:active={selectedRunId === run.id}>
-                  <th scope="row">
-                    <button
-                      class="link link-hover font-semibold"
+                <Table.Row class={selectedRunId === run.id ? "active" : undefined}>
+                  <Table.Head scope="row">
+                    <Button
+                      variant="link"
+                      size="sm"
+                      class="h-auto p-0 font-semibold"
                       type="button"
                       aria-haspopup="dialog"
                       aria-controls="employee-payroll-dialog"
                       onclick={() => void openRun(run.id)}
                     >
                       {run.employee_name}
-                    </button>
-                  </th>
-                  <td>{payTypeLabel(run)}</td>
-                  <td>{run.dtr_status}</td>
-                  <td>{run.tasks_pending_count} pending</td>
-                  <td><span class="badge badge-soft">{run.status}</span></td>
-                  <td class="text-right tabular-nums">{formatCurrency(run.draft_net)}</td>
-                </tr>
+                    </Button>
+                  </Table.Head>
+                  <Table.Cell>{payTypeLabel(run)}</Table.Cell>
+                  <Table.Cell>{run.dtr_status}</Table.Cell>
+                  <Table.Cell>{run.tasks_pending_count} pending</Table.Cell>
+                  <Table.Cell><Badge variant="muted">{run.status}</Badge></Table.Cell>
+                  <Table.Cell class="text-right tabular-nums">{formatCurrency(run.draft_net)}</Table.Cell>
+                </Table.Row>
               {:else}
-                <tr><td colspan="6" class="py-10 text-center text-base-content/70">No employee runs yet. Lock this period to prepare eligible payroll.</td></tr>
+                <Table.Row><Table.Cell colspan={6} class="py-10 text-center"><DataTableEmptyState title="No employee runs yet" description="Lock this period to prepare eligible payroll." /></Table.Cell></Table.Row>
               {/each}
-            </tbody>
-          </table>
+            </Table.Body>
+          </Table.Root>
         </div>
       </div>
 
@@ -497,7 +552,7 @@
           class="max-h-[90dvh] w-[calc(100vw-1rem)] max-w-6xl overflow-y-auto overscroll-contain p-0"
         >
           <section class="min-w-0" aria-busy={detailLoading}>
-            <header class="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-base-300 bg-base-100 p-4 sm:p-6">
+            <header class="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-border bg-card p-4 sm:p-6">
               <div class="min-w-0 flex-1">
                 <Dialog.Title id="employee-payroll-title" class="break-words text-xl font-semibold">
                   {detail?.employee.full_name ?? selectedRun?.employee_name ?? "Employee payroll"}
@@ -513,28 +568,28 @@
                 </Dialog.Description>
               </div>
               {#if finalPay}
-                <span class="badge badge-soft mt-1">Net {formatCurrency(finalPay.net_pay)}</span>
+                <Badge variant="muted" class="mt-1">Net {formatCurrency(finalPay.net_pay)}</Badge>
               {/if}
-              <button
-                class="btn btn-ghost btn-sm min-h-11"
+              <Button variant="ghost" size="sm"
+                class="min-h-11"
                 type="button"
                 aria-label="Close employee payroll detail"
                 onclick={() => (detailOpen = false)}
               >
                 Close
-              </button>
+              </Button>
             </header>
 
             <div class="space-y-4 p-4 sm:p-6">
               {#if detailLoading}
-                <div class="skeleton h-64 w-full" aria-hidden="true"></div>
+                <Skeleton class="h-64 w-full" aria-hidden="true"></Skeleton>
               {:else if error}
-                <div class="alert alert-error" role="alert">
+                <Alert.Root variant="destructive" class="flex flex-wrap items-center justify-between gap-3">
                   <span>{error}</span>
-                  <button class="btn btn-outline min-h-11" type="button" onclick={() => void openRun(selectedRunId)}>
+                  <Button variant="outline" class="min-h-11" type="button" onclick={() => void openRun(selectedRunId)}>
                     Try again
-                  </button>
-                </div>
+                  </Button>
+                </Alert.Root>
               {:else if detail}
           <Tabs.Root bind:value={activeTab}>
             <Tabs.List aria-label="Employee payroll details" class="max-w-full flex-nowrap overflow-x-auto">
@@ -547,85 +602,86 @@
 
             {#if detail.employee.is_monthly}
               <Tabs.Content id="employee-dtr-panel" aria-labelledby="employee-dtr-tab" tabindex={0} value="dtr" class="space-y-4 pt-4">
-                <div class="grid gap-3 rounded-box border border-base-300 bg-base-200 p-4 sm:grid-cols-3">
+                <div class="grid gap-3 rounded-xl border border-border bg-muted p-4 sm:grid-cols-3">
                   <div>
-                    <span class="block text-sm text-base-content/70">Semi-monthly base pay</span>
+                    <span class="block text-sm text-foreground/70">Semi-monthly base pay</span>
                     <strong class="text-lg tabular-nums">{formatCurrency(basePay)}</strong>
                   </div>
                   <div>
-                    <span class="block text-sm text-base-content/70">Attendance deductions</span>
+                    <span class="block text-sm text-foreground/70">Attendance deductions</span>
                     <strong class="text-lg tabular-nums">−{formatCurrency(attendanceDeductions)}</strong>
                   </div>
                   <div>
-                    <span class="block text-sm text-base-content/70">Base pay after DTR</span>
+                    <span class="block text-sm text-foreground/70">Base pay after DTR</span>
                     <strong class="text-lg tabular-nums">{formatCurrency(Number(basePay) - attendanceDeductions)}</strong>
                   </div>
                 </div>
-                <p class="text-sm text-base-content/70">Potential overtime is unpaid unless HR explicitly approves it.</p>
+                <p class="text-sm text-foreground/70">Potential overtime is unpaid unless HR explicitly approves it.</p>
                 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-                <div class="overflow-x-auto rounded-box border border-base-300" role="region" aria-label="Daily attendance detail" tabindex="0">
-                  <table class="table table-sm min-w-[980px]">
-                    <caption class="sr-only">Daily attendance detail for {detail.employee.full_name}</caption>
-                    <thead><tr><th scope="col">Date</th><th scope="col">In</th><th scope="col">Out</th><th scope="col">Worked</th><th scope="col">Late</th><th scope="col">Undertime</th><th scope="col">Potential OT</th><th scope="col">Flags</th><th scope="col">Action</th></tr></thead>
-                    <tbody>
+                <div class="overflow-x-auto rounded-xl border border-border" role="region" aria-label="Daily attendance detail" tabindex="0">
+                  <Table.Root class="[&_th]:px-2 [&_th]:py-1.5 [&_td]:px-2 [&_td]:py-1.5 min-w-[980px]">
+                    <Table.Caption class="sr-only">Daily attendance detail for {detail.employee.full_name}</Table.Caption>
+                    <Table.Header><Table.Row><Table.Head scope="col">Date</Table.Head><Table.Head scope="col">In</Table.Head><Table.Head scope="col">Out</Table.Head><Table.Head scope="col">Worked</Table.Head><Table.Head scope="col">Late</Table.Head><Table.Head scope="col">Undertime</Table.Head><Table.Head scope="col">Potential OT</Table.Head><Table.Head scope="col">Flags</Table.Head><Table.Head scope="col">Action</Table.Head></Table.Row></Table.Header>
+                    <Table.Body>
                       {#each dtrRows as row (row.work_date)}
-                        <tr>
-                          <th scope="row">{row.work_date}</th>
-                          <td>{formatPunch(row.punch_in)}</td>
-                          <td>{formatPunch(row.punch_out)}</td>
-                          <td>{formatMinutes(row.worked_minutes)}</td>
-                          <td>{formatMinutes(row.late_minutes)}</td>
-                          <td>{formatMinutes(row.undertime_minutes)}</td>
-                          <td>{formatMinutes(row.potential_overtime_minutes)}</td>
-                          <td>{[...(row.absent ? ["Absent"] : []), ...row.anomalies].join(", ") || "—"}</td>
-                          <td>
+                        <Table.Row>
+                          <Table.Head scope="row">{row.work_date}</Table.Head>
+                          <Table.Cell>{formatPunch(row.punch_in)}</Table.Cell>
+                          <Table.Cell>{formatPunch(row.punch_out)}</Table.Cell>
+                          <Table.Cell>{formatMinutes(row.worked_minutes)}</Table.Cell>
+                          <Table.Cell>{formatMinutes(row.late_minutes)}</Table.Cell>
+                          <Table.Cell>{formatMinutes(row.undertime_minutes)}</Table.Cell>
+                          <Table.Cell>{formatMinutes(row.potential_overtime_minutes)}</Table.Cell>
+                          <Table.Cell>{[...(row.absent ? ["Absent"] : []), ...row.anomalies].join(", ") || "—"}</Table.Cell>
+                          <Table.Cell>
                             {#if canManage && period.status === "IN_REVIEW" && detail.run.dtr_status !== "APPROVED"}
-                              <button class="btn btn-ghost btn-sm min-h-11" type="button" onclick={() => {
+                              <Button variant="ghost" size="sm" class="min-h-11" type="button" onclick={() => {
                                 adjustmentDate = row.work_date;
                                 document.querySelector<HTMLInputElement>("#dtr-adjustment-form input[type='date']")?.focus();
-                              }}>Adjust</button>
+                              }}>Adjust</Button>
                             {:else}
                               —
                             {/if}
-                          </td>
-                        </tr>
+                          </Table.Cell>
+                        </Table.Row>
                       {:else}
-                        <tr><td colspan="9" class="py-6 text-center">No punch records or working days.</td></tr>
+                        <Table.Row><Table.Cell colspan={9} class="py-6 text-center"><DataTableEmptyState title="No punch records or working days" /></Table.Cell></Table.Row>
                       {/each}
-                    </tbody>
-                  </table>
+                    </Table.Body>
+                  </Table.Root>
                 </div>
                 {#if dtrAnomalies.length > 0}
-                  <div class="alert alert-warning" role="status">
+                  <Alert.Root variant="warning" role="status">
                     <span>{dtrAnomalies.length} open punch anomaly{dtrAnomalies.length === 1 ? "" : "ies"} need acknowledgement.</span>
-                  </div>
+                  </Alert.Root>
                 {/if}
                 {#if canManage && period.status === "IN_REVIEW" && detail.run.dtr_status !== "APPROVED"}
-                  <form id="dtr-adjustment-form" class="space-y-3 rounded-box border border-base-300 p-4" aria-labelledby="dtr-adjustment-heading" onsubmit={submitAdjustment}>
+                  <form id="dtr-adjustment-form" class="space-y-3 rounded-xl border border-border p-4" aria-labelledby="dtr-adjustment-heading" onsubmit={submitAdjustment}>
                     <h3 id="dtr-adjustment-heading" class="font-semibold">Add DTR adjustment</h3>
                     <div class="grid gap-3 sm:grid-cols-2">
-                      <label class="form-control gap-1"><span class="label-text">Work date</span><input class="input input-bordered min-h-11" type="date" bind:value={adjustmentDate} required /></label>
-                      <label class="form-control gap-1"><span class="label-text">Adjustment</span><select class="select select-bordered min-h-11" bind:value={adjustmentType}><option value="add_minutes">Add minutes</option><option value="deduct_minutes">Deduct minutes</option><option value="mark_present">Mark present</option><option value="mark_absent">Mark absent</option><option value="approve_overtime">Approve overtime</option></select></label>
+                      <Field.Field><Field.Label for="work-date">Work date</Field.Label><DatePicker id="work-date" label="Work date" bind:value={adjustmentDate} /></Field.Field>
+                      <Field.Field><Field.Label for="adjustment">Adjustment</Field.Label><Select.Root type="single" bind:value={adjustmentType} items={[{ value: "add_minutes", label: "Add minutes" }, { value: "deduct_minutes", label: "Deduct minutes" }, { value: "mark_present", label: "Mark present" }, { value: "mark_absent", label: "Mark absent" }, { value: "approve_overtime", label: "Approve overtime" }]}><Select.Trigger size="sm" id="adjustment" class="w-full min-w-0"><Select.Value /></Select.Trigger><Select.Content><Select.Item value="add_minutes" label="Add minutes">Add minutes</Select.Item><Select.Item value="deduct_minutes" label="Deduct minutes">Deduct minutes</Select.Item><Select.Item value="mark_present" label="Mark present">Mark present</Select.Item><Select.Item value="mark_absent" label="Mark absent">Mark absent</Select.Item><Select.Item value="approve_overtime" label="Approve overtime">Approve overtime</Select.Item></Select.Content></Select.Root></Field.Field>
                       {#if !["mark_present", "mark_absent"].includes(adjustmentType)}
-                        <label class="form-control gap-1"><span class="label-text">Minutes</span><input class="input input-bordered min-h-11" type="number" min="1" max="1440" bind:value={adjustmentMinutes} required /></label>
+                        <Field.Field><Field.Label for="minutes">Minutes</Field.Label><Input id="minutes" type="number" min="1" max="1440" bind:value={adjustmentMinutes} required /></Field.Field>
                       {/if}
-                      <label class="form-control gap-1 sm:col-span-2"><span class="label-text">Reason</span><textarea class="textarea textarea-bordered min-h-20" bind:value={adjustmentReason} minlength="3" maxlength="1000" required></textarea></label>
+                      <Field.Field class="sm:col-span-2"><Field.Label for="reason">Reason</Field.Label><Textarea id="reason" class="min-h-20" bind:value={adjustmentReason} minlength={3} maxlength={1000} required></Textarea></Field.Field>
                     </div>
-                    <button class="btn btn-outline min-h-11" type="submit" disabled={saving}>Save adjustment</button>
+                    <Button variant="outline" class="min-h-11" type="submit" disabled={saving}>Save adjustment</Button>
                   </form>
                   <label class="flex items-start gap-3 text-sm">
-                    <input class="checkbox mt-0.5" type="checkbox" bind:checked={acknowledgeAnomalies} />
+                    <Checkbox class="mt-0.5" bind:checked={acknowledgeAnomalies} aria-label="Acknowledge open punch anomalies" />
                     <span>I reviewed and acknowledge the listed open-punch anomalies.</span>
                   </label>
                   {#if dtrAnomalies.length > 0}
-                    <label class="form-control gap-1">
-                      <span class="label-text">Acknowledgement reason</span>
-                      <textarea class="textarea textarea-bordered min-h-16" bind:value={acknowledgementReason} minlength="3" maxlength="1000" required></textarea>
-                    </label>
+                    <Field.Field>
+                      <Field.Label for="acknowledgement-reason">Acknowledgement reason</Field.Label>
+                      
+                      <Textarea id="acknowledgement-reason" bind:value={acknowledgementReason} minlength={3} maxlength={1000} required></Textarea>
+                    </Field.Field>
                   {/if}
-                  <button class="btn btn-primary min-h-11" type="button" onclick={approveDtr} disabled={saving || (dtrAnomalies.length > 0 && (!acknowledgeAnomalies || acknowledgementReason.trim().length < 3))}>
+                  <Button class="min-h-11" type="button" onclick={approveDtr} disabled={saving || (dtrAnomalies.length > 0 && (!acknowledgeAnomalies || acknowledgementReason.trim().length < 3))}>
                     Approve DTR
-                  </button>
+                  </Button>
                 {/if}
               </Tabs.Content>
             {/if}
@@ -633,53 +689,54 @@
             <Tabs.Content id="employee-tasks-panel" aria-labelledby="employee-tasks-tab" tabindex={0} value="tasks" class="space-y-4 pt-4">
               <form class="space-y-4" aria-label="Save task inclusion choices" onsubmit={saveTaskSelection}>
                 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-                <div class="overflow-x-auto rounded-box border border-base-300" role="region" aria-label="Eligible approved tasks" tabindex="0">
-                  <table class="table min-w-[620px]">
-                    <caption class="sr-only">Locked approved tasks for {detail.employee.full_name}</caption>
-                    <thead><tr><th scope="col">Include</th><th scope="col">Task</th><th scope="col">Project</th><th scope="col">Approved by / date</th><th scope="col" class="text-right">Amount</th></tr></thead>
-                    <tbody>
+                <div class="overflow-x-auto rounded-xl border border-border" role="region" aria-label="Eligible approved tasks" tabindex="0">
+                  <Table.Root class="min-w-[620px]">
+                    <Table.Caption class="sr-only">Locked approved tasks for {detail.employee.full_name}</Table.Caption>
+                    <Table.Header><Table.Row><Table.Head scope="col">Include</Table.Head><Table.Head scope="col">Task</Table.Head><Table.Head scope="col">Project</Table.Head><Table.Head scope="col">Approved by / date</Table.Head><Table.Head scope="col" class="text-right">Amount</Table.Head></Table.Row></Table.Header>
+                    <Table.Body>
                     {#each tasks as task (task.task_id)}
-                      <tr>
-                        <td>
+                      <Table.Row>
+                        <Table.Cell>
                           {#if task.carried_over}
-                            <span class="badge badge-soft">Carried over</span>
+                            <Badge variant="muted">Carried over</Badge>
                           {:else}
                             <div class="flex flex-col gap-1">
                               <label class="inline-flex min-h-11 min-w-11 items-center gap-2">
-                                <input class="checkbox" type="checkbox" bind:checked={task.included} disabled={!canManage || period.status !== "IN_REVIEW" || detail.run.status === "APPROVED"} />
+                                <Checkbox bind:checked={task.included} disabled={!(canManage || task.reviewable) || period.status !== "IN_REVIEW" || detail.run.status === "APPROVED"} aria-label={`${task.included ? "Exclude" : "Include"} ${task.task_name ?? "task"}`} />
                                 <span>{task.included ? "Include" : "Exclude"}</span>
                               </label>
-                              <span class="badge badge-soft">{task.included_at ? "Reviewed" : "Needs decision"}</span>
+                              <Badge variant="muted">{task.included_at ? "Reviewed" : "Needs decision"}</Badge>
                             </div>
                           {/if}
-                        </td>
-                          <th scope="row">{task.task_name}</th>
-                          <td>{task.project_name ?? "—"}</td>
-                          <td>{task.approved_by ?? "—"}<br /><span class="text-sm text-base-content/70">{task.approved_at ? new Date(task.approved_at).toLocaleDateString() : "—"}</span></td>
-                          <td class="text-right tabular-nums">{formatCurrency(task.amount)}</td>
-                        </tr>
+                        </Table.Cell>
+                          <Table.Head scope="row">{task.task_name}</Table.Head>
+                          <Table.Cell>{task.project_name ?? "—"}</Table.Cell>
+                          <Table.Cell>{task.approved_by ?? "—"}<br /><span class="text-sm text-foreground/70">{task.approved_at ? new Date(task.approved_at).toLocaleDateString() : "—"}</span></Table.Cell>
+                          <Table.Cell class="text-right tabular-nums">{formatCurrency(task.amount)}</Table.Cell>
+                        </Table.Row>
                       {:else}
-                        <tr><td colspan="5" class="py-6 text-center text-base-content/70">No eligible approved tasks were locked into this run.</td></tr>
+                        <Table.Row><Table.Cell colspan={5} class="py-6 text-center"><DataTableEmptyState title="No eligible approved tasks were locked into this run" /></Table.Cell></Table.Row>
                       {/each}
-                    </tbody>
-                    <tfoot><tr><th colspan="4">Included task total</th><td class="text-right tabular-nums">{formatCurrency(includedTaskTotal)}</td></tr></tfoot>
-                  </table>
+                    </Table.Body>
+                    <Table.Footer><Table.Row><Table.Head colspan={4}>Included task total</Table.Head><Table.Cell class="text-right tabular-nums">{formatCurrency(includedTaskTotal)}</Table.Cell></Table.Row></Table.Footer>
+                  </Table.Root>
                 </div>
-                {#if canManage && period.status === "IN_REVIEW" && detail.run.status !== "APPROVED" && tasks.length > 0}
-                  <label class="form-control gap-1"><span class="label-text">Reason for these inclusion and exclusion decisions</span><textarea class="textarea textarea-bordered min-h-16" bind:value={taskReason} minlength="3" maxlength="1000" required></textarea></label>
-                  <button class="btn btn-outline min-h-11" type="submit" disabled={saving || taskReason.trim().length < 3}>Save task choices</button>
+                {#if (canManage || isSupervisor) && canEditTasks && period.status === "IN_REVIEW" && detail.run.status !== "APPROVED"}
+                  <Field.Field><Field.Label for="reason-for-these-inclusion-and-exclusion-decisions">Reason for these inclusion and exclusion decisions</Field.Label><Textarea id="reason-for-these-inclusion-and-exclusion-decisions" bind:value={taskReason} minlength={3} maxlength={1000} required></Textarea></Field.Field>
+                  <Button variant="outline" class="min-h-11" type="submit" disabled={saving || taskReason.trim().length < 3}>Save task choices</Button>
                 {/if}
               </form>
               {#if canManage && detail.run.status === "APPROVED" && tasks.some((task) => !task.included && !task.carried_over)}
-                <form class="space-y-3 rounded-box border border-base-300 p-4">
-                  <label class="form-control gap-1">
-                    <span class="label-text">Reason for task carry-over</span>
-                    <textarea class="textarea textarea-bordered min-h-16" bind:value={carryOverReason} minlength="3" maxlength="1000" required></textarea>
-                  </label>
+                <form class="space-y-3 rounded-xl border border-border p-4">
+                  <Field.Field>
+                    <Field.Label for="reason-for-task-carry-over">Reason for task carry-over</Field.Label>
+                    
+                    <Textarea id="reason-for-task-carry-over" bind:value={carryOverReason} minlength={3} maxlength={1000} required></Textarea>
+                  </Field.Field>
                   {#each tasks.filter((task) => !task.included && !task.carried_over) as task (task.task_id)}
-                    <button class="btn btn-outline btn-sm min-h-11" type="button" onclick={() => void carryOver(task.task_id)} disabled={saving || carryOverReason.trim().length < 3}>
+                    <Button variant="outline" size="sm" class="min-h-11" type="button" onclick={() => void carryOver(task.task_id)} disabled={saving || carryOverReason.trim().length < 3}>
                       Carry over {task.task_name}
-                    </button>
+                    </Button>
                   {/each}
                 </form>
               {/if}
@@ -687,67 +744,67 @@
 
             <Tabs.Content id="employee-final-panel" aria-labelledby="employee-final-tab" tabindex={0} value="final" class="space-y-4 pt-4">
               {#if detail.employee.is_monthly}
-                <p class="rounded-box bg-base-200 p-3 text-sm">
+                <p class="rounded-xl bg-muted p-3 text-sm">
                   Base pay {formatCurrency(basePay)} minus attendance deductions
                   {formatCurrency(attendanceDeductions)} equals
                   {formatCurrency(Number(basePay) - attendanceDeductions)} before tasks and overrides.
                 </p>
               {/if}
               <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-              <div class="overflow-x-auto rounded-box border border-base-300" role="region" aria-label="Final pay lines" tabindex="0">
-                <table class="table">
-                  <caption class="sr-only">Final pay calculation for {detail.employee.full_name}</caption>
-                  <thead><tr><th scope="col">Line</th><th scope="col">Type</th><th scope="col" class="text-right">Amount</th></tr></thead>
-                  <tbody>
+              <div class="overflow-x-auto rounded-xl border border-border" role="region" aria-label="Final pay lines" tabindex="0">
+                <Table.Root>
+                  <Table.Caption class="sr-only">Final pay calculation for {detail.employee.full_name}</Table.Caption>
+                  <Table.Header><Table.Row><Table.Head scope="col">Line</Table.Head><Table.Head scope="col">Type</Table.Head><Table.Head scope="col" class="text-right">Amount</Table.Head></Table.Row></Table.Header>
+                  <Table.Body>
                     {#each finalPay?.lines ?? [] as line (line.id)}
-                      <tr><th scope="row">{line.description}{#if line.override_reason}<span class="block text-sm font-normal text-base-content/70">{line.override_reason}</span>{/if}</th><td>{line.line_type} · {line.source}</td><td class="text-right tabular-nums">{formatCurrency(line.amount)}</td></tr>
+                      <Table.Row><Table.Head scope="row">{line.description}{#if line.override_reason}<span class="block text-sm font-normal text-foreground/70">{line.override_reason}</span>{/if}</Table.Head><Table.Cell>{line.line_type} · {line.source}</Table.Cell><Table.Cell class="text-right tabular-nums">{formatCurrency(line.amount)}</Table.Cell></Table.Row>
                     {:else}
-                      <tr><td colspan="3" class="py-6 text-center text-base-content/70">No pay lines are ready yet.</td></tr>
+                      <Table.Row><Table.Cell colspan={3} class="py-6 text-center"><DataTableEmptyState title="No pay lines are ready yet" /></Table.Cell></Table.Row>
                     {/each}
-                  </tbody>
-                  <tfoot>
-                    <tr><th colspan="2">Gross pay after attendance deductions</th><td class="text-right tabular-nums">{formatCurrency(finalPay?.gross_pay)}</td></tr>
-                    <tr><th colspan="2">Other deductions</th><td class="text-right tabular-nums">{formatCurrency(Number(finalPay?.gross_pay ?? 0) - Number(finalPay?.net_pay ?? 0))}</td></tr>
-                    <tr><th colspan="2">Net pay</th><td class="text-right font-bold tabular-nums">{formatCurrency(finalPay?.net_pay)}</td></tr>
-                  </tfoot>
-                </table>
+                  </Table.Body>
+                  <Table.Footer>
+                    <Table.Row><Table.Head colspan={2}>Gross pay after attendance deductions</Table.Head><Table.Cell class="text-right tabular-nums">{formatCurrency(finalPay?.gross_pay)}</Table.Cell></Table.Row>
+                    <Table.Row><Table.Head colspan={2}>Other deductions</Table.Head><Table.Cell class="text-right tabular-nums">{formatCurrency(Number(finalPay?.gross_pay ?? 0) - Number(finalPay?.net_pay ?? 0))}</Table.Cell></Table.Row>
+                    <Table.Row><Table.Head colspan={2}>Net pay</Table.Head><Table.Cell class="text-right font-bold tabular-nums">{formatCurrency(finalPay?.net_pay)}</Table.Cell></Table.Row>
+                  </Table.Footer>
+                </Table.Root>
               </div>
               {#if canManage && period.status === "IN_REVIEW" && detail.run.status !== "APPROVED"}
                 {#if tasks.some((task) => !task.included_at && !task.carried_over)}
-                  <p class="rounded-box bg-warning/10 p-3 text-sm">Review every eligible task and save an inclusion or exclusion reason before approving this payslip.</p>
+                  <p class="rounded-xl bg-warning/10 p-3 text-sm">Review every eligible task and save an inclusion or exclusion reason before approving this payslip.</p>
                 {/if}
-                <form class="space-y-3 rounded-box border border-base-300 p-4" aria-labelledby="override-heading" onsubmit={addOverride}>
+                <form class="space-y-3 rounded-xl border border-border p-4" aria-labelledby="override-heading" onsubmit={addOverride}>
                   <h3 id="override-heading" class="font-semibold">Add pay override</h3>
                   <div class="grid gap-3 sm:grid-cols-2">
-                    <label class="form-control gap-1"><span class="label-text">Line type</span><select class="select select-bordered min-h-11" bind:value={overrideType}><option value="earning">Earning</option><option value="deduction">Deduction</option></select></label>
-                    <label class="form-control gap-1"><span class="label-text">Amount</span><input class="input input-bordered min-h-11" type="number" min="0.01" step="0.01" bind:value={overrideAmount} required /></label>
-                    <label class="form-control gap-1 sm:col-span-2"><span class="label-text">Description</span><input class="input input-bordered min-h-11" bind:value={overrideDescription} required maxlength="500" /></label>
-                    <label class="form-control gap-1 sm:col-span-2"><span class="label-text">Reason</span><textarea class="textarea textarea-bordered min-h-20" bind:value={overrideReason} minlength="3" maxlength="1000" required></textarea></label>
+                    <Field.Field><Field.Label for="line-type">Line type</Field.Label><Select.Root type="single" value={overrideType} onValueChange={(v) => (overrideType = v as "earning" | "deduction")} items={[{ value: "earning", label: "Earning" }, { value: "deduction", label: "Deduction" }]}><Select.Trigger size="sm" id="line-type" class="w-full min-w-0"><Select.Value /></Select.Trigger><Select.Content><Select.Item value="earning" label="Earning">Earning</Select.Item><Select.Item value="deduction" label="Deduction">Deduction</Select.Item></Select.Content></Select.Root></Field.Field>
+                    <Field.Field><Field.Label for="amount">Amount</Field.Label><Input id="amount" type="number" min="0.01" step="0.01" bind:value={overrideAmount} required /></Field.Field>
+                    <Field.Field class="sm:col-span-2"><Field.Label for="description">Description</Field.Label><Input id="description" bind:value={overrideDescription} required maxlength={500} /></Field.Field>
+                    <Field.Field class="sm:col-span-2"><Field.Label for="reason-2">Reason</Field.Label><Textarea id="reason-2" class="min-h-20" bind:value={overrideReason} minlength={3} maxlength={1000} required></Textarea></Field.Field>
                   </div>
-                  <button class="btn btn-outline min-h-11" type="submit" disabled={saving}>Add override</button>
+                  <Button variant="outline" class="min-h-11" type="submit" disabled={saving}>Add override</Button>
                 </form>
-                <button
-                  class="btn btn-primary min-h-11"
+                <Button
+                  class="min-h-11"
                   type="button"
                   onclick={approvePayslip}
                   disabled={saving || (detail.employee.is_monthly && detail.run.dtr_status !== "APPROVED") || tasks.some((task) => !task.included_at && !task.carried_over)}
                 >
                   Approve payslip
-                </button>
+                </Button>
               {:else if finalPay?.payslip}
-                <section class="rounded-box border border-base-300 p-4" aria-labelledby="snapshot-heading">
+                <section class="rounded-xl border border-border p-4" aria-labelledby="snapshot-heading">
                   <h3 id="snapshot-heading" class="font-semibold">Approved payslip snapshot</h3>
-                  <p class="mt-1 text-sm text-base-content/70">Snapshot {finalPay.payslip.id} is read-only and does not change when employee rates are updated.</p>
+                  <p class="mt-1 text-sm text-foreground/70">Snapshot {finalPay.payslip.id} is read-only and does not change when employee rates are updated.</p>
                   <details class="mt-3">
                     <summary class="cursor-pointer font-medium">View calculation snapshot</summary>
-                    <pre class="mt-3 max-h-80 overflow-auto rounded-box bg-base-200 p-3 text-sm">{JSON.stringify(finalPay.payslip.snapshot, null, 2)}</pre>
+                    <pre class="mt-3 max-h-80 overflow-auto rounded-xl bg-muted p-3 text-sm">{JSON.stringify(finalPay.payslip.snapshot, null, 2)}</pre>
                   </details>
                 </section>
               {/if}
             </Tabs.Content>
           </Tabs.Root>
               {:else}
-                <p class="py-10 text-center text-base-content/70">Employee payroll detail is unavailable.</p>
+                <p class="py-10 text-center text-foreground/70">Employee payroll detail is unavailable.</p>
               {/if}
             </div>
           </section>
@@ -757,13 +814,3 @@
   {/if}
 </div>
 
-<style>
-  :global(dialog:modal) {
-    overscroll-behavior: contain;
-  }
-
-  :global(dialog::backdrop) {
-    overflow: hidden;
-    overscroll-behavior: contain;
-  }
-</style>

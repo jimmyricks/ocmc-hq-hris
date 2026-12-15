@@ -1,8 +1,16 @@
 <script lang="ts">
+  import * as Field from "$lib/components/ui/field/index.js";
+  import * as Empty from "$lib/components/ui/empty/index.js";
+  import * as Item from "$lib/components/ui/item/index.js";
+  import { Button } from "$lib/components/ui/button/index.js";
+  import PageHeader from "$lib/components/page-header.svelte";
+  import { Input } from "$lib/components/ui/input/index.js";
+  import * as Select from "$lib/components/ui/select/index.js";
   import { onDestroy, onMount } from "svelte";
   import { goto } from "$app/navigation";
-  import { toast } from "$lib/notifications";
+  import { toast } from "svelte-sonner";
   import { payrollApi } from "$lib/payroll/api.js";
+  import { subscribeEntityInvalidation } from "$lib/entity-sync.js";
   import { payTypeLabel } from "$lib/payroll/pay-type.js";
   import type {
     EmployeeRateOptions,
@@ -16,6 +24,7 @@
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import PencilIcon from "@lucide/svelte/icons/pencil";
   import XIcon from "@lucide/svelte/icons/x";
+  import { Checkbox } from "$lib/components/ui/checkbox/index.js";
 
   const appState = useAppState();
   let allowed = $state(false);
@@ -44,7 +53,6 @@
   let rateDivisor = $state("313");
   let hoursPerDay = $state("8");
   let assignedRows = $state<Array<{ taskTypeId: string; rate: string }>>([]);
-  let addTaskTypeId = $state("");
 
   const columns = [
     {
@@ -76,21 +84,32 @@
     },
   ];
 
-  onMount(async () => {
-    try {
-      const boot = await appState.ensureBoot();
-      allowed = Boolean(
-        boot?.workspace_context?.capabilities?.can_view_hr_directory,
-      );
-      if (!allowed) {
+  onMount(() => {
+    const stopSync = subscribeEntityInvalidation(
+      (entity) =>
+        entity === "payroll_employee_profile" ||
+        entity === "user_task_rate" ||
+        entity === "task_type",
+      () => void load(page),
+    );
+    void (async () => {
+      try {
+        const boot = await appState.ensureBoot();
+        allowed = Boolean(
+          boot?.workspace_context?.capabilities?.can_manage_pay_profiles ??
+            boot?.workspace_context?.capabilities?.can_view_hr_directory,
+        );
+        if (!allowed) {
+          await goto("/dashboard");
+          return;
+        }
+        options = await payrollApi.getEmployeeRateOptions();
+        await load(page);
+      } catch {
         await goto("/dashboard");
-        return;
       }
-      options = await payrollApi.getEmployeeRateOptions();
-      await load(page);
-    } catch {
-      await goto("/dashboard");
-    }
+    })();
+    return stopSync;
   });
 
   onDestroy(() => clearTimeout(searchTimer));
@@ -241,19 +260,14 @@
 
 {#if allowed}
   <div class="flex flex-col gap-6">
-    <header class="flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <h1 class="text-2xl font-bold tracking-tight">Employees</h1>
-        <p class="mt-1 max-w-2xl text-sm text-base-content/60">
-          Set how each employee is paid. Monthly pay uses attendance and a base
-          salary. Task-based pay uses approved work at the rate set for each
-          task type. Both can apply to one employee.
-        </p>
-      </div>
-      <a class="btn btn-outline btn-sm" href="/task-types">
+    <PageHeader
+      title="Employees"
+      subtitle="Set how each employee is paid. Monthly pay uses attendance and a base salary. Task-based pay uses approved work at the rate set for each task type. Both can apply to one employee."
+    >
+      <Button variant="outline" size="sm" href="/task-types">
         Task Types
-      </a>
-    </header>
+      </Button>
+    </PageHeader>
 
     <DataTableToolbar
       label="Filter Employees"
@@ -268,22 +282,22 @@
 
     {#if error}
       <div class="p-8 text-center" role="alert">
-        <p class="font-medium text-error">Could Not Load Employees</p>
-        <p class="mt-1 text-sm text-base-content/60">{error}</p>
-        <button
+        <p class="font-medium text-destructive">Could Not Load Employees</p>
+        <p class="mt-1 text-sm text-foreground/60">{error}</p>
+        <Button size="sm"
           type="button"
-          class="btn btn-primary btn-sm mt-4"
+          class="mt-4"
           onclick={() => load(page)}
         >
           Try Again
-        </button>
+        </Button>
       </div>
     {:else if loading}
       <div
-        class="flex items-center justify-center gap-2 p-8 text-sm text-base-content/60"
+        class="flex items-center justify-center gap-2 p-8 text-sm text-foreground/60"
         aria-live="polite"
       >
-        <span class="loading loading-spinner loading-sm"></span>
+        <span class="inline-block animate-spin rounded-full border-2 border-current border-t-transparent size-4"></span>
         Loading employees…
       </div>
     {:else}
@@ -298,14 +312,13 @@
           : "Employees appear here once they have an account."}
       >
         {#snippet rowActions(employee: PayrollEmployeeProfile)}
-          <button
+          <Button variant="ghost" size="icon-sm"
             type="button"
-            class="btn btn-ghost btn-sm btn-square"
             aria-label={`Edit ${employee.full_name}`}
             onclick={() => openEdit(employee)}
           >
             <PencilIcon size={15} aria-hidden="true" />
-          </button>
+          </Button>
         {/snippet}
       </DataTable>
     {/if}
@@ -345,62 +358,54 @@
         </Dialog.Description>
       </Dialog.Header>
 
-      <fieldset class="fieldset w-full py-2">
-        <legend class="text-sm font-semibold">Pay type</legend>
-        <label class="label">
-          <input
-            type="checkbox"
-            checked={isMonthly}
-            class="checkbox checkbox-sm"
-          />
+      <Field.Set class="w-full py-2">
+        <Field.Legend variant="label">Pay type</Field.Legend>
+        <Field.Label>
+          <Checkbox bind:checked={isMonthly} aria-label="Monthly payroll" />
           Monthly salary (attendance and base pay)
-        </label>
-        <label class="label">
-          <input
-            type="checkbox"
-            checked={isTaskBased}
-            class="checkbox checkbox-sm"
-          />
+        </Field.Label>
+        <Field.Label>
+          <Checkbox bind:checked={isTaskBased} aria-label="Task-based payroll" />
           Task-based pay (approved work)
-        </label>
-      </fieldset>
+        </Field.Label>
+      </Field.Set>
 
       <div class="grid gap-4 sm:grid-cols-3">
-        <label class="flex flex-col gap-1 text-sm font-medium">
-          Monthly base (PHP)
-          <input
+        <Field.Field>
+          <Field.Label for="emp-monthly-base">Monthly base (PHP)</Field.Label>
+          <Input
+            id="emp-monthly-base"
             type="number"
             min="0"
             step="0.01"
-            class="input border-base-300 w-full input-sm"
             bind:value={baseRate}
             placeholder="0.00"
             disabled={!isMonthly}
           />
-        </label>
-        <label class="flex flex-col gap-1 text-sm font-medium">
-          Rate divisor
-          <input
+        </Field.Field>
+        <Field.Field>
+          <Field.Label for="emp-rate-divisor">Rate divisor</Field.Label>
+          <Input
+            id="emp-rate-divisor"
             type="number"
             min="1"
             max="366"
             step="1"
-            class="input border-base-300 w-full input-sm"
             bind:value={rateDivisor}
             disabled={!isMonthly}
           />
-        </label>
-        <label class="flex flex-col gap-1 text-sm font-medium">
-          Hours per day
-          <input
+        </Field.Field>
+        <Field.Field>
+          <Field.Label for="emp-hours-per-day">Hours per day</Field.Label>
+          <Input
+            id="emp-hours-per-day"
             type="number"
             min="0.01"
             step="0.01"
-            class="input border-base-300 w-full input-sm"
             bind:value={hoursPerDay}
             disabled={!isMonthly}
           />
-        </label>
+        </Field.Field>
       </div>
 
       <section class="flex flex-col gap-3" aria-labelledby="task-rates-title">
@@ -408,80 +413,87 @@
           <h3 id="task-rates-title" class="text-sm font-semibold">
             Task types
           </h3>
-          <select
-            class="select select-sm w-56"
-            aria-label="Add task type"
-            bind:value={addTaskTypeId}
-            onchange={() => {
-              if (addTaskTypeId)
+          <Select.Root
+            type="single"
+            value=""
+            items={options.task_types
+              .filter((taskType) => !assignedRows.some((row) => row.taskTypeId === taskType.id))
+              .map((taskType) => ({ value: taskType.id, label: taskType.name ?? "" }))}
+            onValueChange={(v) => {
+              if (v)
                 assignedRows = [
                   ...assignedRows,
-                  { taskTypeId: addTaskTypeId, rate: "" },
+                  { taskTypeId: v, rate: "" },
                 ];
-              addTaskTypeId = "";
             }}
           >
-            <option value="">Add task type…</option>
-            {#each options.task_types.filter((taskType) => !assignedRows.some((row) => row.taskTypeId === taskType.id)) as taskType (taskType.id)}
-              <option value={taskType.id}>{taskType.name}</option>
-            {/each}
-          </select>
+            <Select.Trigger class="min-w-0 w-56" aria-label="Add task type">
+              <Select.Value placeholder="Add task type…" />
+            </Select.Trigger>
+            <Select.Content>
+              {#each options.task_types.filter((taskType) => !assignedRows.some((row) => row.taskTypeId === taskType.id)) as taskType (taskType.id)}
+                <Select.Item value={taskType.id} label={taskType.name ?? ""}>{taskType.name}</Select.Item>
+              {/each}
+            </Select.Content>
+          </Select.Root>
         </div>
         {#if assignedRows.length === 0}
-          <p
-            class="rounded-box border border-dashed border-base-300 px-3 py-4 text-sm text-base-content/60"
-          >
-            No task types yet. Add one above to let this employee take that
-            work.
-          </p>
+          <Empty.Root class="border px-3 py-4">
+            <Empty.Header>
+              <Empty.Title>No task types yet</Empty.Title>
+              <Empty.Description>
+                Add one above to let this employee take that work.
+              </Empty.Description>
+            </Empty.Header>
+          </Empty.Root>
         {:else}
-          <ul
-            class="flex flex-col divide-y divide-base-300 rounded-box border border-base-300"
+          <Item.Group
+            class="gap-0 divide-y divide-border rounded-xl border border-border"
           >
             {#each assignedRows as row, index (row.taskTypeId)}
-              <li
-                class="grid grid-cols-[1fr_9rem_auto] items-center gap-3 px-3 py-2"
-              >
-                <span class="text-sm font-medium">
-                  {options.task_types.find(
-                    (taskType) => taskType.id === row.taskTypeId,
-                  )?.name ?? row.taskTypeId}
-                </span>
-                <input
-                  type="number"
-                  min="0.01"
-                  step="0.01"
-                  aria-label="Rate"
-                  class="input border-base-300 w-full input-sm"
-                  bind:value={assignedRows[index].rate}
-                  placeholder="Rate (PHP)"
-                />
-                <button
-                  type="button"
-                  class="btn btn-ghost btn-sm btn-square"
-                  aria-label="Remove task type"
-                  onclick={() =>
-                    (assignedRows = assignedRows.filter((_, i) => i !== index))}
-                >
-                  <XIcon size={15} aria-hidden="true" />
-                </button>
-              </li>
+              <Item.Root role="listitem" size="sm" class="rounded-none">
+                <Item.Content class="min-w-0">
+                  <Item.Title class="w-full truncate">
+                    {options.task_types.find(
+                      (taskType) => taskType.id === row.taskTypeId,
+                    )?.name ?? row.taskTypeId}
+                  </Item.Title>
+                </Item.Content>
+                <Item.Actions class="ml-auto shrink-0 gap-2">
+                  <Input
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    class="w-24"
+                    aria-label="Rate"
+                    bind:value={assignedRows[index].rate}
+                    placeholder="Rate (PHP)"
+                  />
+                  <Button variant="ghost" size="icon-sm"
+                    type="button"
+                    aria-label="Remove task type"
+                    onclick={() =>
+                      (assignedRows = assignedRows.filter((_, i) => i !== index))}
+                  >
+                    <XIcon size={15} aria-hidden="true" />
+                  </Button>
+                </Item.Actions>
+              </Item.Root>
             {/each}
-          </ul>
+          </Item.Group>
         {/if}
       </section>
 
       <Dialog.Footer>
-        <button
+        <Button variant="outline"
           type="button"
-          class="btn btn-ghost btn-sm"
           onclick={() => (editorOpen = false)}
         >
           Cancel
-        </button>
-        <button type="submit" class="btn btn-primary btn-sm" disabled={saving}>
+        </Button>
+        <Button type="submit" disabled={saving}>
           {saving ? "Saving…" : "Save changes"}
-        </button>
+        </Button>
       </Dialog.Footer>
     </form>
   </Dialog.Content>

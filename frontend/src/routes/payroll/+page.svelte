@@ -1,8 +1,15 @@
 <script lang="ts">
+  import * as Field from "$lib/components/ui/field/index.js";
+  import * as Alert from "$lib/components/ui/alert/index.js";
+  import { Skeleton } from "$lib/components/ui/skeleton/index.js";
+  import { Input } from "$lib/components/ui/input/index.js";
+  import * as Select from "$lib/components/ui/select/index.js";
   import { browser } from "$app/environment";
   import { goto } from "$app/navigation";
-  import { toast } from "$lib/notifications";
+  import { onMount } from "svelte";
+  import { toast } from "svelte-sonner";
   import { payrollApi } from "$lib/payroll/api.js";
+  import { subscribeEntityInvalidation } from "$lib/entity-sync.js";
   import type {
     PayrollOverviewSummary,
     PayrollPeriodOverview,
@@ -15,7 +22,10 @@
   import DataTableFilter from "$lib/components/data-table-filter.svelte";
 
   import * as Dialog from "$lib/components/ui/dialog/index.js";
-  import * as Select from "$lib/components/ui/select/index.js";
+  import * as Popover from "$lib/components/ui/popover/index.js";
+  import { Button } from "$lib/components/ui/button/index.js";
+  import PageHeader from "$lib/components/page-header.svelte";
+  import type { BadgeVariant } from "$lib/components/ui/badge/badge.svelte";
 
   import CalendarDaysIcon from "@lucide/svelte/icons/calendar-days";
   import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
@@ -59,8 +69,6 @@
   let draftPeriodMonth = $state(currentMonth);
   let draftPeriodYear = $state(String(currentYear));
   let periodFilterOpen = $state(false);
-  let periodFilterTrigger: HTMLButtonElement;
-  let periodFilterPopover: HTMLDivElement;
   let loading = $state(true);
   let error = $state("");
   let requestId = 0;
@@ -68,6 +76,8 @@
   let createOpen = $state(false);
   let creating = $state(false);
   let selectedMonth = $state("");
+  let createPeriodMonth = $state(currentMonth);
+  let createPeriodYear = $state(String(currentYear));
   let selectedHalf = $state<"first" | "second">("first");
   let newPeriod = $state({
     label: "",
@@ -77,17 +87,28 @@
   });
   const PERIOD_STATUS_META: Record<
     PayrollPeriodOverview["status"],
-    { label: string; badgeClass: string }
+    { label: string; badgeVariant: BadgeVariant }
   > = {
-    OPEN: { label: "Open", badgeClass: "badge-soft badge-secondary" },
-    LOCKED: { label: "Locked", badgeClass: "badge-soft badge-warning" },
-    IN_REVIEW: { label: "In review", badgeClass: "badge-soft badge-warning" },
-    APPROVED: { label: "Approved", badgeClass: "badge-soft badge-secondary" },
-    PAID: { label: "Paid", badgeClass: "badge-soft badge-success" },
+    OPEN: { label: "Open", badgeVariant: "secondary" },
+    LOCKED: { label: "Locked", badgeVariant: "warning" },
+    IN_REVIEW: { label: "In review", badgeVariant: "warning" },
+    APPROVED: { label: "Approved", badgeVariant: "secondary" },
+    PAID: { label: "Paid", badgeVariant: "success" },
   };
   const periodStatusOptions = Object.entries(PERIOD_STATUS_META).map(
     ([value, meta]) => ({ value, label: meta.label }),
   );
+
+  function handlePeriodFilterOpenChange(nextOpen: boolean) {
+    if (!nextOpen) return;
+    if (periodMonthFilter) {
+      draftPeriodYear = periodMonthFilter.slice(0, 4);
+      draftPeriodMonth = periodMonthFilter.slice(5, 7);
+    } else {
+      draftPeriodYear = String(currentYear);
+      draftPeriodMonth = currentMonth;
+    }
+  }
 
   function formatCurrency(value: number | string) {
     return new Intl.NumberFormat("en-PH", {
@@ -159,8 +180,8 @@
       label: "Status",
       value: (period: PayrollPeriodOverview) =>
         PERIOD_STATUS_META[period.status].label,
-      badgeClass: (period: PayrollPeriodOverview) =>
-        PERIOD_STATUS_META[period.status].badgeClass,
+      badgeVariant: (period: PayrollPeriodOverview) =>
+        PERIOD_STATUS_META[period.status].badgeVariant,
       sortable: false,
     },
     {
@@ -214,6 +235,8 @@
     selectedMonth =
       candidate?.month ??
       `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    createPeriodYear = selectedMonth.slice(0, 4);
+    createPeriodMonth = selectedMonth.slice(5, 7);
     selectedHalf = candidate?.half ?? "first";
     updateNewPeriod();
     createOpen = true;
@@ -233,6 +256,11 @@
     };
   }
 
+  function updateSelectedPeriodMonth() {
+    selectedMonth = `${createPeriodYear}-${createPeriodMonth}`;
+    updateNewPeriod();
+  }
+
   function updateNewPeriod() {
     if (!selectedMonth) return;
     const range = periodRange(selectedMonth, selectedHalf);
@@ -248,6 +276,7 @@
       statusFilters = [];
       periodMonthFilter = "";
       toast.success("Payroll period created.");
+      await loadOverview(1, pageSize, [], "");
     } catch (err) {
       toast.error(
         err instanceof Error ? err.message : "Failed to create period.",
@@ -256,6 +285,13 @@
       creating = false;
     }
   }
+
+  onMount(() =>
+    subscribeEntityInvalidation(
+      (entity) => entity !== null && entity.startsWith("payroll"),
+      () => void loadOverview(page, pageSize, statusFilters, periodMonthFilter),
+    ),
+  );
 </script>
 
 <svelte:head>
@@ -267,23 +303,17 @@
 </svelte:head>
 
 <div class="flex flex-col gap-6">
-  <header class="flex flex-wrap items-center justify-between gap-4">
-    <div class="flex w-full flex-wrap items-center justify-between gap-4">
-      <div>
-        <h2 class="text-xl font-bold">Payroll</h2>
-      </div>
-      {#if canManagePayroll}
-        <button
-          type="button"
-          onclick={openCreateDialog}
-          class="btn btn-primary btn-sm gap-2"
-        >
-          <PlusIcon class="size-4" aria-hidden="true" />
-          New Pay Period
-        </button>
-      {/if}
-    </div>
-  </header>
+  <PageHeader title="Payroll">
+    {#if canManagePayroll}
+      <Button size="sm"
+        type="button"
+        onclick={openCreateDialog}
+      >
+        <PlusIcon class="size-4" aria-hidden="true" />
+        New Pay Period
+      </Button>
+    {/if}
+  </PageHeader>
 
   {#if summary}
     <ul
@@ -292,24 +322,24 @@
       aria-label="Payroll Summary"
     >
       <li
-        class="flex items-center justify-between gap-4 rounded-box border border-base-300 bg-base-100 px-4 py-3"
+        class="flex items-center justify-between gap-4 rounded-xl border border-border bg-card px-4 py-3"
       >
-        <span class="text-base-content/70">Open Periods</span>
+        <span class="text-foreground/70">Open Periods</span>
         <strong class="text-lg tabular-nums">{summary.open_period_count}</strong
         >
       </li>
       <li
-        class="flex items-center justify-between gap-4 rounded-box border border-base-300 bg-base-100 px-4 py-3"
+        class="flex items-center justify-between gap-4 rounded-xl border border-border bg-card px-4 py-3"
       >
-        <span class="text-base-content/70">Runs to Review</span>
+        <span class="text-foreground/70">Runs to Review</span>
         <strong class="text-lg tabular-nums">
           {summary.review_run_count}
         </strong>
       </li>
       <li
-        class="flex items-center justify-between gap-4 rounded-box border border-base-300 bg-base-100 px-4 py-3"
+        class="flex items-center justify-between gap-4 rounded-xl border border-border bg-card px-4 py-3"
       >
-        <span class="text-base-content/70">Payments to Record</span>
+        <span class="text-foreground/70">Payments to Record</span>
         <strong class="text-lg tabular-nums">
           {summary.awaiting_payment_run_count}
         </strong>
@@ -337,148 +367,131 @@
             }}
           />
         </div>
-        <div class="relative min-w-0 flex-1 sm:ml-auto sm:w-48 sm:flex-none">
-          <button
-            bind:this={periodFilterTrigger}
-            id="period-month-filter-trigger"
-            type="button"
-            class="btn btn-soft btn-sm w-full min-w-0 justify-between whitespace-nowrap"
-            style="anchor-name: --payroll-month-filter"
-            {...{ popovertarget: "period-month-filter-popover" } as any}
-            aria-haspopup="dialog"
-            aria-controls="period-month-filter-popover"
-            aria-expanded={periodFilterOpen}
+        <div class="min-w-0 flex-1 sm:ml-auto sm:w-48 sm:flex-none">
+          <Popover.Root
+            bind:open={periodFilterOpen}
+            onOpenChange={handlePeriodFilterOpenChange}
           >
-            <span class="flex min-w-0 items-center gap-2">
-              <CalendarDaysIcon class="size-4 shrink-0" aria-hidden="true" />
-              <span class="truncate">
-                {#if periodMonthFilter}
-                  {monthOptions[Number(periodMonthFilter.slice(5, 7)) - 1]
-                    ?.label}
-                  {periodMonthFilter.slice(0, 4)}
-                {:else}
-                  Filter by Date
-                {/if}
-              </span>
-            </span>
-            <ChevronDownIcon class="size-4 shrink-0" aria-hidden="true" />
-          </button>
-          <div
-            bind:this={periodFilterPopover}
-            id="period-month-filter-popover"
-            class="dropdown dropdown-end pay-period-month-filter card w-80 max-w-[calc(100vw-2rem)] rounded-box border border-base-200 bg-base-100 shadow-xl"
-            style="position-anchor: --payroll-month-filter"
-            {...{ popover: "auto" } as any}
-            role="dialog"
-            aria-label="Filter by Month and Year"
-            ontoggle={(event) => {
-              periodFilterOpen = (event as ToggleEvent).newState === "open";
-            }}
-          >
-            <div class="card-body w-80 max-w-[calc(100vw-2rem)] gap-4 p-4">
-              <div class="grid grid-cols-2 gap-3">
-                <div class="fieldset min-w-0 gap-1">
-                  <label
-                    class="label font-semibold text-base-content sr-only"
-                    for="period-filter-month">Month</label
-                  >
-                  <Select.Root
-                    type="single"
-                    value={draftPeriodMonth}
-                    onValueChange={(value) => (draftPeriodMonth = value)}
-                  >
-                    <Select.Trigger id="period-filter-month" class="w-full">
-                      {monthOptions[Number(draftPeriodMonth) - 1]?.label}
-                    </Select.Trigger>
-                    <Select.Content class="!z-[999]">
-                      {#each monthOptions as month (month.value)}
-                        <Select.Item value={month.value} label={month.label}>
-                          {month.label}
-                        </Select.Item>
-                      {/each}
-                    </Select.Content>
-                  </Select.Root>
+            <Popover.Trigger>
+              {#snippet child({ props })}
+                <Button
+                  {...props}
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  class="w-full min-w-0 justify-between"
+                >
+                  <span class="flex min-w-0 items-center gap-2">
+                    <CalendarDaysIcon data-icon="inline-start" aria-hidden="true" />
+                    <span class="truncate">
+                      {#if periodMonthFilter}
+                        {monthOptions[Number(periodMonthFilter.slice(5, 7)) - 1]
+                          ?.label}
+                        {periodMonthFilter.slice(0, 4)}
+                      {:else}
+                        Filter by Date
+                      {/if}
+                    </span>
+                  </span>
+                  <ChevronDownIcon data-icon="inline-end" aria-hidden="true" />
+                </Button>
+              {/snippet}
+            </Popover.Trigger>
+            <Popover.Content
+              align="end"
+              class="w-80 max-w-[calc(100vw-2rem)]"
+              aria-label="Filter by Month and Year"
+            >
+              <div class="flex flex-col gap-4">
+                <div class="grid grid-cols-2 gap-3">
+                  <Field.Field>
+                    <Field.Label for="period-filter-month">Month</Field.Label>
+                    <Select.Root
+                      type="single"
+                      bind:value={draftPeriodMonth}
+                      items={monthOptions}
+                    >
+                      <Select.Trigger size="sm" id="period-filter-month" class="w-full min-w-0">
+                        <Select.Value />
+                      </Select.Trigger>
+                      <Select.Content>
+                        {#each monthOptions as month (month.value)}
+                          <Select.Item value={month.value} label={month.label}>{month.label}</Select.Item>
+                        {/each}
+                      </Select.Content>
+                    </Select.Root>
+                  </Field.Field>
+                  <Field.Field>
+                    <Field.Label for="period-filter-year">Year</Field.Label>
+                    <Select.Root
+                      type="single"
+                      bind:value={draftPeriodYear}
+                      items={yearOptions.map((year) => ({ value: year, label: year }))}
+                    >
+                      <Select.Trigger size="sm" id="period-filter-year" class="w-full min-w-0">
+                        <Select.Value />
+                      </Select.Trigger>
+                      <Select.Content>
+                        {#each yearOptions as year (year)}
+                          <Select.Item value={year} label={year}>{year}</Select.Item>
+                        {/each}
+                      </Select.Content>
+                    </Select.Root>
+                  </Field.Field>
                 </div>
-                <div class="fieldset min-w-0 gap-1">
-                  <label
-                    class="label font-semibold text-base-content sr-only"
-                    for="period-filter-year">Year</label
+                <div class="flex items-center justify-between gap-2">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onclick={() => {
+                      periodMonthFilter = "";
+                      draftPeriodMonth = currentMonth;
+                      draftPeriodYear = String(currentYear);
+                      page = 1;
+                      periodFilterOpen = false;
+                    }}
                   >
-                  <Select.Root
-                    type="single"
-                    value={draftPeriodYear}
-                    onValueChange={(value) => (draftPeriodYear = value)}
+                    Clear
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onclick={() => {
+                      periodMonthFilter = `${draftPeriodYear}-${draftPeriodMonth}`;
+                      page = 1;
+                      periodFilterOpen = false;
+                    }}
                   >
-                    <Select.Trigger id="period-filter-year" class="w-full">
-                      {draftPeriodYear}
-                    </Select.Trigger>
-                    <Select.Content class="!z-[999]">
-                      {#each yearOptions as year (year)}
-                        <Select.Item value={year} label={year}
-                          >{year}</Select.Item
-                        >
-                      {/each}
-                    </Select.Content>
-                  </Select.Root>
+                    Apply
+                  </Button>
                 </div>
               </div>
-              <div class="card-actions justify-between">
-                <button
-                  type="button"
-                  class="btn btn-ghost btn-sm"
-                  onclick={() => {
-                    periodMonthFilter = "";
-                    draftPeriodMonth = currentMonth;
-                    draftPeriodYear = String(currentYear);
-                    page = 1;
-                    periodFilterPopover?.hidePopover();
-                    periodFilterTrigger?.focus();
-                  }}
-                >
-                  Clear
-                </button>
-                <button
-                  type="button"
-                  class="btn btn-primary btn-sm"
-                  onclick={() => {
-                    periodMonthFilter = `${draftPeriodYear}-${draftPeriodMonth}`;
-                    page = 1;
-                    periodFilterPopover?.hidePopover();
-                    periodFilterTrigger?.focus();
-                  }}
-                >
-                  Apply
-                </button>
-              </div>
-            </div>
-          </div>
+            </Popover.Content>
+          </Popover.Root>
         </div>
       </div>
     </search>
 
     {#if error}
-      <div
-        class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-error/20 bg-error/5 px-4 py-3 text-error"
-        role="alert"
-      >
+      <Alert.Root variant="destructive" class="flex flex-wrap items-center justify-between gap-3">
         <p>{error}</p>
-        <button
+        <Button variant="ghost" size="sm"
           type="button"
-          class="btn btn-ghost btn-sm"
           onclick={() =>
             void loadOverview(page, pageSize, statusFilters, periodMonthFilter)}
         >
           Try Again
-        </button>
-      </div>
+        </Button>
+      </Alert.Root>
     {:else if loading}
       <div class="grid gap-3 pt-2">
         {#each Array.from({ length: 3 }) as _, index (index)}
-          <div class="skeleton h-12 w-full" aria-hidden="true"></div>
+          <Skeleton class="h-12 w-full" aria-hidden="true"></Skeleton>
         {/each}
       </div>
     {:else}
-      <div class="payroll-period-table">
+      <div>
         <DataTable
           data={periods}
           columns={periodColumns}
@@ -524,108 +537,101 @@
     </Dialog.Header>
     <div class="flex min-w-0 flex-col gap-4">
       <div class="grid grid-cols-2 gap-4">
-        <div class="fieldset min-w-0">
-          <label class="label font-semibold text-base-content" for="period-month"
-            >Month</label
-          >
-          <input
-            id="period-month"
-            type="month"
-            class="input border-base-300 w-full input-sm"
-            bind:value={selectedMonth}
-            oninput={updateNewPeriod}
-          />
-        </div>
-        <div class="fieldset min-w-0">
-          <label class="label font-semibold text-base-content" for="period-half"
-            >Pay Period</label
-          >
+        <Field.Set>
+          <Field.Legend variant="label">Month</Field.Legend>
+          <div class="grid grid-cols-2 gap-2">
+            <label class="sr-only" for="period-create-month">Month</label>
+            <Select.Root
+              type="single"
+              value={createPeriodMonth}
+              onValueChange={(v) => {
+                createPeriodMonth = v;
+                updateSelectedPeriodMonth();
+              }}
+              items={monthOptions}
+            >
+              <Select.Trigger size="sm" id="period-create-month" class="w-full min-w-0">
+                <Select.Value />
+              </Select.Trigger>
+              <Select.Content>
+                {#each monthOptions as month (month.value)}
+                  <Select.Item value={month.value} label={month.label}>{month.label}</Select.Item>
+                {/each}
+              </Select.Content>
+            </Select.Root>
+            <label class="sr-only" for="period-create-year">Year</label>
+            <Select.Root
+              type="single"
+              value={createPeriodYear}
+              onValueChange={(v) => {
+                createPeriodYear = v;
+                updateSelectedPeriodMonth();
+              }}
+              items={yearOptions.map((year) => ({ value: year, label: year }))}
+            >
+              <Select.Trigger size="sm" id="period-create-year" class="w-full min-w-0">
+                <Select.Value />
+              </Select.Trigger>
+              <Select.Content>
+                {#each yearOptions as year (year)}
+                  <Select.Item value={year} label={year}>{year}</Select.Item>
+                {/each}
+              </Select.Content>
+            </Select.Root>
+          </div>
+        </Field.Set>
+        <Field.Field>
+          <Field.Label for="period-half"
+            >Pay Period</Field.Label>
           <Select.Root
             type="single"
             value={selectedHalf}
-            onValueChange={(value) => {
-              selectedHalf = value as "first" | "second";
+            onValueChange={(v) => {
+              selectedHalf = v as "first" | "second";
               updateNewPeriod();
             }}
+            items={[
+              { value: "first", label: "1st-14th" },
+              { value: "second", label: "15th-Month-End" },
+            ]}
           >
-            <Select.Trigger id="period-half" class="w-full">
-              {selectedHalf === "first" ? "1st-14th" : "15th-Month-End"}
+            <Select.Trigger size="sm" id="period-half" class="w-full min-w-0">
+              <Select.Value />
             </Select.Trigger>
             <Select.Content>
               <Select.Item value="first" label="1st-14th">1st-14th</Select.Item>
-              <Select.Item value="second" label="15th-Month-End"
-                >15th-Month-End</Select.Item
-              >
+              <Select.Item value="second" label="15th-Month-End">15th-Month-End</Select.Item>
             </Select.Content>
           </Select.Root>
-        </div>
+        </Field.Field>
       </div>
-      <p class="text-base text-base-content/65">
+      <p class="text-base text-foreground/65">
         {newPeriod.start_date} – {newPeriod.end_date}. Work is assigned by its
         recorded transition to Done.
       </p>
-      <div class="fieldset min-w-0">
-        <label class="label font-semibold text-base-content" for="period-label"
-          >Period Name</label
-        >
-        <input
+      <Field.Field>
+        <Field.Label for="period-label"
+          >Period Name</Field.Label>
+        <Input
           id="period-label"
-          class="input border-base-300 w-full input-sm"
           bind:value={newPeriod.label}
         />
-      </div>
+      </Field.Field>
     </div>
     <Dialog.Footer>
-      <button
+      <Button variant="outline"
         type="button"
-        onclick={() => (createOpen = false)}
-        class="btn btn-ghost btn-sm">Cancel</button
-      >
-      <button
+        onclick={() => (createOpen = false)}>Cancel</Button>
+      <Button
         type="button"
         disabled={creating}
         onclick={handleCreate}
-        class="btn btn-primary btn-sm gap-2"
       >
-        {#if creating}<span class="loading loading-spinner loading-sm"
+        {#if creating}<span class="inline-block animate-spin rounded-full border-2 border-current border-t-transparent size-4"
           ></span>{:else}<CheckIcon class="size-4" aria-hidden="true" />{/if}
         {creating ? "Creating..." : "Create Period"}
-      </button>
+      </Button>
     </Dialog.Footer>
   </Dialog.Content>
 </Dialog.Root>
 
-<style>
-  :global(.payroll-period-table tbody) {
-    font-weight: 400;
-    text-transform: capitalize;
-  }
-
-  :global(.payroll-period-table tbody .font-medium) {
-    font-weight: 400;
-  }
-
-  .pay-period-month-filter {
-    overflow: visible;
-  }
-
-  @supports (position-area: block-end) {
-    .pay-period-month-filter {
-      inset: auto;
-      margin: 0;
-      position-area: block-end span-inline-end;
-      position-try-fallbacks:
-        flip-block,
-        flip-inline,
-        flip-block flip-inline;
-    }
-  }
-
-  @supports not (position-area: block-end) {
-    .pay-period-month-filter {
-      position: fixed;
-      inset: auto 1rem 1rem;
-      margin: 0 auto;
-    }
-  }
-</style>

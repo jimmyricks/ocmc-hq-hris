@@ -1,30 +1,17 @@
 <script lang="ts">
-  import { getContext, type Snippet } from "svelte";
-  import type { HTMLAttributes } from "svelte/elements";
-  import { cn } from "$lib/utils.js";
-  import { TABS_CONTEXT, type TabsContext } from "./context.js";
-  let {
-    value,
-    children,
-    class: className,
-    keepMounted = false,
-    ...rest
-  }: HTMLAttributes<HTMLElement> & {
-    value: string;
-    children?: Snippet;
-    class?: string;
-    keepMounted?: boolean;
-  } = $props();
-  const tabs = getContext<TabsContext>(TABS_CONTEXT);
+	import { Tabs as TabsPrimitive } from "bits-ui";
+	import { cn } from "$lib/utils.js";
+
+	let {
+		ref = $bindable(null),
+		class: className,
+		...restProps
+	}: TabsPrimitive.ContentProps = $props();
 </script>
 
-{#if keepMounted || tabs.value === value}
-  <div
-    role="tabpanel"
-    hidden={keepMounted && tabs.value !== value}
-    class={cn("mt-4 outline-none", className)}
-    {...rest}
-  >
-    {@render children?.()}
-  </div>
-{/if}
+<TabsPrimitive.Content
+	bind:ref
+	data-slot="tabs-content"
+	class={cn("text-sm flex-1 outline-none", className)}
+	{...restProps}
+/>

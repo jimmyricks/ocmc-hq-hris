@@ -179,13 +179,13 @@
       ]
     },
     "task_type": {
-      "can_create": false,
+      "can_create": true,
       "can_delete": false,
       "can_export": true,
       "can_import": false,
       "can_read": true,
       "can_select": true,
-      "can_update": false,
+      "can_update": true,
       "in_sidebar": true,
       "row_scope": [
         "all"
@@ -405,13 +405,13 @@
         "module": "project_tasks",
         "name": "task_type",
         "permissions": {
-          "can_create": false,
+          "can_create": true,
           "can_delete": false,
           "can_export": true,
           "can_import": false,
           "can_read": true,
           "can_select": true,
-          "can_update": false,
+          "can_update": true,
           "in_sidebar": true,
           "row_scope": [
             "all"
@@ -680,10 +680,13 @@
     ]
   },
   "user": {
+    "avatar_url": null,
+    "contact_number": null,
     "email": "snap_supervisor@example.com",
     "full_name": "Snapshot Supervisor",
     "id": "snap-user-supervisor",
     "is_superuser": false,
+    "nickname": null,
     "roles": [
       "project_manager"
     ],
@@ -694,8 +697,11 @@
     "active_workspace_id": null,
     "can_manage": true,
     "capabilities": {
+      "can_access_payroll": true,
       "can_manage_active_workspace": true,
+      "can_manage_pay_profiles": true,
       "can_manage_payroll": false,
+      "can_review_payroll_tasks": true,
       "can_view_all_workspaces": true,
       "can_view_global_schedule": true,
       "can_view_hr_directory": false,

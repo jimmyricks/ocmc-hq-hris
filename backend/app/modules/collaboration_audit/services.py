@@ -10,6 +10,7 @@ import json
 from datetime import date, datetime
 from typing import Any
 
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.infrastructure.database.repositories.naming_repository import NamingRepository
@@ -56,7 +57,7 @@ class AuditLogService:
 
 
 class NotificationService:
-    """Create in-app notifications (notification table)."""
+    """Create and maintain recipient-scoped in-app notifications."""
 
     @staticmethod
     async def create_notification(
@@ -67,8 +68,13 @@ class NotificationService:
         type: str,
         message: str,
         actor_id: str,
+        dedupe_key: str | None = None,
     ) -> Notification:
-        """Persist a notification row.  The caller must commit."""
+        """Persist a notification row and its committed realtime signal.
+
+        The caller owns the surrounding transaction. PostgreSQL defers pg_notify
+        delivery until commit and discards it on rollback.
+        """
         naming_repo = NamingRepository(db)
         notification_id = await naming_repo.get_next_id("NOT", 5)
         notification = Notification(
@@ -79,12 +85,101 @@ class NotificationService:
             type=type,
             message=message,
             is_read=False,
+            dedupe_key=dedupe_key,
             created_by=actor_id,
             last_modified_by=actor_id,
         )
         db.add(notification)
         await db.flush()
+        await NotificationService.notify_recipient_changed(
+            db, user_id, reference_entity
+        )
         return notification
+
+    @staticmethod
+    async def notify_recipient_changed(
+        db: AsyncSession, user_id: str, entity: str | None = None
+    ) -> None:
+        """Publish the recipient routing key and entity hint after commit.
+
+        The payload is JSON so realtime clients can invalidate only the query
+        roots affected by the change instead of refetching everything.
+        """
+        if user_id:
+            await db.execute(
+                select(
+                    func.pg_notify(
+                        "oc_notifications",
+                        json.dumps({"u": user_id, "e": entity}),
+                    )
+                )
+            )
+
+    @staticmethod
+    async def list_for_user(
+        db: AsyncSession,
+        user_id: str,
+        *,
+        limit: int,
+        cursor: tuple[datetime, str] | None = None,
+    ) -> list[Notification]:
+        query = (
+            select(Notification)
+            .where(Notification.user_id == user_id)
+            .order_by(Notification.created_at.desc(), Notification.id.desc())
+            .limit(limit)
+        )
+        if cursor:
+            created_at, notification_id = cursor
+            query = query.where(
+                or_(
+                    Notification.created_at < created_at,
+                    (Notification.created_at == created_at) & (Notification.id < notification_id),
+                )
+            )
+        return list((await db.scalars(query)).all())
+
+    @staticmethod
+    async def unread_count(db: AsyncSession, user_id: str) -> int:
+        return int(await db.scalar(
+            select(func.count(Notification.id)).where(
+                Notification.user_id == user_id,
+                Notification.is_read.isnot(True),
+            )
+        ) or 0)
+
+    @staticmethod
+    async def set_read_state(
+        db: AsyncSession,
+        user_id: str,
+        notification_ids: list[str],
+        is_read: bool,
+    ) -> int:
+        """Update only notifications owned by the caller. The caller commits."""
+        if not notification_ids:
+            return 0
+        changed_state = (
+            Notification.is_read.isnot(True)
+            if is_read
+            else Notification.is_read.is_(True)
+        )
+        result = await db.execute(
+            update(Notification)
+            .where(
+                Notification.user_id == user_id,
+                Notification.id.in_(notification_ids),
+                changed_state,
+            )
+            .values(
+                is_read=is_read,
+                last_modified_by=user_id,
+                updated_at=datetime.utcnow(),
+            )
+        )
+        count = int(result.rowcount or 0)
+        if count:
+            await NotificationService.notify_recipient_changed(db, user_id)
+        return count
 
 
 class LedgerService:

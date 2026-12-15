@@ -458,3 +458,41 @@ async def test_plain_member_cannot_approve_a_submission(
     )
 
     assert response.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_global_supervisor_approves_a_submission(
+    superuser_client, admin_id, record_id_factory, db_session, seeded
+):
+    """Supervisors (project_manager role) review work even outside project membership."""
+    _, submission_id, _ = await _submitted_task(
+        superuser_client, admin_id, record_id_factory, db_session
+    )
+    reviewer = await _actor(db_session, RoleCode.PROJECT_MANAGER)
+
+    response = await superuser_client.post(
+        f"/api/project-tasks/submissions/{submission_id}/approve",
+        json={"decision": "approved", "remarks": "Supervisor review"},
+        headers={k: v for k, v in reviewer.items() if k != "user_id"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["data"]["decision"] == "approved"
+
+
+@pytest.mark.asyncio
+async def test_plain_employee_cannot_approve_a_submission(
+    superuser_client, admin_id, record_id_factory, db_session, seeded
+):
+    _, submission_id, _ = await _submitted_task(
+        superuser_client, admin_id, record_id_factory, db_session
+    )
+    reviewer = await _actor(db_session, RoleCode.EMPLOYEE, membership_role="member")
+
+    response = await superuser_client.post(
+        f"/api/project-tasks/submissions/{submission_id}/approve",
+        json={"decision": "approved"},
+        headers={k: v for k, v in reviewer.items() if k != "user_id"},
+    )
+
+    assert response.status_code == 403

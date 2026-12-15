@@ -1,10 +1,12 @@
 <script lang="ts">
+  import { Button } from "$lib/components/ui/button/index.js";
+  import { Textarea } from "$lib/components/ui/textarea/index.js";
   import { ApiError } from "$lib/api/index.js";
   import {
     sendAssistantMessage,
     type AssistantMessage,
   } from "$lib/assistant/api.js";
-  import { toast } from "$lib/notifications";
+  import { toast } from "svelte-sonner";
 
   import ArrowUpIcon from "@lucide/svelte/icons/arrow-up";
   import ArrowUpRightIcon from "@lucide/svelte/icons/arrow-up-right";
@@ -155,12 +157,12 @@
 <div class="assistant-dock">
   <section
     id="assistant-chat-panel"
-    class="assistant-panel flex flex-col gap-0 overflow-hidden border border-base-300 bg-base-100 text-base-content"
+    class="assistant-panel flex flex-col shadow-xl gap-0 overflow-hidden border border-border bg-card text-foreground"
     aria-labelledby="assistant-chat-title"
     hidden={!open}
   >
     <header
-      class="assistant-header border-b border-base-300/70 px-4 pb-3 pt-4 sm:px-5"
+      class="assistant-header border-b border-border/70 px-4 pb-3 pt-4 sm:px-5"
     >
       <div class="flex items-start gap-3">
         <div
@@ -184,23 +186,23 @@
           </div>
         </div>
         <div class="flex shrink-0 items-center gap-1">
-          <button
+          <Button variant="ghost" size="icon-sm"
             type="button"
-            class="btn btn-ghost btn-sm btn-square text-base-content/60"
+            class="text-foreground/60"
             aria-label="Start a New Chat"
             onclick={startNewChat}
             disabled={sending}
           >
             <PlusIcon />
-          </button>
-          <button
+          </Button>
+          <Button variant="ghost" size="icon-sm"
             type="button"
-            class="btn btn-ghost btn-sm btn-square text-base-content/60"
+            class="text-foreground/60"
             aria-label="Close Chat"
             onclick={() => (open = false)}
           >
             <XIcon />
-          </button>
+          </Button>
         </div>
       </div>
     </header>
@@ -239,7 +241,7 @@
             <SparklesIcon class="size-3.5" />
           </span>
           <div
-            class="flex items-center gap-1 rounded-lg border border-base-300/70 bg-base-100 px-3.5 py-3"
+            class="flex items-center gap-1 rounded-lg border border-border/70 bg-card px-3.5 py-3"
           >
             <span class="typing-dot"></span>
             <span class="typing-dot delay-one"></span>
@@ -252,66 +254,66 @@
       {#if messages.length === 1}
         <div class="mt-2 flex flex-col gap-2">
           <p
-            class="px-1 text-xs font-semibold tracking-normal text-base-content/60"
+            class="px-1 text-xs font-semibold tracking-normal text-foreground/60"
           >
             Try Asking
           </p>
           {#each suggestions as suggestion (suggestion.label)}
             <button
-              class="suggestion-row flex items-center gap-2.5 rounded-md border border-base-300/70 bg-base-100 px-3 py-2.5 text-left text-xs font-medium transition hover:border-primary/30 hover:bg-base-200/50"
+              class="suggestion-row flex items-center gap-2.5 rounded-md border border-border/70 bg-card px-3 py-2.5 text-left text-xs font-medium transition hover:border-primary/30 hover:bg-muted/50"
               onclick={() => choosePrompt(suggestion.prompt)}
             >
               <suggestion.icon class="size-4 text-primary" />
               {suggestion.label}
-              <ArrowUpRightIcon class="ml-auto size-3.5 text-base-content/60" />
+              <ArrowUpRightIcon class="ml-auto size-3.5 text-foreground/60" />
             </button>
           {/each}
         </div>
       {/if}
     </div>
 
-    <div class="border-t border-base-300/70 bg-base-100/90 p-3 sm:p-4">
+    <div class="border-t border-border/70 bg-card/90 p-3 sm:p-4">
       <form
-        class="composer rounded-lg border border-base-300/80 bg-base-200 p-2"
+        class="composer rounded-lg border border-border/80 bg-muted p-2"
         onsubmit={(event) => {
           event.preventDefault();
           void send();
         }}
       >
-        <textarea
-          bind:this={textareaRef}
+        <Textarea
+          bind:ref={textareaRef}
           bind:value={draft}
           onkeydown={handleKeydown}
           rows={2}
           maxlength={4000}
           placeholder="Ask about work, or describe an action…"
           aria-label="Message the OCMC Assistant"
-          class="textarea border-base-300 w-full textarea-sm min-h-[58px] border-0 bg-transparent px-2 py-1 text-sm shadow-none"
+          class="min-h-[58px] border-0 py-1 shadow-none"
           disabled={sending}
-        ></textarea>
+        ></Textarea>
         <div class="flex items-center justify-between gap-2 px-1 pb-0.5">
-          <span class="text-xs text-base-content/60">
+          <span class="text-xs text-foreground/60">
             Enter to send · Shift+Enter for a new line
           </span>
-          <button
+          <Button size="icon"
             type="submit"
-            class="btn btn-primary btn-sm btn-square send-button size-8 rounded-md"
+            class="size-8 rounded-md"
             aria-label="Send Message"
             disabled={!draft.trim() || sending}
           >
             <ArrowUpIcon />
-          </button>
+          </Button>
         </div>
       </form>
-      <p class="mt-2 text-center text-xs leading-relaxed text-base-content/60">
+      <p class="mt-2 text-center text-xs leading-relaxed text-foreground/60">
         Reply yes to confirm a proposed change, or cancel to discard it.
       </p>
     </div>
   </section>
 
-  <button
+  <Button size="sm"
     type="button"
-    class="btn btn-primary btn-sm launcher-button gap-2 rounded-lg px-3.5 shadow-lg"
+    class="px-3.5 shadow-lg"
     aria-label={open ? "Close OCMC assistant" : "Open OCMC assistant"}
     aria-expanded={open}
     aria-controls="assistant-chat-panel"
@@ -323,7 +325,7 @@
       <SparklesIcon class="size-4" />
     </span>
     <span>{open ? "Close chat" : "Ask HQ"}</span>
-  </button>
+  </Button>
 </div>
 
 <style>
@@ -341,8 +343,7 @@
     width: min(420px, calc(100vw - 2.5rem));
     height: min(640px, calc(100dvh - 6.5rem));
     min-height: min(420px, calc(100dvh - 6.5rem));
-    border-radius: var(--radius-box);
-    box-shadow: var(--shadow-xl);
+    border-radius: var(--radius-xl);
     animation: chat-enter 160ms ease-out;
   }
 
@@ -350,24 +351,11 @@
     display: none;
   }
 
-  :global(.launcher-button) {
-    background: var(--color-primary);
-    color: var(--color-primary-content);
-    box-shadow: var(--shadow-xl);
-  }
-
-  :global(.launcher-button:hover:not(:disabled)) {
-    background: color-mix(
-      in oklab,
-      var(--color-primary) 88%,
-      var(--color-base-100)
-    );
-  }
 
   .launcher-icon {
     background: color-mix(
       in oklab,
-      var(--color-primary-content) 14%,
+      var(--color-primary-foreground) 14%,
       transparent
     );
   }
@@ -376,20 +364,20 @@
     background: color-mix(
       in oklab,
       var(--color-primary) 10%,
-      var(--color-base-100)
+      var(--color-card)
     );
     color: var(--color-primary);
   }
 
   .setup-badge {
-    background: var(--color-base-200);
-    color: var(--color-base-content);
+    background: var(--color-muted);
+    color: var(--color-foreground);
   }
 
   .assistant-thread {
-    background: var(--color-base-200);
+    background: var(--color-muted);
     scrollbar-width: thin;
-    scrollbar-color: var(--color-base-300) transparent;
+    scrollbar-color: var(--color-border) transparent;
   }
 
   .message-row.user-message {
@@ -405,44 +393,31 @@
     background: color-mix(
       in oklab,
       var(--color-primary) 10%,
-      var(--color-base-100)
+      var(--color-card)
     );
     color: var(--color-primary);
   }
 
   .user-message .message-bubble {
     background: var(--color-primary);
-    color: var(--color-primary-content);
+    color: var(--color-primary-foreground);
   }
 
   .message-row:not(.user-message) .message-bubble {
-    border: 1px solid var(--color-base-300);
-    background: var(--color-base-100);
-    color: var(--color-base-content);
+    border: 1px solid var(--color-border);
+    background: var(--color-card);
+    color: var(--color-foreground);
   }
 
   .suggestion-row {
-    color: var(--color-base-content);
-  }
-
-  .composer :global(.send-button) {
-    background: var(--color-primary);
-    color: var(--color-primary-content);
-  }
-
-  .composer :global(.send-button:hover:not(:disabled)) {
-    background: color-mix(
-      in oklab,
-      var(--color-primary) 88%,
-      var(--color-base-100)
-    );
+    color: var(--color-foreground);
   }
 
   .typing-dot {
     width: 4px;
     height: 4px;
     border-radius: 50%;
-    background: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+    background: color-mix(in oklab, var(--color-foreground) 62%, transparent);
     animation: pulse 900ms ease-in-out infinite alternate;
   }
 

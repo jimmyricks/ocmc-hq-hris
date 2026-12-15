@@ -1,50 +1,49 @@
-<script lang="ts">
-  import type { Snippet } from "svelte";
-  import type { HTMLButtonAttributes } from "svelte/elements";
-  import { cn } from "$lib/utils.js";
-  let {
-    children,
-    size = "sm",
-    icon = false,
-    variant = "default",
-    class: className,
-    ...rest
-  }: Omit<HTMLButtonAttributes, "class"> & {
-    children?: Snippet;
-    size?: "xs" | "sm" | "md" | "lg" | "xl";
-    icon?: boolean;
-    variant?: string;
-    class?: string;
-  } = $props();
+<script lang="ts" module>
+	import { tv, type VariantProps } from "tailwind-variants";
 
-  const variantClasses: Record<string, string> = {
-    default: "btn-primary",
-    primary: "btn-primary",
-    secondary: "btn-soft btn-secondary",
-    outline: "btn-outline border-base-300",
-    ghost: "btn-ghost",
-    destructive: "btn-soft btn-error",
-    success: "btn-soft btn-success",
-    warning: "btn-soft btn-warning",
-    info: "btn-soft btn-info",
-  };
-  const sizeClasses: Record<string, string> = {
-    xs: "btn-xs",
-    sm: "btn-sm",
-    md: "btn-md",
-    lg: "btn-lg",
-    xl: "btn-xl",
-  };
+	const inputGroupButtonVariants = tv({
+		base: "gap-2 text-sm flex items-center shadow-none",
+		variants: {
+			size: {
+				xs: "h-6 gap-1 rounded-[calc(var(--radius)_-_3px)] px-1.5 [&>svg:not([class*='size-'])]:size-3.5",
+				sm: "",
+				"icon-xs": "size-6 rounded-[calc(var(--radius)_-_3px)] p-0 has-[>svg]:p-0",
+				"icon-sm": "size-8 p-0 has-[>svg]:p-0",
+			},
+		},
+		defaultVariants: {
+			size: "xs",
+		},
+	});
+
+	export type InputGroupButtonSize = VariantProps<typeof inputGroupButtonVariants>["size"];
 </script>
 
-<button
-  type="button"
-  class={cn(
-    "btn",
-    variantClasses[variant] ?? "btn-primary",
-    sizeClasses[size] ?? "btn-sm",
-    icon && "btn-square",
-    className,
-  )}
-  {...rest}>{@render children?.()}</button
+<script lang="ts">
+	import { Button } from "$lib/components/ui/button/index.js";
+	import { cn } from "$lib/utils.js";
+	import type { ComponentProps } from "svelte";
+
+	let {
+		ref = $bindable(null),
+		class: className,
+		children,
+		type = "button",
+		variant = "ghost",
+		size = "xs",
+		...restProps
+	}: Omit<ComponentProps<typeof Button>, "href" | "size"> & {
+		size?: InputGroupButtonSize;
+	} = $props();
+</script>
+
+<Button
+	bind:ref
+	{type}
+	data-size={size}
+	{variant}
+	class={cn(inputGroupButtonVariants({ size }), className)}
+	{...restProps}
 >
+	{@render children?.()}
+</Button>

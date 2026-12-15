@@ -1,7 +1,10 @@
 <script lang="ts">
+  import { Skeleton } from "$lib/components/ui/skeleton/index.js";
+  import { Badge } from "$lib/components/ui/badge/index.js";
+  import { Button } from "$lib/components/ui/button/index.js";
   import { createQuery } from "@tanstack/svelte-query";
   import { browser } from "$app/environment";
-  import { toast } from "$lib/notifications";
+  import { toast } from "svelte-sonner";
   import { taskApi } from "$lib/task-manager/api.js";
   import { getTaskWorkflowProgress, transitionTask } from "$lib/api/workflow";
   import * as projectTasks from "$lib/api/project-tasks";
@@ -20,6 +23,8 @@
   import type { Task, TaskType } from "$lib/task-manager/types.js";
   import { viewSettings } from "$lib/task-manager/view-settings.svelte.js";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
+  import * as Avatar from "$lib/components/ui/avatar/index.js";
+  import { avatarUrlForUser } from "$lib/user-avatar-cache.svelte.js";
   import DataTableEmptyState from "$lib/components/data-table-empty-state.svelte";
 
   import AlertTriangleIcon from "@lucide/svelte/icons/alert-triangle";
@@ -113,18 +118,18 @@
   }
 
   const COLOR_VARS: Record<string, string> = {
-    neutral: "var(--color-base-content)",
+    neutral: "var(--color-foreground)",
     primary: "var(--color-primary)",
     info: "var(--color-info)",
     warning: "var(--color-warning)",
     success: "var(--color-success)",
-    error: "var(--color-error)",
+    error: "var(--color-destructive)",
   };
 
   function columnColor(column: KanbanColumn): string {
     const badgeColor = WORKFLOW_STATE_META[column.slug]?.color;
     if (badgeColor) return badgeColor;
-    if (!column.color) return "var(--color-base-content)";
+    if (!column.color) return "var(--color-foreground)";
     return COLOR_VARS[column.color] ?? column.color;
   }
 
@@ -348,10 +353,10 @@
   <div class="kanban-board" aria-hidden="true">
     {#each Array.from({ length: 4 }) as _, index (index)}
       <div class="kanban-col">
-        <div class="skeleton h-5 w-24"></div>
+        <Skeleton class="h-5 w-24"></Skeleton>
         <div class="flex flex-col gap-2">
-          <div class="skeleton h-20 w-full rounded-box"></div>
-          <div class="skeleton h-20 w-full rounded-box"></div>
+          <Skeleton class="h-20 w-full rounded-xl"></Skeleton>
+          <Skeleton class="h-20 w-full rounded-xl"></Skeleton>
         </div>
       </div>
     {/each}
@@ -395,7 +400,7 @@
           <h3 class="min-w-0 flex-1 truncate text-sm font-semibold">
             {column.label}
           </h3>
-          <span class="badge badge-sm badge-soft">{columnTasks.length}</span>
+          <Badge variant="muted">{columnTasks.length}</Badge>
         </header>
         <div class="kanban-col-dropzone flex flex-col gap-2">
           {#each columnTasks as task (task.id)}
@@ -431,17 +436,21 @@
                     }}
                   >
                     <DropdownMenu.Trigger>
-                      <button
-                        type="button"
-                        class="btn btn-ghost btn-xs btn-square -mr-1 -mt-1"
-                        aria-label="Task actions"
-                      >
-                        <EllipsisIcon class="size-4" aria-hidden="true" />
-                      </button>
+                      {#snippet child({ props })}
+                        <Button
+                          {...props}
+                          variant="ghost"
+                          size="icon-xs"
+                          class="-mr-1 -mt-1"
+                          aria-label="Task actions"
+                        >
+                          <EllipsisIcon aria-hidden="true" />
+                        </Button>
+                      {/snippet}
                     </DropdownMenu.Trigger>
                     <DropdownMenu.Content align="end" class="w-52">
                       {#if menuLoading.has(task.id)}
-                        <div class="px-2 py-1.5 text-xs text-base-content/60">
+                        <div class="px-2 py-1.5 text-xs text-foreground/60">
                           Loading moves…
                         </div>
                       {:else if menuTargets[task.id] !== undefined}
@@ -460,7 +469,7 @@
                             Move to {target.label}
                           </DropdownMenu.Item>
                         {:else}
-                          <div class="px-2 py-1.5 text-xs text-base-content/60">
+                          <div class="px-2 py-1.5 text-xs text-foreground/60">
                             No moves available
                           </div>
                         {/each}
@@ -470,39 +479,37 @@
                 </span>
               </div>
               <div class="flex flex-wrap items-center gap-1.5">
-                <span
-                  class={`badge badge-sm badge-soft ${priority.badgeClass}`}
-                  >{priority.label}</span
-                >
+                <Badge variant={priority.badgeVariant}
+                  >{priority.label}</Badge>
                 {#if typeName}
-                  <span class="min-w-0 truncate text-xs text-base-content/60"
+                  <span class="min-w-0 truncate text-xs text-foreground/60"
                     >{typeName}</span
                   >
                 {/if}
               </div>
               <div
-                class="flex items-center justify-between gap-2 border-t border-base-300/60 pt-2"
+                class="flex items-center justify-between gap-2 border-t border-border/60 pt-2"
               >
                 <div class="flex min-w-0 items-center gap-1.5">
                   {#if task.assignee_name}
-                    <div class="avatar avatar-placeholder shrink-0" aria-hidden="true">
-                      <div
-                        class="size-6 rounded-full bg-primary/10 text-[10px] font-semibold text-primary"
-                      >
-                        {initials(task.assignee_name)}
-                      </div>
-                    </div>
-                    <span class="min-w-0 truncate text-xs text-base-content/70"
+                    {@const assigneeAvatar = avatarUrlForUser(task.assignee_user_id)}
+                    <Avatar.Root size="sm" aria-hidden="true">
+                      {#if assigneeAvatar}
+                        <Avatar.Image src={assigneeAvatar} alt={task.assignee_name} />
+                      {/if}
+                      <Avatar.Fallback>{initials(task.assignee_name)}</Avatar.Fallback>
+                    </Avatar.Root>
+                    <span class="min-w-0 truncate text-xs text-foreground/70"
                       >{task.assignee_name}</span
                     >
                   {:else}
-                    <span class="text-xs text-base-content/50">Unassigned</span>
+                    <span class="text-xs text-foreground/50">Unassigned</span>
                   {/if}
                 </div>
                 <div class="flex shrink-0 items-center gap-1.5">
                   {#if due?.isOverdue}
                     <span
-                      class="inline-flex items-center gap-1 text-xs text-error"
+                      class="inline-flex items-center gap-1 text-xs text-destructive"
                       title={due.absolute}
                     >
                       <AlertTriangleIcon class="size-3.5" aria-hidden="true" />
@@ -510,14 +517,16 @@
                     </span>
                   {:else if task.due_date}
                     <span
-                      class="text-xs text-base-content/60"
+                      class="text-xs text-foreground/60"
                       title={due.absolute}>{due.relative}</span
                     >
                   {/if}
                   {#if deliverableUrl}
-                    <button
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
                       type="button"
-                      class="inline-flex items-center text-error"
+                      class="text-destructive"
                       aria-label={`Open deliverable for ${task.title} in a new tab`}
                       onclick={(event) => {
                         event.stopPropagation();
@@ -529,10 +538,10 @@
                       }}
                     >
                       <ExternalLinkIcon class="size-3.5" aria-hidden="true" />
-                    </button>
+                    </Button>
                   {:else if task.deliverable?.has_deliverable}
                     <span
-                      class="inline-flex items-center text-base-content/60"
+                      class="inline-flex items-center text-foreground/60"
                       title="Text Deliverable Submitted"
                     >
                       <FileTextIcon class="size-3.5" aria-hidden="true" />
@@ -546,11 +555,11 @@
             <div class="kanban-ghosts">
               {#each Array.from({ length: 2 }) as _, index (index)}
                 <div class="kanban-card kanban-card--ghost" aria-hidden="true">
-                  <div class="h-3.5 w-3/5 rounded bg-base-300/60"></div>
-                  <div class="h-3 w-2/5 rounded bg-base-300/40"></div>
-                  <div class="mt-1 flex items-center justify-between border-t border-base-300/60 pt-2">
-                    <div class="h-3 w-1/4 rounded bg-base-300/40"></div>
-                    <div class="h-3 w-1/5 rounded bg-base-300/40"></div>
+                  <div class="h-3.5 w-3/5 rounded bg-muted/60"></div>
+                  <div class="h-3 w-2/5 rounded bg-muted/40"></div>
+                  <div class="mt-1 flex items-center justify-between border-t border-border/60 pt-2">
+                    <div class="h-3 w-1/4 rounded bg-muted/40"></div>
+                    <div class="h-3 w-1/5 rounded bg-muted/40"></div>
                   </div>
                 </div>
               {/each}
@@ -582,16 +591,16 @@
     padding: 0.5rem;
     background-color: color-mix(
       in oklab,
-      var(--kanban-col-color, var(--color-base-content)) 8%,
+      var(--kanban-col-color, var(--color-foreground)) 8%,
       transparent
     );
     border: 1px solid
       color-mix(
         in oklab,
-        var(--kanban-col-color, var(--color-base-content)) 18%,
+        var(--kanban-col-color, var(--color-foreground)) 18%,
         transparent
       );
-    border-radius: var(--radius-box, 0.5rem);
+    border-radius: var(--radius-xl, 0.5rem);
   }
 
   .kanban-col-dropzone {
@@ -600,7 +609,7 @@
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: 0.25rem;
-    border-radius: var(--radius-box, 0.5rem);
+    border-radius: var(--radius-xl, 0.5rem);
     transition: background-color 120ms ease;
     scrollbar-width: thin;
   }
@@ -620,9 +629,9 @@
     flex-direction: column;
     gap: 0.5rem;
     padding: 0.75rem;
-    background: var(--color-base-100);
-    border: 1px solid var(--color-base-300);
-    border-radius: var(--radius-box, 0.5rem);
+    background: var(--color-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xl, 0.5rem);
     cursor: grab;
     transition:
       border-color 120ms ease,
@@ -630,7 +639,7 @@
   }
 
   .kanban-card:hover {
-    border-color: color-mix(in oklab, var(--color-primary) 45%, var(--color-base-300));
+    border-color: color-mix(in oklab, var(--color-primary) 45%, var(--color-border));
     box-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
   }
 
@@ -650,7 +659,7 @@
   }
 
   .kanban-card--ghost:hover {
-    border-color: var(--color-base-300);
+    border-color: var(--color-border);
     box-shadow: none;
   }
 
@@ -665,7 +674,7 @@
     padding-block: 0.25rem;
     text-align: center;
     font-size: 0.75rem;
-    color: color-mix(in oklab, var(--color-base-content) 50%, transparent);
+    color: color-mix(in oklab, var(--color-foreground) 50%, transparent);
   }
 
   @media (max-width: 40rem) {

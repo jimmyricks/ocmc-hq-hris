@@ -1,17 +1,17 @@
 <script lang="ts">
-  import type { Snippet } from "svelte";
-  import type { HTMLAttributes } from "svelte/elements";
-  import { cn } from "$lib/utils.js";
-  let {
-    children,
-    class: className,
-    ...rest
-  }: HTMLAttributes<HTMLHeadingElement> & {
-    children?: Snippet;
-    class?: string;
-  } = $props();
+	import { Dialog as DialogPrimitive } from "bits-ui";
+	import { cn } from "$lib/utils.js";
+
+	let {
+		ref = $bindable(null),
+		class: className,
+		...restProps
+	}: DialogPrimitive.TitleProps = $props();
 </script>
 
-<h2 class={cn("m-0 text-lg font-semibold tracking-tight", className)} {...rest}>
-  {@render children?.()}
-</h2>
+<DialogPrimitive.Title
+	bind:ref
+	data-slot="dialog-title"
+	class={cn("font-heading text-base leading-none font-medium", className)}
+	{...restProps}
+/>

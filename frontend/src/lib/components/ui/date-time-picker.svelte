@@ -7,6 +7,7 @@
     label: string;
     value?: string;
     defaultTime?: string;
+    step?: number | string;
     onValueChange?: (value: string) => void;
   }
 
@@ -15,11 +16,12 @@
     label,
     value = $bindable(""),
     defaultTime = "09:00",
+    step,
     onValueChange,
   }: Props = $props();
 
   let dateValue = $derived(value.slice(0, 10));
-  let timeValue = $derived(value.slice(11, 16));
+  let timeValue = $derived(value.slice(11));
 
   function handleDateChange(date: string) {
     const time = timeValue || defaultTime;
@@ -49,6 +51,7 @@
       type="time"
       value={timeValue || (dateValue ? defaultTime : "")}
       disabled={!dateValue}
+      {step}
       oninput={handleTimeInput}
     />
   </div>

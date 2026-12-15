@@ -1,4 +1,9 @@
 <script lang="ts">
+  import * as Card from "$lib/components/ui/card/index.js";
+  import * as Field from "$lib/components/ui/field/index.js";
+  import * as Alert from "$lib/components/ui/alert/index.js";
+  import { Button } from "$lib/components/ui/button/index.js";
+  import { Input } from "$lib/components/ui/input/index.js";
   import { afterNavigate, replaceState } from "$app/navigation";
   import { defaults, superForm } from "sveltekit-superforms/client";
   import { zod4Client } from "sveltekit-superforms/adapters";
@@ -95,131 +100,128 @@
   }
 </script>
 
-<div class="flex min-h-dvh items-center justify-center bg-base-200 p-4">
-  <section class="card w-full max-w-md bg-base-100 shadow-sm" aria-labelledby="register-title">
-    <div class="card-body gap-5 p-6">
+<div class="flex min-h-dvh items-center justify-center bg-muted p-4">
+  <Card.Root role="region" class="w-full max-w-md py-0" aria-labelledby="register-title">
+    <div class="gap-5 p-6">
       <div>
-        <h1 id="register-title" class="text-2xl font-semibold text-base-content">Create your account</h1>
-        <p class="mt-2 text-sm text-base-content/70">Use your invitation to register for OC HQ.</p>
+        <h1 id="register-title" class="text-2xl font-semibold text-foreground">Create your account</h1>
+        <p class="mt-2 text-sm text-foreground/70">Use your invitation to register for OC HQ.</p>
       </div>
 
       {#if phase === "loading"}
-        <p class="text-sm text-base-content/70" role="status">Checking your invitation...</p>
+        <p class="text-sm text-foreground/70" role="status">Checking your invitation...</p>
       {:else if phase === "invalid"}
-        <div class="alert alert-error text-sm" role="alert">{invalidMessage}</div>
-        <a class="btn btn-outline btn-primary" href="/login">Back to sign in</a>
+        <Alert.Root variant="destructive">{invalidMessage}</Alert.Root>
+        <Button variant="default" href="/login">Back to sign in</Button>
       {:else if phase === "submitted"}
         <div class="space-y-4">
-          <div class="alert alert-success text-sm" role="status">
+          <Alert.Root variant="success" role="status">
             Your registration was submitted. An administrator will review it. Once approved, sign in with your email or username and password.
-          </div>
-          <a class="btn btn-outline w-full" href="/login">Back to sign in</a>
+          </Alert.Root>
+          <Button variant="outline" class="w-full" href="/login">Back to sign in</Button>
         </div>
       {:else}
         {#if invitedEmail}
-          <div class="rounded-lg border border-base-300 bg-base-200/60 p-3">
-            <span class="block text-sm font-medium text-base-content/70">Invited email</span>
-            <span class="mt-1 block text-base font-medium text-base-content">{invitedEmail}</span>
+          <div class="rounded-lg border border-border bg-muted/60 p-3">
+            <span class="block label/70">Invited email</span>
+            <span class="mt-1 block text-base font-medium text-foreground">{invitedEmail}</span>
           </div>
         {/if}
 
         <form method="POST" action="/register" use:enhance aria-labelledby="register-title">
           <div class="flex min-w-0 flex-col gap-4">
             {#if !invitedEmail}
-              <div class="fieldset min-w-0">
-                <label class="label font-semibold text-base-content" for="email-{id}">Email</label>
-                <input
+              <Field.Field>
+                <Field.Label for="email-{id}">Email</Field.Label>
+                <Input
                   id="email-{id}"
                   type="email"
-                  class="input input-bordered w-full"
                   autocomplete="email"
                   required
                   aria-invalid={emailError ? "true" : undefined}
                   bind:value={emailInput}
                 />
                 {#if emailError}
-                  <p class="m-0 text-sm text-error">{emailError}</p>
+                  <p class="m-0 text-sm text-destructive">{emailError}</p>
                 {/if}
-              </div>
+              </Field.Field>
             {/if}
-            <div class="fieldset min-w-0">
-              <label class="label font-semibold text-base-content" for="username-{id}">Username</label>
-              <input
+            <Field.Field>
+              <Field.Label for="username-{id}">Username</Field.Label>
+              <Input
                 id="username-{id}"
                 type="text"
-                class="input input-bordered w-full"
                 name="username"
                 autocomplete="username"
                 autocorrect="off"
                 autocapitalize="none"
                 spellcheck="false"
-                minlength="3"
-                maxlength="100"
+                minlength={3}
+                maxlength={100}
                 required
                 aria-invalid={$errors.username?.length ? "true" : undefined}
                 bind:value={$form.username}
               />
               {#each ($errors.username ?? []).filter(Boolean) as message}
-                <p class="m-0 text-sm text-error">{message}</p>
+                <p class="m-0 text-sm text-destructive">{message}</p>
               {/each}
-            </div>
+            </Field.Field>
 
-            <div class="fieldset min-w-0">
-              <label class="label font-semibold text-base-content" for="full-name-{id}">Full name</label>
-              <input
+            <Field.Field>
+              <Field.Label for="full-name-{id}">Full name</Field.Label>
+              <Input
                 id="full-name-{id}"
                 type="text"
-                class="input input-bordered w-full"
                 name="full_name"
                 autocomplete="name"
-                maxlength="255"
+                maxlength={255}
                 required
                 aria-invalid={$errors.full_name?.length ? "true" : undefined}
                 bind:value={$form.full_name}
               />
               {#each ($errors.full_name ?? []).filter(Boolean) as message}
-                <p class="m-0 text-sm text-error">{message}</p>
+                <p class="m-0 text-sm text-destructive">{message}</p>
               {/each}
-            </div>
+            </Field.Field>
 
-            <div class="fieldset min-w-0">
-              <label class="label font-semibold text-base-content" for="password-{id}">Password</label>
-              <div class="join w-full">
-                <input
+            <Field.Field>
+              <Field.Label for="password-{id}">Password</Field.Label>
+              <div class="inline-flex items-stretch w-full">
+                <Input
                   id="password-{id}"
                   type={showPassword ? "text" : "password"}
-                  class="input input-bordered join-item w-full"
+                  class="-ml-px rounded-none first:ml-0 first:rounded-s-lg last:rounded-e-lg"
                   name="password"
                   autocomplete="new-password"
-                  minlength="12"
-                  maxlength="128"
+                  minlength={12}
+                  maxlength={128}
                   required
                   aria-invalid={$errors.password?.length ? "true" : undefined}
                   aria-describedby="password-help-{id}"
                   bind:value={$form.password}
                 />
-                <button
+                <Button variant="outline"
                   type="button"
-                  class="btn btn-outline join-item"
+                  class="-ml-px rounded-none first:ml-0 first:rounded-s-lg last:rounded-e-lg"
                   aria-pressed={showPassword}
                   onclick={() => (showPassword = !showPassword)}
-                >{showPassword ? "Hide" : "Show"}</button>
+                >{showPassword ? "Hide" : "Show"}</Button>
               </div>
-              <p id="password-help-{id}" class="m-0 text-sm text-base-content/60">Use 12 to 128 characters. Do not use your username.</p>
+              <p id="password-help-{id}" class="m-0 text-sm text-foreground/60">Use 12 to 128 characters. Do not use your username.</p>
               {#each ($errors.password ?? []).filter(Boolean) as message}
-                <p class="m-0 text-sm text-error">{message}</p>
+                <p class="m-0 text-sm text-destructive">{message}</p>
               {/each}
-            </div>
+            </Field.Field>
 
             {#if serverError}
-              <p class="m-0 text-sm text-error" role="alert">{serverError}</p>
+              <p class="m-0 text-sm text-destructive" role="alert">{serverError}</p>
             {/if}
-            <button type="submit" class="btn btn-primary w-full" disabled={submitting}>
+            <Button type="submit" class="w-full" disabled={submitting}>
               {submitting ? "Submitting..." : "Submit for approval"}
-            </button>
+            </Button>
           </div>
         </form>
       {/if}
     </div>
-  </section>
+  </Card.Root>
 </div>

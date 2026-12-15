@@ -311,10 +311,13 @@
     ]
   },
   "user": {
+    "avatar_url": null,
+    "contact_number": null,
     "email": "snap_employee@example.com",
     "full_name": "Snapshot Employee",
     "id": "snap-user-employee",
     "is_superuser": false,
+    "nickname": null,
     "roles": [
       "employee"
     ],
@@ -325,8 +328,11 @@
     "active_workspace_id": null,
     "can_manage": false,
     "capabilities": {
+      "can_access_payroll": false,
       "can_manage_active_workspace": false,
+      "can_manage_pay_profiles": false,
       "can_manage_payroll": false,
+      "can_review_payroll_tasks": false,
       "can_view_all_workspaces": true,
       "can_view_global_schedule": false,
       "can_view_hr_directory": false,

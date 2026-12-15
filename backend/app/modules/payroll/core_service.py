@@ -15,7 +15,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.exceptions import BadRequestError, ConflictError, NotFoundError
 from app.core.framework.models.auth import User
-from app.modules.collaboration_audit.services import AuditLogService
+from app.modules.collaboration_audit.services import (
+    AuditLogService,
+    NotificationService,
+)
 from app.modules.payroll.calculations import calculate_payroll
 from app.modules.payroll.models import (
     DtrAdjustment,
@@ -28,7 +31,12 @@ from app.modules.payroll.models import (
     PayslipLine,
     TimePunch,
 )
-from app.modules.project_tasks.models import Task, TaskAssignment
+from app.modules.project_tasks.models import (
+    Project,
+    ProjectMember,
+    Task,
+    TaskAssignment,
+)
 
 PERIOD_TRANSITIONS = {
     "OPEN": {"LOCKED"},
@@ -170,6 +178,51 @@ class PayrollCoreService:
                 await PayrollCoreService._recompute(db, run, period, employee, include_tasks=False)
 
             transition(period, "IN_REVIEW", actor_id)
+
+            project_ids = {
+                task.project_id
+                for tasks in eligible_by_employee.values()
+                for task in tasks
+                if task.project_id
+            }
+            if project_ids:
+                reviewer_ids = set(
+                    (
+                        await db.scalars(
+                            select(ProjectMember.user_id).where(
+                                ProjectMember.project_id.in_(project_ids),
+                                ProjectMember.role == "manager",
+                                ProjectMember.is_active.is_(True),
+                            )
+                        )
+                    ).all()
+                )
+                reviewer_ids.update(
+                    (
+                        await db.scalars(
+                            select(Project.manager_id).where(
+                                Project.id.in_(project_ids),
+                                Project.manager_id.is_not(None),
+                            )
+                        )
+                    ).all()
+                )
+                reviewer_ids.discard(actor_id)
+                period_label = period.label or f"{period.start_date} – {period.end_date}"
+                for reviewer_id in reviewer_ids:
+                    await NotificationService.create_notification(
+                        db,
+                        user_id=reviewer_id,
+                        reference_entity="payroll_period",
+                        reference_id=period.id,
+                        type="payroll_review",
+                        message=(
+                            f"Payroll period “{period_label}” is ready. "
+                            "Review the tasks pending inclusion."
+                        ),
+                        actor_id=actor_id or "system",
+                    )
+
             await db.commit()
             return runs
         except Exception:

@@ -157,6 +157,8 @@ async def list_users(
     search: str = None,
     role: list[str] | None = Query(None),
     is_active: list[bool] | None = Query(None),
+    sort: str | None = Query(None),
+    order: str = Query("asc", pattern="^(asc|desc)$"),
     db: AsyncSession = Depends(get_db),
     current_user: CurrentUser = Depends(get_current_user_from_token)
 ):
@@ -167,7 +169,23 @@ async def list_users(
     effective_limit = limit or page_size
     effective_skip = skip if limit is not None else (page - 1) * page_size
 
-    query = select(User).options(selectinload(User.roles)).order_by(User.full_name, User.username)
+    sortable_columns = {
+        "full_name": User.full_name,
+        "username": User.username,
+        "email": User.email,
+        "is_active": User.is_active,
+        "created_at": User.created_at,
+    }
+    sort_column = sortable_columns.get(sort or "")
+    if sort_column is None:
+        query = select(User).options(selectinload(User.roles)).order_by(User.full_name, User.username)
+    else:
+        direction = sort_column.desc() if order == "desc" else sort_column.asc()
+        query = (
+            select(User)
+            .options(selectinload(User.roles))
+            .order_by(direction.nulls_last(), User.id)
+        )
 
     if search:
         query = query.where(

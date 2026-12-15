@@ -4,6 +4,8 @@ Workspaces are created by seed data and migrations; the API has no create route,
 WorkspaceCreate. `id` and audit fields are server-controlled and never accepted on Update.
 """
 
+from typing import Optional
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -79,6 +81,9 @@ class WorkspaceCapabilities(BaseModel):
     can_view_all_workspaces: bool
     can_manage_active_workspace: bool
     can_manage_payroll: bool
+    can_access_payroll: bool
+    can_manage_pay_profiles: bool
+    can_review_payroll_tasks: bool
     can_view_global_schedule: bool
     can_view_hr_directory: bool
     is_system_admin: bool
@@ -99,4 +104,6 @@ class DirectoryUserRead(BaseModel):
     username: str
     email: str
     full_name: str
+    nickname: Optional[str] = None
+    avatar_url: Optional[str] = None
     is_active: bool

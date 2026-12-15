@@ -9,12 +9,18 @@ export type AuditLogFilters = {
 	date_to?: string;
 };
 
-export type LedgerFilters = {
-	user_id?: string;
-	entry_type?: string;
-	reference_entity?: string;
-	period_from?: string;
-	period_to?: string;
+export type WorkflowLedgerFilters = {
+	entity_type?: string;
+	record_id?: string;
+	action?: string;
+	changed_by?: string;
+	date_from?: string;
+	date_to?: string;
+};
+
+export type ErrorLogFilters = {
+	date_from?: string;
+	date_to?: string;
 };
 
 function withoutBlank<T extends Record<string, string | undefined>>(filters: T): Partial<T> {
@@ -38,9 +44,30 @@ export const auditApi = {
 		return res.data;
 	},
 
-	async getLedger(filters: LedgerFilters = {}, page = 1, page_size = 50) {
+	async getAuditLog(logId: string) {
 		const res = await apiClient
-			.GET('/api/audit-ledger/ledger', { params: { query: { ...withoutBlank(filters), page, page_size } } })
+			.GET('/api/audit-ledger/audit-logs/{log_id}', { params: { path: { log_id: logId } } })
+			.then(unwrap);
+		return res.data;
+	},
+
+	async getWorkflowLedger(filters: WorkflowLedgerFilters = {}, page = 1, page_size = 50) {
+		const res = await apiClient
+			.GET('/api/audit-ledger/workflow-ledger', { params: { query: { ...withoutBlank(filters), page, page_size } } })
+			.then(unwrap);
+		return res.data;
+	},
+
+	async getErrorLogs(filters: ErrorLogFilters = {}, page = 1, page_size = 50) {
+		const res = await apiClient
+			.GET('/api/audit-ledger/error-logs', { params: { query: { ...withoutBlank(filters), page, page_size } } })
+			.then(unwrap);
+		return res.data;
+	},
+
+	async getErrorLog(errorId: string) {
+		const res = await apiClient
+			.GET('/api/audit-ledger/error-logs/{error_id}', { params: { path: { error_id: errorId } } })
 			.then(unwrap);
 		return res.data;
 	},

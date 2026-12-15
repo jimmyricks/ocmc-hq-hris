@@ -1,94 +1,48 @@
 <script lang="ts">
-  import { getContext, tick, type Snippet } from "svelte";
-  import type { HTMLDialogAttributes } from "svelte/elements";
-  import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
-  import { cn } from "$lib/utils.js";
-  import { clearDialogError, dialogError } from "$lib/notifications.js";
-  import { DIALOG_CONTEXT, type DialogContext } from "./context.js";
+	import { Dialog as DialogPrimitive } from "bits-ui";
+	import XIcon from '@lucide/svelte/icons/x';
+	import { Button } from "$lib/components/ui/button/index.js";
+	import { cn, type WithoutChildrenOrChild } from "$lib/utils.js";
+	import DialogOverlay from "./dialog-overlay.svelte";
+	import DialogPortal from "./dialog-portal.svelte";
+	import type { Snippet } from "svelte";
+	import type { ComponentProps } from "svelte";
 
-  let {
-    children,
-    class: className,
-    position = "middle",
-    resetScrollOnOpen = false,
-    ...rest
-  }: Omit<HTMLDialogAttributes, "class" | "open"> & {
-    children?: Snippet;
-    class?: string;
-    position?: "middle" | "top" | "bottom" | "start" | "end";
-    resetScrollOnOpen?: boolean;
-  } = $props();
-  const dialogState = getContext<DialogContext>(DIALOG_CONTEXT);
-  let element: HTMLDialogElement;
-  let wasOpen = false;
-
-  $effect(() => {
-    if (!element) return;
-    const open = dialogState.open;
-    if (open && !element.open) element.showModal();
-    if (!open && element.open) element.close();
-    if (open && !wasOpen && resetScrollOnOpen) {
-      element.scrollTop = 0;
-      if (element.firstElementChild instanceof HTMLElement) {
-        element.firstElementChild.scrollTop = 0;
-      }
-    }
-    if (wasOpen && !open) clearDialogError();
-    wasOpen = open;
-  });
-
-  let errorBanner = $state<HTMLDivElement>();
-  const reduceMotion =
-    typeof matchMedia !== "undefined" &&
-    matchMedia("(prefers-reduced-motion: reduce)").matches;
-  $effect(() => {
-    if (!$dialogError) return;
-    void tick().then(() =>
-      errorBanner?.scrollIntoView({
-        block: "nearest",
-        behavior: reduceMotion ? "auto" : "smooth",
-      }),
-    );
-  });
+	let {
+		ref = $bindable(null),
+		class: className,
+		portalProps,
+		children,
+		showCloseButton = true,
+		...restProps
+	}: WithoutChildrenOrChild<DialogPrimitive.ContentProps> & {
+		portalProps?: WithoutChildrenOrChild<ComponentProps<typeof DialogPortal>>;
+		children: Snippet;
+		showCloseButton?: boolean;
+	} = $props();
 </script>
 
-<dialog
-  bind:this={element}
-  class={cn("modal", `modal-${position}`)}
-  {...{ closedby: "any" } as any}
-  onclose={() => dialogState.setOpen(false)}
-  onclick={(event) => {
-    if (event.target === element) dialogState.setOpen(false);
-  }}
-  {...rest}
->
-  <div
-    class={cn(
-      "modal-box relative max-w-lg bg-base-100 p-5 text-base-content",
-      className,
-    )}
-  >
-    {@render children?.()}
-    {#if $dialogError}
-      <div
-        bind:this={errorBanner}
-        class="alert alert-soft mt-4 border border-error/30"
-        role="alert"
-      >
-        <TriangleAlertIcon class="size-4 shrink-0 text-error" aria-hidden="true" />
-        <span class="text-sm">{$dialogError}</span>
-      </div>
-    {/if}
-  </div>
-</dialog>
-
-<style>
-  :global(dialog:modal) {
-    overscroll-behavior: contain;
-  }
-
-  :global(dialog::backdrop) {
-    overflow: hidden;
-    overscroll-behavior: contain;
-  }
-</style>
+<DialogPortal {...portalProps}>
+	<DialogOverlay />
+	<DialogPrimitive.Content
+		bind:ref
+		data-slot="dialog-content"
+		class={cn(
+			"bg-popover text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 ring-foreground/10 grid max-h-[calc(100dvh-2rem)] max-w-[calc(100%_-_2rem)] gap-4 overflow-y-auto overscroll-contain rounded-xl p-4 text-sm ring-1 duration-100 sm:max-w-sm fixed top-1/2 left-1/2 z-50 w-full -translate-x-1/2 -translate-y-1/2 outline-none",
+			className
+		)}
+		{...restProps}
+	>
+		{@render children?.()}
+		{#if showCloseButton}
+			<DialogPrimitive.Close data-slot="dialog-close">
+				{#snippet child({ props })}
+					<Button variant="ghost" class="absolute top-2 right-2" size="icon-sm" {...props}>
+						<XIcon  />
+						<span class="sr-only">Close</span>
+					</Button>
+				{/snippet}
+			</DialogPrimitive.Close>
+		{/if}
+	</DialogPrimitive.Content>
+</DialogPortal>

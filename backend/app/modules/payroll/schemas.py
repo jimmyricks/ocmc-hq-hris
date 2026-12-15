@@ -175,7 +175,9 @@ class DtrBody(BaseModel):
 class RunTaskRow(BaseModel):
     task_id: str
     task_name: str
+    project_id: Optional[str] = None
     project_name: Optional[str]
+    reviewable: bool = False
     approved_by: Optional[str]
     approved_at: Optional[datetime]
     amount: str

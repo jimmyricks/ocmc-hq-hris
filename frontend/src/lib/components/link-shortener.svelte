@@ -1,8 +1,16 @@
 <script lang="ts">
+  import * as Card from "$lib/components/ui/card/index.js";
+  import * as Field from "$lib/components/ui/field/index.js";
+  import { Skeleton } from "$lib/components/ui/skeleton/index.js";
+  import { Badge } from "$lib/components/ui/badge/index.js";
+  import * as Table from "$lib/components/ui/table/index.js";
+  import { Button } from "$lib/components/ui/button/index.js";
+  import { Input } from "$lib/components/ui/input/index.js";
   import { onMount } from "svelte";
-  import { toast } from "$lib/notifications";
+  import { toast } from "svelte-sonner";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
-  import NativeSelect from "$lib/components/ui/select/native-select.svelte";
+  import * as Select from "$lib/components/ui/select/index.js";
+  import DateTimePicker from "$lib/components/ui/date-time-picker.svelte";
   import { apiJSON, toPaginatedResult } from "$lib/api/index.js";
   import { useAppState } from "$lib/app-state.svelte.js";
   import Pagination from "$lib/components/pagination.svelte";
@@ -11,6 +19,7 @@
   import CopyIcon from "@lucide/svelte/icons/copy";
   import ExternalLinkIcon from "@lucide/svelte/icons/external-link";
   import ChartColumnIcon from "@lucide/svelte/icons/chart-column";
+  import { Checkbox } from "$lib/components/ui/checkbox/index.js";
 
   const appState = useAppState();
 
@@ -171,8 +180,15 @@
     setLinksPage(1);
   }
 
-  function handleStatusChange(event: Event) {
-    status = (event.currentTarget as HTMLSelectElement).value;
+  const statusItems = [
+    { value: "all", label: "All" },
+    { value: "active", label: "Active" },
+    { value: "inactive", label: "Inactive" },
+    { value: "expired", label: "Expired" },
+  ];
+
+  function handleStatusChange(value: string) {
+    status = value;
     setLinksPage(1);
   }
 
@@ -185,172 +201,173 @@
   onMount(() => void load());
 </script>
 
-<section class="card bg-base-100 shadow-sm">
-  <header class="flex flex-col gap-4 p-5 pb-4 sm:flex-row sm:items-center sm:justify-between">
+<Card.Root role="region" class="py-0">
+  <Card.Header class="flex flex-col gap-4 p-5 pb-4 sm:flex-row sm:items-center sm:justify-between">
     <div>
-      <h2 class="card-title text-lg font-semibold">Short links</h2>
-      <p class="mt-1 text-sm text-base-content/65">
+      <Card.Title>Short links</Card.Title>
+      <Card.Description>
         Every redirect is counted with privacy-conscious click telemetry.
-      </p>
+      </Card.Description>
     </div>
-    <button type="button" class="btn btn-primary btn-md gap-2" onclick={openCreate}>
+    <Button type="button" onclick={openCreate}>
       <PlusIcon class="size-4" aria-hidden="true" />
       Create Short Link
-    </button>
-  </header>
+    </Button>
+  </Card.Header>
 
-  <div class="flex flex-col gap-3 px-5 pb-4 md:flex-row md:items-end">
+  <Card.Content class="flex flex-col gap-3 px-5 pb-4 md:flex-row md:items-end">
     <search class="w-full md:max-w-md">
       <form class="flex gap-2" aria-label="Search short links" onsubmit={handleSearch}>
-        <fieldset class="fieldset min-w-0 flex-1">
-          <label class="label" for="short-link-search">Search</label>
-          <input
+        <Field.Field class="flex-1">
+          <Field.Label for="short-link-search">Search</Field.Label>
+          <Input
             id="short-link-search"
             name="search"
             type="search"
-            class="input input-md border-base-300 w-full"
             bind:value={search}
             placeholder="Slug or title"
             autocorrect="off"
             autocapitalize="none"
             spellcheck="false"
           />
-        </fieldset>
-        <button type="submit" class="btn btn-outline border-base-300 btn-md self-end">
+        </Field.Field>
+        <Button variant="outline" type="submit" class="self-end">
           Search
-        </button>
+        </Button>
       </form>
     </search>
 
-    <fieldset class="fieldset w-full md:w-48">
-      <label class="label" for="short-link-status">Status</label>
-      <NativeSelect
-        id="short-link-status"
-        size="md"
+    <Field.Field class="w-full md:w-48">
+      <Field.Label for="short-link-status">Status</Field.Label>
+      <Select.Root
+        type="single"
         value={status}
-        onchange={handleStatusChange}
+        onValueChange={handleStatusChange}
+        items={statusItems}
       >
-        <option value="all">All</option>
-        <option value="active">Active</option>
-        <option value="inactive">Inactive</option>
-        <option value="expired">Expired</option>
-      </NativeSelect>
-    </fieldset>
-  </div>
+        <Select.Trigger id="short-link-status" class="w-full">
+          <Select.Value />
+        </Select.Trigger>
+        <Select.Content>
+          {#each statusItems as item (item.value)}
+            <Select.Item value={item.value} label={item.label}>{item.label}</Select.Item>
+          {/each}
+        </Select.Content>
+      </Select.Root>
+    </Field.Field>
+  </Card.Content>
 
   <div class="px-5 pb-5">
     {#if loading}
       <div class="grid gap-3 py-4" aria-label="Loading short links">
-        <div class="skeleton h-10 w-full"></div>
-        <div class="skeleton h-10 w-full"></div>
-        <div class="skeleton h-10 w-full"></div>
+        <Skeleton class="h-10 w-full"></Skeleton>
+        <Skeleton class="h-10 w-full"></Skeleton>
+        <Skeleton class="h-10 w-full"></Skeleton>
       </div>
     {:else}
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
       <div
-        class="overflow-x-auto rounded-box border border-base-300"
+        class="overflow-x-auto rounded-xl border border-border"
         role="region"
         aria-labelledby="short-links-table-caption"
         tabindex="0"
       >
-        <table class="table">
-          <caption id="short-links-table-caption" class="sr-only">
+        <Table.Root>
+          <Table.Caption id="short-links-table-caption" class="sr-only">
             Generated short links
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">Short link</th>
-              <th scope="col">Destination</th>
-              <th scope="col">Clicks</th>
-              <th scope="col">Status</th>
-              <th scope="col">Created</th>
-              <th scope="col" class="w-64">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
+          </Table.Caption>
+          <Table.Header>
+            <Table.Row>
+              <Table.Head scope="col">Short link</Table.Head>
+              <Table.Head scope="col">Destination</Table.Head>
+              <Table.Head scope="col">Clicks</Table.Head>
+              <Table.Head scope="col">Status</Table.Head>
+              <Table.Head scope="col">Created</Table.Head>
+              <Table.Head scope="col" class="w-64">Actions</Table.Head>
+            </Table.Row>
+          </Table.Header>
+          <Table.Body>
             {#each links as link (link.id)}
-              <tr>
-                <th scope="row" class="max-w-64">
+              <Table.Row>
+                <Table.Head scope="row" class="max-w-64">
                   <div class="grid gap-1">
                     <span class="font-semibold">{link.title || link.slug}</span>
                     <span class="truncate font-mono text-sm font-normal text-primary">
                       {link.short_url}
                     </span>
                   </div>
-                </th>
-                <td class="max-w-72 truncate" title={link.destination_url}>
+                </Table.Head>
+                <Table.Cell class="max-w-72 truncate" title={link.destination_url}>
                   {link.destination_url}
-                </td>
-                <td>
+                </Table.Cell>
+                <Table.Cell>
                   <div class="grid gap-0.5">
                     <span class="font-semibold">{link.click_count ?? 0}</span>
-                    <span class="text-sm text-base-content/60">
+                    <span class="text-sm text-foreground/60">
                       {link.unique_visitors ?? 0} unique
                     </span>
                   </div>
-                </td>
-                <td>
-                  <span
-                    class="badge badge-soft"
-                    class:badge-success={link.status === "active"}
-                    class:badge-warning={link.status === "inactive"}
-                    class:badge-error={link.status === "expired"}
+                </Table.Cell>
+                <Table.Cell>
+                  <Badge variant={link.status === "active"
+                      ? "success"
+                      : link.status === "inactive"
+                        ? "warning"
+                        : link.status === "expired"
+                          ? "destructive"
+                          : "muted"}
                   >
                     {link.status}
-                  </span>
-                </td>
-                <td>{formatDate(link.created_at)}</td>
-                <td>
+                  </Badge>
+                </Table.Cell>
+                <Table.Cell>{formatDate(link.created_at)}</Table.Cell>
+                <Table.Cell>
                   <div class="flex flex-wrap gap-1.5">
-                    <button
+                    <Button variant="outline" size="sm"
                       type="button"
-                      class="btn btn-outline border-base-300 btn-sm gap-1.5"
                       onclick={() => viewAnalytics(link)}
                       aria-label={`View analytics for ${link.slug}`}
                     >
                       <ChartColumnIcon class="size-4" aria-hidden="true" />
                       Analytics
-                    </button>
-                    <button
+                    </Button>
+                    <Button variant="outline" size="icon-sm"
                       type="button"
-                      class="btn btn-outline border-base-300 btn-sm btn-square"
                       onclick={() => copyText(link.short_url)}
                       aria-label={`Copy short link ${link.slug}`}
                     >
                       <CopyIcon class="size-4" aria-hidden="true" />
-                    </button>
-                    <a
-                      class="btn btn-outline border-base-300 btn-sm btn-square"
+                    </Button>
+                    <Button variant="outline" size="icon-sm"
                       href={link.short_url}
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label={`Open short link ${link.slug}`}
                     >
                       <ExternalLinkIcon class="size-4" aria-hidden="true" />
-                    </a>
-                    <button
+                    </Button>
+                    <Button variant="outline" size="sm"
                       type="button"
-                      class="btn btn-outline border-base-300 btn-sm"
                       onclick={() => toggle(link)}
                       disabled={link.status === "expired"}
                     >
                       {link.is_active ? "Deactivate" : "Activate"}
-                    </button>
+                    </Button>
                   </div>
-                </td>
-              </tr>
+                </Table.Cell>
+              </Table.Row>
             {:else}
-              <tr>
-                <td colspan={6} class="text-center">
+              <Table.Row>
+                <Table.Cell colspan={6} class="text-center">
                   <DataTableEmptyState
                     title={search ? "No matching short links" : "No short links yet"}
                     description="Create a short link to start tracking clicks, referrers, devices, and browsers."
                   />
-                </td>
-              </tr>
+                </Table.Cell>
+              </Table.Row>
             {/each}
-          </tbody>
-        </table>
+          </Table.Body>
+        </Table.Root>
       </div>
       {#if linksTotal > 0}
         <div class="mt-4">
@@ -370,10 +387,10 @@
       {/if}
     {/if}
   </div>
-</section>
+</Card.Root>
 
 <Dialog.Root bind:open={createOpen}>
-  <Dialog.Content class="max-h-[95vh] max-w-xl! overflow-y-auto" aria-labelledby="create-short-link-title">
+  <Dialog.Content class="max-h-[95dvh] max-w-xl! overflow-y-auto" aria-labelledby="create-short-link-title">
     <Dialog.Header>
       <Dialog.Title id="create-short-link-title">Create Short Link</Dialog.Title>
       <Dialog.Description>
@@ -382,13 +399,12 @@
     </Dialog.Header>
 
     <form class="grid gap-4" aria-labelledby="create-short-link-title" onsubmit={handleCreateSubmit}>
-      <fieldset class="fieldset">
-        <label class="label" for="short-link-destination">Destination URL</label>
-        <input
+      <Field.Field>
+        <Field.Label for="short-link-destination">Destination URL</Field.Label>
+        <Input
           id="short-link-destination"
           name="destination_url"
           type="url"
-          class="input input-md border-base-300 w-full"
           bind:value={destination}
           placeholder="https://example.com/campaign"
           required
@@ -396,71 +412,64 @@
           autocapitalize="none"
           spellcheck="false"
         />
-      </fieldset>
+      </Field.Field>
 
       <div class="grid gap-4 sm:grid-cols-2">
-        <fieldset class="fieldset">
-          <label class="label" for="short-link-slug">Custom slug</label>
-          <input
+        <Field.Field>
+          <Field.Label for="short-link-slug">Custom slug</Field.Label>
+          <Input
             id="short-link-slug"
             name="custom_slug"
-            class="input input-md border-base-300 w-full"
             bind:value={customSlug}
             placeholder="campaign"
-            minlength="3"
-            maxlength="32"
+            minlength={3}
+            maxlength={32}
             pattern="[A-Za-z0-9_\-]+"
             autocorrect="off"
             autocapitalize="none"
             spellcheck="false"
           />
-        </fieldset>
+        </Field.Field>
 
-        <fieldset class="fieldset">
-          <label class="label" for="short-link-title">Title</label>
-          <input
+        <Field.Field>
+          <Field.Label for="short-link-title">Title</Field.Label>
+          <Input
             id="short-link-title"
             name="title"
-            class="input input-md border-base-300 w-full"
             bind:value={title}
             placeholder="Campaign landing"
-            maxlength="255"
+            maxlength={255}
           />
-        </fieldset>
+        </Field.Field>
       </div>
 
       <div class="grid gap-4 sm:grid-cols-2">
-        <fieldset class="fieldset">
-          <label class="label" for="short-link-expiry">Expires at</label>
-          <input
+        <Field.Field>
+          <Field.Label for="short-link-expiry">Expires at</Field.Label>
+          <DateTimePicker
             id="short-link-expiry"
-            name="expires_at"
-            type="datetime-local"
-            class="input input-md border-base-300 w-full"
+            label="Expires at"
             bind:value={expiresAt}
           />
-        </fieldset>
+        </Field.Field>
 
-        <fieldset class="fieldset">
-          <label class="label" for="short-link-password">Password</label>
-          <input
+        <Field.Field>
+          <Field.Label for="short-link-password">Password</Field.Label>
+          <Input
             id="short-link-password"
             name="password"
             type="password"
-            class="input input-md border-base-300 w-full"
             bind:value={password}
             autocomplete="new-password"
-            maxlength="128"
+            maxlength={128}
           />
-        </fieldset>
+        </Field.Field>
       </div>
 
       <div class="flex items-center gap-3">
-        <input
+        <Checkbox
           id="short-link-preview"
           name="show_preview"
-          type="checkbox"
-          class="checkbox"
           bind:checked={showPreview}
         />
         <label for="short-link-preview" class="text-base">
@@ -469,30 +478,29 @@
       </div>
 
       <Dialog.Footer class="mt-2">
-        <button
+        <Button variant="outline"
           type="button"
-          class="btn btn-outline border-base-300 btn-md"
           onclick={() => (createOpen = false)}
         >
           Cancel
-        </button>
-        <button type="submit" class="btn btn-primary btn-md" disabled={saving}>
+        </Button>
+        <Button type="submit" disabled={saving}>
           {saving ? "Creating..." : "Create Short Link"}
-        </button>
+        </Button>
       </Dialog.Footer>
     </form>
   </Dialog.Content>
 </Dialog.Root>
 
 <Dialog.Root bind:open={detailsOpen}>
-  <Dialog.Content class="max-h-[95vh] max-w-4xl! overflow-y-auto" aria-labelledby="short-link-analytics-title">
+  <Dialog.Content class="max-h-[95dvh] max-w-4xl! overflow-y-auto" aria-labelledby="short-link-analytics-title">
     {#if detailsLoading}
       <Dialog.Header>
         <Dialog.Title id="short-link-analytics-title">Loading analytics...</Dialog.Title>
       </Dialog.Header>
       <div class="grid gap-3 py-4">
-        <div class="skeleton h-24 w-full"></div>
-        <div class="skeleton h-48 w-full"></div>
+        <Skeleton class="h-24 w-full"></Skeleton>
+        <Skeleton class="h-48 w-full"></Skeleton>
       </div>
     {:else if selected}
       {@const record = selected.record}
@@ -505,16 +513,16 @@
       </Dialog.Header>
 
       <div class="grid gap-3 sm:grid-cols-3">
-        <div class="rounded-box border border-base-300 p-4">
-          <div class="text-sm text-base-content/60">Total clicks</div>
+        <div class="rounded-xl border border-border p-4">
+          <div class="text-sm text-foreground/60">Total clicks</div>
           <div class="mt-1 text-2xl font-semibold">{analytics.total_clicks}</div>
         </div>
-        <div class="rounded-box border border-base-300 p-4">
-          <div class="text-sm text-base-content/60">Unique visitors</div>
+        <div class="rounded-xl border border-border p-4">
+          <div class="text-sm text-foreground/60">Unique visitors</div>
           <div class="mt-1 text-2xl font-semibold">{analytics.unique_visitors}</div>
         </div>
-        <div class="rounded-box border border-base-300 p-4">
-          <div class="text-sm text-base-content/60">Last click</div>
+        <div class="rounded-xl border border-border p-4">
+          <div class="text-sm text-foreground/60">Last click</div>
           <div class="mt-1 text-base font-semibold">{formatDate(analytics.last_clicked_at)}</div>
         </div>
       </div>
@@ -523,19 +531,19 @@
         <section>
           <h3 class="text-base font-semibold">Clicks by day</h3>
           {#if analytics.clicks_by_day?.length}
-            <div class="mt-3 flex h-36 items-end gap-1 rounded-box border border-base-300 p-3">
+            <div class="mt-3 flex h-36 items-end gap-1 rounded-xl border border-border p-3">
               {#each analytics.clicks_by_day as day (day.date)}
                 <div class="flex min-w-0 flex-1 flex-col items-center justify-end gap-1" title={`${day.date}: ${day.count} clicks`}>
                   <div
                     class="w-full rounded-t bg-primary"
                     style:height={`${dayPercentage(day.count)}%`}
                   ></div>
-                  <span class="text-xs text-base-content/60">{new Date(day.date).getDate()}</span>
+                  <span class="text-xs text-foreground/60">{new Date(day.date).getDate()}</span>
                 </div>
               {/each}
             </div>
           {:else}
-            <p class="mt-2 text-sm text-base-content/60">No clicks recorded yet.</p>
+            <p class="mt-2 text-sm text-foreground/60">No clicks recorded yet.</p>
           {/if}
         </section>
 
@@ -543,12 +551,12 @@
           <h3 class="text-base font-semibold">Top referrers</h3>
           <ul class="mt-2 grid gap-2">
             {#each analytics.referrers ?? [] as item (item.name)}
-              <li class="flex items-center justify-between gap-3 rounded-box border border-base-300 px-3 py-2">
+              <li class="flex items-center justify-between gap-3 rounded-xl border border-border px-3 py-2">
                 <span class="truncate">{item.name}</span>
                 <span class="font-semibold">{item.count}</span>
               </li>
             {:else}
-              <li class="text-sm text-base-content/60">No referrer data yet.</li>
+              <li class="text-sm text-foreground/60">No referrer data yet.</li>
             {/each}
           </ul>
         </section>
@@ -585,7 +593,7 @@
             {#each analytics.countries ?? [] as item (item.name)}
               <li class="flex justify-between gap-2 text-sm"><span>{item.name}</span><strong>{item.count}</strong></li>
             {:else}
-              <li class="text-sm text-base-content/60">No country data yet.</li>
+              <li class="text-sm text-foreground/60">No country data yet.</li>
             {/each}
           </ul>
         </section>
@@ -594,41 +602,40 @@
       <section class="mt-6">
         <h3 class="text-base font-semibold">Recent clicks</h3>
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-        <div class="mt-3 overflow-x-auto rounded-box border border-base-300" role="region" aria-label="Recent clicks" tabindex="0">
-          <table class="table table-sm">
-            <thead>
-              <tr>
-                <th scope="col">Time</th>
-                <th scope="col">Referrer</th>
-                <th scope="col">Browser</th>
-                <th scope="col">Device</th>
-              </tr>
-            </thead>
-            <tbody>
+        <div class="mt-3 overflow-x-auto rounded-xl border border-border" role="region" aria-label="Recent clicks" tabindex="0">
+          <Table.Root class="[&_th]:px-2 [&_th]:py-1.5 [&_td]:px-2 [&_td]:py-1.5">
+            <Table.Header>
+              <Table.Row>
+                <Table.Head scope="col">Time</Table.Head>
+                <Table.Head scope="col">Referrer</Table.Head>
+                <Table.Head scope="col">Browser</Table.Head>
+                <Table.Head scope="col">Device</Table.Head>
+              </Table.Row>
+            </Table.Header>
+            <Table.Body>
               {#each analytics.recent_clicks ?? [] as click (click.id)}
-                <tr>
-                  <td>{formatDate(click.clicked_at)}</td>
-                  <td class="max-w-56 truncate">{click.referrer_domain || "direct"}</td>
-                  <td>{click.browser || "unknown"}</td>
-                  <td>{click.device_type || "unknown"}</td>
-                </tr>
+                <Table.Row>
+                  <Table.Cell>{formatDate(click.clicked_at)}</Table.Cell>
+                  <Table.Cell class="max-w-56 truncate">{click.referrer_domain || "direct"}</Table.Cell>
+                  <Table.Cell>{click.browser || "unknown"}</Table.Cell>
+                  <Table.Cell>{click.device_type || "unknown"}</Table.Cell>
+                </Table.Row>
               {:else}
-                <tr><td colspan={4} class="text-center text-base-content/60">No clicks yet.</td></tr>
+                <Table.Row><Table.Cell colspan={4} class="text-center"><DataTableEmptyState title="No clicks yet" /></Table.Cell></Table.Row>
               {/each}
-            </tbody>
-          </table>
+            </Table.Body>
+          </Table.Root>
         </div>
       </section>
     {/if}
 
     <Dialog.Footer class="mt-6">
-      <button
+      <Button variant="outline"
         type="button"
-        class="btn btn-outline border-base-300 btn-md"
         onclick={() => (detailsOpen = false)}
       >
         Close
-      </button>
+      </Button>
     </Dialog.Footer>
   </Dialog.Content>
 </Dialog.Root>

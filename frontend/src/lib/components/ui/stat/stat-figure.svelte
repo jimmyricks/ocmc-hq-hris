@@ -12,6 +12,6 @@
   } = $props();
 </script>
 
-<div class={cn("stat-figure", className)} {...rest}>
+<div class={cn("shrink-0 text-muted-foreground", className)} {...rest}>
   {@render children?.()}
 </div>

@@ -12,6 +12,6 @@
   } = $props();
 </script>
 
-<div class={cn("stat", className)} {...rest}>
+<div class={cn("grid gap-1", className)} {...rest}>
   {@render children?.()}
 </div>

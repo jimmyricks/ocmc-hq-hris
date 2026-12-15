@@ -6,7 +6,7 @@ from datetime import date, datetime, timezone
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_db
@@ -28,7 +28,7 @@ from app.modules.payroll.models import (
     PayrollPeriod, PayrollRun, PayrollRunLine, PayrollRunTask,
     Payslip, PayslipLine,
 )
-from app.modules.project_tasks.models import Project, Task
+from app.modules.project_tasks.models import Project, ProjectMember, Task
 from app.modules.workspaces.services import WorkspaceService
 
 router = APIRouter()
@@ -41,10 +41,54 @@ def _hr(user: CurrentUser):
 
 def _viewer(user: CurrentUser):
     roles = {str(role).lower() for role in (user.roles or [])}
-    if not WorkspaceService.is_payroll_admin(
+    if not WorkspaceService.is_payroll_viewer(
         user.roles, user.is_superuser
     ) and "finance" not in roles:
-        raise ForbiddenError("Only HR, finance, and system administrators may view payroll runs")
+        raise ForbiddenError("Only HR, supervisors, finance, and system administrators may view payroll runs")
+
+
+def _pay_profile_manager(user: CurrentUser):
+    if not WorkspaceService.can_manage_pay_profiles(user.roles, user.is_superuser):
+        raise ForbiddenError("Only HR, supervisors, and system administrators can manage pay profiles")
+
+
+async def _supervised_project_ids(db: AsyncSession, user_id: str) -> set[str]:
+    """Projects the user supervises: manager_id owner or active manager member."""
+    managed_member = select(ProjectMember.project_id).where(
+        ProjectMember.user_id == user_id,
+        ProjectMember.role == "manager",
+        ProjectMember.is_active.is_(True),
+    )
+    return set(
+        (
+            await db.scalars(
+                select(Project.id).where(
+                    or_(
+                        Project.manager_id == user_id,
+                        Project.id.in_(managed_member),
+                    )
+                )
+            )
+        ).all()
+    )
+
+
+async def _assert_task_inclusion_scope(
+    db: AsyncSession, user: CurrentUser, task_ids: list[str]
+) -> None:
+    """Supervisors may only review tasks belonging to projects they supervise."""
+    supervised = await _supervised_project_ids(db, user.id)
+    project_ids = set(
+        (
+            await db.scalars(
+                select(Task.project_id).where(Task.id.in_(task_ids))
+            )
+        ).all()
+    )
+    if project_ids - supervised:
+        raise ForbiddenError(
+            "You can only review tasks in projects you supervise"
+        )
 
 
 class AdjustmentIn(BaseModel):
@@ -241,11 +285,23 @@ async def get_tasks(run_id: str, user: CurrentUser = Depends(require_authenticat
             PayrollRunTask, PayrollRunTask.task_id == Task.id
         ).where(PayrollRunTask.payroll_run_id == run_id)
     )).all()
+    is_payroll_admin = WorkspaceService.is_payroll_admin(
+        user.roles, user.is_superuser
+    )
+    supervised = (
+        set()
+        if is_payroll_admin
+        else await _supervised_project_ids(db, user.id)
+    )
     items = []
     for task, link in rows:
         project = await db.get(Project, task.project_id) if task.project_id else None
         approver = await db.get(User, task.approved_by) if task.approved_by else None
-        items.append({"task_id": task.id, "task_name": task.title, "project_name": project.name if project else None,
+        items.append({"task_id": task.id, "task_name": task.title,
+                      "project_id": task.project_id,
+                      "project_name": project.name if project else None,
+                      "reviewable": is_payroll_admin
+                      or (task.project_id in supervised),
                       "approved_by": approver.full_name if approver else task.approved_by,
                       "approved_at": task.approved_at, "amount": str(task.pay_amount),
                       "included": link.included, "carried_over": bool(link.carried_over_at),
@@ -256,7 +312,12 @@ async def get_tasks(run_id: str, user: CurrentUser = Depends(require_authenticat
 
 @router.put("/runs/{run_id}/tasks", response_model=StatusOnly)
 async def set_tasks(run_id: str, payload: TasksIn, user: CurrentUser = Depends(require_authenticated_user), db: AsyncSession = Depends(get_db)):
-    _hr(user)
+    if not WorkspaceService.is_payroll_admin(user.roles, user.is_superuser):
+        if not WorkspaceService.is_supervisor(user.roles):
+            raise ForbiddenError("Only HR, supervisors, and system administrators can review payroll tasks")
+        await _assert_task_inclusion_scope(
+            db, user, [row.task_id for row in payload.tasks]
+        )
     await PayrollCoreService.set_tasks(db, run_id, user.id, [row.model_dump() for row in payload.tasks])
     return {"status": "success"}
 
@@ -325,7 +386,7 @@ async def mark_paid(period_id: str, user: CurrentUser = Depends(require_authenti
 
 @router.put("/employees/{employee_id}/profile", response_model=DataOnly[PayProfile])
 async def update_employee_profile(employee_id: str, payload: EmployeeProfileIn, user: CurrentUser = Depends(require_authenticated_user), db: AsyncSession = Depends(get_db)):
-    _hr(user)
+    _pay_profile_manager(user)
     employee = await db.get(User, employee_id)
     if not employee:
         raise NotFoundError("Employee", employee_id)
@@ -384,7 +445,7 @@ async def list_employee_pay_profiles(
     user: CurrentUser = Depends(require_authenticated_user),
     db: AsyncSession = Depends(get_db),
 ):
-    _hr(user)
+    _pay_profile_manager(user)
     rate_counts = (
         select(UserTaskRate.user_id, func.count(UserTaskRate.id).label("task_rate_count"))
         .group_by(UserTaskRate.user_id)

@@ -197,40 +197,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/auth/verify-email": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Verify Email */
-        post: operations["verify_email_api_auth_verify_email_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/auth/resend-verification": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Resend Verification */
-        post: operations["resend_verification_api_auth_resend_verification_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/workflow/{entity}/transitions": {
         parameters: {
             query?: never;
@@ -1063,7 +1029,7 @@ export interface paths {
         };
         /**
          * List Invites
-         * @description List all invitations newest-first for tracking and audit.
+         * @description List invitations with pagination, including the applicant for registered or pending registrations.
          */
         get: operations["list_invites_api_admin_invites_get"];
         put?: never;
@@ -1072,6 +1038,46 @@ export interface paths {
          * @description Create an invitation and return its one-time registration link.
          */
         post: operations["create_invite_api_admin_invites_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/invites/{invite_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve Invite
+         * @description Approve a submitted registration and create the account.
+         */
+        post: operations["approve_invite_api_admin_invites__invite_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/invites/{invite_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject Invite
+         * @description Reject a submitted registration. The invitation cannot be used again.
+         */
+        post: operations["reject_invite_api_admin_invites__invite_id__reject_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1089,7 +1095,7 @@ export interface paths {
         put?: never;
         /**
          * Revoke Invite
-         * @description Revoke an invitation, invalidating any pending verification for it.
+         * @description Revoke an invitation, discarding any submitted registration for it.
          */
         post: operations["revoke_invite_api_admin_invites__invite_id__revoke_post"];
         delete?: never;
@@ -1137,6 +1143,30 @@ export interface paths {
         put: operations["update_password_api_profile_password_put"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/profile/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload Profile Avatar
+         * @description Upload or replace the current user's profile photo (max 1 MB).
+         */
+        post: operations["upload_profile_avatar_api_profile_avatar_post"];
+        /**
+         * Delete Profile Avatar
+         * @description Remove the current user's profile photo.
+         */
+        delete: operations["delete_profile_avatar_api_profile_avatar_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1371,67 +1401,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/email/send-test": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Send Test Email
-         * @description Send a test email to verify SMTP configuration.
-         */
-        post: operations["send_test_email_api_email_send_test_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/email/notify": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Send Record Notification
-         * @description Send an email notification about a specific entity record.
-         *     Fetches the record from the database and formats it into an email.
-         */
-        post: operations["send_record_notification_api_email_notify_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/email/send-custom": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Send Custom Email
-         * @description Send a fully custom email.
-         */
-        post: operations["send_custom_email_api_email_send_custom_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/settings/branding": {
         parameters: {
             query?: never;
@@ -1494,6 +1463,86 @@ export interface paths {
         };
         /** Audit Log Report */
         get: operations["audit_log_report_api_audit_ledger_audit_logs_report_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/audit-ledger/audit-logs/{log_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Audit Log
+         * @description Full audit log entry including old/new value snapshots.
+         */
+        get: operations["get_audit_log_api_audit_ledger_audit_logs__log_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/audit-ledger/workflow-ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Workflow Ledger
+         * @description Workflow transition ledger: every state change with actor and trigger.
+         */
+        get: operations["list_workflow_ledger_api_audit_ledger_workflow_ledger_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/audit-ledger/error-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Error Logs
+         * @description Server error log. List rows carry a truncated message; fetch the detail for the full text.
+         */
+        get: operations["list_error_logs_api_audit_ledger_error_logs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/audit-ledger/error-logs/{error_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Error Log
+         * @description Full error log entry including the complete message/traceback.
+         */
+        get: operations["get_error_log_api_audit_ledger_error_logs__error_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2187,7 +2236,7 @@ export interface paths {
         };
         /**
          * List Foreign Schedule Summary
-         * @description Return coordination-only schedule projections outside supervisor workspaces.
+         * @description Return coordination-only schedule projections across departments.
          */
         get: operations["list_foreign_schedule_summary_api_planner_activities_summary_get"];
         put?: never;
@@ -3592,6 +3641,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/notifications/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Notification Inbox */
+        get: operations["my_notification_inbox_api_notifications_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/me/unread-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Notification Unread Count */
+        get: operations["my_notification_unread_count_api_notifications_me_unread_count_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/me/mark-read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark Notifications Read */
+        post: operations["mark_notifications_read_api_notifications_me_mark_read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/me/mark-unread": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark Notifications Unread */
+        post: operations["mark_notifications_unread_api_notifications_me_mark_unread_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/{notification_id}/target": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Notification Target */
+        get: operations["notification_target_api_notifications__notification_id__target_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/features/assistant/status": {
         parameters: {
             query?: never;
@@ -4551,42 +4685,16 @@ export interface components {
             /** Client Secret */
             client_secret?: string | null;
         };
-        /** Body_send_custom_email_api_email_send_custom_post */
-        Body_send_custom_email_api_email_send_custom_post: {
-            /** Recipients */
-            recipients: string[];
-            /** Subject */
-            subject: string;
-            /** Html Body */
-            html_body: string;
-            /** Plain Body */
-            plain_body?: string | null;
-        };
-        /** Body_send_record_notification_api_email_notify_post */
-        Body_send_record_notification_api_email_notify_post: {
-            /** Entity Name */
-            entity_name: string;
-            /** Record Id */
-            record_id: string;
-            /** Recipients */
-            recipients?: string[] | null;
-            /**
-             * Event Type
-             * @default created
-             */
-            event_type: string;
-            /** Custom Message */
-            custom_message?: string | null;
-            /** Action Url */
-            action_url?: string | null;
-        };
-        /** Body_send_test_email_api_email_send_test_post */
-        Body_send_test_email_api_email_send_test_post: {
-            /** Recipient */
-            recipient: string;
-        };
         /** Body_upload_branding_logo_api_settings_branding_logo_post */
         Body_upload_branding_logo_api_settings_branding_logo_post: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+        };
+        /** Body_upload_profile_avatar_api_profile_avatar_post */
+        Body_upload_profile_avatar_api_profile_avatar_post: {
             /**
              * File
              * Format: binary
@@ -4800,6 +4908,42 @@ export interface components {
             /** Data */
             data?: components["schemas"]["WorkspaceTeamRead"][] | null;
         };
+        /** DataEnvelope[NotificationInboxRead] */
+        DataEnvelope_NotificationInboxRead_: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "success" | "error";
+            data?: components["schemas"]["NotificationInboxRead"] | null;
+        };
+        /** DataEnvelope[NotificationReadStateResult] */
+        DataEnvelope_NotificationReadStateResult_: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "success" | "error";
+            data?: components["schemas"]["NotificationReadStateResult"] | null;
+        };
+        /** DataEnvelope[NotificationTargetRead] */
+        DataEnvelope_NotificationTargetRead_: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "success" | "error";
+            data?: components["schemas"]["NotificationTargetRead"] | null;
+        };
+        /** DataEnvelope[NotificationUnreadCountRead] */
+        DataEnvelope_NotificationUnreadCountRead_: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "success" | "error";
+            data?: components["schemas"]["NotificationUnreadCountRead"] | null;
+        };
         /** DataEnvelope[PayrollPeriodRead] */
         DataEnvelope_PayrollPeriodRead_: {
             /**
@@ -4988,6 +5132,17 @@ export interface components {
             /** Data */
             data: components["schemas"]["RunTaskRow"][];
         };
+        /** DataResponse[AuditLogRead] */
+        DataResponse_AuditLogRead_: {
+            /**
+             * Status
+             * @default success
+             */
+            status: string;
+            /** Message */
+            message?: string | null;
+            data: components["schemas"]["AuditLogRead"];
+        };
         /** DataResponse[CommentRead] */
         DataResponse_CommentRead_: {
             /**
@@ -5009,6 +5164,17 @@ export interface components {
             /** Message */
             message?: string | null;
             data: components["schemas"]["DepartmentListItem"];
+        };
+        /** DataResponse[ErrorLogRead] */
+        DataResponse_ErrorLogRead_: {
+            /**
+             * Status
+             * @default success
+             */
+            status: string;
+            /** Message */
+            message?: string | null;
+            data: components["schemas"]["ErrorLogRead"];
         };
         /** DataResponse[ItemGroupRead] */
         DataResponse_ItemGroupRead_: {
@@ -5043,6 +5209,17 @@ export interface components {
             message?: string | null;
             data: components["schemas"]["ItemsPage_AuditLogRead_"];
         };
+        /** DataResponse[ItemsPage[ErrorLogSummary]] */
+        DataResponse_ItemsPage_ErrorLogSummary__: {
+            /**
+             * Status
+             * @default success
+             */
+            status: string;
+            /** Message */
+            message?: string | null;
+            data: components["schemas"]["ItemsPage_ErrorLogSummary_"];
+        };
         /** DataResponse[ItemsPage[LedgerRead]] */
         DataResponse_ItemsPage_LedgerRead__: {
             /**
@@ -5053,6 +5230,17 @@ export interface components {
             /** Message */
             message?: string | null;
             data: components["schemas"]["ItemsPage_LedgerRead_"];
+        };
+        /** DataResponse[ItemsPage[WorkflowLedgerRead]] */
+        DataResponse_ItemsPage_WorkflowLedgerRead__: {
+            /**
+             * Status
+             * @default success
+             */
+            status: string;
+            /** Message */
+            message?: string | null;
+            data: components["schemas"]["ItemsPage_WorkflowLedgerRead_"];
         };
         /** DataResponse[NotificationSubscriptionRead] */
         DataResponse_NotificationSubscriptionRead_: {
@@ -5447,6 +5635,32 @@ export interface components {
              */
             is_assigned: boolean;
         };
+        /** ErrorLogRead */
+        ErrorLogRead: {
+            /** Id */
+            id: string;
+            /** Status */
+            status?: number | null;
+            /** Title */
+            title?: string | null;
+            /** Message */
+            message?: string | null;
+            /** Created At */
+            created_at?: string | null;
+        };
+        /** ErrorLogSummary */
+        ErrorLogSummary: {
+            /** Id */
+            id: string;
+            /** Status */
+            status?: number | null;
+            /** Title */
+            title?: string | null;
+            /** Message */
+            message?: string | null;
+            /** Created At */
+            created_at?: string | null;
+        };
         /** FinalBody */
         FinalBody: {
             /** Run Status */
@@ -5639,6 +5853,17 @@ export interface components {
             /** Items */
             items: components["schemas"]["AuditLogRead"][];
         };
+        /** ItemsPage[ErrorLogSummary] */
+        ItemsPage_ErrorLogSummary_: {
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Items */
+            items: components["schemas"]["ErrorLogSummary"][];
+        };
         /** ItemsPage[LedgerRead] */
         ItemsPage_LedgerRead_: {
             /** Total */
@@ -5649,6 +5874,17 @@ export interface components {
             page_size: number;
             /** Items */
             items: components["schemas"]["LedgerRead"][];
+        };
+        /** ItemsPage[WorkflowLedgerRead] */
+        ItemsPage_WorkflowLedgerRead_: {
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Items */
+            items: components["schemas"]["WorkflowLedgerRead"][];
         };
         /** LedgerRead */
         LedgerRead: {
@@ -5899,6 +6135,48 @@ export interface components {
             /** Category */
             category: string;
         };
+        /** NotificationInboxItemRead */
+        NotificationInboxItemRead: {
+            /** Id */
+            id: string;
+            /** Type */
+            type?: string | null;
+            /** Message */
+            message?: string | null;
+            /**
+             * Is Read
+             * @default false
+             */
+            is_read: boolean;
+            /** Reference Entity */
+            reference_entity?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** NotificationInboxRead */
+        NotificationInboxRead: {
+            /** Items */
+            items: components["schemas"]["NotificationInboxItemRead"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+            /** Unread Count */
+            unread_count: number;
+        };
+        /** NotificationReadStateResult */
+        NotificationReadStateResult: {
+            /** Updated Count */
+            updated_count: number;
+            /** Unread Count */
+            unread_count: number;
+        };
+        /** NotificationReadStateWrite */
+        NotificationReadStateWrite: {
+            /** Ids */
+            ids: string[];
+        };
         /** NotificationSubscriptionRead */
         NotificationSubscriptionRead: {
             /** Id */
@@ -5927,6 +6205,16 @@ export interface components {
             updated_at: string;
             /** Catalog Id */
             catalog_id?: string | null;
+        };
+        /** NotificationTargetRead */
+        NotificationTargetRead: {
+            /** Path */
+            path: string;
+        };
+        /** NotificationUnreadCountRead */
+        NotificationUnreadCountRead: {
+            /** Unread Count */
+            unread_count: number;
         };
         /** OccurrenceUpdate */
         OccurrenceUpdate: {
@@ -6727,6 +7015,8 @@ export interface components {
         ProfileUpdate: {
             /** Full Name */
             full_name?: string | null;
+            /** Nickname */
+            nickname?: string | null;
             /** First Name */
             first_name?: string | null;
             /** Last Name */
@@ -6895,6 +7185,8 @@ export interface components {
             manager_id?: string | null;
             /** Status */
             status?: ("active" | "archived" | "closed") | null;
+            /** Workspace Id */
+            workspace_id?: string | null;
             /** Team Id */
             team_id?: string | null;
         };
@@ -7135,21 +7427,6 @@ export interface components {
             /** Password */
             password: string;
         };
-        /** ResendResponse */
-        ResendResponse: {
-            /**
-             * Status
-             * @default success
-             */
-            status: string;
-            /** Message */
-            message: string;
-            /**
-             * Cooldown Seconds
-             * @default 60
-             */
-            cooldown_seconds: number;
-        };
         /** ResourceBookingCreate */
         ResourceBookingCreate: {
             /** Resource Id */
@@ -7292,8 +7569,15 @@ export interface components {
             task_id: string;
             /** Task Name */
             task_name: string;
+            /** Project Id */
+            project_id?: string | null;
             /** Project Name */
             project_name: string | null;
+            /**
+             * Reviewable
+             * @default false
+             */
+            reviewable: boolean;
             /** Approved By */
             approved_by: string | null;
             /** Approved At */
@@ -8242,6 +8526,33 @@ export interface components {
             /** Layout */
             layout: Record<string, never>[];
         };
+        /** WorkflowLedgerRead */
+        WorkflowLedgerRead: {
+            /** Id */
+            id: string;
+            /** Entity Type */
+            entity_type?: string | null;
+            /** Record Id */
+            record_id?: string | null;
+            /** Previous State */
+            previous_state?: string | null;
+            /** Next State */
+            next_state?: string | null;
+            /** Action */
+            action?: string | null;
+            /** Changed By */
+            changed_by?: string | null;
+            /** Changed By Name */
+            changed_by_name?: string | null;
+            /** Changed At */
+            changed_at?: string | null;
+            /** Triggered By Entity Type */
+            triggered_by_entity_type?: string | null;
+            /** Triggered By Record Id */
+            triggered_by_record_id?: string | null;
+            /** Notes */
+            notes?: string | null;
+        };
         /** WorkflowNextActionRead */
         WorkflowNextActionRead: {
             /** Action Slug */
@@ -8362,6 +8673,12 @@ export interface components {
             can_manage_active_workspace: boolean;
             /** Can Manage Payroll */
             can_manage_payroll: boolean;
+            /** Can Access Payroll */
+            can_access_payroll: boolean;
+            /** Can Manage Pay Profiles */
+            can_manage_pay_profiles: boolean;
+            /** Can Review Payroll Tasks */
+            can_review_payroll_tasks: boolean;
             /** Can View Global Schedule */
             can_view_global_schedule: boolean;
             /** Can View Hr Directory */
@@ -8847,72 +9164,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MessageResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    verify_email_api_auth_verify_email_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TokenRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MessageResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    resend_verification_api_auth_resend_verification_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TokenRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ResendResponse"];
                 };
             };
             /** @description Validation Error */
@@ -9899,6 +10150,8 @@ export interface operations {
                 search?: string;
                 role?: string[] | null;
                 is_active?: boolean[] | null;
+                sort?: string | null;
+                order?: string;
             };
             header?: {
                 authorization?: string | null;
@@ -10867,7 +11120,12 @@ export interface operations {
     };
     list_invites_api_admin_invites_get: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                page_size?: number;
+                sort?: string | null;
+                order?: string;
+            };
             header?: {
                 authorization?: string | null;
             };
@@ -10910,6 +11168,72 @@ export interface operations {
                 "application/json": components["schemas"]["InviteCreate"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_invite_api_admin_invites__invite_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                invite_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_invite_api_admin_invites__invite_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                invite_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -11044,6 +11368,72 @@ export interface operations {
                 "application/json": components["schemas"]["PasswordUpdate"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_profile_avatar_api_profile_avatar_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_profile_avatar_api_profile_avatar_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_profile_avatar_api_profile_avatar_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -11372,111 +11762,6 @@ export interface operations {
             };
         };
     };
-    send_test_email_api_email_send_test_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Body_send_test_email_api_email_send_test_post"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    send_record_notification_api_email_notify_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Body_send_record_notification_api_email_notify_post"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    send_custom_email_api_email_send_custom_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Body_send_custom_email_api_email_send_custom_post"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     get_branding_settings_api_settings_branding_get: {
         parameters: {
             query?: never;
@@ -11660,6 +11945,148 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_audit_log_api_audit_ledger_audit_logs__log_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                log_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataResponse_AuditLogRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_workflow_ledger_api_audit_ledger_workflow_ledger_get: {
+        parameters: {
+            query?: {
+                entity_type?: string | null;
+                record_id?: string | null;
+                action?: string | null;
+                changed_by?: string | null;
+                date_from?: string | null;
+                date_to?: string | null;
+                page?: number;
+                page_size?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataResponse_ItemsPage_WorkflowLedgerRead__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_error_logs_api_audit_ledger_error_logs_get: {
+        parameters: {
+            query?: {
+                date_from?: string | null;
+                date_to?: string | null;
+                page?: number;
+                page_size?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataResponse_ItemsPage_ErrorLogSummary__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_error_log_api_audit_ledger_error_logs__error_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                error_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataResponse_ErrorLogRead_"];
                 };
             };
             /** @description Validation Error */
@@ -16871,6 +17298,174 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MessageRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_notification_inbox_api_notifications_me_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_NotificationInboxRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_notification_unread_count_api_notifications_me_unread_count_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_NotificationUnreadCountRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_notifications_read_api_notifications_me_mark_read_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationReadStateWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_NotificationReadStateResult_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_notifications_unread_api_notifications_me_mark_unread_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationReadStateWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_NotificationReadStateResult_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    notification_target_api_notifications__notification_id__target_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                notification_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_NotificationTargetRead_"];
                 };
             };
             /** @description Validation Error */

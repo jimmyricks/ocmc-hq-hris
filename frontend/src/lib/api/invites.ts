@@ -20,9 +20,26 @@ export async function createInvite(email?: string): Promise<Invite> {
 	return res.data;
 }
 
-export async function listInvites(): Promise<Invite[]> {
-	const res = await apiJSON('/api/admin/invites');
-	return res.data?.invites ?? [];
+export async function listInvites(query: {
+	page?: number;
+	page_size?: number;
+	sort?: string;
+	order?: 'asc' | 'desc';
+} = {}): Promise<{ invites: Invite[]; total: number; page: number; page_size: number }> {
+	const params = new URLSearchParams();
+	if (query.page) params.set('page', String(query.page));
+	if (query.page_size) params.set('page_size', String(query.page_size));
+	if (query.sort) params.set('sort', query.sort);
+	if (query.order) params.set('order', query.order);
+	const suffix = params.size ? `?${params.toString()}` : '';
+	const res = await apiJSON(`/api/admin/invites${suffix}`);
+	const data = res.data ?? {};
+	return {
+		invites: data.invites ?? [],
+		total: Number(data.total ?? (data.invites ?? []).length),
+		page: Number(data.page ?? query.page ?? 1),
+		page_size: Number(data.page_size ?? query.page_size ?? 50)
+	};
 }
 
 export async function revokeInvite(inviteId: string): Promise<Invite> {

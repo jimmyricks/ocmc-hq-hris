@@ -79,7 +79,7 @@ async def _ensure_user(
         first_name, _, last_name = full_name.partition(" ")
         user = User(
             username=username,
-            email=f"{username}@quick-login.local",
+            email=f"{username}@example.com",
             full_name=full_name,
             first_name=first_name or None,
             last_name=last_name or None,

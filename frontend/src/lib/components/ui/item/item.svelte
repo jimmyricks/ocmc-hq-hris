@@ -1,44 +1,61 @@
+<script lang="ts" module>
+	import { tv, type VariantProps } from "tailwind-variants";
+
+	export const itemVariants = tv({
+		base: "[a]:hover:bg-muted rounded-lg border text-sm group/item flex w-full flex-wrap items-center transition-colors duration-100 outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 [a]:transition-colors",
+		variants: {
+			variant: {
+				default: "border-transparent",
+				outline: "border-border",
+				muted: "bg-muted/50 border-transparent",
+			},
+			size: {
+				default: "gap-2.5 px-3 py-2.5",
+				sm: "gap-2.5 px-3 py-2.5",
+				xs: "gap-2 px-2.5 py-2 in-data-[slot=dropdown-menu-content]:p-0",
+			},
+		},
+		defaultVariants: {
+			variant: "default",
+			size: "default",
+		},
+	});
+
+	export type ItemSize = VariantProps<typeof itemVariants>["size"];
+	export type ItemVariant = VariantProps<typeof itemVariants>["variant"];
+</script>
+
 <script lang="ts">
-  import type { Snippet } from "svelte";
-  import type { HTMLAnchorAttributes, HTMLAttributes } from "svelte/elements";
-  import { cn } from "$lib/utils.js";
+	import { cn, type WithElementRef } from "$lib/utils.js";
+	import type { Snippet } from "svelte";
+	import type { HTMLAttributes } from "svelte/elements";
 
-  type Props = {
-    children?: Snippet;
-    child?: Snippet<[{ props: Record<string, unknown> }]>;
-    variant?: "default" | "outline" | "muted" | "image";
-    size?: "default" | "sm";
-    href?: string;
-    class?: string;
-  } & Omit<HTMLAttributes<HTMLElement>, "class"> &
-    Omit<HTMLAnchorAttributes, "class" | "href">;
+	let {
+		ref = $bindable(null),
+		class: className,
+		child,
+		variant,
+		size,
+		...restProps
+	}: WithElementRef<HTMLAttributes<HTMLDivElement>> & {
+		child?: Snippet<[{ props: Record<string, unknown> }]>;
+		variant?: ItemVariant;
+		size?: ItemSize;
+	} = $props();
 
-  let {
-    children,
-    child,
-    variant = "default",
-    size = "default",
-    href,
-    class: className,
-    ...rest
-  }: Props = $props();
-  const classes = $derived(
-    cn(
-      "flex min-w-0 items-center gap-2.5 rounded-lg border border-transparent p-2.5 text-inherit no-underline",
-      variant === "outline" && "border-base-300 bg-base-100",
-      variant === "muted" && "bg-base-200",
-      variant === "image" && "p-1.5",
-      size === "sm" && "gap-2 p-2 text-sm",
-      href && "hover:border-base-300 hover:bg-base-200",
-      className,
-    ),
-  );
+	const mergedProps = $derived({
+		class: cn(itemVariants({ variant, size }), className),
+		"data-slot": "item",
+		"data-variant": variant,
+		"data-size": size,
+		...restProps,
+	});
 </script>
 
 {#if child}
-  {@render child({ props: { ...rest, class: classes, href } })}
-{:else if href}
-  <a class={classes} {href} {...rest}>{@render children?.()}</a>
+	{@render child({ props: mergedProps })}
 {:else}
-  <div class={classes} {...rest}>{@render children?.()}</div>
+	<div bind:this={ref} {...mergedProps}>
+		{@render mergedProps.children?.()}
+	</div>
 {/if}

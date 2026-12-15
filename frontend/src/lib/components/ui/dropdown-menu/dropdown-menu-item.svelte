@@ -1,37 +1,27 @@
 <script lang="ts">
-  import { getContext, type Snippet } from "svelte";
-  import type { HTMLButtonAttributes } from "svelte/elements";
-  import { cn } from "$lib/utils.js";
-  import {
-    DROPDOWN_MENU_CONTEXT,
-    type DropdownMenuContext,
-  } from "./context.js";
-  let {
-    children,
-    variant = "default",
-    class: className,
-    ...rest
-  }: Omit<HTMLButtonAttributes, "class"> & {
-    children?: Snippet;
-    variant?: "default" | "destructive";
-    class?: string;
-  } = $props();
-  const menu = getContext<DropdownMenuContext>(DROPDOWN_MENU_CONTEXT);
+	import { DropdownMenu as DropdownMenuPrimitive } from "bits-ui";
+	import { cn } from "$lib/utils.js";
+
+	let {
+		ref = $bindable(null),
+		class: className,
+		inset,
+		variant = "default",
+		...restProps
+	}: DropdownMenuPrimitive.ItemProps & {
+		inset?: boolean;
+		variant?: "default" | "destructive";
+	} = $props();
 </script>
 
-<button
-  type="button"
-  role="menuitem"
-  class={cn(
-    "flex w-full items-center gap-2 rounded-md border-0 bg-transparent px-2 py-1.5 text-left text-sm font-medium text-base-content hover:bg-base-200 disabled:cursor-not-allowed disabled:opacity-50",
-    variant === "destructive" && "text-error hover:bg-error/10",
-    className,
-  )}
-  {...rest}
-  onclick={(event) => {
-    rest.onclick?.(event);
-    if (!event.defaultPrevented) menu.setOpen(false);
-  }}
->
-  {@render children?.()}
-</button>
+<DropdownMenuPrimitive.Item
+	bind:ref
+	data-slot="dropdown-menu-item"
+	data-inset={inset}
+	data-variant={variant}
+	class={cn(
+		"focus:bg-accent focus:text-accent-foreground data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-destructive/10 dark:data-[variant=destructive]:focus:bg-destructive/20 data-[variant=destructive]:focus:text-destructive data-[variant=destructive]:*:[svg]:text-destructive not-data-[variant=destructive]:focus:**:text-accent-foreground gap-1.5 rounded-md px-1.5 py-1 text-sm data-inset:pl-7 [&_svg:not([class*='size-'])]:size-4 group/dropdown-menu-item relative flex cursor-default items-center outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+		className
+	)}
+	{...restProps}
+/>

@@ -1,5 +1,13 @@
 <script lang="ts">
-  import { toast } from "$lib/notifications";
+  import * as Field from "$lib/components/ui/field/index.js";
+  import * as Avatar from "$lib/components/ui/avatar/index.js";
+  import * as Empty from "$lib/components/ui/empty/index.js";
+  import * as Item from "$lib/components/ui/item/index.js";
+  import * as Alert from "$lib/components/ui/alert/index.js";
+  import { Skeleton } from "$lib/components/ui/skeleton/index.js";
+  import { Badge } from "$lib/components/ui/badge/index.js";
+  import { Button } from "$lib/components/ui/button/index.js";
+  import { toast } from "svelte-sonner";
   import { taskApi } from "$lib/task-manager/api.js";
   import {
     addProjectMember,
@@ -9,6 +17,7 @@
   import UserCombobox from "$lib/components/user-combobox.svelte";
   import { cn } from "$lib/utils.js";
   import UserPlusIcon from "@lucide/svelte/icons/user-plus";
+  import * as RadioGroup from "$lib/components/ui/radio-group/index.js";
   import type {
     Project,
     ProjectMember,
@@ -187,7 +196,7 @@
 <div class="grid gap-5">
   <section
     aria-labelledby="add-project-member-heading"
-    class="rounded-xl border border-base-300 p-4"
+    class="rounded-xl border border-border p-4"
   >
     <div class="mb-4 flex items-start gap-3">
       <div class="grid size-10 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
@@ -197,7 +206,7 @@
         <h3 id="add-project-member-heading" class="font-semibold">
           Add a member
         </h3>
-        <p class="mt-1 text-sm text-base-content/65">
+        <p class="mt-1 text-sm text-foreground/65">
           Members handle tasks. Managers can also review submissions.
         </p>
       </div>
@@ -210,8 +219,8 @@
         void handleAdd();
       }}
     >
-      <fieldset class="fieldset">
-        <label class="label" for="project-member-user">User</label>
+      <Field.Field>
+        <Field.Label for="project-member-user">User</Field.Label>
         <UserCombobox
           id="project-member-user"
           bind:value={selectedUserId}
@@ -227,57 +236,45 @@
           disabled={loading || Boolean(loadError)}
         />
         {#if memberError}
-          <p id="project-member-user-error" class="mt-1 text-sm text-error" role="alert">
+          <p id="project-member-user-error" class="mt-1 text-sm text-destructive" role="alert">
             {memberError}
           </p>
         {/if}
-      </fieldset>
+      </Field.Field>
 
-      <fieldset class="fieldset">
-        <legend class="label">Project role</legend>
-        <div class="grid gap-2">
+      <Field.Set>
+        <Field.Legend variant="label">Project role</Field.Legend>
+        <RadioGroup.Root bind:value={selectedRole} class="grid gap-2">
           <label
             class={cn(
-              "flex min-h-12 cursor-pointer items-start gap-3 rounded-xl border border-base-300 p-3 transition-colors",
+              "flex min-h-12 cursor-pointer items-start gap-3 rounded-xl border border-border p-3 transition-colors",
               selectedRole === "member" && "border-primary bg-primary/5",
             )}
           >
-            <input
-              type="radio"
-              name="project-member-role"
-              value="member"
-              bind:group={selectedRole}
-              class="radio radio-primary mt-1"
-            />
+            <RadioGroup.Item value="member" class="mt-1" aria-label="Member" />
             <span>
               <span class="block font-medium">Member</span>
-              <span class="block text-sm text-base-content/60">Works on assigned tasks</span>
+              <span class="block text-sm text-foreground/60">Works on assigned tasks</span>
             </span>
           </label>
           <label
             class={cn(
-              "flex min-h-12 cursor-pointer items-start gap-3 rounded-xl border border-base-300 p-3 transition-colors",
+              "flex min-h-12 cursor-pointer items-start gap-3 rounded-xl border border-border p-3 transition-colors",
               selectedRole === "manager" && "border-primary bg-primary/5",
             )}
           >
-            <input
-              type="radio"
-              name="project-member-role"
-              value="manager"
-              bind:group={selectedRole}
-              class="radio radio-primary mt-1"
-            />
+            <RadioGroup.Item value="manager" class="mt-1" aria-label="Manager" />
             <span>
               <span class="block font-medium">Manager</span>
-              <span class="block text-sm text-base-content/60">Reviews submitted work</span>
+              <span class="block text-sm text-foreground/60">Reviews submitted work</span>
             </span>
           </label>
-        </div>
-      </fieldset>
+        </RadioGroup.Root>
+      </Field.Set>
 
-      <button type="submit" class="btn btn-primary btn-sm w-full" disabled={adding || loading}>
+      <Button size="sm" type="submit" class="w-full" disabled={adding || loading}>
         {adding ? "Adding..." : "Add Member"}
-      </button>
+      </Button>
     </form>
   </section>
 
@@ -287,73 +284,77 @@
         Current members
       </h3>
       {#if activeMembers.length}
-        <span class="badge badge-soft badge-primary">
+        <Badge variant="soft">
           {activeMembers.length}
-        </span>
+        </Badge>
       {/if}
     </div>
 
     {#if loading}
       <div class="space-y-2" aria-label="Loading project members">
-        <div class="skeleton h-16 w-full" aria-hidden="true"></div>
-        <div class="skeleton h-16 w-full" aria-hidden="true"></div>
+        <Skeleton class="h-16 w-full" aria-hidden="true"></Skeleton>
+        <Skeleton class="h-16 w-full" aria-hidden="true"></Skeleton>
       </div>
     {:else if loadError}
-      <div class="rounded-lg border border-error/30 bg-error/5 p-4" role="alert">
-        <p class="font-medium text-error">Members could not be loaded.</p>
-        <p class="mt-1 text-sm text-base-content/65">{loadError}</p>
-        <button
+      <Alert.Root variant="destructive" class="flex flex-wrap items-center justify-between gap-3">
+        <p class="font-medium text-destructive">Members could not be loaded.</p>
+        <p class="mt-1 text-sm text-foreground/65">{loadError}</p>
+        <Button variant="outline" size="sm"
           type="button"
-          class="btn btn-outline border-base-300 btn-sm mt-3"
+          class="mt-3"
           onclick={() => void loadProjectData(projectId)}
         >
           Try again
-        </button>
-      </div>
+        </Button>
+      </Alert.Root>
     {:else if activeMembers.length === 0}
-      <div class="rounded-lg border border-dashed border-base-300 p-5 text-center">
-        <p class="font-medium">No members yet</p>
-        <p class="mt-1 text-sm text-base-content/60">
-          Add someone to make them available for task assignments.
-        </p>
-      </div>
+      <Empty.Root class="p-5">
+        <Empty.Header>
+          <Empty.Title>No members yet</Empty.Title>
+          <Empty.Description>Add someone to make them available for task assignments.</Empty.Description>
+        </Empty.Header>
+      </Empty.Root>
     {:else}
-      <ul class="space-y-2">
+      <Item.Group class="gap-2">
         {#each activeMembers as member (member.id)}
           {@const user = memberUser(member)}
           {@const displayName = user?.full_name ?? member.user_id ?? "Unknown user"}
-          <li class="flex items-center gap-3 rounded-xl border border-base-300 p-3">
-            <div class="avatar avatar-placeholder shrink-0">
-              <div class="w-10 rounded-full bg-primary/10 font-semibold text-primary">
-                <span>{initials(displayName)}</span>
-              </div>
-            </div>
-            <div class="min-w-0 flex-1">
-              <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <p class="truncate font-medium">{displayName}</p>
-                {#if member.role === "manager"}
-                  <span class="badge badge-soft badge-secondary">Manager</span>
+          <Item.Root variant="outline" role="listitem">
+            <Item.Media>
+              <Avatar.Root>
+                {#if user?.avatar_url}
+                  <Avatar.Image src={user.avatar_url} alt={displayName} />
                 {/if}
-              </div>
+                <Avatar.Fallback>{initials(displayName)}</Avatar.Fallback>
+              </Avatar.Root>
+            </Item.Media>
+            <Item.Content class="min-w-0">
+              <Item.Title class="w-full truncate">
+                {displayName}
+                {#if member.role === "manager"}
+                  <Badge variant="secondary">Manager</Badge>
+                {/if}
+              </Item.Title>
               {#if user?.email}
-                <p class="truncate text-sm text-base-content/60">{user.email}</p>
+                <Item.Description class="truncate">{user.email}</Item.Description>
               {/if}
-            </div>
-            <button
-              type="button"
-              class="btn btn-outline border-base-300 btn-sm text-error hover:bg-error/10 hover:text-error"
-              disabled={removingId === member.id}
-              onclick={() => handleRemove(member)}
-            >
-              {removingId === member.id
-                ? "Removing..."
-                : removeConfirmId === member.id
-                  ? "Confirm"
-                  : "Remove"}
-            </button>
-          </li>
+            </Item.Content>
+            <Item.Actions class="ml-auto shrink-0">
+              <Button variant="destructive" size="sm"
+                type="button"
+                disabled={removingId === member.id}
+                onclick={() => handleRemove(member)}
+              >
+                {removingId === member.id
+                  ? "Removing..."
+                  : removeConfirmId === member.id
+                    ? "Confirm"
+                    : "Remove"}
+              </Button>
+            </Item.Actions>
+          </Item.Root>
         {/each}
-      </ul>
+      </Item.Group>
     {/if}
   </section>
 </div>

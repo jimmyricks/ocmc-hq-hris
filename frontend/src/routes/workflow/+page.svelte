@@ -1,12 +1,15 @@
 <script lang="ts">
+  import { Button } from "$lib/components/ui/button/index.js";
+  import PageHeader from "$lib/components/page-header.svelte";
   import { onDestroy, onMount } from "svelte";
   import { apiJSON, toPaginatedResult } from "$lib/api/index.js";
-  import { toast } from "$lib/notifications";
+  import { toast } from "svelte-sonner";
   import { useAppState } from "$lib/app-state.svelte.js";
   import DataTable from "$lib/components/data-table.svelte";
   import Pagination from "$lib/components/pagination.svelte";
   import DataTableFilter from "$lib/components/data-table-filter.svelte";
   import DataTableToolbar from "$lib/components/data-table-toolbar.svelte";
+  import * as AlertDialog from "$lib/components/ui/alert-dialog/index.js";
 
   import type { WorkflowSummary as Workflow } from "$lib/workflow/types";
 
@@ -20,7 +23,7 @@
   let statusFilters = $state<string[]>([]);
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
   let workflowToDelete = $state<string | null>(null);
-  let deleteDialog = $state<HTMLDialogElement>();
+  let deleteOpen = $state(false);
   const statusOptions = [
     { value: "active", label: "Active" },
     { value: "inactive", label: "Inactive" },
@@ -49,8 +52,8 @@
       label: "Default",
       value: (workflow: Workflow) =>
         workflow.is_default ? "Default" : "Not default",
-      badgeClass: (workflow: Workflow) =>
-        workflow.is_default ? "badge-soft badge-success" : "",
+      badgeVariant: (workflow: Workflow) =>
+        workflow.is_default ? "success" : undefined,
       sortable: false,
     },
     {
@@ -58,10 +61,8 @@
       label: "Status",
       value: (workflow: Workflow) =>
         workflow.is_active ? "Active" : "Inactive",
-      badgeClass: (workflow: Workflow) =>
-        workflow.is_active
-          ? "badge-soft badge-success"
-          : "badge-soft badge-neutral",
+      badgeVariant: (workflow: Workflow) =>
+        workflow.is_active ? "success" : "muted",
       sortable: false,
     },
   ];
@@ -122,7 +123,7 @@
 
   function openDeleteDialog(workflowId: string) {
     workflowToDelete = workflowId;
-    deleteDialog?.showModal();
+    deleteOpen = true;
   }
 
   async function confirmDelete() {
@@ -136,7 +137,7 @@
       toast.error("Failed to delete workflow");
     } finally {
       workflowToDelete = null;
-      deleteDialog?.close();
+      deleteOpen = false;
     }
   }
 
@@ -148,15 +149,9 @@
 </script>
 
   <div class="flex flex-col gap-6">
-  <div class="flex flex-wrap items-end justify-between gap-4">
-    <div>
-      <h1 class="text-2xl font-bold tracking-tight">Workflows</h1>
-      <p class="mt-1 text-sm text-base-content/60">
-        Set workflow rules by entity.
-      </p>
-    </div>
-    <a class="btn btn-sm btn-primary" href="/workflow/new">New Workflow</a>
-  </div>
+  <PageHeader title="Workflows" subtitle="Set workflow rules by entity.">
+    <Button variant="default" size="sm" href="/workflow/new">New Workflow</Button>
+  </PageHeader>
 
   <DataTableToolbar
     label="Filter Workflows"
@@ -186,7 +181,7 @@
     {#if loading}
       <div class="flex items-center justify-center py-12">
         <span
-          class="loading loading-spinner loading-lg text-primary"
+          class="inline-block animate-spin rounded-full border-2 border-current border-t-transparent size-8 text-primary"
           role="status"
           aria-label="Loading"
         ></span>
@@ -206,30 +201,27 @@
       >
         {#snippet rowActions(workflow: Workflow)}
           {#if !workflow.is_default}
-            <button
+            <Button variant="ghost" size="sm"
               type="button"
-              class="btn btn-ghost btn-sm"
               aria-label={`Set Default for ${workflow.name}`}
               onclick={() => makeDefault(workflow.id)}
             >
               Set Default
-            </button>
+            </Button>
           {/if}
-          <a
-            class="btn btn-ghost btn-sm"
+          <Button variant="ghost" size="sm"
             href={`/workflow/${workflow.id}`}
             aria-label={`Edit ${workflow.name}`}
           >
             Edit
-          </a>
-          <button
+          </Button>
+          <Button variant="ghost" size="sm"
             type="button"
-            class="btn btn-ghost btn-sm"
             aria-label={`Delete ${workflow.name}`}
             onclick={() => openDeleteDialog(workflow.id)}
           >
             Delete
-          </button>
+          </Button>
         {/snippet}
       </DataTable>
     {/if}
@@ -249,24 +241,21 @@
     />
   </section>
 
-  <dialog bind:this={deleteDialog} class="modal">
-    <div class="modal-box">
-      <h3 class="text-lg font-bold">Delete Workflow</h3>
-      <p class="py-4 text-sm text-base-content/70">
-        Are you sure you want to delete this workflow? This action cannot be
-        undone.
-      </p>
-      <form method="dialog" class="modal-action">
-        <button class="btn btn-sm">Cancel</button>
-        <button
-          type="button"
-          class="btn btn-sm btn-soft btn-error"
-          onclick={confirmDelete}>Delete</button
-        >
-      </form>
-    </div>
-    <form method="dialog" class="modal-backdrop">
-      <button aria-label="Close Dialog">close</button>
-    </form>
-  </dialog>
+  <AlertDialog.Root bind:open={deleteOpen}>
+    <AlertDialog.Content size="sm">
+      <AlertDialog.Header>
+        <AlertDialog.Title>Delete Workflow</AlertDialog.Title>
+        <AlertDialog.Description>
+          Are you sure you want to delete this workflow? This action cannot be
+          undone.
+        </AlertDialog.Description>
+      </AlertDialog.Header>
+      <AlertDialog.Footer>
+        <AlertDialog.Cancel variant="outline">Cancel</AlertDialog.Cancel>
+        <AlertDialog.Action variant="destructive" onclick={confirmDelete}>
+          Delete
+        </AlertDialog.Action>
+      </AlertDialog.Footer>
+    </AlertDialog.Content>
+  </AlertDialog.Root>
 </div>

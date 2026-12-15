@@ -16,7 +16,7 @@
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <div
   class={cn(
-    "data-table-frame max-w-full overflow-x-auto rounded-box border border-base-300 bg-base-100",
+    "data-table-frame max-w-full overflow-x-auto rounded-xl border border-border bg-card",
     className,
   )}
   role="region"
@@ -31,7 +31,7 @@
     container: data-table / inline-size;
   }
 
-  :global(.data-table-frame > table) {
+  :global(.data-table-frame > [data-slot="table-container"] > table) {
     min-inline-size: max-content;
   }
 
@@ -40,7 +40,7 @@
   }
 
   @container data-table (inline-size < 40rem) {
-    :global(.data-table-frame > table.data-table-responsive) {
+    :global(.data-table-frame > [data-slot="table-container"] > table.data-table-responsive) {
       inline-size: 100%;
       min-inline-size: 100%;
       table-layout: fixed;

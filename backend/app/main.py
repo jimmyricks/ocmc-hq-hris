@@ -1,3 +1,4 @@
+import asyncio
 import time
 import logging
 from urllib.parse import urlparse
@@ -11,6 +12,8 @@ from slowapi.errors import RateLimitExceeded
 from app.infrastructure.rate_limit import limiter
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.responses import JSONResponse
+from slowapi.middleware import SlowAPIMiddleware
 from starlette.requests import Request
 from app.core.config import settings
 from app.core.database import (
@@ -22,6 +25,7 @@ from app.core.seed import run_seeds
 from app.core.loader import load_modules
 from app.core.exceptions import register_exception_handlers
 from app.application.services.notifications.socketio import sio
+from app.application.services.notifications.realtime import notification_realtime_broker
 from app.api.router import MODULE_LABELS
 
 if settings.SENTRY_DSN:
@@ -60,6 +64,33 @@ class TimingMiddleware(BaseHTTPMiddleware):
         if duration > 0.5:  # log anything over 500ms
             print(f"SLOW REQUEST: {request.method} {request.url.path} took {duration*1000:.0f}ms")
         return response
+
+class RequestTimeoutMiddleware(BaseHTTPMiddleware):
+    """Bounded server-side request duration.
+
+    Long-lived streaming endpoints are exempt: they hold the response open by
+    design. When a request exceeds the budget the downstream task is cancelled
+    (rolling back any open transaction through normal dependency teardown) and
+    the client receives a 504.
+    """
+
+    EXEMPT_PREFIXES = ("/api/notifications/stream",)
+
+    async def dispatch(self, request: Request, call_next):
+        if request.method == "OPTIONS" or request.url.path.startswith(self.EXEMPT_PREFIXES):
+            return await call_next(request)
+        try:
+            async with asyncio.timeout(settings.REQUEST_TIMEOUT_SECONDS):
+                return await call_next(request)
+        except TimeoutError:
+            return JSONResponse(
+                status_code=504,
+                content={
+                    "status": "error",
+                    "message": "The request took too long to complete. Please try again.",
+                },
+            )
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -116,8 +147,9 @@ async def lifespan(app: FastAPI):
 
     yield
 
-    # Shutdown scheduler on app exit
+    # Shutdown scheduler and realtime listener on app exit
     app_init_service.shutdown_scheduler()
+    await notification_realtime_broker.shutdown()
 
 
 fastapi_app = FastAPI(
@@ -150,7 +182,9 @@ fastapi_app.add_middleware(
     expose_headers=["Content-Disposition"],
 )
 
+fastapi_app.add_middleware(SlowAPIMiddleware)
 fastapi_app.add_middleware(TimingMiddleware)
+fastapi_app.add_middleware(RequestTimeoutMiddleware)
 fastapi_app.mount("/uploads", StaticFiles(directory=settings.UPLOAD_DIR), name="uploads")
 
 # Consolidated API routes

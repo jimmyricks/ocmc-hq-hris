@@ -1,20 +1,20 @@
 <script lang="ts">
-  import type { HTMLInputAttributes } from "svelte/elements";
-  import { cn } from "$lib/utils.js";
-  let {
-    ref = $bindable(null),
-    value = $bindable(""),
-    class: className,
-    ...rest
-  }: HTMLInputAttributes & {
-    ref?: HTMLInputElement | null;
-    class?: string;
-  } = $props();
+	import { Input } from "$lib/components/ui/input/index.js";
+	import { cn } from "$lib/utils.js";
+	import type { ComponentProps } from "svelte";
+
+	let {
+		ref = $bindable(null),
+		value = $bindable(),
+		class: className,
+		...props
+	}: ComponentProps<typeof Input> = $props();
 </script>
 
-<input
-  bind:this={ref}
-  bind:value
-  class={cn("input input-sm border-base-300 w-full", className)}
-  {...rest}
+<Input
+	bind:ref
+	{...props}
+	data-slot="input-group-control"
+	class={cn("rounded-none border-0 bg-transparent shadow-none ring-0 focus-visible:ring-0 disabled:bg-transparent aria-invalid:ring-0 dark:bg-transparent dark:disabled:bg-transparent flex-1", className)}
+	bind:value
 />

@@ -50,6 +50,8 @@ class User(Base):
     first_name: Mapped[str] = mapped_column(String(100), nullable=True)
     last_name: Mapped[str] = mapped_column(String(100), nullable=True)
     contact_number: Mapped[str] = mapped_column(String(50), nullable=True)
+    nickname: Mapped[str] = mapped_column(String(100), nullable=True)
+    avatar_path: Mapped[str] = mapped_column(String(500), nullable=True)
     department: Mapped[str] = mapped_column(String(100), nullable=True)
     site: Mapped[str] = mapped_column(String(100), nullable=True)
     employee_id: Mapped[str] = mapped_column(String(36), nullable=True)

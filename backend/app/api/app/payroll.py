@@ -142,12 +142,20 @@ def _require_payroll_admin(current_user: CurrentUser) -> None:
         raise ForbiddenError("Only HR or system administrators can manage payroll rates")
 
 
+def _require_pay_profile_manager(current_user: CurrentUser) -> None:
+    """HR admins and supervisors maintain employee pay profiles and task rates."""
+    if not WorkspaceService.can_manage_pay_profiles(
+        current_user.roles, current_user.is_superuser
+    ):
+        raise ForbiddenError("Only HR, supervisors, and system administrators can manage pay profiles")
+
+
 def _require_payroll_viewer(current_user: CurrentUser) -> None:
     roles = {str(role).lower() for role in (current_user.roles or [])}
-    if not WorkspaceService.is_payroll_admin(
+    if not WorkspaceService.is_payroll_viewer(
         current_user.roles, current_user.is_superuser
     ) and "finance" not in roles:
-        raise ForbiddenError("Only HR, finance, and system administrators can view payroll")
+        raise ForbiddenError("Only HR, supervisors, finance, and system administrators can view payroll")
 
 
 async def _validate_employee_rate(db: AsyncSession, payload: EmployeeRateRequest) -> None:
@@ -168,7 +176,7 @@ async def list_payroll_task_types(
     db: AsyncSession = Depends(get_db),
 ):
     """List the global task type catalog with each type's employee-rate count."""
-    _require_payroll_admin(current_user)
+    _require_pay_profile_manager(current_user)
     rate_counts = select(
         UserTaskRate.task_type_id,
         func.count(UserTaskRate.id).label("employee_count"),
@@ -217,7 +225,7 @@ async def list_employee_rates(
     current_user: CurrentUser = Depends(require_authenticated_user),
     db: AsyncSession = Depends(get_db),
 ):
-    _require_payroll_admin(current_user)
+    _require_pay_profile_manager(current_user)
     query = (
         select(UserTaskRate)
         .outerjoin(User, User.id == UserTaskRate.user_id)
@@ -274,7 +282,7 @@ async def employee_rate_options(
     current_user: CurrentUser = Depends(require_authenticated_user),
     db: AsyncSession = Depends(get_db),
 ):
-    _require_payroll_admin(current_user)
+    _require_pay_profile_manager(current_user)
     workspaces_query = select(Workspace).where(Workspace.is_active.is_(True))
     if workspace_id:
         workspaces_query = workspaces_query.where(Workspace.id == workspace_id)
@@ -346,7 +354,7 @@ async def create_employee_rate(
     current_user: CurrentUser = Depends(require_authenticated_user),
     db: AsyncSession = Depends(get_db),
 ):
-    _require_payroll_admin(current_user)
+    _require_pay_profile_manager(current_user)
     await _validate_employee_rate(db, payload)
     duplicate = await db.scalar(
         select(UserTaskRate.id).where(
@@ -388,7 +396,7 @@ async def update_employee_rate(
     current_user: CurrentUser = Depends(require_authenticated_user),
     db: AsyncSession = Depends(get_db),
 ):
-    _require_payroll_admin(current_user)
+    _require_pay_profile_manager(current_user)
     rate = await db.get(UserTaskRate, rate_id)
     if not rate:
         raise NotFoundError("Employee Rate", rate_id)
@@ -428,7 +436,7 @@ async def delete_employee_rate(
     current_user: CurrentUser = Depends(require_authenticated_user),
     db: AsyncSession = Depends(get_db),
 ):
-    _require_payroll_admin(current_user)
+    _require_pay_profile_manager(current_user)
     rate = await db.get(UserTaskRate, rate_id)
     if not rate:
         raise NotFoundError("Employee Rate", rate_id)
@@ -723,7 +731,7 @@ async def get_employee_rate_breakdown(
     current_user: CurrentUser = Depends(require_authenticated_user),
     db: AsyncSession = Depends(get_db),
 ):
-    _require_payroll_admin(current_user)
+    _require_pay_profile_manager(current_user)
     employee = await db.get(User, user_id)
     if not employee:
         raise NotFoundError("User", user_id)

@@ -1,6 +1,6 @@
 ---
 date_created: 2026-12-07
-date_modified: 2026-12-14
+date_modified: 2026-12-15
 title: Authentication and Authorization
 description: Sessions, tokens, roles, login protection, and route protection
 ---
@@ -161,10 +161,23 @@ Refresh and logout check the `Origin` header. If it is present and not an
 allowed origin (`CORS_ORIGINS`, or the localhost pattern when
 `CORS_ALLOW_LOCALHOST=true`), the request gets 403.
 
+## Request protection
+
+- **Global rate limit:** `RATE_LIMIT_DEFAULT` (default `300/minute`) per client
+  IP applies to every API route through `SlowAPIMiddleware`.
+- **Request timeout:** `REQUEST_TIMEOUT_SECONDS` (default 60) bounds server-side
+  request duration; timed-out requests are cancelled and answered with 504. The
+  realtime stream endpoint is exempt because it holds connections open by design.
+- Limits key on the direct client IP. When the app runs behind a reverse proxy,
+  the proxy must be configured as trusted so client IPs are accurate, and
+  `RATE_LIMIT_STORAGE_URI` should point to a shared store (for example Redis)
+  when running several workers.
+
 ## Login protection
 
 - **Rate limit:** `LOGIN_RATE_LIMIT` (default `10/minute`) per client IP, applied
-  to `/login` and `/boot` through slowapi.
+  to `/login` and `/boot` through slowapi. Avatar uploads have their own
+  `AVATAR_UPLOAD_RATE_LIMIT` (default `10/minute`).
 - **Account lockout:** after `LOGIN_MAX_FAILED_ATTEMPTS` (5) consecutive failures
   the account is locked for `LOGIN_LOCKOUT_MINUTES` (15). Login returns 429 with a
   `Retry-After` header. A successful login resets the counter.

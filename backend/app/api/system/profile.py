@@ -6,7 +6,7 @@ Allows the logged-in user to view and update their own profile.
 from datetime import datetime
 from typing import Optional
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, File, Request, UploadFile
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -22,8 +22,38 @@ from app.core.security import (
     verify_password,
 )
 from app.core.framework.models.auth import User
+from app.application.services.avatar_service import (
+    MAX_AVATAR_BYTES,
+    avatar_url_for,
+    remove_avatar,
+    save_avatar,
+)
+from app.infrastructure.rate_limit import limiter
 
 router = APIRouter(tags=["profile"])
+
+
+def _profile_payload(user: User) -> dict:
+    return {
+        "id": user.id,
+        "username": user.username,
+        "email": user.email,
+        "full_name": user.full_name,
+        "first_name": user.first_name,
+        "last_name": user.last_name,
+        "nickname": user.nickname,
+        "contact_number": user.contact_number,
+        "avatar_url": avatar_url_for(user.avatar_path),
+        "department": user.department,
+        "site": user.site,
+        "employee_id": user.employee_id,
+        "is_active": user.is_active,
+        "is_superuser": user.is_superuser,
+        "roles": [role.code for role in user.roles],
+    }
+
+
+
 
 
 class ProfileResponse(BaseModel):
@@ -44,6 +74,7 @@ class ProfileResponse(BaseModel):
 
 class ProfileUpdate(BaseModel):
     full_name: Optional[str] = None
+    nickname: Optional[str] = Field(default=None, max_length=100)
     first_name: Optional[str] = None
     last_name: Optional[str] = None
     contact_number: Optional[str] = None
@@ -72,21 +103,7 @@ async def get_profile(
 
     return {
         "status": "success",
-        "data": {
-            "id": user.id,
-            "username": user.username,
-            "email": user.email,
-            "full_name": user.full_name,
-            "first_name": user.first_name,
-            "last_name": user.last_name,
-            "contact_number": user.contact_number,
-            "department": user.department,
-            "site": user.site,
-            "employee_id": user.employee_id,
-            "is_active": user.is_active,
-            "is_superuser": user.is_superuser,
-            "roles": [role.code for role in user.roles],
-        },
+        "data": _profile_payload(user),
     }
 
 
@@ -117,26 +134,11 @@ async def update_profile(
             setattr(user, field, value)
 
     await db.commit()
-    await db.refresh(user)
 
     return {
         "status": "success",
         "message": "Profile updated successfully",
-        "data": {
-            "id": user.id,
-            "username": user.username,
-            "email": user.email,
-            "full_name": user.full_name,
-            "first_name": user.first_name,
-            "last_name": user.last_name,
-            "contact_number": user.contact_number,
-            "department": user.department,
-            "site": user.site,
-            "employee_id": user.employee_id,
-            "is_active": user.is_active,
-            "is_superuser": user.is_superuser,
-            "roles": [role.code for role in user.roles],
-        },
+        "data": _profile_payload(user),
     }
 
 
@@ -180,4 +182,55 @@ async def update_password(
     return {
         "status": "success",
         "message": "Password updated. Sign in again on all devices.",
+    }
+
+
+@router.post("/profile/avatar")
+@limiter.limit(settings.AVATAR_UPLOAD_RATE_LIMIT)
+async def upload_profile_avatar(
+    request: Request,
+    file: UploadFile = File(...),
+    current_user: CurrentUser = Depends(get_current_user_from_token),
+    db: AsyncSession = Depends(get_db),
+):
+    """Upload or replace the current user's profile photo (max 1 MB)."""
+    result = await db.execute(
+        select(User).options(selectinload(User.roles)).where(User.id == current_user.id)
+    )
+    user = result.scalar_one_or_none()
+    if not user:
+        return {"status": "error", "message": "User not found"}
+
+    content = await file.read(MAX_AVATAR_BYTES + 1)
+    user.avatar_path = save_avatar(user.id, content, file.content_type)
+    await db.commit()
+
+    return {
+        "status": "success",
+        "message": "Profile photo updated",
+        "data": _profile_payload(user),
+    }
+
+
+@router.delete("/profile/avatar")
+async def delete_profile_avatar(
+    current_user: CurrentUser = Depends(get_current_user_from_token),
+    db: AsyncSession = Depends(get_db),
+):
+    """Remove the current user's profile photo."""
+    result = await db.execute(
+        select(User).options(selectinload(User.roles)).where(User.id == current_user.id)
+    )
+    user = result.scalar_one_or_none()
+    if not user:
+        return {"status": "error", "message": "User not found"}
+
+    remove_avatar(user.id)
+    user.avatar_path = None
+    await db.commit()
+
+    return {
+        "status": "success",
+        "message": "Profile photo removed",
+        "data": _profile_payload(user),
     }

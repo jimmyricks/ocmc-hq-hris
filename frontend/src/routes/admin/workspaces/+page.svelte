@@ -1,7 +1,13 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import * as Card from "$lib/components/ui/card/index.js";
+  import * as Field from "$lib/components/ui/field/index.js";
+  import { Badge } from "$lib/components/ui/badge/index.js";
+  import { Button } from "$lib/components/ui/button/index.js";
+  import PageHeader from "$lib/components/page-header.svelte";
+  import { Input } from "$lib/components/ui/input/index.js";
   import * as Select from "$lib/components/ui/select/index.js";
-  import { toast } from "$lib/notifications";
+  import { onMount } from "svelte";
+  import { toast } from "svelte-sonner";
   import { updateWorkspace } from "$lib/api/workspaces";
   import { workspaceApi } from "$lib/workspaces/api.js";
   import { useAppState } from "$lib/app-state.svelte.js";
@@ -123,136 +129,132 @@
 </svelte:head>
 
 <div class="flex flex-col gap-6">
-  <header>
-    <h1 class="text-2xl font-bold tracking-tight">Departments</h1>
-    <p class="mt-1 text-sm text-base-content/60">
-      Manage department colors and bookable resources.
-    </p>
-  </header>
+  <PageHeader
+    title="Departments"
+    subtitle="Manage department colors and bookable resources."
+  />
 
   {#if loading}
-    <p class="text-sm text-base-content/60">Loading departments...</p>
+    <p class="text-sm text-foreground/60">Loading departments...</p>
   {:else}
-    <section class="card bg-base-100 shadow-sm">
+    <Card.Root role="region" class="py-0">
       <div class="flex flex-col gap-5 p-5">
-        <div class="fieldset min-w-0">
-          <label class="label font-semibold text-base-content" for="workspace-select">
+        <Field.Field>
+          <Field.Label for="workspace-select">
             Department
-          </label>
+          </Field.Label>
           <Select.Root
             type="single"
             value={workspaceId}
-            onValueChange={selectWorkspace}
+            onValueChange={(v) => selectWorkspace(v)}
+            items={(context?.workspaces ?? []).map((workspace) => ({
+              value: workspace.id,
+              label: workspace.name,
+            }))}
           >
-            <Select.Trigger id="workspace-select" class="w-full sm:max-w-md">
-              <span class="truncate">
-                {selectedWorkspace?.name ?? "Select department"}
-              </span>
+            <Select.Trigger size="sm" id="workspace-select" class="w-full min-w-0 sm:max-w-md">
+              <Select.Value placeholder="Select department" />
             </Select.Trigger>
             <Select.Content>
-              <Select.Group>
-                {#each context?.workspaces ?? [] as workspace (workspace.id)}
-                  <Select.Item value={workspace.id} label={workspace.name}>
-                    {workspace.name}
-                  </Select.Item>
-                {/each}
-              </Select.Group>
+              {#each context?.workspaces ?? [] as workspace (workspace.id)}
+                <Select.Item value={workspace.id} label={workspace.name}>{workspace.name}</Select.Item>
+              {/each}
             </Select.Content>
           </Select.Root>
-        </div>
+        </Field.Field>
 
         {#if selectedWorkspace}
           <div class="flex flex-wrap items-end gap-3">
-            <div class="fieldset min-w-0 w-40">
-              <label class="label font-semibold text-base-content" for="workspace-color">
+            <Field.Field class="w-40">
+              <Field.Label for="workspace-color">
                 Planner color
-              </label>
-              <input
+              </Field.Label>
+              <Input
                 id="workspace-color"
                 type="color"
-                class="input border-base-300 w-full input-sm p-1"
+                class="p-1"
                 bind:value={workspaceColor}
               />
-            </div>
-            <button type="button" onclick={saveColor} class="btn btn-primary btn-sm">
+            </Field.Field>
+            <Button size="sm" type="button" onclick={saveColor}>
               Save color
-            </button>
+            </Button>
           </div>
         {/if}
 
         <section class="flex flex-col gap-4 rounded-xl border p-4">
           <div>
             <h2 class="font-semibold">Rooms and resources</h2>
-            <p class="mt-1 text-sm text-base-content/60">
+            <p class="mt-1 text-sm text-foreground/60">
               Available to book for events and recurring sessions.
             </p>
           </div>
           <div class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_180px_auto] sm:items-end">
-            <div class="fieldset min-w-0">
-              <label class="label font-semibold text-base-content" for="resource-name">
+            <Field.Field>
+              <Field.Label for="resource-name">
                 Resource name
-              </label>
-              <input
+              </Field.Label>
+              <Input
                 id="resource-name"
-                class="input border-base-300 w-full input-sm"
                 bind:value={resourceName}
               />
-            </div>
-            <div class="fieldset min-w-0">
-              <label class="label font-semibold text-base-content" for="resource-type">
+            </Field.Field>
+            <Field.Field>
+              <Field.Label for="resource-type">
                 Resource type
-              </label>
+              </Field.Label>
               <Select.Root
                 type="single"
                 value={resourceType}
-                onValueChange={(value) =>
-                  (resourceType = (value as typeof resourceType) ?? "room")}
+                onValueChange={(v) => (resourceType = v as typeof resourceType)}
+                items={[
+                  { value: "room", label: "Room" },
+                  { value: "equipment", label: "Equipment" },
+                  { value: "instructor", label: "Instructor" },
+                  { value: "other", label: "Other" },
+                ]}
               >
-                <Select.Trigger id="resource-type" class="w-full">
-                  <span class="capitalize">{resourceType}</span>
+                <Select.Trigger size="sm" id="resource-type" class="w-full min-w-0">
+                  <Select.Value />
                 </Select.Trigger>
                 <Select.Content>
-                  <Select.Group>
-                    <Select.Item value="room" label="Room">Room</Select.Item>
-                    <Select.Item value="equipment" label="Equipment">Equipment</Select.Item>
-                    <Select.Item value="instructor" label="Instructor">Instructor</Select.Item>
-                    <Select.Item value="other" label="Other">Other</Select.Item>
-                  </Select.Group>
+                  <Select.Item value="room" label="Room">Room</Select.Item>
+                  <Select.Item value="equipment" label="Equipment">Equipment</Select.Item>
+                  <Select.Item value="instructor" label="Instructor">Instructor</Select.Item>
+                  <Select.Item value="other" label="Other">Other</Select.Item>
                 </Select.Content>
               </Select.Root>
-            </div>
-            <button
+            </Field.Field>
+            <Button size="sm"
               type="button"
               disabled={!workspaceId || !resourceName.trim() || savingResource}
               onclick={addResource}
-              class="btn btn-primary btn-sm"
             >
               {savingResource ? "Saving…" : "Add resource"}
-            </button>
+            </Button>
           </div>
           <div class="flex flex-wrap gap-2">
             {#each resources as resource (resource.id)}
-              <div class="flex items-center gap-2 rounded-lg bg-base-200/50 px-3 py-2">
+              <div class="flex items-center gap-2 rounded-lg bg-muted/50 px-3 py-2">
                 <span class="text-sm font-medium">{resource.name}</span>
-                <div class="badge badge-soft badge-secondary">
+                <Badge variant="secondary">
                   {resource.resource_type}
-                </div>
-                <button
+                </Badge>
+                <Button variant="ghost" size="sm"
                   type="button"
                   onclick={() => deactivateResource(resource)}
-                  class="btn btn-ghost btn-sm"
                 >
                   Deactivate
-                </button>
+                </Button>
               </div>
             {:else}
-              <p class="text-sm text-base-content/60">
+              <p class="text-sm text-foreground/60">
                 No resources configured for this department.
               </p>
             {/each}
           </div>
         </section>
       </div>
-    </section>
+    </Card.Root>
   {/if}
 </div>

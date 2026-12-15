@@ -1,4 +1,5 @@
 <script lang="ts">
+  import * as InputGroup from "$lib/components/ui/input-group/index.js";
   import type { Snippet } from "svelte";
   import SearchIcon from "@lucide/svelte/icons/search";
 
@@ -30,20 +31,17 @@
   </div>
   <div class="w-full sm:ml-auto sm:w-64 lg:w-72">
     <label class="sr-only" for={searchId}>{searchLabel}</label>
-    <div class="input input-sm w-full">
-      <SearchIcon
-        size={14}
-        class="shrink-0 text-base-content/60"
-        aria-hidden="true"
-      />
-      <input
+    <InputGroup.Root>
+      <InputGroup.Addon align="inline-start">
+        <SearchIcon aria-hidden="true" />
+      </InputGroup.Addon>
+      <InputGroup.Input
         id={searchId}
         type="search"
         {placeholder}
         value={value}
-        class="grow min-w-0"
         oninput={(event) => onsearch(event.currentTarget.value)}
       />
-    </div>
+    </InputGroup.Root>
   </div>
 </search>

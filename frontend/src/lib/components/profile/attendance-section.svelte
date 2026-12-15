@@ -4,10 +4,10 @@
   import { getToken } from "$lib/auth";
   import { attendanceApi } from "$lib/attendance/api";
   import type { AttendanceRecord } from "$lib/attendance/types";
-  import { toast } from "$lib/notifications";
+  import { toast } from "svelte-sonner";
   import Pagination from "$lib/components/pagination.svelte";
   import DataTable from "$lib/components/attendance-data-table.svelte";
-  import ClockIcon from "@lucide/svelte/icons/clock";
+  import { Skeleton } from "$lib/components/ui/skeleton/index.js";
 
   let records = $state<AttendanceRecord[]>([]);
   let loading = $state(true);
@@ -40,22 +40,12 @@
   });
 </script>
 
-<section class="flex flex-col gap-4" aria-labelledby="attendance-heading">
-  <header class="flex items-center gap-2.5">
-    <ClockIcon class="size-5 text-primary" aria-hidden="true" />
-    <div>
-      <h2 id="attendance-heading" class="text-xl font-semibold tracking-tight">
-        Attendance
-      </h2>
-      <p class="mt-1 text-sm text-base-content/60">
-        Your attendance records.
-      </p>
-    </div>
-  </header>
-
+<section class="flex flex-col gap-4">
   {#if loading}
-    <div class="flex min-h-40 items-center justify-center">
-      <span class="loading loading-spinner loading-sm text-primary size-7" role="status" aria-label="Loading"></span>
+    <div class="flex flex-col gap-2" aria-hidden="true">
+      {#each Array.from({ length: 6 }) as _, index (index)}
+        <Skeleton class="h-11 w-full" />
+      {/each}
     </div>
   {:else}
     <DataTable

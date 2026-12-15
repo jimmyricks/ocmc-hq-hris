@@ -37,3 +37,35 @@ class SubscribeNotificationWrite(BaseModel):
 class MessageRead(BaseModel):
     status: str = "success"
     message: str
+
+
+class NotificationInboxItemRead(BaseModel):
+    id: str
+    type: str | None = None
+    message: str | None = None
+    is_read: bool = False
+    reference_entity: str | None = None
+    created_at: datetime
+
+
+class NotificationInboxRead(BaseModel):
+    items: list[NotificationInboxItemRead]
+    next_cursor: str | None = None
+    unread_count: int
+
+
+class NotificationUnreadCountRead(BaseModel):
+    unread_count: int
+
+
+class NotificationReadStateWrite(BaseModel):
+    ids: list[str]
+
+
+class NotificationReadStateResult(BaseModel):
+    updated_count: int
+    unread_count: int
+
+
+class NotificationTargetRead(BaseModel):
+    path: str

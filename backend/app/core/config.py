@@ -48,6 +48,9 @@ class Settings(BaseSettings):
     REGISTRATION_DATA_RETENTION_DAYS: int = 7
     RATE_LIMIT_ENABLED: bool = True
     RATE_LIMIT_STORAGE_URI: str = "memory://"
+    RATE_LIMIT_DEFAULT: str = "300/minute"
+    AVATAR_UPLOAD_RATE_LIMIT: str = "10/minute"
+    REQUEST_TIMEOUT_SECONDS: float = 60.0
 
     # Database pool settings (PostgreSQL only; ignored for SQLite)
     DB_POOL_SIZE: int = 10

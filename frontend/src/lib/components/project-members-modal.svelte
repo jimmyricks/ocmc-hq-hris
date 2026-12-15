@@ -1,7 +1,13 @@
 <script lang="ts">
-  import * as Dialog from "$lib/components/ui/dialog/index.js";
+  import * as Field from "$lib/components/ui/field/index.js";
+  import * as Avatar from "$lib/components/ui/avatar/index.js";
+  import * as Empty from "$lib/components/ui/empty/index.js";
+  import * as Item from "$lib/components/ui/item/index.js";
+  import { Button } from "$lib/components/ui/button/index.js";
   import * as Select from "$lib/components/ui/select/index.js";
-  import { toast } from "$lib/notifications";
+  import UserCombobox from "$lib/components/user-combobox.svelte";
+  import * as Dialog from "$lib/components/ui/dialog/index.js";
+  import { toast } from "svelte-sonner";
   import { taskApi } from "$lib/task-manager/api.js";
   import { addProjectMember, listAllProjectMembers, removeProjectMember } from "$lib/api/project-tasks";
   import type {
@@ -26,7 +32,6 @@
   let candidateError = $state("");
   let selectedUserId = $state("");
   let selectedRole = $state<"member" | "manager">("member");
-  let searchQuery = $state("");
   let adding = $state(false);
   let lastLoadedProjectId = "";
 
@@ -95,23 +100,6 @@
         ),
     ),
   );
-  let filteredUsers = $derived.by(() => {
-    const query = searchQuery.trim().toLowerCase();
-    if (!query) return availableUsers;
-    return availableUsers.filter((user) =>
-      [user.full_name, user.email].some((value) =>
-        value?.toLowerCase().includes(query),
-      ),
-    );
-  });
-  let selectedUser = $derived(
-    directoryUsers.find((user) => user.id === selectedUserId),
-  );
-  let selectedUserLabel = $derived(
-    selectedUser
-      ? selectedUser.full_name || selectedUser.username || selectedUser.email
-      : "",
-  );
   async function handleAdd() {
     if (!selectedUserId || !projectId) return;
     adding = true;
@@ -119,7 +107,6 @@
       await addProjectMember(projectId, { user_id: selectedUserId, role: selectedRole });
       selectedUserId = "";
       selectedRole = "member";
-      searchQuery = "";
       const updatedMembers = await loadMembers(projectId);
       onChanged?.(updatedMembers);
       toast.success("Member added");
@@ -143,7 +130,7 @@
 </script>
 
 <Dialog.Root bind:open>
-  <Dialog.Content class="flex h-[80vh] max-w-lg flex-col">
+  <Dialog.Content class="flex h-[80dvh] max-w-lg flex-col">
     <Dialog.Header>
       <Dialog.Title>Project Members</Dialog.Title>
       <Dialog.Description>
@@ -154,143 +141,124 @@
     <div class="min-h-0 flex-1 space-y-4 overflow-y-auto py-2">
       <!-- Add member -->
       <div class="space-y-2">
-        <div class="fieldset min-w-0 gap-1">
-          <label class="label font-semibold text-base-content" for="member-search"
-            >Find User</label
-          >
-          <input
-            id="member-search"
-            class="input border-base-300 w-full input-sm"
-            bind:value={searchQuery}
-            placeholder="Search by name or email..."
-            disabled={loadingCandidates}
-          />
-        </div>
         <div class="flex items-end gap-2">
-          <div class="fieldset min-w-0 flex-1 gap-1">
-            <label class="label font-semibold text-base-content" for="member-select"
-              >Add Member</label
-            >
-            <Select.Root
-              type="single"
-              value={selectedUserId}
-              onValueChange={(v) => (selectedUserId = v)}
-            >
-              <Select.Trigger id="member-select" class="w-full">
-                <span class="truncate">
-                  {selectedUser
-                    ? selectedUserLabel
-                    : loadingCandidates
-                      ? "Loading users..."
-                      : "Select user..."}
-                </span>
-              </Select.Trigger>
-              <Select.Content>
-                {#each filteredUsers as user (user.id)}
-                  <Select.Item
-                    value={user.id}
-                    label={user.full_name || user.username || user.email}
-                  >
-                    <div class="flex flex-col">
-                      <span>{user.full_name}</span>
-                      <span class="text-xs text-base-content/60">
-                        {user.email}
-                      </span>
-                    </div>
-                  </Select.Item>
-                {:else}
-                  <div class="px-2 py-1.5 text-xs text-base-content/60">
-                    {candidateError
-                      ? "Could not load users"
-                      : loadingCandidates
-                        ? "Loading users..."
-                        : "No eligible users found"}
-                  </div>
-                {/each}
-              </Select.Content>
-            </Select.Root>
-          </div>
-          <div class="fieldset min-w-0 w-36 gap-1">
-            <label class="label font-semibold text-base-content" for="member-role"
-              >Project Role</label
-            >
+          <Field.Field class="flex-1">
+            <Field.Label for="member-select"
+              >Add Member</Field.Label>
+            <UserCombobox
+              id="member-select"
+              bind:value={selectedUserId}
+              fetchOptions={async (search) => {
+                const query = search.trim().toLowerCase();
+                if (!query) return availableUsers;
+                return availableUsers.filter((user) =>
+                  [user.full_name, user.email].some((value) =>
+                    value?.toLowerCase().includes(query),
+                  ),
+                );
+              }}
+              placeholder={loadingCandidates
+                ? "Loading users..."
+                : candidateError
+                  ? "Could not load users"
+                  : "Select user..."}
+              disabled={loadingCandidates || candidateError !== ""}
+              showAvatars
+            />
+            {#if !loadingCandidates && !candidateError && availableUsers.length === 0}
+              <p class="font-medium text-foreground text-xs">No eligible users found</p>
+            {/if}
+          </Field.Field>
+          <Field.Field class="w-36">
+            <Field.Label for="member-role"
+              >Project Role</Field.Label>
             <Select.Root
               type="single"
               value={selectedRole}
               onValueChange={(v) => (selectedRole = v === "manager" ? "manager" : "member")}
+              items={[
+                { value: "member", label: "Member" },
+                { value: "manager", label: "Manager" },
+              ]}
             >
-              <Select.Trigger id="member-role" class="w-full">
-                {selectedRole === "manager" ? "Manager" : "Member"}
+              <Select.Trigger id="member-role" class="w-full min-w-0">
+                <Select.Value />
               </Select.Trigger>
               <Select.Content>
                 <Select.Item value="member" label="Member">Member</Select.Item>
-                <Select.Item value="manager" label="Manager">
-                  Manager
-                </Select.Item>
+                <Select.Item value="manager" label="Manager">Manager</Select.Item>
               </Select.Content>
             </Select.Root>
-          </div>
-          <button
+          </Field.Field>
+          <Button
             type="button"
             disabled={!selectedUserId || adding}
             onclick={handleAdd}
-            class="btn btn-primary btn-sm"
           >
             {adding ? "Adding..." : "Add"}
-          </button>
+          </Button>
         </div>
       </div>
 
-      <hr class="my-2 h-px w-full border-0 bg-base-300" aria-orientation="horizontal" />
+      <hr class="my-2 h-px w-full border-0 bg-muted" aria-orientation="horizontal" />
 
       <!-- Current members -->
       <div class="space-y-2">
         <p class="text-sm font-medium">Current Members</p>
         {#if loading}
-          <p class="text-sm text-base-content/60">Loading...</p>
+          <p class="text-sm text-foreground/60">Loading...</p>
         {:else if members.length === 0}
-          <p class="text-sm text-base-content/60">No members yet.</p>
+          <Empty.Root class="border">
+            <Empty.Header>
+              <Empty.Title>No members yet</Empty.Title>
+              <Empty.Description>
+                Add a member above to get started.
+              </Empty.Description>
+            </Empty.Header>
+          </Empty.Root>
         {:else}
-          <div class="space-y-1">
+          <Item.Group class="gap-2">
             {#each members as member (member.id)}
               {@const user = memberUser(member)}
-              <div class="flex items-center gap-3 rounded-lg border p-2">
-                <div class="avatar avatar-placeholder">
-                  <div class="w-8 rounded-full bg-primary/10 text-xs font-semibold text-primary">
-                    <span>{initials(user?.full_name ?? member.user_id ?? "")}</span>
-                  </div>
-                </div>
-                <div class="flex-1 min-w-0">
-                  <p class="text-sm font-medium truncate">
+              <Item.Root variant="outline" role="listitem" size="sm">
+                <Item.Media>
+                  <Avatar.Root>
+                    {#if user?.avatar_url}
+                      <Avatar.Image src={user.avatar_url} alt={user?.full_name ?? ""} />
+                    {/if}
+                    <Avatar.Fallback>{initials(user?.full_name ?? member.user_id ?? "")}</Avatar.Fallback>
+                  </Avatar.Root>
+                </Item.Media>
+                <Item.Content class="min-w-0">
+                  <Item.Title class="w-full truncate">
                     {user?.full_name ?? member.user_id}
-                  </p>
-                  <p class="text-xs text-base-content/60 truncate">
-                    {user?.email ?? ""}
-                  </p>
-                  {#if member.role === "manager"}
-                    <p class="text-xs text-base-content/60 truncate">Project manager</p>
+                    {#if member.role === "manager"}
+                      <span class="text-xs font-normal text-foreground/60">Project manager</span>
+                    {/if}
+                  </Item.Title>
+                  {#if user?.email}
+                    <Item.Description class="truncate">{user.email}</Item.Description>
                   {/if}
-                </div>
-                <button
-                  type="button"
-                  class="btn btn-ghost btn-sm text-error hover:text-error"
-                  onclick={() => handleRemove(member)}
-                >
-                  Remove
-                </button>
-              </div>
+                </Item.Content>
+                <Item.Actions class="ml-auto shrink-0">
+                  <Button variant="destructive"
+                    type="button"
+                    onclick={() => handleRemove(member)}
+                  >
+                    Remove
+                  </Button>
+                </Item.Actions>
+              </Item.Root>
             {/each}
-          </div>
+          </Item.Group>
         {/if}
       </div>
     </div>
 
     <Dialog.Footer>
-      <button
+      <Button variant="outline"
         type="button"
-        onclick={() => (open = false)}
-        class="btn btn-outline border-base-300 btn-sm">Done</button
-      >
+        onclick={() => (open = false)}>Done</Button>
     </Dialog.Footer>
   </Dialog.Content>
 </Dialog.Root>

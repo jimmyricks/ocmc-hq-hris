@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Skeleton } from "$lib/components/ui/skeleton/index.js";
   import CalendarCell from "./calendar-cell.svelte";
   import type { PlannerActivity } from "$lib/workspaces/types";
   import {
@@ -108,10 +109,10 @@
     {/each}
   </div>
   {#if loading}
-    <div class="calendar-grid loading-grid">
+    <div class="calendar-grid calendar-loading-grid">
       {#each Array.from({ length: 42 }) as _, index (index)}
-        <div class="skeleton-cell">
-          <div class="skeleton h-4 w-5" aria-hidden="true"></div>
+        <div class="calendar-skeleton-cell">
+          <Skeleton class="h-4 w-5" aria-hidden="true"></Skeleton>
         </div>
       {/each}
     </div>
@@ -196,14 +197,14 @@
     overflow: hidden;
     margin-inline: 0.15rem;
     border: 1px solid
-      color-mix(in oklab, var(--activity-color) 42%, var(--color-base-300));
-    border-radius: var(--radius-selector);
+      color-mix(in oklab, var(--activity-color) 42%, var(--color-border));
+    border-radius: var(--radius-lg);
     background: color-mix(
       in oklab,
       var(--activity-color) 36%,
-      var(--color-base-100)
+      var(--color-card)
     );
-    color: var(--color-base-content);
+    color: var(--color-foreground);
     cursor: pointer;
     font-size: 0.75rem;
     font-weight: 650;
@@ -221,12 +222,12 @@
     border-color: color-mix(
       in oklab,
       var(--activity-color) 70%,
-      var(--color-base-300)
+      var(--color-border)
     );
     background: color-mix(
       in oklab,
       var(--activity-color) 48%,
-      var(--color-base-100)
+      var(--color-card)
     );
   }
 
@@ -241,10 +242,10 @@
     justify-content: center;
     overflow: hidden;
     margin-inline: 0.15rem;
-    border: 1px dashed var(--color-base-300);
-    border-radius: var(--radius-selector);
-    background: var(--color-base-200);
-    color: var(--color-base-content);
+    border: 1px dashed var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-muted);
+    color: var(--color-foreground);
     cursor: pointer;
     font-size: 0.75rem;
     font-weight: 700;
@@ -254,7 +255,7 @@
   }
 
   .calendar-overflow:hover {
-    background: var(--color-base-300);
+    background: var(--color-border);
   }
 
   .calendar-overflow:focus-visible {
@@ -285,31 +286,31 @@
   }
 
   .weekday-row {
-    border-bottom: 1px solid var(--color-base-300);
-    background: var(--color-base-200);
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-muted);
   }
 
   .weekday-label {
     padding: 0.7rem 0.75rem;
-    color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+    color: color-mix(in oklab, var(--color-foreground) 62%, transparent);
     font-size: 0.75rem;
     font-weight: 700;
     letter-spacing: normal;
     text-transform: uppercase;
   }
 
-  .skeleton-cell {
+  .calendar-skeleton-cell {
     display: flex;
     min-height: 7.2rem;
     align-items: flex-start;
     justify-content: flex-end;
     padding: 0.8rem;
-    border-right: 1px solid var(--color-base-300);
-    border-bottom: 1px solid var(--color-base-300);
-    background: var(--color-base-100);
+    border-right: 1px solid var(--color-border);
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-card);
   }
 
-  .skeleton-cell:nth-child(7n) {
+  .calendar-skeleton-cell:nth-child(7n) {
     border-right: 0;
   }
 
@@ -327,7 +328,7 @@
       text-align: center;
     }
 
-    .skeleton-cell {
+    .calendar-skeleton-cell {
       min-height: 4.65rem;
       padding: 0.28rem;
     }

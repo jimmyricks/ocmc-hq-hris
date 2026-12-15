@@ -1,4 +1,8 @@
 <script lang="ts">
+  import { Button } from "$lib/components/ui/button/index.js";
+  import * as Empty from "$lib/components/ui/empty/index.js";
+  import * as Item from "$lib/components/ui/item/index.js";
+  import { Textarea } from "$lib/components/ui/textarea/index.js";
   import { onMount } from "svelte";
   import { ApiError } from "$lib/api/index.js";
   import {
@@ -11,7 +15,8 @@
     type AssistantUsage,
   } from "$lib/assistant/api.js";
   import { useAppState } from "$lib/app-state.svelte.js";
-  import { toast } from "$lib/notifications";
+  import { toast } from "svelte-sonner";
+  import { cn } from "$lib/utils.js";
 
   import ArrowUpIcon from "@lucide/svelte/icons/arrow-up";
   import BotIcon from "@lucide/svelte/icons/bot";
@@ -253,10 +258,10 @@
         <h1>AI Chatbot</h1>
         <p>Task and project help</p>
       </div>
-      <button type="button" onclick={startNewChat} disabled={sending} class="btn btn-outline border-base-300 btn-sm">
+      <Button variant="outline" size="sm" type="button" onclick={startNewChat} disabled={sending}>
         <PlusIcon data-icon="inline-start" />
         New Chat
-      </button>
+      </Button>
     </div>
 
     {#if usage}
@@ -287,43 +292,63 @@
       {#if loadingMeta}
         <p class="empty-state">Loading conversations…</p>
       {:else if conversations.length === 0}
-        <p class="empty-state">
-          No saved chats yet. Conversations are kept for seven days after the last message.
-        </p>
+        <Empty.Root class="border-0 p-4">
+          <Empty.Header>
+            <Empty.Title class="text-sm">No saved chats yet</Empty.Title>
+            <Empty.Description class="text-xs">
+              Conversations are kept for seven days after the last message.
+            </Empty.Description>
+          </Empty.Header>
+        </Empty.Root>
       {:else}
         {#each conversations as item (item.id)}
-          <button
-            class="conversation-item"
-            class:active={selected?.id === item.id}
-            onclick={() => openConversation(item)}
-            disabled={sending}
+          <Item.Root
+            size="sm"
+            role="listitem"
+            class={cn(
+              "conversation-item rounded-xl border border-transparent text-left",
+              selected?.id === item.id && "active",
+            )}
           >
-            <span class="conversation-title">{item.title || "New conversation"}</span>
-            <span class="conversation-meta">
-              {formatDate(item.last_message_at)}
-            </span>
-          </button>
+            {#snippet child({ props })}
+              <button
+                type="button"
+                {...props}
+                onclick={() => openConversation(item)}
+                disabled={sending}
+              >
+                <Item.Content class="min-w-0 gap-0.5">
+                  <Item.Title class="w-full truncate text-[0.83rem]">
+                    {item.title || "New conversation"}
+                  </Item.Title>
+                  <Item.Description class="text-xs">
+                    {formatDate(item.last_message_at)}
+                  </Item.Description>
+                </Item.Content>
+              </button>
+            {/snippet}
+          </Item.Root>
         {/each}
       {/if}
     </div>
   </aside>
 
-  <section class="chat-panel" aria-labelledby="assistant-title">
-    <header class="chat-header">
-      <button type="button"
-        class="btn btn-ghost btn-sm btn-square lg:hidden"
+  <section class="assistant-thread-panel" aria-labelledby="assistant-title">
+    <header class="flex items-center gap-2 text-xs text-muted-foreground">
+      <Button variant="ghost" size="icon-sm" type="button"
+        class="lg:hidden"
         aria-label={mobileListOpen ? "Hide conversations" : "Show conversations"}
         aria-expanded={mobileListOpen}
         onclick={() => (mobileListOpen = !mobileListOpen)}
       >
         <PanelLeftIcon />
-      </button>
-      <div class="chat-heading">
-        <div class="chat-title-row">
+      </Button>
+      <div class="assistant-heading">
+        <div class="assistant-title-row">
           <BotIcon class="size-5 text-primary" />
           <h2 id="assistant-title">{selected?.title || "Assistant"}</h2>
         </div>
-        <p class="chat-subtitle">
+        <p class="assistant-subtitle">
           {#if selected}
             Saved until {formatDate(selected.expires_at)}
           {:else}
@@ -331,10 +356,10 @@
           {/if}
         </p>
       </div>
-      <button type="button" onclick={startNewChat} disabled={sending} class="btn btn-outline border-base-300 btn-sm">
+      <Button variant="outline" size="sm" type="button" onclick={startNewChat} disabled={sending}>
         <PlusIcon data-icon="inline-start" />
         New Chat
-      </button>
+      </Button>
     </header>
 
     {#if quotaExceeded}
@@ -352,7 +377,7 @@
       {#each messages as message (message.id)}
         <div class="message-row" class:user={message.role === "user"}>
           {#if message.role === "assistant"}
-            <span class="avatar assistant-avatar">
+            <span class="relative flex size-8 shrink-0 overflow-hidden rounded-full assistant-avatar">
               <SparklesIcon class="size-3.5" />
             </span>
           {/if}
@@ -362,7 +387,7 @@
 
       {#if sending}
         <div class="message-row" aria-live="polite">
-          <span class="avatar assistant-avatar">
+          <span class="relative flex size-8 shrink-0 overflow-hidden rounded-full assistant-avatar">
             <SparklesIcon class="size-3.5" />
           </span>
           <div class="typing">
@@ -392,22 +417,22 @@
         void send();
       }}
     >
-      <textarea
-        bind:this={textareaRef}
+      <Textarea
+        bind:ref={textareaRef}
         bind:value={draft}
         onkeydown={handleKeydown}
         rows={2}
         maxlength={4000}
         placeholder={composerDisabled ? "Assistant is unavailable" : "Ask the assistant to do something…"}
         aria-label="Message the Assistant"
-        class="textarea border-base-300 w-full textarea-sm"
+        class="min-h-[3.25rem] border-0 bg-transparent text-sm shadow-none focus-visible:ring-0"
         disabled={composerDisabled}
-      ></textarea>
+      ></Textarea>
       <div class="composer-footer">
         <span>Enter to send · Shift+Enter for a new line</span>
-        <button type="submit" aria-label="Send Message" disabled={composerDisabled || !draft.trim()} class="btn btn-primary btn-sm btn-square">
+        <Button size="icon-sm" type="submit" aria-label="Send Message" disabled={composerDisabled || !draft.trim()}>
           <ArrowUpIcon />
-        </button>
+        </Button>
       </div>
     </form>
   </section>
@@ -423,27 +448,26 @@
   }
 
   .conversation-panel,
-  .chat-panel {
+  .assistant-thread-panel {
     display: flex;
     min-height: 0;
     flex-direction: column;
     overflow: hidden;
-    border: 1px solid var(--color-base-300);
-    border-radius: var(--radius-box);
-    background: var(--color-base-100);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xl);
+    background: var(--color-card);
   }
 
   .conversation-panel {
-    background: var(--color-base-200);
+    background: var(--color-muted);
   }
 
-  .panel-header,
-  .chat-header {
+  .panel-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
-    border-bottom: 1px solid var(--color-base-300);
+    border-bottom: 1px solid var(--color-border);
     padding: 1rem;
   }
 
@@ -454,20 +478,20 @@
   }
 
   .panel-header p,
-  .chat-subtitle,
+  .assistant-subtitle,
   .usage-note,
   .composer-footer span,
   .empty-state {
-    color: var(--color-base-content);
+    color: var(--color-foreground);
     opacity: 0.62;
     font-size: 0.75rem;
   }
 
   .usage-card {
     margin: 0.75rem;
-    border: 1px solid var(--color-base-300);
-    border-radius: var(--radius-box);
-    background: var(--color-base-100);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xl);
+    background: var(--color-card);
     padding: 0.75rem;
   }
 
@@ -487,7 +511,7 @@
     margin: 0.55rem 0;
     overflow: hidden;
     border-radius: 999px;
-    background: var(--color-base-300);
+    background: var(--color-border);
   }
 
   .usage-fill {
@@ -509,34 +533,13 @@
   }
 
   .conversation-item {
-    display: flex;
-    width: 100%;
-    flex-direction: column;
-    gap: 0.2rem;
     border: 1px solid transparent;
-    border-radius: var(--radius-box);
-    padding: 0.65rem 0.75rem;
-    text-align: left;
   }
 
   .conversation-item:hover,
   .conversation-item.active {
     border-color: color-mix(in oklab, var(--color-primary) 35%, transparent);
-    background: var(--color-base-100);
-  }
-
-  .conversation-title {
-    overflow: hidden;
-    font-size: 0.83rem;
-    font-weight: 600;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .conversation-meta {
-    color: var(--color-base-content);
-    font-size: 0.72rem;
-    opacity: 0.58;
+    background: var(--color-card);
   }
 
   .empty-state {
@@ -544,22 +547,18 @@
     line-height: 1.45;
   }
 
-  .chat-header {
-    min-height: 4.5rem;
-  }
-
-  .chat-heading {
+  .assistant-heading {
     min-width: 0;
     flex: 1;
   }
 
-  .chat-title-row {
+  .assistant-title-row {
     display: flex;
     align-items: center;
     gap: 0.5rem;
   }
 
-  .chat-title-row h2 {
+  .assistant-title-row h2 {
     overflow: hidden;
     font-size: 0.95rem;
     font-weight: 650;
@@ -567,14 +566,14 @@
     white-space: nowrap;
   }
 
-  .chat-subtitle {
+  .assistant-subtitle {
     margin: 0.15rem 0 0 1.375rem;
   }
 
   .notice {
     margin: 0.75rem 1rem 0;
-    border: 1px solid var(--color-base-300);
-    border-radius: var(--radius-box);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xl);
     padding: 0.6rem 0.75rem;
     font-size: 0.8rem;
     line-height: 1.4;
@@ -582,12 +581,12 @@
 
   .notice.warning {
     border-color: color-mix(in oklab, var(--color-warning) 45%, transparent);
-    background: color-mix(in oklab, var(--color-warning) 10%, var(--color-base-100));
+    background: color-mix(in oklab, var(--color-warning) 10%, var(--color-card));
   }
 
   .notice.info {
     border-color: color-mix(in oklab, var(--color-primary) 35%, transparent);
-    background: color-mix(in oklab, var(--color-primary) 8%, var(--color-base-100));
+    background: color-mix(in oklab, var(--color-primary) 8%, var(--color-card));
   }
 
   .thread {
@@ -596,7 +595,7 @@
     overflow-y: auto;
     padding: 1rem;
     scrollbar-width: thin;
-    scrollbar-color: var(--color-base-300) transparent;
+    scrollbar-color: var(--color-border) transparent;
   }
 
   .message-row {
@@ -609,25 +608,14 @@
     justify-content: flex-end;
   }
 
-  .avatar {
-    display: inline-flex;
-    width: 1.75rem;
-    height: 1.75rem;
-    flex-shrink: 0;
-    align-items: center;
-    justify-content: center;
-    margin-top: 0.15rem;
-    border-radius: 999px;
-  }
-
   .assistant-avatar {
-    background: color-mix(in oklab, var(--color-primary) 10%, var(--color-base-100));
+    background: color-mix(in oklab, var(--color-primary) 10%, var(--color-card));
     color: var(--color-primary);
   }
 
   .bubble {
     max-width: min(78%, 48rem);
-    border-radius: var(--radius-box);
+    border-radius: var(--radius-xl);
     padding: 0.7rem 0.85rem;
     font-size: 0.875rem;
     line-height: 1.55;
@@ -637,21 +625,21 @@
 
   .message-row.user .bubble {
     background: var(--color-primary);
-    color: var(--color-primary-content);
+    color: var(--color-primary-foreground);
   }
 
   .message-row:not(.user) .bubble {
-    border: 1px solid var(--color-base-300);
-    background: var(--color-base-100);
+    border: 1px solid var(--color-border);
+    background: var(--color-card);
   }
 
   .typing {
     display: flex;
     align-items: center;
     gap: 0.3rem;
-    border: 1px solid var(--color-base-300);
-    border-radius: var(--radius-box);
-    background: var(--color-base-100);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xl);
+    background: var(--color-card);
     padding: 0.7rem 0.85rem;
   }
 
@@ -659,7 +647,7 @@
     width: 0.3rem;
     height: 0.3rem;
     border-radius: 999px;
-    background: var(--color-base-content);
+    background: var(--color-foreground);
     opacity: 0.55;
     animation: pulse 900ms ease-in-out infinite alternate;
   }
@@ -675,7 +663,7 @@
   }
 
   .suggestions > p {
-    color: var(--color-base-content);
+    color: var(--color-foreground);
     font-size: 0.75rem;
     font-weight: 600;
     opacity: 0.6;
@@ -685,9 +673,9 @@
     display: flex;
     align-items: center;
     gap: 0.6rem;
-    border: 1px solid var(--color-base-300);
-    border-radius: var(--radius-box);
-    background: var(--color-base-100);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xl);
+    background: var(--color-card);
     padding: 0.6rem 0.75rem;
     font-size: 0.82rem;
     font-weight: 550;
@@ -696,20 +684,12 @@
 
   .suggestion:hover {
     border-color: color-mix(in oklab, var(--color-primary) 35%, transparent);
-    background: var(--color-base-200);
+    background: var(--color-muted);
   }
 
   .composer {
-    border-top: 1px solid var(--color-base-300);
+    border-top: 1px solid var(--color-border);
     padding: 0.75rem;
-  }
-
-  .composer :global(textarea) {
-    min-height: 3.25rem;
-    border: 0;
-    background: transparent;
-    box-shadow: none;
-    font-size: 0.875rem;
   }
 
   .composer-footer {
@@ -745,7 +725,7 @@
       display: flex;
     }
 
-    .chat-panel {
+    .assistant-thread-panel {
       min-height: calc(100dvh - 10rem);
     }
   }

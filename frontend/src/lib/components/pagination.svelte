@@ -1,7 +1,7 @@
 <script lang="ts">
-  import ChevronLeftIcon from "@lucide/svelte/icons/chevron-left";
-  import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
+  import * as PaginationUI from "$lib/components/ui/pagination/index.js";
   import * as Select from "$lib/components/ui/select/index.js";
+  import { Label } from "$lib/components/ui/label/index.js";
 
   let {
     page = 1,
@@ -27,45 +27,20 @@
     size?: "sm" | "md";
   } = $props();
 
-  const buttonSizeClass = $derived(size === "md" ? "btn-md" : "btn-sm");
+  const instanceId = $props.id();
   const pageCount = $derived(Math.max(1, Math.ceil(total / pageSize)));
   const currentPage = $derived(Math.min(Math.max(1, page), pageCount));
   const startItem = $derived(
     total === 0 ? 0 : (currentPage - 1) * pageSize + 1,
   );
   const endItem = $derived(Math.min(total, currentPage * pageSize));
-  const pages = $derived.by(() => {
-    const visiblePageCount = 5;
-    const values: (number | "ellipsis")[] = [];
+  let selectedPage = $state(1);
 
-    if (pageCount <= visiblePageCount) {
-      for (let value = 1; value <= pageCount; value++) values.push(value);
-      return values;
-    }
-
-    if (currentPage <= 3) {
-      values.push(1, 2, 3, 4, "ellipsis", pageCount);
-    } else if (currentPage >= pageCount - 2) {
-      values.push(1, "ellipsis");
-      for (let value = pageCount - 3; value <= pageCount; value++) {
-        values.push(value);
-      }
-    } else {
-      values.push(
-        1,
-        "ellipsis",
-        currentPage - 1,
-        currentPage,
-        currentPage + 1,
-        "ellipsis",
-        pageCount,
-      );
-    }
-
-    return values;
+  $effect(() => {
+    selectedPage = currentPage;
   });
 
-  function go(nextPage: number) {
+  function handlePageChange(nextPage: number) {
     if (loading || nextPage === currentPage) return;
     onchange?.(Math.min(Math.max(1, nextPage), pageCount));
   }
@@ -74,7 +49,7 @@
 <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
   {#if showSummary}
     <p
-      class={`text-sm text-base-content/60 ${hideSummaryOnMobile ? "hidden sm:block" : ""}`}
+      class={`text-sm text-muted-foreground ${hideSummaryOnMobile ? "hidden sm:block" : ""}`}
       aria-live="polite"
     >
       {#if total === 0}
@@ -87,71 +62,65 @@
 
   <div class="flex flex-wrap items-center gap-3">
     {#if onpagesizechange && pageSizeOptions.length}
-      <div class="flex items-center gap-2 text-sm text-base-content/60">
-        <span>Rows</span>
+      <div class="flex items-center gap-2">
+        <Label for="rows-per-page-{instanceId}" class="text-muted-foreground">
+          Rows
+        </Label>
         <Select.Root
           type="single"
           value={String(pageSize)}
           disabled={loading}
-          onValueChange={(value) => onpagesizechange?.(Number(value))}
+          onValueChange={(v) => onpagesizechange?.(Number(v))}
+          items={pageSizeOptions.map((o) => ({ value: String(o), label: String(o) }))}
         >
-          <Select.Trigger {size} class="w-20" aria-label="Rows per Page">
-            {pageSize}
+          <Select.Trigger id="rows-per-page-{instanceId}" class="w-20" size={size === "md" ? "default" : "sm"}>
+            <Select.Value />
           </Select.Trigger>
-          <Select.Content portal>
+          <Select.Content>
             {#each pageSizeOptions as option (option)}
-              <Select.Item value={String(option)} label={`${option} rows`}>
-                {option}
-              </Select.Item>
+              <Select.Item value={String(option)} label={String(option)}>{option}</Select.Item>
             {/each}
           </Select.Content>
         </Select.Root>
       </div>
     {/if}
 
-    <nav
-      class="join join-horizontal max-w-full flex-wrap"
-      aria-label="Pagination"
+    <div
+      class={loading ? "pointer-events-none opacity-60" : ""}
+      aria-disabled={loading}
     >
-      <button
-        type="button"
-        class="join-item btn {buttonSizeClass} btn-square"
-        disabled={loading || currentPage <= 1}
-        aria-label="Previous Page"
-        onclick={() => go(currentPage - 1)}
+      <PaginationUI.Root
+        count={total}
+        perPage={pageSize}
+        bind:page={selectedPage}
+        onPageChange={handlePageChange}
+        siblingCount={1}
+        class="mx-0 w-auto"
       >
-        <ChevronLeftIcon size={15} aria-hidden="true" />
-      </button>
-      {#each pages as item, index (`${item}-${index}`)}
-        {#if item === "ellipsis"}
-          <button
-            type="button"
-            class="join-item btn {buttonSizeClass} btn-disabled"
-            disabled
-            aria-hidden="true">…</button
-          >
-        {:else}
-          <button
-            type="button"
-            class="join-item btn {buttonSizeClass}"
-            class:btn-active={item === currentPage}
-            aria-label={`Page ${item}`}
-            aria-current={item === currentPage ? "page" : undefined}
-            onclick={() => go(item)}
-          >
-            {item}
-          </button>
-        {/if}
-      {/each}
-      <button
-        type="button"
-        class="join-item btn {buttonSizeClass} btn-square"
-        disabled={loading || currentPage >= pageCount}
-        aria-label="Next Page"
-        onclick={() => go(currentPage + 1)}
-      >
-        <ChevronRightIcon size={15} aria-hidden="true" />
-      </button>
-    </nav>
+        {#snippet children({ pages, currentPage: activePage })}
+          <PaginationUI.Content>
+            <PaginationUI.Item>
+              <PaginationUI.Previous />
+            </PaginationUI.Item>
+            {#each pages as item (item.key)}
+              <PaginationUI.Item>
+                {#if item.type === "ellipsis"}
+                  <PaginationUI.Ellipsis />
+                {:else}
+                  <PaginationUI.Link
+                    page={item}
+                    isActive={item.value === activePage}
+                    size={size === "md" ? "icon" : "icon-sm"}
+                  />
+                {/if}
+              </PaginationUI.Item>
+            {/each}
+            <PaginationUI.Item>
+              <PaginationUI.Next />
+            </PaginationUI.Item>
+          </PaginationUI.Content>
+        {/snippet}
+      </PaginationUI.Root>
+    </div>
   </div>
 </div>

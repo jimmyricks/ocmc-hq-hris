@@ -296,7 +296,7 @@ async def test_create_task_via_project_tasks_endpoint(
 
 @pytest.mark.asyncio
 async def test_assign_task_and_list_assignments(
-    superuser_client, admin_id, record_id_factory, monkeypatch
+    superuser_client, admin_id, record_id_factory, db_session
 ):
     """Assert /api/project-tasks/tasks/{id}/assign creates an active assignment."""
     project = await _create_project(superuser_client, admin_id, record_id_factory)
@@ -337,6 +337,22 @@ async def test_assign_task_and_list_assignments(
 
     task_detail = await superuser_client.get(f"/api/project-tasks/tasks/{task_id}")
     assert task_detail.json()["data"]["status"] == "in_progress"
+
+    from sqlalchemy import select
+
+    from app.modules.collaboration_audit.models import Notification
+
+    notifications = list((await db_session.scalars(
+        select(Notification).where(
+            Notification.user_id == admin_id,
+            Notification.reference_entity == "task",
+            Notification.reference_id == task_id,
+            Notification.type == "task_assigned",
+        )
+    )).all())
+    assert len(notifications) == 1
+    assert notifications[0].is_read is False
+    assert notifications[0].message == f"Administrator assigned you to “{task['title']}”."
 
 
 @pytest.mark.asyncio

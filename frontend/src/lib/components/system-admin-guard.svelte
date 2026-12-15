@@ -32,7 +32,7 @@
 {#if allowed}
   {@render children()}
 {:else if !checked}
-  <p class="py-12 text-center text-sm text-base-content/60" role="status">
+  <p class="py-12 text-center text-sm text-foreground/60" role="status">
     Checking access...
   </p>
 {/if}

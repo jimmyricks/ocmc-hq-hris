@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { Skeleton } from "$lib/components/ui/skeleton/index.js";
+  import * as Avatar from "$lib/components/ui/avatar/index.js";
+  import { avatarUrlForUser } from "$lib/user-avatar-cache.svelte.js";
   import CalendarDaysIcon from "$lib/components/icons/hero/calendar-days.svelte";
   import type { PlannerActivity } from "$lib/workspaces/types";
   import {
@@ -179,7 +182,7 @@
   {#if loading}
     <div class="space-y-3 p-4 sm:p-5">
       {#each Array.from({ length: 4 }) as _, index (index)}
-        <div class="skeleton h-20 w-full" aria-hidden="true"></div>
+        <Skeleton class="h-20 w-full" aria-hidden="true"></Skeleton>
       {/each}
     </div>
   {:else}
@@ -209,24 +212,32 @@
 
       {#if resourceWeekRows.length === 0}
         <div class="resource-board-empty">
-          <CalendarDaysIcon class="mx-auto size-8 text-base-content/40" />
+          <CalendarDaysIcon class="mx-auto size-8 text-foreground/40" />
           <p class="mt-3 font-semibold">No scheduled work this week</p>
-          <p class="mt-1 text-sm text-base-content/60">
+          <p class="mt-1 text-sm text-foreground/60">
             Assigned tasks, resources, teams, and department activities
             will appear here.
           </p>
         </div>
       {:else}
         {#each resourceWeekRows as row (row.id)}
+          {@const personAvatar = row.id.startsWith("person:")
+            ? avatarUrlForUser(row.id.slice("person:".length))
+            : undefined}
           <div
             class="resource-board-row"
             role="row"
             aria-labelledby="resource-row-{row.id}"
           >
             <div class="resource-row-label" role="rowheader">
-              <span class="resource-avatar" aria-hidden="true">
-                {resourceInitials(row.name)}
-              </span>
+              <Avatar.Root class="size-9" aria-hidden="true">
+                {#if personAvatar}
+                  <Avatar.Image src={personAvatar} alt={row.name} />
+                {/if}
+                <Avatar.Fallback class="text-sm font-bold">
+                  {resourceInitials(row.name)}
+                </Avatar.Fallback>
+              </Avatar.Root>
               <span class="min-w-0">
                 <span
                   id="resource-row-{row.id}"
@@ -290,8 +301,8 @@
   }
 
   .resource-board-header {
-    border-bottom: 1px solid var(--color-base-300);
-    background: var(--color-base-200);
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-muted);
   }
 
   .resource-board-corner {
@@ -304,7 +315,7 @@
 
   .resource-day-cell-heading {
     min-width: 0;
-    border-left: 1px solid var(--color-base-300);
+    border-left: 1px solid var(--color-border);
   }
 
   .resource-day-heading {
@@ -315,7 +326,7 @@
     align-items: center;
     gap: 0.1rem;
     padding: 0.55rem 0.35rem;
-    color: var(--color-base-content);
+    color: var(--color-foreground);
   }
 
   .resource-day-heading:hover {
@@ -341,8 +352,8 @@
 
   .resource-board-row {
     min-height: 4.75rem;
-    border-bottom: 1px solid var(--color-base-300);
-    background: var(--color-base-100);
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-card);
   }
 
   .resource-row-label {
@@ -350,26 +361,8 @@
     min-width: 0;
     align-items: center;
     gap: 0.65rem;
-    border-right: 1px solid var(--color-base-300);
+    border-right: 1px solid var(--color-border);
     padding: 0.7rem 0.8rem;
-  }
-
-  .resource-avatar {
-    display: inline-flex;
-    width: 2.2rem;
-    height: 2.2rem;
-    flex: 0 0 2.2rem;
-    align-items: center;
-    justify-content: center;
-    border-radius: 999px;
-    background: color-mix(
-      in oklab,
-      var(--color-primary) 13%,
-      var(--color-base-100)
-    );
-    color: var(--color-primary);
-    font-size: 0.875rem;
-    font-weight: 800;
   }
 
   .resource-row-timeline {
@@ -388,7 +381,7 @@
 
   .resource-day-cells span + span {
     border-left: 1px solid
-      color-mix(in oklab, var(--color-base-300) 70%, transparent);
+      color-mix(in oklab, var(--color-border) 70%, transparent);
   }
 
   .resource-day-cells span.selected-day {
@@ -413,14 +406,14 @@
     overflow: hidden;
     margin-inline: 0.2rem;
     border: 1px solid
-      color-mix(in oklab, var(--activity-color) 42%, var(--color-base-300));
-    border-radius: var(--radius-selector);
+      color-mix(in oklab, var(--activity-color) 42%, var(--color-border));
+    border-radius: var(--radius-lg);
     background: color-mix(
       in oklab,
       var(--activity-color) 24%,
-      var(--color-base-100)
+      var(--color-card)
     );
-    color: var(--color-base-content);
+    color: var(--color-foreground);
     cursor: pointer;
     font-size: 0.8125rem;
     font-weight: 650;
@@ -437,12 +430,12 @@
     border-color: color-mix(
       in oklab,
       var(--activity-color) 70%,
-      var(--color-base-300)
+      var(--color-border)
     );
     background: color-mix(
       in oklab,
       var(--activity-color) 34%,
-      var(--color-base-100)
+      var(--color-card)
     );
   }
 
@@ -453,7 +446,7 @@
 
   .resource-event-time {
     flex: 0 0 auto;
-    color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+    color: color-mix(in oklab, var(--color-foreground) 68%, transparent);
     font-size: 0.75rem;
     font-weight: 700;
   }

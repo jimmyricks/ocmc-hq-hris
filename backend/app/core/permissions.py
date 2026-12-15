@@ -85,7 +85,7 @@ ROLE_ACCESS: dict[RoleCode, dict[str, Access]] = {
         "task_category": CRUD,
         "task_link": CRUD_DELETE,
         "task_submission": CRUD,
-        "task_type": READ,
+        "task_type": CRUD,
         "workspace_resource": CRUD,
         "workspace_team": CRUD,
     },

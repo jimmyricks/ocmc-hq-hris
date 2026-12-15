@@ -1,25 +1,7 @@
 <script lang="ts">
-  import { setContext, type Snippet } from "svelte";
-  import { DIALOG_CONTEXT, type DialogContext } from "./context.js";
+	import { Dialog as DialogPrimitive } from "bits-ui";
 
-  let {
-    open = $bindable(false),
-    onOpenChange,
-    children,
-  }: {
-    open?: boolean;
-    onOpenChange?: (open: boolean) => void;
-    children?: Snippet;
-  } = $props();
-
-  const context: DialogContext = {
-    get open() { return open; },
-    setOpen(next) {
-      open = next;
-      onOpenChange?.(next);
-    },
-  };
-  setContext(DIALOG_CONTEXT, context);
+	let { open = $bindable(false), ...restProps }: DialogPrimitive.RootProps = $props();
 </script>
 
-{@render children?.()}
+<DialogPrimitive.Root bind:open {...restProps} />

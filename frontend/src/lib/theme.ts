@@ -2,12 +2,14 @@ import { browser } from "$app/environment";
 import { writable } from "svelte/store";
 
 export const THEME_STORAGE_KEY = "ocmc-theme";
-export const LIGHT_THEME = "hq";
-export const DARK_THEME = "hq-dark";
+export const LIGHT_THEME = "light";
+export const DARK_THEME = "dark";
 
 export type Theme = typeof LIGHT_THEME | typeof DARK_THEME;
 
 function parseTheme(value: string | null): Theme | null {
+  if (value === "hq") return LIGHT_THEME;
+  if (value === "hq-dark") return DARK_THEME;
   return value === LIGHT_THEME || value === DARK_THEME ? value : null;
 }
 
@@ -31,14 +33,14 @@ function initialTheme(): Theme {
   if (!browser) return LIGHT_THEME;
   return (
     storedTheme() ??
-    parseTheme(document.documentElement.dataset.theme ?? null) ??
+    parseTheme(document.documentElement.classList.contains("dark") ? DARK_THEME : LIGHT_THEME) ??
     systemTheme()
   );
 }
 
 function applyTheme(value: Theme): void {
   if (!browser) return;
-  document.documentElement.dataset.theme = value;
+  document.documentElement.classList.toggle("dark", value === DARK_THEME);
   document.documentElement.style.colorScheme =
     value === DARK_THEME ? "dark" : "light";
 }

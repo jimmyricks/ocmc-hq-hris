@@ -9,5 +9,5 @@
 </script>
 
 <div class="flex h-dvh items-center justify-center">
-	<p class="text-base-content/60">Loading...</p>
+	<p class="text-foreground/60">Loading...</p>
 </div>

@@ -1,12 +1,22 @@
 <script lang="ts">
+  import * as Card from "$lib/components/ui/card/index.js";
+  import * as Field from "$lib/components/ui/field/index.js";
+  import { Skeleton } from "$lib/components/ui/skeleton/index.js";
+  import { Badge } from "$lib/components/ui/badge/index.js";
+  import * as Table from "$lib/components/ui/table/index.js";
+  import { Button } from "$lib/components/ui/button/index.js";
+  import { Textarea } from "$lib/components/ui/textarea/index.js";
+  import { Input } from "$lib/components/ui/input/index.js";
+  import * as Select from "$lib/components/ui/select/index.js";
   import { onDestroy, onMount } from "svelte";
-  import { toast } from "$lib/notifications";
+  import { toast } from "svelte-sonner";
   import DOMPurify from "dompurify";
   import { apiFetch, apiJSON, toPaginatedResult } from "$lib/api/index.js";
   import { useAppState } from "$lib/app-state.svelte.js";
   import Pagination from "$lib/components/pagination.svelte";
   import DataTableEmptyState from "$lib/components/data-table-empty-state.svelte";
   import DownloadIcon from "@lucide/svelte/icons/download";
+  import * as RadioGroup from "$lib/components/ui/radio-group/index.js";
 
   const DEFAULT_URL = "https://www.oneearthfestival.org.uk/";
   const appState = useAppState();
@@ -263,66 +273,79 @@
   onDestroy(() => clearTimeout(previewTimer));
 </script>
 
-<section class="card bg-base-100 shadow-sm">
-  <div class="grid lg:grid-cols-2 lg:divide-x lg:divide-base-300">
+<Card.Root role="region" class="py-0">
+  <div class="grid lg:grid-cols-2 lg:divide-x lg:divide-border">
     <div class="p-5">
       <header>
         <h2 class="text-lg font-semibold">QR details</h2>
-        <p class="mt-1 text-sm text-base-content/65">
+        <p class="mt-1 text-sm text-foreground/65">
           The preview updates as you edit. Saving keeps a record for seven days.
         </p>
       </header>
 
       <form class="mt-5 grid gap-4" onsubmit={handleSave}>
-        <fieldset class="fieldset">
-          <label class="label" for="qr-source-type">Source type</label>
-          <select
-            id="qr-source-type"
-            name="source_type"
-            class="select select-md border-base-300 w-full"
+        <Field.Field>
+          <Field.Label for="qr-source-type">Source type</Field.Label>
+          <Select.Root
+            type="single"
             bind:value={sourceType}
+            items={[
+              { value: "url", label: "URL" },
+              { value: "text", label: "Text" },
+              { value: "short_link", label: "Short link" },
+            ]}
           >
-            <option value="url">URL</option>
-            <option value="text">Text</option>
-            <option value="short_link">Short link</option>
-          </select>
-        </fieldset>
+            <Select.Trigger size="sm" id="qr-source-type" class="w-full min-w-0">
+              <Select.Value />
+            </Select.Trigger>
+            <Select.Content>
+              <Select.Item value="url" label="URL">URL</Select.Item>
+              <Select.Item value="text" label="Text">Text</Select.Item>
+              <Select.Item value="short_link" label="Short link">Short link</Select.Item>
+            </Select.Content>
+          </Select.Root>
+        </Field.Field>
 
         {#if sourceType === "short_link"}
-          <fieldset class="fieldset">
-            <label class="label" for="qr-short-link">Short link</label>
-            <select
-              id="qr-short-link"
-              name="short_link_id"
-              class="select select-md border-base-300 w-full"
+          <Field.Field>
+            <Field.Label for="qr-short-link">Short link</Field.Label>
+            <Select.Root
+              type="single"
               bind:value={shortLinkId}
-              required
+              items={shortLinks.map((link) => ({
+                value: link.id,
+                label: `${link.slug} — ${link.title || link.destination_url}`,
+              }))}
             >
-              {#each shortLinks as link (link.id)}
-                <option value={link.id}>{link.slug} — {link.title || link.destination_url}</option>
-              {/each}
-            </select>
-          </fieldset>
+              <Select.Trigger size="sm" id="qr-short-link" class="w-full min-w-0">
+                <Select.Value placeholder="Select a short link" />
+              </Select.Trigger>
+              <Select.Content>
+                {#each shortLinks as link (link.id)}
+                  <Select.Item value={link.id} label={`${link.slug} — ${link.title || link.destination_url}`}>{link.slug} — {link.title || link.destination_url}</Select.Item>
+                {/each}
+              </Select.Content>
+            </Select.Root>
+          </Field.Field>
         {:else if sourceType === "text"}
-          <fieldset class="fieldset">
-            <label class="label" for="qr-text">Text</label>
-            <textarea
+          <Field.Field>
+            <Field.Label for="qr-text">Text</Field.Label>
+            <Textarea
               id="qr-text"
               name="source_value"
-              class="textarea textarea-md border-base-300 min-h-28 w-full"
+              class="min-h-28"
               bind:value={sourceValue}
-              maxlength="4096"
+              maxlength={4096}
               required
-            ></textarea>
-          </fieldset>
+            ></Textarea>
+          </Field.Field>
         {:else}
-          <fieldset class="fieldset">
-            <label class="label" for="qr-url">URL</label>
-            <input
+          <Field.Field>
+            <Field.Label for="qr-url">URL</Field.Label>
+            <Input
               id="qr-url"
               name="source_value"
               type="url"
-              class="input input-md border-base-300 w-full"
               bind:value={sourceValue}
               placeholder="https://example.com"
               required
@@ -330,108 +353,105 @@
               autocapitalize="none"
               spellcheck="false"
             />
-          </fieldset>
+          </Field.Field>
         {/if}
 
         <div class="grid gap-4 sm:grid-cols-2">
-          <fieldset class="fieldset">
-            <label class="label" for="qr-size">Size in pixels</label>
-            <input
+          <Field.Field>
+            <Field.Label for="qr-size">Size in pixels</Field.Label>
+            <Input
               id="qr-size"
               name="size"
               type="number"
-              class="input input-md border-base-300 w-full"
               bind:value={size}
               min="50"
               max="4096"
               step="1"
               required
             />
-          </fieldset>
+          </Field.Field>
 
-          <fieldset class="fieldset">
-            <label class="label" for="qr-error-correction">Error correction</label>
-            <select
-              id="qr-error-correction"
-              name="error_correction_level"
-              class="select select-md border-base-300 w-full"
+          <Field.Field>
+            <Field.Label for="qr-error-correction">Error correction</Field.Label>
+            <Select.Root
+              type="single"
               bind:value={ecLevel}
-              aria-label="Error correction"
+              items={[
+                { value: "L", label: "L — Low" },
+                { value: "M", label: "M — Medium" },
+                { value: "Q", label: "Q — Quartile" },
+                { value: "H", label: "H — High" },
+              ]}
             >
-              <option value="L">L — Low</option>
-              <option value="M">M — Medium</option>
-              <option value="Q">Q — Quartile</option>
-              <option value="H">H — High</option>
-            </select>
-          </fieldset>
+              <Select.Trigger size="sm" id="qr-error-correction" class="w-full min-w-0" aria-label="Error correction">
+                <Select.Value />
+              </Select.Trigger>
+              <Select.Content>
+                <Select.Item value="L" label="L — Low">L — Low</Select.Item>
+                <Select.Item value="M" label="M — Medium">M — Medium</Select.Item>
+                <Select.Item value="Q" label="Q — Quartile">Q — Quartile</Select.Item>
+                <Select.Item value="H" label="H — High">H — High</Select.Item>
+              </Select.Content>
+            </Select.Root>
+          </Field.Field>
         </div>
 
         <div class="grid gap-4 sm:grid-cols-2">
-          <fieldset class="fieldset">
-            <label class="label" for="qr-foreground">Foreground</label>
-            <input
+          <Field.Field>
+            <Field.Label for="qr-foreground">Foreground</Field.Label>
+            <Input
               id="qr-foreground"
               name="fg_color"
               type="color"
-              class="h-12 w-full rounded-lg border border-base-300 bg-base-100 p-1"
+              class="p-1"
               bind:value={fgColor}
             />
-          </fieldset>
+          </Field.Field>
 
-          <fieldset class="fieldset">
-            <label class="label" for="qr-background">Background</label>
-            <input
+          <Field.Field>
+            <Field.Label for="qr-background">Background</Field.Label>
+            <Input
               id="qr-background"
               name="bg_color"
               type="color"
-              class="h-12 w-full rounded-lg border border-base-300 bg-base-100 p-1"
+              class="p-1"
               bind:value={bgColor}
             />
-          </fieldset>
+          </Field.Field>
         </div>
 
-        <button type="submit" class="btn btn-primary btn-md w-full" disabled={saving}>
+        <Button type="submit" class="w-full" disabled={saving}>
           {saving ? "Saving..." : "Save QR Code"}
-        </button>
+        </Button>
       </form>
     </div>
 
-    <div class="border-t border-base-300 p-5 lg:border-t-0">
+    <div class="border-t border-border p-5 lg:border-t-0">
       <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 class="text-lg font-semibold">Preview</h2>
-          <p class="mt-1 text-sm text-base-content/65">
+          <p class="mt-1 text-sm text-foreground/65">
             {size} × {size}px
           </p>
         </div>
-        <div class="flex items-center gap-4" role="radiogroup" aria-label="Preview format">
+        <RadioGroup.Root
+          bind:value={previewFormat}
+          class="flex items-center gap-4"
+          aria-label="Preview format"
+        >
           <label class="flex items-center gap-2 text-base" for="preview-svg">
-            <input
-              id="preview-svg"
-              type="radio"
-              name="preview_format"
-              class="radio radio-sm"
-              value="svg"
-              bind:group={previewFormat}
-            />
+            <RadioGroup.Item id="preview-svg" value="svg" />
             SVG
           </label>
           <label class="flex items-center gap-2 text-base" for="preview-png">
-            <input
-              id="preview-png"
-              type="radio"
-              name="preview_format"
-              class="radio radio-sm"
-              value="png"
-              bind:group={previewFormat}
-            />
+            <RadioGroup.Item id="preview-png" value="png" />
             PNG
           </label>
-        </div>
+        </RadioGroup.Root>
       </div>
 
       <div class="mt-5 grid justify-items-center gap-5">
-        <div class="grid aspect-square w-full max-w-96 place-items-center rounded-box border border-base-300 bg-base-200/40 p-4">
+        <div class="grid aspect-square w-full max-w-96 place-items-center rounded-xl border border-border bg-muted/40 p-4">
           {#if previewDataUrl}
             <img
               src={previewDataUrl}
@@ -440,137 +460,132 @@
               class:opacity-50={previewLoading}
             />
           {:else if previewLoading}
-            <div class="skeleton size-full"></div>
+            <Skeleton class="size-full"></Skeleton>
           {:else}
-            <p class="max-w-64 text-center text-sm text-base-content/60">
+            <p class="max-w-64 text-center text-sm text-foreground/60">
               {previewError || "QR preview will appear here"}
             </p>
           {/if}
         </div>
 
         {#if previewError && previewDataUrl}
-          <p class="text-sm text-error">{previewError}</p>
+          <p class="text-sm text-destructive">{previewError}</p>
         {/if}
 
         <div class="grid w-full max-w-96 grid-cols-3 gap-2">
-          <button
+          <Button variant="outline"
             type="button"
-            class="btn btn-outline border-base-300 btn-md gap-1.5"
             onclick={() => downloadCurrent("jpg")}
             disabled={!previewDataUrl || Boolean(downloading)}
           >
             <DownloadIcon class="size-4" aria-hidden="true" />
             {downloading === "jpg" ? "..." : "JPG"}
-          </button>
-          <button
+          </Button>
+          <Button variant="outline"
             type="button"
-            class="btn btn-outline border-base-300 btn-md gap-1.5"
             onclick={() => downloadCurrent("png")}
             disabled={!previewDataUrl || Boolean(downloading)}
           >
             <DownloadIcon class="size-4" aria-hidden="true" />
             {downloading === "png" ? "..." : "PNG"}
-          </button>
-          <button
+          </Button>
+          <Button variant="outline"
             type="button"
-            class="btn btn-outline border-base-300 btn-md gap-1.5"
             onclick={() => downloadCurrent("svg")}
             disabled={!previewDataUrl || Boolean(downloading)}
           >
             <DownloadIcon class="size-4" aria-hidden="true" />
             {downloading === "svg" ? "..." : "SVG"}
-          </button>
+          </Button>
         </div>
       </div>
     </div>
   </div>
-</section>
+</Card.Root>
 
-<section class="card bg-base-100 shadow-sm">
-  <header class="p-5 pb-4">
-    <h2 class="text-lg font-semibold">Generated QR codes</h2>
-    <p class="mt-1 text-sm text-base-content/65">
+<Card.Root role="region" class="py-0">
+  <Card.Header class="p-5 pb-4">
+    <Card.Title>Generated QR codes</Card.Title>
+    <Card.Description>
       Records expire seven days after they are generated.
-    </p>
-  </header>
+    </Card.Description>
+  </Card.Header>
 
-  <div class="px-5 pb-5">
+  <Card.Content class="px-5 pb-5">
     {#if loading}
       <div class="grid gap-3 py-4" aria-label="Loading QR codes">
-        <div class="skeleton h-10 w-full"></div>
-        <div class="skeleton h-10 w-full"></div>
-        <div class="skeleton h-10 w-full"></div>
+        <Skeleton class="h-10 w-full"></Skeleton>
+        <Skeleton class="h-10 w-full"></Skeleton>
+        <Skeleton class="h-10 w-full"></Skeleton>
       </div>
     {:else}
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
       <div
-        class="overflow-x-auto rounded-box border border-base-300"
+        class="overflow-x-auto rounded-xl border border-border"
         role="region"
         aria-labelledby="qr-history-table-caption"
         tabindex="0"
       >
-        <table class="table">
-          <caption id="qr-history-table-caption" class="sr-only">
+        <Table.Root>
+          <Table.Caption id="qr-history-table-caption" class="sr-only">
             Generated QR codes
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">Source</th>
-              <th scope="col">Type</th>
-              <th scope="col">Size</th>
-              <th scope="col">Created</th>
-              <th scope="col">Expires</th>
-              <th scope="col">Status</th>
-              <th scope="col" class="w-52">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
+          </Table.Caption>
+          <Table.Header>
+            <Table.Row>
+              <Table.Head scope="col">Source</Table.Head>
+              <Table.Head scope="col">Type</Table.Head>
+              <Table.Head scope="col">Size</Table.Head>
+              <Table.Head scope="col">Created</Table.Head>
+              <Table.Head scope="col">Expires</Table.Head>
+              <Table.Head scope="col">Status</Table.Head>
+              <Table.Head scope="col" class="w-52">Actions</Table.Head>
+            </Table.Row>
+          </Table.Header>
+          <Table.Body>
             {#each history as item (item.id)}
-              <tr>
-                <th scope="row" class="max-w-80 truncate font-medium" title={item.source_value}>
+              <Table.Row>
+                <Table.Head scope="row" class="max-w-80 truncate font-medium" title={item.source_value}>
                   {item.source_value}
-                </th>
-                <td>{item.source_type.replace("_", " ")}</td>
-                <td>{item.size}px</td>
-                <td>{formatDate(item.created_at)}</td>
-                <td>{formatDate(item.expires_at)}</td>
-                <td>
-                  <span class="badge badge-soft" class:badge-success={!item.is_expired} class:badge-error={item.is_expired}>
+                </Table.Head>
+                <Table.Cell>{item.source_type.replace("_", " ")}</Table.Cell>
+                <Table.Cell>{item.size}px</Table.Cell>
+                <Table.Cell>{formatDate(item.created_at)}</Table.Cell>
+                <Table.Cell>{formatDate(item.expires_at)}</Table.Cell>
+                <Table.Cell>
+                  <Badge variant={item.is_expired ? "destructive" : "success"}>
                     {item.is_expired ? "expired" : "active"}
-                  </span>
-                </td>
-                <td>
+                  </Badge>
+                </Table.Cell>
+                <Table.Cell>
                   <div class="flex flex-wrap gap-1.5">
-                    <button
+                    <Button variant="outline" size="sm"
                       type="button"
-                      class="btn btn-outline border-base-300 btn-sm"
                       onclick={() => loadIntoForm(item)}
                     >
                       View
-                    </button>
-                    <button
+                    </Button>
+                    <Button variant="outline" size="sm"
                       type="button"
-                      class="btn btn-outline border-base-300 btn-sm"
                       onclick={() => downloadRecord(item, item.format)}
                       disabled={item.is_expired}
                     >
                       Download
-                    </button>
+                    </Button>
                   </div>
-                </td>
-              </tr>
+                </Table.Cell>
+              </Table.Row>
             {:else}
-              <tr>
-                <td colspan={7} class="text-center">
+              <Table.Row>
+                <Table.Cell colspan={7} class="text-center">
                   <DataTableEmptyState
                     title="No QR codes yet"
                     description="Saved QR codes will appear here with their seven-day expiry."
                   />
-                </td>
-              </tr>
+                </Table.Cell>
+              </Table.Row>
             {/each}
-          </tbody>
-        </table>
+          </Table.Body>
+        </Table.Root>
       </div>
       {#if historyTotal > 0}
         <div class="mt-4">
@@ -589,5 +604,5 @@
         </div>
       {/if}
     {/if}
-  </div>
-</section>
+  </Card.Content>
+</Card.Root>

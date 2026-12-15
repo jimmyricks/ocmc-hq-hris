@@ -1,8 +1,17 @@
 <script lang="ts">
+  import * as Field from "$lib/components/ui/field/index.js";
+  import * as Alert from "$lib/components/ui/alert/index.js";
+  import { Button } from "$lib/components/ui/button/index.js";
+  import { Textarea } from "$lib/components/ui/textarea/index.js";
+  import { Input } from "$lib/components/ui/input/index.js";
+  import * as Select from "$lib/components/ui/select/index.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
+  import DatePicker from "$lib/components/ui/date-picker.svelte";
+  import DateTimePicker from "$lib/components/ui/date-time-picker.svelte";
   import { workspaceApi } from "$lib/workspaces/api";
   import { listWorkspaceTeams } from "$lib/api/workspaces";
   import { useAppState } from "$lib/app-state.svelte.js";
+  import { Checkbox } from "$lib/components/ui/checkbox/index.js";
 
   interface Props {
     open?: boolean;
@@ -155,6 +164,10 @@
       composerError = "The activity end must be later than its start.";
       return;
     }
+    if (recurrence !== "none" && !recurrenceUntil) {
+      composerError = "Choose when the recurring activity ends.";
+      return;
+    }
 
     activitySaving = true;
     composerError = "";
@@ -235,7 +248,7 @@
 
 <Dialog.Root bind:open>
   <Dialog.Content
-    class="max-h-[95vh] overflow-y-auto max-w-xl!"
+    class="max-h-[95dvh] overflow-y-auto max-w-xl!"
     aria-labelledby="planned-activity-title"
   >
     <Dialog.Header class="mb-0!">
@@ -255,55 +268,65 @@
         void createActivity();
       }}
     >
-      <fieldset class="fieldset">
-        <label class="label" for="planner-title">Title</label>
-        <input
+      <Field.Field>
+        <Field.Label for="planner-title">Title</Field.Label>
+        <Input
           type="text"
           id="planner-title"
-          class="input w-full"
           placeholder="Activity name"
           bind:value={activityTitle}
           maxlength={255}
           required
         />
-      </fieldset>
+      </Field.Field>
 
-      <fieldset class="fieldset">
-        <label class="label" for="planner-description">Description</label>
-        <textarea
+      <Field.Field>
+        <Field.Label for="planner-description">Description</Field.Label>
+        <Textarea
           id="planner-description"
-          class="textarea w-full min-h-[96px] resize-none"
+          class="min-h-[96px] resize-none"
           placeholder="Add details..."
-          bind:value={activityDescription}></textarea>
-      </fieldset>
+          bind:value={activityDescription}></Textarea>
+      </Field.Field>
 
-      <fieldset class="fieldset">
-        <label class="label" for="planner-department">Department</label>
-        <select
-          id="planner-department"
-          class="select w-full"
-          bind:value={activityWorkspaceId}
-          onchange={() => {
+      <Field.Field>
+        <Field.Label for="planner-department">Department</Field.Label>
+        <Select.Root
+          type="single"
+          value={activityWorkspaceId || "none"}
+          onValueChange={(v) => {
+            activityWorkspaceId = v === "none" ? "" : v;
             activityTeamId = "";
             activityResourceId = "";
           }}
+          items={[
+            { value: "none", label: "No department" },
+            ...(workspaceContext?.workspaces ?? []).map((workspace) => ({
+              value: workspace.id,
+              label: workspace.name,
+            })),
+          ]}
         >
-          <option value="">No department</option>
-          {#each workspaceContext?.workspaces ?? [] as workspace (workspace.id)}
-            <option value={workspace.id}>{workspace.name}</option>
-          {/each}
-        </select>
-      </fieldset>
+          <Select.Trigger id="planner-department" class="w-full min-w-0">
+            <Select.Value />
+          </Select.Trigger>
+          <Select.Content>
+            <Select.Item value="none" label="No department">No department</Select.Item>
+            {#each workspaceContext?.workspaces ?? [] as workspace (workspace.id)}
+              <Select.Item value={workspace.id} label={workspace.name}>{workspace.name}</Select.Item>
+            {/each}
+          </Select.Content>
+        </Select.Root>
+      </Field.Field>
 
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <fieldset class="fieldset">
-          <label class="label" for="planner-type">Activity type</label>
-          <select
-            id="planner-type"
-            class="select w-full"
-            bind:value={activityType}
-            onchange={(event) => {
-              const value = event.currentTarget.value;
+        <Field.Field>
+          <Field.Label for="planner-type">Activity type</Field.Label>
+          <Select.Root
+            type="single"
+            value={activityType}
+            onValueChange={(value) => {
+              activityType = value;
               if (["holiday", "non_working"].includes(value)) {
                 activityAllDay = true;
                 enableAllDay();
@@ -311,175 +334,125 @@
                 activityAllDay = false;
               }
             }}
+            items={["plan", "milestone", "event", "lesson", "recording", "holiday", "non_working"].map((kind) => ({
+              value: kind,
+              label: activityTypeLabel(kind),
+            }))}
           >
-            {#each ["plan", "milestone", "event", "lesson", "recording", "holiday", "non_working"] as kind (kind)}
-              <option value={kind}>{activityTypeLabel(kind)}</option>
-            {/each}
-          </select>
-        </fieldset>
+            <Select.Trigger id="planner-type" class="w-full min-w-0">
+              <Select.Value />
+            </Select.Trigger>
+            <Select.Content>
+              {#each ["plan", "milestone", "event", "lesson", "recording", "holiday", "non_working"] as kind (kind)}
+                <Select.Item value={kind} label={activityTypeLabel(kind)}>{activityTypeLabel(kind)}</Select.Item>
+              {/each}
+            </Select.Content>
+          </Select.Root>
+        </Field.Field>
 
         {#if !activityAllDay}
-          <fieldset class="fieldset">
-            <label class="label" for="planner-recurrence">Repeat</label>
-            <select
-              id="planner-recurrence"
-              class="select w-full"
+          <Field.Field>
+            <Field.Label for="planner-recurrence">Repeat</Field.Label>
+            <Select.Root
+              type="single"
               bind:value={recurrence}
+              items={[
+                { value: "none", label: "Does not repeat" },
+                { value: "daily", label: "Daily" },
+                { value: "weekly", label: "Weekly" },
+                { value: "monthly", label: "Monthly" },
+              ]}
             >
-              <option value="none">Does not repeat</option>
-              <option value="daily">Daily</option>
-              <option value="weekly">Weekly</option>
-              <option value="monthly">Monthly</option>
-            </select>
-          </fieldset>
+              <Select.Trigger id="planner-recurrence" class="w-full min-w-0">
+                <Select.Value />
+              </Select.Trigger>
+              <Select.Content>
+                <Select.Item value="none" label="Does not repeat">Does not repeat</Select.Item>
+                <Select.Item value="daily" label="Daily">Daily</Select.Item>
+                <Select.Item value="weekly" label="Weekly">Weekly</Select.Item>
+                <Select.Item value="monthly" label="Monthly">Monthly</Select.Item>
+              </Select.Content>
+            </Select.Root>
+          </Field.Field>
         {/if}
       </div>
 
       {#if teams.length > 0}
-        <fieldset class="fieldset">
-          <label class="label" for="planner-team">Team (optional)</label>
-          <select
-            id="planner-team"
-            class="select w-full"
-            bind:value={activityTeamId}
+        <Field.Field>
+          <Field.Label for="planner-team">Team (optional)</Field.Label>
+          <Select.Root
+            type="single"
+            value={activityTeamId || "none"}
+            onValueChange={(v) => (activityTeamId = v === "none" ? "" : v)}
+            items={[
+              { value: "none", label: "No team" },
+              ...teams.map((team) => ({ value: team.id, label: team.name })),
+            ]}
           >
-            <option value="">No team</option>
-            {#each teams as team (team.id)}
-              <option value={team.id}>{team.name}</option>
-            {/each}
-          </select>
-        </fieldset>
+            <Select.Trigger id="planner-team" class="w-full min-w-0">
+              <Select.Value />
+            </Select.Trigger>
+            <Select.Content>
+              <Select.Item value="none" label="No team">No team</Select.Item>
+              {#each teams as team (team.id)}
+                <Select.Item value={team.id} label={team.name}>{team.name}</Select.Item>
+              {/each}
+            </Select.Content>
+          </Select.Root>
+        </Field.Field>
       {/if}
 
       {#if activityAllDay}
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <fieldset class="fieldset">
-            <legend class="label">Starts</legend>
-            <label class="sr-only" for="planner-start-date">Start date</label>
-            <input
-              type="date"
+          <Field.Field>
+            <Field.Label for="planner-start-date">Starts</Field.Label>
+            <DatePicker
               id="planner-start-date"
-              class="input w-full"
+              label="Start date"
               value={activityStartsAt.slice(0, 10)}
-              oninput={(event) =>
-                setActivityDateTimePart(
-                  "start",
-                  "date",
-                  event.currentTarget.value,
-                )}
-              required
+              onValueChange={(value) =>
+                setActivityDateTimePart("start", "date", value)}
             />
-          </fieldset>
-          <fieldset class="fieldset">
-            <legend class="label">Ends</legend>
-            <label class="sr-only" for="planner-end-date">End date</label>
-            <input
-              type="date"
+          </Field.Field>
+          <Field.Field>
+            <Field.Label for="planner-end-date">Ends</Field.Label>
+            <DatePicker
               id="planner-end-date"
-              class="input w-full"
+              label="End date"
               value={finalAllDayDate()}
               min={activityStartsAt.slice(0, 10)}
-              oninput={(event) => setAllDayEndDate(event.currentTarget.value)}
-              required
+              onValueChange={setAllDayEndDate}
             />
-          </fieldset>
+          </Field.Field>
         </div>
       {:else}
         <div class="grid grid-cols-1 gap-4">
-          <fieldset class="fieldset">
-            <legend class="label">Starts</legend>
-            <div
-              class="grid grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1fr)_9rem]"
-            >
-              <div>
-                <label class="sr-only" for="planner-start-date">
-                  Start date
-                </label>
-                <input
-                  type="date"
-                  id="planner-start-date"
-                  class="input w-full"
-                  value={activityStartsAt.slice(0, 10)}
-                  oninput={(event) =>
-                    setActivityDateTimePart(
-                      "start",
-                      "date",
-                      event.currentTarget.value,
-                    )}
-                  required
-                />
-              </div>
-              <div>
-                <label class="sr-only" for="planner-start-time">
-                  Start time
-                </label>
-                <input
-                  type="time"
-                  id="planner-start-time"
-                  class="input w-full"
-                  value={activityStartsAt.slice(11, 16)}
-                  oninput={(event) =>
-                    setActivityDateTimePart(
-                      "start",
-                      "time",
-                      event.currentTarget.value,
-                    )}
-                  required
-                />
-              </div>
-            </div>
-          </fieldset>
+          <Field.Field>
+            <Field.Label for="planner-start-date">Starts</Field.Label>
+            <DateTimePicker
+              id="planner-start"
+              label="Starts"
+              bind:value={activityStartsAt}
+            />
+          </Field.Field>
 
-          <fieldset class="fieldset">
-            <legend class="label">Ends</legend>
-            <div
-              class="grid grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1fr)_9rem]"
-            >
-              <div>
-                <label class="sr-only" for="planner-end-date">End date</label>
-                <input
-                  type="date"
-                  id="planner-end-date"
-                  class="input w-full"
-                  value={activityEndsAt.slice(0, 10)}
-                  min={activityStartsAt.slice(0, 10)}
-                  oninput={(event) =>
-                    setActivityDateTimePart(
-                      "end",
-                      "date",
-                      event.currentTarget.value,
-                    )}
-                  required
-                />
-              </div>
-              <div>
-                <label class="sr-only" for="planner-end-time">End time</label>
-                <input
-                  type="time"
-                  id="planner-end-time"
-                  class="input w-full"
-                  value={activityEndsAt.slice(11, 16)}
-                  oninput={(event) =>
-                    setActivityDateTimePart(
-                      "end",
-                      "time",
-                      event.currentTarget.value,
-                    )}
-                  required
-                />
-              </div>
-            </div>
-          </fieldset>
+          <Field.Field>
+            <Field.Label for="planner-end-date">Ends</Field.Label>
+            <DateTimePicker
+              id="planner-end"
+              label="Ends"
+              bind:value={activityEndsAt}
+            />
+          </Field.Field>
         </div>
       {/if}
 
       <label class="flex items-center gap-3 text-sm" for="planner-all-day">
-        <input
+        <Checkbox
           id="planner-all-day"
-          class="checkbox checkbox-sm"
-          type="checkbox"
-          bind:checked={activityAllDay}
-          onchange={() => {
+          checked={activityAllDay}
+          onCheckedChange={(checked) => {
+            activityAllDay = checked === true;
             if (activityAllDay) enableAllDay();
           }}
         />
@@ -488,74 +461,78 @@
 
       {#if recurrence !== "none" && !activityAllDay}
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <fieldset class="fieldset">
-            <label class="label" for="planner-interval">Repeat every</label>
-            <input
+          <Field.Field>
+            <Field.Label for="planner-interval">Repeat every</Field.Label>
+            <Input
               id="planner-interval"
               type="number"
               min="1"
               max="52"
-              class="input w-full"
               bind:value={recurrenceInterval}
               required
             />
-          </fieldset>
-          <fieldset class="fieldset">
-            <label class="label" for="planner-until">Repeat through</label>
-            <input
+          </Field.Field>
+          <Field.Field>
+            <Field.Label for="planner-until">Repeat through</Field.Label>
+            <DatePicker
               id="planner-until"
-              type="date"
-              class="input w-full"
+              label="Repeat through"
               bind:value={recurrenceUntil}
-              required
             />
-          </fieldset>
+          </Field.Field>
         </div>
       {/if}
 
-      <fieldset class="fieldset">
-        <label class="label" for="planner-resource">
+      <Field.Field>
+        <Field.Label for="planner-resource">
           Reserve resource (optional)
-        </label>
-        <select
-          id="planner-resource"
-          class="select w-full"
-          bind:value={activityResourceId}
+        </Field.Label>
+        <Select.Root
+          type="single"
+          value={activityResourceId || "none"}
+          onValueChange={(v) => (activityResourceId = v === "none" ? "" : v)}
+          items={[
+            { value: "none", label: "No resource" },
+            ...filteredResources.map((resource) => ({
+              value: resource.id,
+              label: `${resource.name} · ${resource.resource_type}`,
+            })),
+          ]}
         >
-          <option value="">No resource</option>
-          {#each filteredResources as resource (resource.id)}
-            <option value={resource.id}>
-              {resource.name} · {resource.resource_type}
-            </option>
-          {/each}
-        </select>
-      </fieldset>
+          <Select.Trigger id="planner-resource" class="w-full min-w-0">
+            <Select.Value />
+          </Select.Trigger>
+          <Select.Content>
+            <Select.Item value="none" label="No resource">No resource</Select.Item>
+            {#each filteredResources as resource (resource.id)}
+              <Select.Item value={resource.id} label={`${resource.name} · ${resource.resource_type}`}>
+                {resource.name} · {resource.resource_type}
+              </Select.Item>
+            {/each}
+          </Select.Content>
+        </Select.Root>
+      </Field.Field>
 
       {#if composerError}
-        <p
-          class="rounded-lg border border-error/20 bg-error/5 px-3 py-2 text-sm text-error"
-          role="alert"
-        >
+        <Alert.Root variant="destructive">
           {composerError}
-        </p>
+        </Alert.Root>
       {/if}
 
       <Dialog.Footer class="mt-2 gap-2">
-        <button
+        <Button variant="outline"
           type="button"
           onclick={() => (open = false)}
-          class="btn btn-outline border-base-300 btn-sm"
         >
           Cancel
-        </button>
-        <button
+        </Button>
+        <Button
           type="submit"
           disabled={activitySaving || !canManage}
-          class="btn btn-primary btn-sm gap-1.5"
         >
           {@render plusIcon("size-4")}
           {activitySaving ? "Saving…" : "Create activity"}
-        </button>
+        </Button>
       </Dialog.Footer>
     </form>
   </Dialog.Content>

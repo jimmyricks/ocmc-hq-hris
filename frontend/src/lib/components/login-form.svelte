@@ -1,5 +1,10 @@
 <script lang="ts">
   import type { Action } from "svelte/action";
+  import GalleryVerticalEndIcon from "@lucide/svelte/icons/gallery-vertical-end";
+  import * as Field from "$lib/components/ui/field/index.js";
+  import { Input } from "$lib/components/ui/input/index.js";
+  import { Button } from "$lib/components/ui/button/index.js";
+  import { Spinner } from "$lib/components/ui/spinner/index.js";
 
   const id = $props.id();
 
@@ -34,77 +39,80 @@
   } = $props();
 </script>
 
-<section class="card bg-base-100 shadow-sm mx-auto w-full max-w-sm">
-  <header class="flex flex-col gap-2 p-5 pb-4">
-    <h3 class="card-title text-base font-semibold text-2xl">Login</h3>
-    <p class="text-sm text-base-content/60">
-      Enter your username or email and password.
-    </p>
-  </header>
-  <div class="px-5 pb-5">
-    <form
-      method="POST"
-      data-hydrated={hydrated ? "true" : undefined}
-      use:formEnhance
-    >
-      <div class="flex min-w-0 flex-col gap-4">
-        <div class="fieldset min-w-0">
-          <label class="label font-semibold text-base-content" for="username-{id}"
-            >{usernameLabel}</label
-          >
-          <input
-            id="username-{id}"
-            type="text"
-            class="input border-base-300 w-full input-sm"
-            placeholder={usernamePlaceholder}
-            name="username"
-            autocomplete="username"
-            autocapitalize="none"
-            spellcheck="false"
-            required
-            aria-invalid={$formErrors.username?.length ? "true" : undefined}
-            bind:value={$formState.username}
-          />
-          {#each ($formErrors.username ?? []).filter(Boolean) as message}
-            <p class="m-0 text-xs text-error">{message}</p>
-          {/each}
-        </div>
-        <div class="fieldset min-w-0">
-          <div class="flex items-center">
-            <label class="label font-semibold text-base-content" for="password-{id}"
-              >Password</label
-            >
-            <a href="##" class="ms-auto inline-block text-sm underline">
-              Forgot your password?
-            </a>
-          </div>
-          <input
-            id="password-{id}"
-            type="password"
-            class="input border-base-300 w-full input-sm"
-            name="password"
-            autocomplete="current-password"
-            required
-            aria-invalid={$formErrors.password?.length ? "true" : undefined}
-            bind:value={$formState.password}
-          />
-          {#each ($formErrors.password ?? []).filter(Boolean) as message}
-            <p class="m-0 text-xs text-error">{message}</p>
-          {/each}
-        </div>
-        <div class="fieldset min-w-0">
-          {#if error}
-            <p class="m-0 text-xs text-error">{error}</p>
-          {/if}
-          <button
-            type="submit"
-            class="btn btn-primary btn-sm w-full"
-            disabled={loading}
-          >
-            {loading ? loadingText : buttonText}
-          </button>
-        </div>
-      </div>
-    </form>
+<div class="flex flex-col gap-6">
+  <div class="flex flex-col items-center gap-2 text-center">
+    <div class="flex size-8 items-center justify-center rounded-md" aria-hidden="true">
+      <GalleryVerticalEndIcon class="size-6" />
+    </div>
+    <h1 class="text-xl font-bold">Welcome to OC HQ</h1>
+    <Field.Description class="text-center">
+      Use your username or email and password to sign in.
+    </Field.Description>
   </div>
-</section>
+
+  <form
+    method="POST"
+    data-hydrated={hydrated ? "true" : undefined}
+    use:formEnhance
+  >
+    <Field.Group>
+      <Field.Field data-invalid={$formErrors.username?.length ? true : undefined}>
+        <Field.Label for="username-{id}">{usernameLabel}</Field.Label>
+        <Input
+          id="username-{id}"
+          type="text"
+          placeholder={usernamePlaceholder}
+          name="username"
+          autocomplete="username"
+          autocorrect="off"
+          autocapitalize="none"
+          spellcheck="false"
+          enterkeyhint="next"
+          required
+          aria-invalid={$formErrors.username?.length ? "true" : undefined}
+          aria-describedby={$formErrors.username?.length ? `username-${id}-error` : undefined}
+          bind:value={$formState.username}
+        />
+        {#if $formErrors.username?.length}
+          <Field.Error id="username-{id}-error">
+            {#each ($formErrors.username ?? []).filter(Boolean) as message (message)}
+              <span class="block">{message}</span>
+            {/each}
+          </Field.Error>
+        {/if}
+      </Field.Field>
+
+      <Field.Field data-invalid={$formErrors.password?.length ? true : undefined}>
+        <Field.Label for="password-{id}">Password</Field.Label>
+        <Input
+          id="password-{id}"
+          type="password"
+          name="password"
+          autocomplete="current-password"
+          enterkeyhint="done"
+          required
+          aria-invalid={$formErrors.password?.length ? "true" : undefined}
+          aria-describedby={$formErrors.password?.length ? `password-${id}-error` : undefined}
+          bind:value={$formState.password}
+        />
+        {#if $formErrors.password?.length}
+          <Field.Error id="password-{id}-error">
+            {#each ($formErrors.password ?? []).filter(Boolean) as message (message)}
+              <span class="block">{message}</span>
+            {/each}
+          </Field.Error>
+        {/if}
+      </Field.Field>
+
+      <Field.Field>
+        {#if error}
+          <Field.Error>{error}</Field.Error>
+        {/if}
+        <Button type="submit" class="w-full" disabled={loading}>
+          {#if loading}<Spinner data-icon="inline-start" aria-hidden="true" />{/if}
+          {loading ? loadingText : buttonText}
+        </Button>
+      </Field.Field>
+    </Field.Group>
+  </form>
+</div>

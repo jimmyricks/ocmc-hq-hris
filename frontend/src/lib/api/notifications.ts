@@ -25,3 +25,45 @@ export function unsubscribeNotification(subscriptionId: string) {
     })
     .then(unwrap);
 }
+
+export type NotificationInboxItem = components["schemas"]["NotificationInboxItemRead"];
+export type NotificationInbox = components["schemas"]["NotificationInboxRead"];
+export type NotificationReadStateResult = components["schemas"]["NotificationReadStateResult"];
+export type NotificationTarget = components["schemas"]["NotificationTargetRead"];
+
+export async function listMyNotifications(options: { cursor?: string; limit?: number } = {}) {
+  const response = await apiClient
+    .GET("/api/notifications/me", {
+      params: {
+        query: {
+          ...(options.cursor ? { cursor: options.cursor } : {}),
+          ...(options.limit ? { limit: options.limit } : {}),
+        },
+      },
+    })
+    .then(unwrap);
+  return response.data as NotificationInbox;
+}
+
+export async function markNotificationsRead(ids: string[]) {
+  const response = await apiClient
+    .POST("/api/notifications/me/mark-read", { body: { ids } })
+    .then(unwrap);
+  return response.data as NotificationReadStateResult;
+}
+
+export async function markNotificationsUnread(ids: string[]) {
+  const response = await apiClient
+    .POST("/api/notifications/me/mark-unread", { body: { ids } })
+    .then(unwrap);
+  return response.data as NotificationReadStateResult;
+}
+
+export async function getNotificationTarget(notificationId: string) {
+  const response = await apiClient
+    .GET("/api/notifications/{notification_id}/target", {
+      params: { path: { notification_id: notificationId } },
+    })
+    .then(unwrap);
+  return response.data as NotificationTarget;
+}

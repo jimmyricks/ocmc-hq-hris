@@ -12,6 +12,6 @@
   } = $props();
 </script>
 
-<div class={cn("stat-value", className)} {...rest}>
+<div class={cn("text-2xl font-semibold tabular-nums", className)} {...rest}>
   {@render children?.()}
 </div>
