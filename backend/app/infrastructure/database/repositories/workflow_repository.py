@@ -22,6 +22,16 @@ def is_system_only_transition(roles) -> bool:
     return bool(roles) and all(str(role).startswith("system:") for role in roles)
 
 
+TASK_REVIEW_ACTIONS = {
+    "approve",
+    "reject",
+    "request_changes",
+    "request_revision",
+    "revise",
+}
+TASK_REVIEW_ROLES = {"project:manager", RoleCode.PROJECT_MANAGER.value}
+
+
 async def task_start_blockers(db: AsyncSession, doc: Any) -> list[str]:
     """Requirements a task must meet before it can move to In Progress."""
     from app.modules.project_tasks.models import Task, TaskAssignment
@@ -164,7 +174,15 @@ class WorkflowRepository:
 
     async def _get_effective_roles(self, user: Any, doc: Any = None) -> set[str]:
         """Combine global RBAC roles with the user's project role."""
-        roles = set(getattr(user, "roles", []) or []) if user else set()
+        roles = (
+            {
+                code
+                for role in (getattr(user, "roles", []) or [])
+                if (code := getattr(role, "code", role))
+            }
+            if user
+            else set()
+        )
         if not user:
             return roles
         project_id = getattr(doc, "project_id", None)
@@ -226,21 +244,27 @@ class WorkflowRepository:
             roles = transition.get_allowed_roles()
             if is_system_only_transition(roles):
                 continue
-            if (
-                entity == "task"
-                and transition.action_ref.slug == "start"
-                and await task_start_blockers(self.db, doc)
-            ):
-                continue
-            if is_super or can_act_on_transition(
+            if entity == "task" and transition.action_ref.slug == "start":
+                blockers = await task_start_blockers(self.db, doc)
+                if blockers:
+                    continue
+            action_slug = transition.action_ref.slug
+            is_review_action = entity == "task" and action_slug in TASK_REVIEW_ACTIONS
+            can_act = can_act_on_transition(
                 roles,
                 list(user_roles),
                 created_by=str(doc.created_by) if doc else "",
                 current_user_id=str(user.id) if user else "",
-            ):
+            )
+            is_allowed = (
+                bool(user_roles & TASK_REVIEW_ROLES) and can_act
+                if is_review_action
+                else is_super or can_act
+            )
+            if is_allowed:
                 available.append(
                     {
-                        "action_slug": transition.action_ref.slug,
+                        "action_slug": action_slug,
                         "action_label": transition.action_ref.label,
                         "to_state_slug": transition.to_state_link.state.slug,
                         "to_state_label": transition.to_state_link.state.label,
@@ -299,12 +323,19 @@ class WorkflowRepository:
                         + " and ".join(blockers)
                         + " before it can move to In Progress",
                     )
-            if is_super or can_act_on_transition(
+            is_review_action = entity == "task" and action in TASK_REVIEW_ACTIONS
+            can_act = can_act_on_transition(
                 roles,
                 list(user_roles),
                 created_by=str(doc.created_by) if doc else "",
                 current_user_id=str(user.id) if user else "",
-            ):
+            )
+            is_allowed = (
+                bool(user_roles & TASK_REVIEW_ROLES) and can_act
+                if is_review_action
+                else is_super or can_act
+            )
+            if is_allowed:
                 return transition, None
             return (
                 None,

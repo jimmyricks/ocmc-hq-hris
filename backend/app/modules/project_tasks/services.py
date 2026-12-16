@@ -16,6 +16,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import BadRequestError, ConflictError, ForbiddenError, NotFoundError
+from app.core.roles import RoleCode
 from app.core.constants import DEFAULT_TASK_PRIORITY
 from app.core.framework.models.auth import User
 from app.core.serialization import record_to_dict
@@ -44,6 +45,31 @@ async def _insert(db: AsyncSession, model: type, data: dict[str, Any]) -> Any:
     db.add(record)
     await db.flush()
     return record
+
+
+async def is_task_reviewer(db: AsyncSession, user: Any, project: Project | None) -> bool:
+    """Return whether the user may review task submissions for this project."""
+    if project is None:
+        return False
+    if project.manager_id and project.manager_id == getattr(user, "id", None):
+        return True
+    role_codes = {
+        code
+        for role in (getattr(user, "roles", []) or [])
+        if (code := getattr(role, "code", role))
+    }
+    if RoleCode.PROJECT_MANAGER in role_codes:
+        return True
+    return bool(
+        await db.scalar(
+            select(ProjectMember.id).where(
+                ProjectMember.project_id == project.id,
+                ProjectMember.user_id == getattr(user, "id", None),
+                ProjectMember.role == "manager",
+                ProjectMember.is_active.is_(True),
+            )
+        )
+    )
 
 
 async def _find_task_transition(
@@ -825,6 +851,11 @@ class TaskApprovalService:
         )
         if not task:
             raise NotFoundError("Task", assignment.task_id)
+        project = await db.get(Project, task.project_id)
+        if not project:
+            raise NotFoundError("Project", task.project_id)
+        if not await is_task_reviewer(db, user, project):
+            raise ForbiddenError("Only project managers can review submissions")
         if task.payroll_period_id:
             raise ConflictError("A payroll-locked task cannot be re-approved")
 
@@ -886,10 +917,7 @@ class TaskApprovalService:
                 task.last_modified_by = user.id
 
         if decision == "approved":
-            project = await db.get(Project, task.project_id)
             task_type = await db.get(TaskType, task.task_type_id)
-            if not project:
-                raise NotFoundError("Project", task.project_id)
 
             from app.modules.payroll.services import PayrollService
 

@@ -93,8 +93,12 @@ async def _actor(
     }
 
 
-async def _project_with_task(superuser_client, admin_id, record_id_factory):
-    project = await _create_project(superuser_client, admin_id, record_id_factory)
+async def _project_with_task(
+    superuser_client, admin_id, record_id_factory, manager_id=None
+):
+    project = await _create_project(
+        superuser_client, admin_id, record_id_factory, manager_id=manager_id or admin_id
+    )
     task_type = await _create_task_type(superuser_client, record_id_factory)
     task = await _create_task(
         superuser_client, project["id"], task_type["id"], record_id_factory
@@ -281,10 +285,12 @@ async def test_member_can_self_assign_an_project_task(
     assert response.json()["data"]["user_id"] == member["user_id"]
 
 
-async def _assigned_to(superuser_client, admin_id, record_id_factory, assignee_headers):
+async def _assigned_to(
+    superuser_client, admin_id, record_id_factory, assignee_headers, manager_id=None
+):
     """Create a task assigned to the actor; return (task, assignment_id)."""
     project, task_type, task = await _project_with_task(
-        superuser_client, admin_id, record_id_factory
+        superuser_client, admin_id, record_id_factory, manager_id=manager_id
     )
     user_id = assignee_headers["user_id"]
     await _add_member(
@@ -376,11 +382,13 @@ async def test_non_member_cannot_submit_work(
     assert response.status_code == 403
 
 
-async def _submitted_task(superuser_client, admin_id, record_id_factory, db_session):
+async def _submitted_task(
+    superuser_client, admin_id, record_id_factory, db_session, manager_id=None
+):
     """A task with an active assignment and one submitted revision."""
     assignee = await _actor(db_session, RoleCode.EMPLOYEE, membership_role="member")
     task, assignment_id = await _assigned_to(
-        superuser_client, admin_id, record_id_factory, assignee
+        superuser_client, admin_id, record_id_factory, assignee, manager_id=manager_id
     )
     submission = await superuser_client.post(
         "/api/project-tasks/submissions",
@@ -413,6 +421,44 @@ async def test_project_manager_approves_a_submission(
         f"/api/project-tasks/submissions/{submission_id}/approve",
         json={"decision": "approved", "remarks": "LGTM"},
         headers={k: v for k, v in reviewer.items() if k != "user_id"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["data"]["decision"] == "approved"
+
+
+@pytest.mark.asyncio
+async def test_admin_cannot_approve_without_project_manager_role(
+    superuser_client, admin_id, record_id_factory, db_session, seeded
+):
+    project_manager = await _actor(db_session, RoleCode.EMPLOYEE)
+    _, submission_id, _ = await _submitted_task(
+        superuser_client,
+        admin_id,
+        record_id_factory,
+        db_session,
+        manager_id=project_manager["user_id"],
+    )
+
+    response = await superuser_client.post(
+        f"/api/project-tasks/submissions/{submission_id}/approve",
+        json={"decision": "approved"},
+    )
+
+    assert response.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_admin_project_manager_can_approve_a_submission(
+    superuser_client, admin_id, record_id_factory, db_session, seeded
+):
+    _, submission_id, _ = await _submitted_task(
+        superuser_client, admin_id, record_id_factory, db_session
+    )
+
+    response = await superuser_client.post(
+        f"/api/project-tasks/submissions/{submission_id}/approve",
+        json={"decision": "approved", "remarks": "Project manager review"},
     )
 
     assert response.status_code == 200

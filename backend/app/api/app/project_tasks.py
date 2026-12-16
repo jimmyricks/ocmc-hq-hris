@@ -63,6 +63,7 @@ from app.modules.project_tasks.services import (
     ProjectTaskService,
     TaskApprovalService,
     TaskSubmissionService,
+    is_task_reviewer,
 )
 from app.modules.project_tasks.queries import active_assignee_display_select
 from app.modules.project_tasks.models import (
@@ -136,20 +137,8 @@ async def _check_submission_reviewer(
     project: Project,
     requested_workspace_id: str | None,
 ) -> None:
-    if WorkspaceService.is_admin(
-        current_user.roles, current_user.is_superuser
-    ) or WorkspaceService.is_supervisor(current_user.roles):
-        return
-
-    project_member_role = await db.scalar(
-        select(ProjectMember.role).where(
-            ProjectMember.project_id == project.id,
-            ProjectMember.user_id == current_user.id,
-            ProjectMember.is_active.is_(True),
-        )
-    )
-    if project_member_role != "manager" and project.manager_id != current_user.id:
-        raise ForbiddenError("Only supervisors and project managers can review submissions")
+    if not await is_task_reviewer(db, current_user, project):
+        raise ForbiddenError("Only project managers can review submissions")
 
 
 async def _check_task_assignment_access(

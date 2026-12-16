@@ -213,6 +213,13 @@ async def test_project_member_and_manager_transition_permissions(seeded_workspac
     member = await make_external_user(db_session, "member")
     manager = await make_external_user(db_session, "manager")
     workspace_bound_supervisor = await make_user(db_session, "supervisor", "workspace-supervisor")
+    admin = SimpleNamespace(
+        id=f"admin-{uuid4().hex[:8]}",
+        username="admin",
+        roles=["administrator"],
+        role_ids=[],
+        is_superuser=True,
+    )
     project = Project(
         id=f"project-{uuid4().hex[:12]}",
         workspace_id=WORKSPACE_ID,
@@ -261,12 +268,16 @@ async def test_project_member_and_manager_transition_permissions(seeded_workspac
     workspace_supervisor_review = await repository.get_available_actions(
         "task", "for_review", actor(workspace_bound_supervisor), task.id, doc=task
     )
+    admin_review = await repository.get_available_actions(
+        "task", "for_review", admin, task.id, doc=task
+    )
     assert member_review == []
     assert {item["action_slug"] for item in manager_review} == {
         "approve",
         "revise",
     }
     assert workspace_supervisor_review == []
+    assert admin_review == []
 
     valid, _, error = await repository.validate_transition(
         "task", "for_review", "approve", actor(member), task.id, doc=task
@@ -440,7 +451,7 @@ async def test_task_lifecycle_uses_workspace_workflow(
     await db_session.refresh(task)
     assert task.status == "for_review"
 
-    with pytest.raises(Exception, match="permission"):
+    with pytest.raises(Exception, match="Only project managers"):
         await TaskApprovalService.create_approval(
             db_session, actor(member), submission.id, "approved"
         )

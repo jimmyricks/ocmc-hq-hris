@@ -333,13 +333,13 @@ async def test_submission_creates_version_and_moves_task_to_for_review(
 
 @pytest.mark.asyncio
 async def test_revision_chain_increments_version(
-    db_session, worker_user, assignment, task
+    db_session, pm_user, worker_user, assignment, task
 ):
     first = await TaskSubmissionService.create_submission(
         db_session, worker_user, {"task_assignment_id": assignment.id, "external_link": "https://example.com/deliverable", "notes": "v1"}
     )
     await TaskApprovalService.create_approval(
-        db_session, worker_user, first.id, "needs_revision", remarks="Fix formatting"
+        db_session, pm_user, first.id, "needs_revision", remarks="Fix formatting"
     )
 
     second = await TaskSubmissionService.create_submission(

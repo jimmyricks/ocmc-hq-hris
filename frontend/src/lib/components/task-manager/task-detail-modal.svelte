@@ -1030,16 +1030,17 @@
               {#if deliverable?.has_deliverable}
                 {#if deliverable.deliverable_content}
                   <div
-                    class="rounded-lg border border-border bg-muted/50 px-3 py-2 text-sm whitespace-pre-wrap"
+                    class="rounded-lg border border-border bg-muted/50 px-3 py-2 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]"
                   >
                     {deliverable.deliverable_content}
                   </div>
                 {:else if deliverable.deliverable_url}
                   <a
-                    class="flex min-w-0 items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm hover:bg-muted"
+                    class="flex w-full max-w-full min-w-0 items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm hover:bg-muted"
                     href={deliverable.deliverable_url}
                     target="_blank"
                     rel="noopener noreferrer"
+                    title={deliverable.deliverable_url}
                   >
                     <ExternalLinkIcon class="size-4 shrink-0" />
                     <span class="min-w-0 flex-1 truncate">
