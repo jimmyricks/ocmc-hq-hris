@@ -19,7 +19,9 @@ PAYROLL_SECRET_FIELDS = PAYROLL_FIELDS - {"payroll_period_id"}
 # against the caller's access before writing. Every other server-controlled field stays forbidden.
 PROJECT_WRITE_REQUEST_FIELDS = {"workspace_id", "team_id", "status"}
 # TaskRead carries server-computed fields that are not table columns.
-TASK_READ_DERIVED_FIELDS = {"workflow_state", "payroll_locked", "links"}
+TASK_READ_DERIVED_FIELDS = {
+    "workflow_state", "payroll_locked", "links", "project_name", "task_type_name", "category_name",
+}
 
 WRITE_MODELS = [
     s.ProjectCreate, s.ProjectUpdate, s.TaskCreate, s.TaskUpdate,

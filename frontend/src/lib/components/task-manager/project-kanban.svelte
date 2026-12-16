@@ -337,7 +337,9 @@
 
   function taskTypeName(task: Task): string {
     return (
-      taskTypes.find((type) => type.id === task.task_type_id)?.name ?? ""
+      task.task_type_name ??
+      taskTypes.find((type) => type.id === task.task_type_id)?.name ??
+      ""
     );
   }
 

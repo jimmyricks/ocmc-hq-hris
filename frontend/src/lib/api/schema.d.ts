@@ -7964,10 +7964,16 @@ export interface components {
             workspace_id?: string | null;
             /** Project Id */
             project_id?: string | null;
+            /** Project Name */
+            project_name?: string | null;
             /** Task Type Id */
             task_type_id?: string | null;
+            /** Task Type Name */
+            task_type_name?: string | null;
             /** Category Id */
             category_id?: string | null;
+            /** Category Name */
+            category_name?: string | null;
             /** Title */
             title?: string | null;
             /** Description */
@@ -8033,10 +8039,16 @@ export interface components {
             workspace_id?: string | null;
             /** Project Id */
             project_id?: string | null;
+            /** Project Name */
+            project_name?: string | null;
             /** Task Type Id */
             task_type_id?: string | null;
+            /** Task Type Name */
+            task_type_name?: string | null;
             /** Category Id */
             category_id?: string | null;
+            /** Category Name */
+            category_name?: string | null;
             /** Title */
             title?: string | null;
             /** Description */
@@ -8229,6 +8241,8 @@ export interface components {
             due_date?: string | null;
             /** Category Id */
             category_id?: string | null;
+            /** Task Type Id */
+            task_type_id?: string | null;
         };
         /** TasksIn */
         TasksIn: {

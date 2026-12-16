@@ -690,7 +690,6 @@
   {taskCategories}
   {members}
   {users}
-  onTaskUpdated={loadData}
   {onTaskCreated}
   {onTaskDeleted}
   formId="submit-work-project"

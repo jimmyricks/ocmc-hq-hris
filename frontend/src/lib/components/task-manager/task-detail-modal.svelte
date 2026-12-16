@@ -14,6 +14,7 @@
   import { refCache } from "$lib/task-manager/ref-cache.js";
   import { lookupUsers } from "$lib/api/users";
   import { getTaskWorkflowProgress, transitionTask } from "$lib/api/workflow";
+  import { invalidateQueryKey } from "$lib/api/query-keys.js";
   import { listTaskComments } from "$lib/api/comments";
   import { getTaskActivity, type TaskActivity } from "$lib/api/project-tasks";
   import type {
@@ -164,6 +165,7 @@
   const draftProject = $derived(
     project ?? projects.find((candidate) => candidate.id === draft.project_id) ?? null,
   );
+  const projectDisplayName = $derived(task?.project_name ?? project?.name ?? "");
   let isPM = $derived(
     appState.isSystemAdmin ||
       draftProject?.manager_id === currentUser?.id ||
@@ -411,6 +413,37 @@
     }
   }
 
+  function applyTaskSnapshot(updated: Task) {
+    task = { ...(task ?? {}), ...updated } as Task;
+    draft = normalizeTaskDraft(task);
+    dueDateInput = task.due_date ? task.due_date.split("T")[0] : "";
+  }
+
+  async function refreshAfterAssignment() {
+    if (!taskId) return;
+    const [{ data: latest }, assignmentPage, prog] = await Promise.all([
+      projectTasks.getTask(taskId),
+      projectTasks
+        .listTaskAssignments(taskId)
+        .then((res) => res.data)
+        .catch(() => [] as TaskAssignment[]),
+      getTaskWorkflowProgress(taskId)
+        .then((res) => res.data)
+        .catch(() => null as WorkflowProgress | null),
+    ]);
+    applyTaskSnapshot(latest as Task);
+    assignments = assignmentPage ?? [];
+    selectedAssigneeId =
+      assignments.find((assignment) => assignment.is_active !== false)?.user_id ??
+      "";
+    workflowProgress = prog;
+    workflowActions =
+      prog?.node?.next_actions ??
+      (await taskApi
+        .getAvailableWorkflowTransitions("task", taskState(latest as Task), taskId)
+        .catch(() => [] as WorkflowTransition[]));
+  }
+
   // Live refresh: when another actor changes this task (state moves,
   // submissions, comments), reload silently — but never clobber an
   // in-progress edit.
@@ -431,21 +464,36 @@
   });
 
   function userName(id: string): string {
-    const u = users.find((x) => x.id === id);
-    if (u) return u.full_name || u.username || u.email;
     if (task?.assignee_user_id === id && task.assignee_name) {
       return task.assignee_name;
     }
+    const u = users.find((x) => x.id === id);
+    if (u) return u.full_name || u.username || u.email;
     return id;
   }
 
   let eligibility = $state<Array<{ user_id: string; task_type_id: string }>>(
     [],
   );
-  void taskApi
-    .getEligibility()
-    .then((rows) => (eligibility = rows))
-    .catch(() => {});
+  let eligibilityRequest = 0;
+
+  async function loadEligibility() {
+    const request = ++eligibilityRequest;
+    try {
+      const rows = await taskApi.getEligibility();
+      if (request === eligibilityRequest) eligibility = rows;
+    } catch {}
+  }
+
+  $effect(() => {
+    if (!browser || !open) return;
+    void loadEligibility();
+    return subscribeEntityInvalidation(
+      (entity) => entity === "user_task_rate",
+      () => void loadEligibility(),
+      100,
+    );
+  });
 
   function isEligible(userId: string, taskTypeId: string) {
     return eligibility.some(
@@ -500,39 +548,66 @@
     saving = true;
     try {
       if (isNew) {
-        const { data: created } = await projectTasks.createTask({
-          project_id: draft.project_id ?? "",
-          task_type_id: draft.task_type_id ?? "",
-          title: draft.title ?? "",
-          category_id: draft.category_id,
-          priority: priorityOf(draft.priority),
-          due_date: draft.due_date,
-          description: draft.description,
-        });
-        if (selectedAssigneeId) {
-          await projectTasks.assignTask(created.id, {
-            user_id: selectedAssigneeId,
-          });
+        const { data: created } = await projectTasks.createTask(
+          {
+            project_id: draft.project_id ?? "",
+            task_type_id: draft.task_type_id ?? "",
+            title: draft.title ?? "",
+            category_id: draft.category_id,
+            priority: priorityOf(draft.priority),
+            due_date: draft.due_date,
+            description: draft.description,
+          },
+          { invalidate: false },
+        );
+        try {
+          if (selectedAssigneeId) {
+            await projectTasks.assignTask(
+              created.id,
+              {
+                user_id: selectedAssigneeId,
+              },
+              { invalidate: false },
+            );
+          }
+        } finally {
+          invalidateQueryKey(["tasks"]);
         }
         toast.success("Task created");
         onTaskCreated?.(created);
         open = false;
       } else if (task) {
-        await projectTasks.updateTask(draft.id, {
-          title: draft.title ?? undefined,
-          description: draft.description,
-          priority: priorityOf(draft.priority),
-          due_date: draft.due_date,
-          category_id: draft.category_id,
-        });
-        if (selectedAssigneeId && selectedAssigneeId !== activeAssigneeId) {
-          await projectTasks.assignTask(task.id, {
-            user_id: selectedAssigneeId,
-          });
+        const { data: updated } = await projectTasks.updateTask(
+          draft.id,
+          {
+            title: draft.title ?? undefined,
+            description: draft.description,
+            priority: priorityOf(draft.priority),
+            due_date: draft.due_date,
+            category_id: draft.category_id,
+            task_type_id: draft.task_type_id,
+          },
+          { invalidate: false },
+        );
+        try {
+          const assignmentChanged =
+            selectedAssigneeId && selectedAssigneeId !== activeAssigneeId;
+          if (assignmentChanged) {
+            await projectTasks.assignTask(
+              task.id,
+              {
+                user_id: selectedAssigneeId,
+              },
+              { invalidate: false },
+            );
+            // Assignment side-effects can change the task status.
+            await refreshAfterAssignment();
+          } else if (updated) {
+            applyTaskSnapshot(updated as Task);
+          }
+        } finally {
+          invalidateQueryKey(["tasks"]);
         }
-        // Reload assignments, submissions, and workflow state — assignment
-        // side-effects can change the task status.
-        await load();
         toast.success("Task saved");
         onTaskUpdated?.();
       }
@@ -724,13 +799,13 @@
         {:else}
           <div class="flex items-center gap-2.5">
             <Dialog.Title class="flex min-w-0 flex-1 items-center gap-2">
-              {#if project}
+              {#if projectDisplayName}
                 <span
                   class="size-2 shrink-0 rounded-full"
-                  style:background-color={project.color ??
+                  style:background-color={project?.color ??
                     "var(--color-foreground)"}
                 ></span>
-                <span class="truncate">{project.name}</span>
+                <span class="truncate">{projectDisplayName}</span>
               {:else}
                 Task
               {/if}

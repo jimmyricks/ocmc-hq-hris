@@ -134,6 +134,7 @@ class TaskUpdate(BaseModel):
     priority: Optional[TaskPriority] = None
     due_date: DueDate = None
     category_id: Optional[str] = None
+    task_type_id: Optional[str] = None
 
 
 class TaskLinkRead(_Orm):
@@ -152,8 +153,11 @@ class TaskRead(_Orm):
     id: str
     workspace_id: Optional[str] = None
     project_id: Optional[str] = None
+    project_name: Optional[str] = None
     task_type_id: Optional[str] = None
+    task_type_name: Optional[str] = None
     category_id: Optional[str] = None
+    category_name: Optional[str] = None
     title: Optional[str] = None
     description: Optional[str] = None
     priority: Optional[str] = None

@@ -341,6 +341,9 @@ def _task_list_item(task: Task, summary: dict[str, Any], links: list[dict[str, A
         TaskListItem,
         task,
         links=links or [],
+        project_name=summary["project_name"],
+        task_type_name=summary["task_type_name"],
+        category_name=summary["category_name"],
         assignee_user_id=summary["assignee_user_id"],
         assignee_name=summary["assignee_name"],
         deliverable=TaskDeliverable(
@@ -595,9 +598,11 @@ async def update_task(
     changes = payload.model_dump(exclude_unset=True)
     if changes.get("category_id") and not await db.get(TaskCategory, changes["category_id"]):
         raise BadRequestError("Task category must exist")
+    if changes.get("task_type_id") and not await db.get(TaskType, changes["task_type_id"]):
+        raise BadRequestError("Task type must exist")
     await ProjectTaskService.update_task(db, current_user, task, changes)
     task, links = await _task_with_links(db, task_id)
-    return DataResponse[TaskRead](message="Task updated", data=_task_model(TaskRead, task, links=links))
+    return DataResponse[TaskRead](message="Task updated", data=await _task_read_model(db, task, links))
 
 
 @router.post("/tasks", response_model=DataResponse[TaskRead])
@@ -623,7 +628,7 @@ async def create_task(
         raise ForbiddenError("Task department is derived from its project")
     data["workspace_id"] = project.workspace_id
     record = await ProjectTaskService.create_task(db, current_user, data)
-    return DataResponse[TaskRead](message="Task created", data=_task_model(TaskRead, record, links=[]))
+    return DataResponse[TaskRead](message="Task created", data=await _task_read_model(db, record, []))
 
 
 @router.post("/tasks/{task_id}/assign", response_model=DataResponse[TaskAssignmentRead])
@@ -817,6 +822,47 @@ async def _task_page_rows(db: AsyncSession, query, page: int, page_size: int) ->
     return [(task, links) for task, links in result.all()]
 
 
+async def _task_display_names(db: AsyncSession, task_ids: list[str]) -> dict[str, dict[str, Any]]:
+    """Batch-resolve display names for a task's directly linked records."""
+    if not task_ids:
+        return {}
+    rows = await db.execute(
+        select(
+            Task.id,
+            Project.name.label("project_name"),
+            TaskType.name.label("task_type_name"),
+            TaskType.submission_mode.label("submission_mode"),
+            TaskCategory.name.label("category_name"),
+        )
+        .outerjoin(Project, Project.id == Task.project_id)
+        .outerjoin(TaskType, TaskType.id == Task.task_type_id)
+        .outerjoin(TaskCategory, TaskCategory.id == Task.category_id)
+        .where(Task.id.in_(task_ids))
+    )
+    return {
+        task_id: {
+            "project_name": project_name,
+            "task_type_name": task_type_name,
+            "category_name": category_name,
+            "submission_mode": submission_mode or "link",
+        }
+        for task_id, project_name, task_type_name, submission_mode, category_name in rows.all()
+    }
+
+
+async def _task_read_model(db: AsyncSession, task: Task, links: list[dict[str, Any]] | None) -> TaskRead:
+    """Build one task response with the display names of its direct links."""
+    display_names = (await _task_display_names(db, [task.id])).get(task.id, {})
+    return _task_model(
+        TaskRead,
+        task,
+        links=links or [],
+        project_name=display_names.get("project_name"),
+        task_type_name=display_names.get("task_type_name"),
+        category_name=display_names.get("category_name"),
+    )
+
+
 async def _build_task_summaries(
     db: AsyncSession, task_ids: list[str], fallback_urls: dict[str, str | None]
 ) -> dict[str, dict[str, Any]]:
@@ -828,6 +874,9 @@ async def _build_task_summaries(
     summaries: dict[str, dict[str, Any]] = {
         task_id: {
             "task_id": task_id,
+            "project_name": None,
+            "task_type_name": None,
+            "category_name": None,
             "assignee_user_id": None,
             "assignee_name": None,
             "submission_mode": "link",
@@ -841,15 +890,9 @@ async def _build_task_summaries(
     if not task_ids:
         return summaries
 
-    for task_id, mode in (
-        await db.execute(
-            select(Task.id, TaskType.submission_mode)
-            .join(TaskType, Task.task_type_id == TaskType.id)
-            .where(Task.id.in_(task_ids))
-        )
-    ).all():
+    for task_id, display_names in (await _task_display_names(db, task_ids)).items():
         if task_id in summaries:
-            summaries[task_id]["submission_mode"] = mode or "link"
+            summaries[task_id].update(display_names)
 
     for task_id, user_id, display_name in (
         await db.execute(active_assignee_display_select(task_ids))

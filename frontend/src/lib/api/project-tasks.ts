@@ -181,15 +181,22 @@ export function getTaskActivity(taskId: string): Promise<TaskActivity> {
   );
 }
 
-export function createTask(body: TaskCreateBody) {
-  return mutated(apiClient.POST("/api/project-tasks/tasks", { body }).then(unwrap));
+export function createTask(body: TaskCreateBody, options?: TaskMutationOptions) {
+  return optionallyMutated(apiClient.POST("/api/project-tasks/tasks", { body }).then(unwrap), options);
 }
 
-export function updateTask(taskId: string, body: TaskUpdateBody) {
-  return mutated(
+type TaskMutationOptions = { invalidate?: boolean };
+
+function optionallyMutated<T>(request: Promise<T>, options?: TaskMutationOptions) {
+  return options?.invalidate === false ? request : mutated(request);
+}
+
+export function updateTask(taskId: string, body: TaskUpdateBody, options?: TaskMutationOptions) {
+  return optionallyMutated(
     apiClient
       .PATCH("/api/project-tasks/tasks/{task_id}", { params: { path: { task_id: taskId } }, body })
       .then(unwrap),
+    options,
   );
 }
 
@@ -205,11 +212,12 @@ export function getTaskDeliverable(taskId: string) {
     .then(unwrap);
 }
 
-export function assignTask(taskId: string, body: TaskAssignmentCreateBody) {
-  return mutated(
+export function assignTask(taskId: string, body: TaskAssignmentCreateBody, options?: TaskMutationOptions) {
+  return optionallyMutated(
     apiClient
       .POST("/api/project-tasks/tasks/{task_id}/assign", { params: { path: { task_id: taskId } }, body })
       .then(unwrap),
+    options,
   );
 }
 

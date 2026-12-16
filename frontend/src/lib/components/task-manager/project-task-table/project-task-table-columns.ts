@@ -56,7 +56,7 @@ export function createProjectTaskColumns(
         );
         return renderComponent(TaskTitleCell, {
           task: row.original,
-          typeName: taskType?.name,
+          typeName: row.original.task_type_name ?? taskType?.name,
           onOpen,
         });
       },
@@ -69,7 +69,9 @@ export function createProjectTaskColumns(
         const taskType = taskTypes.find(
           (type) => type.id === row.original.task_type_id,
         );
-        return renderComponent(TaskTypeCell, { name: taskType?.name });
+        return renderComponent(TaskTypeCell, {
+          name: row.original.task_type_name ?? taskType?.name,
+        });
       },
     }),
     columnHelper.accessor("assignee_name", {

@@ -153,9 +153,10 @@
       minute: "2-digit",
     }).format(now),
   );
-  function projectName(id: string | null | undefined) {
+  function projectName(task: Task) {
     return (
-      projects.find((project) => project.id === id)?.name ??
+      task.project_name ??
+      projects.find((project) => project.id === task.project_id)?.name ??
       "Unassigned project"
     );
   }
@@ -384,7 +385,7 @@
                         </Item.Title>
                         <Item.Description class="flex items-center gap-1.5">
                           <span class="truncate">
-                            {projectName(task.project_id)}
+                            {projectName(task)}
                           </span>
                           <span class="text-foreground/30" aria-hidden="true">·</span>
                           <span

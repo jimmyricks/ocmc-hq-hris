@@ -197,6 +197,49 @@ async def test_task_detail_returns_the_task_without_pay_fields(superuser_client,
 
 
 @pytest.mark.asyncio
+async def test_task_responses_include_linked_display_names(superuser_client, admin_id, record_id_factory):
+    category = (
+        await superuser_client.post(
+            "/api/project-tasks/task-categories",
+            json={"name": f"Category-{record_id_factory('cat')}"},
+        )
+    ).json()["data"]
+    project = await _create_project(superuser_client, admin_id, record_id_factory)
+    task_type = await _create_task_type(superuser_client, record_id_factory)
+
+    created = await _create_task(
+        superuser_client,
+        project["id"],
+        task_type["id"],
+        record_id_factory,
+        category_id=category["id"],
+    )
+
+    assert created["project_name"] == project["name"]
+    assert created["task_type_name"] == task_type["name"]
+    assert created["category_name"] == category["name"]
+
+    detail = await superuser_client.get(f"/api/project-tasks/tasks/{created['id']}")
+    assert detail.json()["data"]["project_name"] == project["name"]
+    assert detail.json()["data"]["task_type_name"] == task_type["name"]
+    assert detail.json()["data"]["category_name"] == category["name"]
+
+    updated = await superuser_client.patch(
+        f"/api/project-tasks/tasks/{created['id']}",
+        json={"title": "Renamed display-name task"},
+    )
+    assert updated.json()["data"]["project_name"] == project["name"]
+    assert updated.json()["data"]["task_type_name"] == task_type["name"]
+    assert updated.json()["data"]["category_name"] == category["name"]
+
+    listed = await superuser_client.get("/api/project-tasks/tasks")
+    row = next(row for row in listed.json()["data"] if row["id"] == created["id"])
+    assert row["project_name"] == project["name"]
+    assert row["task_type_name"] == task_type["name"]
+    assert row["category_name"] == category["name"]
+
+
+@pytest.mark.asyncio
 async def test_task_detail_is_404_for_an_unknown_id(superuser_client):
     response = await superuser_client.get("/api/project-tasks/tasks/does-not-exist")
 
@@ -215,6 +258,40 @@ async def test_task_patch_updates_editable_fields(superuser_client, admin_id, re
     assert response.status_code == 200
     assert response.json()["data"]["title"] == "Renamed task"
     assert response.json()["data"]["priority"] == "high"
+
+
+@pytest.mark.asyncio
+async def test_task_patch_updates_task_type_so_the_new_rate_allows_assignment(
+    superuser_client, admin_id, record_id_factory
+):
+    project = await _create_project(superuser_client, admin_id, record_id_factory)
+    await superuser_client.post(
+        f"/api/project-tasks/projects/{project['id']}/members",
+        json={"user_id": admin_id, "role": "manager"},
+    )
+    original_type = await _create_task_type(superuser_client, record_id_factory)
+    replacement_type = await _create_task_type(superuser_client, record_id_factory)
+    await superuser_client.post(
+        "/api/payroll/rates",
+        json={"task_type_id": replacement_type["id"], "user_id": admin_id, "rate": "100.00"},
+    )
+    task = await _create_task(
+        superuser_client, project["id"], original_type["id"], record_id_factory
+    )
+
+    response = await superuser_client.patch(
+        f"/api/project-tasks/tasks/{task['id']}",
+        json={"task_type_id": replacement_type["id"]},
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["data"]["task_type_id"] == replacement_type["id"]
+
+    assignment = await superuser_client.post(
+        f"/api/project-tasks/tasks/{task['id']}/assign",
+        json={"user_id": admin_id},
+    )
+    assert assignment.status_code == 200, assignment.text
 
 
 @pytest.mark.asyncio
