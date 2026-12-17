@@ -44,6 +44,7 @@ def active_assignee_display_select(task_ids: Iterable[str] | None = None) -> Sel
             TaskAssignment.task_id.label("task_id"),
             TaskAssignment.user_id.label("assignee_user_id"),
             assignee_display_name_expression().label("assignee_name"),
+            User.avatar_path.label("assignee_avatar_path"),
             func.row_number()
             .over(
                 partition_by=TaskAssignment.task_id,
@@ -62,6 +63,7 @@ def active_assignee_display_select(task_ids: Iterable[str] | None = None) -> Sel
         ranked_subquery.c.task_id,
         ranked_subquery.c.assignee_user_id,
         ranked_subquery.c.assignee_name,
+        ranked_subquery.c.assignee_avatar_path,
     ).where(ranked_subquery.c.assignee_rank == 1)
 
 

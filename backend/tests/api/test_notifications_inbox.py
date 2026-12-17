@@ -43,7 +43,7 @@ async def _notify(db_session, user_id: str, message: str, **overrides):
         reference_id=overrides.pop("reference_id", str(uuid4())),
         type=overrides.pop("type", "task_assigned"),
         message=message,
-        actor_id="test",
+        actor_id=overrides.pop("actor_id", "test"),
         **overrides,
     )
 
@@ -91,6 +91,106 @@ async def test_inbox_is_scoped_to_the_current_user_and_read_state_is_owner_only(
     await db_session.refresh(other)
     assert own.is_read is False
     assert other.is_read is False
+
+
+@pytest.mark.asyncio
+async def test_inbox_items_include_category_reference_and_actor_details(
+    authenticated_client,
+    authenticated_user,
+    db_session,
+):
+    actor = await _make_user(db_session, "actor")
+    actor.full_name = "Roxanne Manager"
+    actor.avatar_path = "avatars/actor/profile.jpg"
+    reference_id = str(uuid4())
+    row = await _notify(
+        db_session,
+        authenticated_user.id,
+        "Roxanne assigned you to a launch task",
+        reference_id=reference_id,
+        actor_id=actor.id,
+    )
+    await db_session.commit()
+
+    response = await authenticated_client.get("/api/notifications/me")
+    assert response.status_code == 200, response.text
+    item = response.json()["data"]["items"][0]
+    assert item["id"] == row.id
+    assert item["reference_id"] == reference_id
+    assert item["category"] == "task"
+    assert item["actor_id"] == actor.id
+    assert item["actor_name"] == "Roxanne Manager"
+    assert item["actor_avatar_url"] == "/uploads/avatars/actor/profile.jpg"
+
+
+@pytest.mark.asyncio
+async def test_inbox_category_filter_uses_notification_groups(
+    authenticated_client,
+    authenticated_user,
+    db_session,
+):
+    await _notify(db_session, authenticated_user.id, "Task notification")
+    await _notify(
+        db_session,
+        authenticated_user.id,
+        "Payroll notification",
+        reference_entity="payroll_period",
+        type="payroll_review",
+    )
+    await _notify(
+        db_session,
+        authenticated_user.id,
+        "Project notification",
+        reference_entity="project",
+        type="project_updated",
+    )
+    await _notify(
+        db_session,
+        authenticated_user.id,
+        "Planner notification",
+        reference_entity="planner_event",
+        type="planner_event_updated",
+    )
+    await _notify(
+        db_session,
+        authenticated_user.id,
+        "General notification",
+        reference_entity="short_link",
+        type="link_blocked",
+    )
+    await db_session.commit()
+
+    for category, expected_message in [
+        ("task", "Task notification"),
+        ("payroll", "Payroll notification"),
+        ("project", "Project notification"),
+        ("activity", "Planner notification"),
+    ]:
+        response = await authenticated_client.get(
+            "/api/notifications/me", params={"category": category}
+        )
+        assert response.status_code == 200, response.text
+        items = response.json()["data"]["items"]
+        assert [item["message"] for item in items] == [expected_message]
+        assert {item["category"] for item in items} == {category}
+
+    general = await authenticated_client.get(
+        "/api/notifications/me", params={"category": "general"}
+    )
+    assert general.status_code == 200, general.text
+    general_items = general.json()["data"]["items"]
+    assert [item["message"] for item in general_items] == ["General notification"]
+    assert general_items[0]["category"] == "general"
+
+    everything = await authenticated_client.get("/api/notifications/me")
+    assert everything.status_code == 200, everything.text
+    categories = {item["category"] for item in everything.json()["data"]["items"]}
+    assert categories == {"task", "payroll", "project", "activity", "general"}
+
+    invalid = await authenticated_client.get(
+        "/api/notifications/me", params={"category": "not-a-category"}
+    )
+    assert invalid.status_code == 400
 
 
 @pytest.mark.asyncio

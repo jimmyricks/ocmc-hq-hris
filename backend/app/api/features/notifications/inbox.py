@@ -38,13 +38,18 @@ from app.api.schemas.notifications import (
 )
 from app.application.email_notifications.catalog import catalog_id_for_routing, list_catalog_entries
 from app.application.services.access_control.row_scope_service import RowScopeService
+from app.application.services.avatar_service import avatar_url_for
 from app.application.services.notifications.notification_subscription_service import NotificationSubscriptionService
 from app.application.services.notifications.realtime import notification_realtime_broker
 from app.core.database import async_session_maker, get_db
 from app.core.security import CurrentUser, decode_token, require_authenticated_user
 from app.core.framework.models.auth import User, UserSession
 from app.modules.collaboration_audit.models import Notification
-from app.modules.collaboration_audit.services import NotificationService
+from app.modules.collaboration_audit.services import (
+    NOTIFICATION_CATEGORY_VALUES,
+    NotificationService,
+    notification_category,
+)
 from app.modules.project_tasks.models import Project, Task, TaskAssignment, TaskSubmission
 from app.modules.utils.models import ShortLink
 
@@ -161,13 +166,18 @@ def _display_message(row: Notification) -> str | None:
     return message
 
 
-def _inbox_item(row: Notification) -> NotificationInboxItemRead:
+def _inbox_item(row: Notification, actor: User | None = None) -> NotificationInboxItemRead:
     return NotificationInboxItemRead(
         id=row.id,
         type=row.type,
         message=_display_message(row),
         is_read=bool(row.is_read),
         reference_entity=row.reference_entity,
+        reference_id=row.reference_id,
+        category=notification_category(row.reference_entity, row.type),
+        actor_id=actor.id if actor else None,
+        actor_name=actor.full_name if actor else None,
+        actor_avatar_url=avatar_url_for(actor.avatar_path) if actor else None,
         created_at=row.created_at,
     )
 
@@ -176,22 +186,31 @@ def _inbox_item(row: Notification) -> NotificationInboxItemRead:
 async def list_my_notifications(
     cursor: str | None = Query(default=None),
     limit: int = Query(default=25, ge=1, le=100),
+    category: str | None = Query(default=None),
     current_user: CurrentUser = Depends(require_authenticated_user),
     db: AsyncSession = Depends(get_db),
 ):
+    if category and category not in NOTIFICATION_CATEGORY_VALUES:
+        raise HTTPException(status_code=400, detail="Invalid notification category")
     decoded_cursor = _decode_cursor(cursor) if cursor else None
     rows = await NotificationService.list_for_user(
         db,
         current_user.id,
         limit=limit + 1,
         cursor=decoded_cursor,
+        category=category,
     )
     visible = rows[:limit]
+    actor_ids = {row.created_by for row in visible if row.created_by}
+    actors = {}
+    if actor_ids:
+        actor_rows = await db.scalars(select(User).where(User.id.in_(actor_ids)))
+        actors = {actor.id: actor for actor in actor_rows}
     unread_count = await NotificationService.unread_count(db, current_user.id)
     return DataEnvelope[NotificationInboxRead](
         status="success",
         data=NotificationInboxRead(
-            items=[_inbox_item(row) for row in visible],
+            items=[_inbox_item(row, actors.get(row.created_by or "")) for row in visible],
             next_cursor=_encode_cursor(visible[-1]) if len(rows) > limit and visible else None,
             unread_count=unread_count,
         ),

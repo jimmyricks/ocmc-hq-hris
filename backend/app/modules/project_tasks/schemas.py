@@ -103,8 +103,18 @@ class ProjectRead(_Orm):
     icon: Optional[str] = None
 
 
+class ProjectMemberAvatar(BaseModel):
+    """Compact member identity shown on project cards."""
+
+    user_id: str
+    name: str
+    avatar_url: Optional[str] = None
+
+
 class ProjectListItem(ProjectRead):
-    """Row shape for project lists. Same fields as ProjectRead."""
+    """Row shape for project lists, including compact member identities."""
+
+    members: list[ProjectMemberAvatar] = []
 
 
 # ---- task ------------------------------------------------------------------
@@ -185,6 +195,7 @@ class TaskListItem(TaskRead):
 
     assignee_user_id: Optional[str] = None
     assignee_name: Optional[str] = None
+    assignee_avatar_url: Optional[str] = None
     deliverable: Optional[TaskDeliverable] = None
 
 

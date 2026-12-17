@@ -1159,7 +1159,7 @@ export interface paths {
         put?: never;
         /**
          * Upload Profile Avatar
-         * @description Upload or replace the current user's profile photo (max 1 MB).
+         * @description Upload or replace the current user's profile photo (max 2 MB).
          */
         post: operations["upload_profile_avatar_api_profile_avatar_post"];
         /**
@@ -4762,6 +4762,10 @@ export interface components {
             author_id: string;
             /** Author Username */
             author_username: string;
+            /** Author Name */
+            author_name?: string | null;
+            /** Author Avatar Url */
+            author_avatar_url?: string | null;
             /** Is Edited */
             is_edited: boolean;
             /** Created At */
@@ -6154,6 +6158,19 @@ export interface components {
             is_read: boolean;
             /** Reference Entity */
             reference_entity?: string | null;
+            /** Reference Id */
+            reference_id?: string | null;
+            /**
+             * Category
+             * @default general
+             */
+            category: string;
+            /** Actor Id */
+            actor_id?: string | null;
+            /** Actor Name */
+            actor_name?: string | null;
+            /** Actor Avatar Url */
+            actor_avatar_url?: string | null;
             /**
              * Created At
              * Format: date-time
@@ -7076,7 +7093,7 @@ export interface components {
         };
         /**
          * ProjectListItem
-         * @description Row shape for project lists. Same fields as ProjectRead.
+         * @description Row shape for project lists, including compact member identities.
          */
         ProjectListItem: {
             /** Id */
@@ -7105,6 +7122,23 @@ export interface components {
             color?: string | null;
             /** Icon */
             icon?: string | null;
+            /**
+             * Members
+             * @default []
+             */
+            members: components["schemas"]["ProjectMemberAvatar"][];
+        };
+        /**
+         * ProjectMemberAvatar
+         * @description Compact member identity shown on project cards.
+         */
+        ProjectMemberAvatar: {
+            /** User Id */
+            user_id: string;
+            /** Name */
+            name: string;
+            /** Avatar Url */
+            avatar_url?: string | null;
         };
         /** ProjectMemberCreate */
         ProjectMemberCreate: {
@@ -8008,6 +8042,8 @@ export interface components {
             assignee_user_id?: string | null;
             /** Assignee Name */
             assignee_name?: string | null;
+            /** Assignee Avatar Url */
+            assignee_avatar_url?: string | null;
             deliverable?: components["schemas"]["TaskDeliverable"] | null;
         };
         /**
@@ -17343,6 +17379,7 @@ export interface operations {
             query?: {
                 cursor?: string | null;
                 limit?: number;
+                category?: string | null;
             };
             header?: {
                 authorization?: string | null;

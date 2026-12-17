@@ -193,7 +193,7 @@ async def upload_profile_avatar(
     current_user: CurrentUser = Depends(get_current_user_from_token),
     db: AsyncSession = Depends(get_db),
 ):
-    """Upload or replace the current user's profile photo (max 1 MB)."""
+    """Upload or replace the current user's profile photo (max 2 MB)."""
     result = await db.execute(
         select(User).options(selectinload(User.roles)).where(User.id == current_user.id)
     )

@@ -25,6 +25,8 @@ class CommentRead(BaseModel):
     body: str
     author_id: str
     author_username: str
+    author_name: Optional[str] = None
+    author_avatar_url: Optional[str] = None
     is_edited: bool
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None

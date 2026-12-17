@@ -16,7 +16,7 @@ from PIL import Image
 from app.core.config import settings
 from app.core.exceptions import BadRequestError
 
-MAX_AVATAR_BYTES = 1024 * 1024  # 1 MB
+MAX_AVATAR_BYTES = 2 * 1024 * 1024  # 2 MB
 _ALLOWED_FORMATS = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp", "GIF": ".gif"}
 _MAX_DIMENSION = 512
 
@@ -31,7 +31,7 @@ def avatar_url_for(avatar_path: str | None) -> str | None:
 def save_avatar(user_id: str, content: bytes, content_type: str | None) -> str:
     """Validate, normalize, and store an avatar image. Returns the relative path."""
     if len(content) > MAX_AVATAR_BYTES:
-        raise BadRequestError("Photo must be smaller than 1 MB")
+        raise BadRequestError("Photo must be smaller than 2 MB")
     if not (content_type or "").startswith("image/"):
         raise BadRequestError("Only image files are allowed")
 
@@ -61,7 +61,7 @@ def save_avatar(user_id: str, content: bytes, content_type: str | None) -> str:
         image.save(buffer, format=save_format)
         content = buffer.getvalue()
         if len(content) > MAX_AVATAR_BYTES:
-            raise BadRequestError("Photo must be smaller than 1 MB")
+            raise BadRequestError("Photo must be smaller than 2 MB")
 
     avatars_dir = Path(settings.UPLOAD_DIR) / "avatars" / user_id
     avatars_dir.mkdir(parents=True, exist_ok=True)

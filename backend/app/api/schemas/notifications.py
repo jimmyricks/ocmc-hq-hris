@@ -45,6 +45,11 @@ class NotificationInboxItemRead(BaseModel):
     message: str | None = None
     is_read: bool = False
     reference_entity: str | None = None
+    reference_id: str | None = None
+    category: str = "general"
+    actor_id: str | None = None
+    actor_name: str | None = None
+    actor_avatar_url: str | None = None
     created_at: datetime
 
 

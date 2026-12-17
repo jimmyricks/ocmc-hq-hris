@@ -10,7 +10,7 @@ import json
 from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import and_, func, not_, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.infrastructure.database.repositories.naming_repository import NamingRepository
@@ -19,6 +19,75 @@ from app.modules.collaboration_audit.models import (
     Notification,
     OcAuditLog,
 )
+
+
+NOTIFICATION_CATEGORY_VALUES = frozenset({"project", "task", "activity", "payroll", "general"})
+
+_CATEGORY_RULES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    "project": (
+        ("project", "project_member", "project_milestone"),
+        ("project_",),
+    ),
+    "task": (
+        ("task", "task_submission", "task_assignment"),
+        ("task_", "submission_", "revision_"),
+    ),
+    "activity": (
+        ("activity", "planner", "planner_event", "schedule_occurrence"),
+        ("activity_", "planner_", "schedule_"),
+    ),
+    "payroll": (
+        ("payroll", "payroll_period", "payroll_run", "payroll_entry"),
+        ("payroll_",),
+    ),
+}
+
+
+def notification_category(reference_entity: str | None, notification_type: str | None) -> str:
+    """Canonical client-facing grouping for a notification row."""
+    entity = (reference_entity or "").strip().lower()
+    type_name = (notification_type or "").strip().lower()
+    for category, (entities, _) in _CATEGORY_RULES.items():
+        if entity in entities:
+            return category
+    for category, (_, type_prefixes) in _CATEGORY_RULES.items():
+        if any(type_name.startswith(prefix) for prefix in type_prefixes):
+            return category
+    return "general"
+
+
+def _all_category_entities() -> tuple[str, ...]:
+    return tuple(entity for entities, _ in _CATEGORY_RULES.values() for entity in entities)
+
+
+def _all_type_prefixes() -> tuple[str, ...]:
+    return tuple(prefix for _, prefixes in _CATEGORY_RULES.values() for prefix in prefixes)
+
+
+def notification_category_condition(category: str):
+    """SQL predicate matching the same rules as notification_category()."""
+    all_entities = _all_category_entities()
+    all_type_matches = or_(
+        *(Notification.type.startswith(prefix, autoescape=True) for prefix in _all_type_prefixes())
+    )
+    uncategorized_entity = or_(
+        Notification.reference_entity.is_(None),
+        Notification.reference_entity.notin_(all_entities),
+    )
+    if category == "general":
+        return and_(
+            uncategorized_entity,
+            or_(Notification.type.is_(None), not_(all_type_matches)),
+        )
+
+    entities, type_prefixes = _CATEGORY_RULES[category]
+    return or_(
+        Notification.reference_entity.in_(entities),
+        and_(
+            uncategorized_entity,
+            or_(*(Notification.type.startswith(prefix, autoescape=True) for prefix in type_prefixes)),
+        ),
+    )
 
 
 class AuditLogService:
@@ -122,6 +191,7 @@ class NotificationService:
         *,
         limit: int,
         cursor: tuple[datetime, str] | None = None,
+        category: str | None = None,
     ) -> list[Notification]:
         query = (
             select(Notification)
@@ -137,6 +207,8 @@ class NotificationService:
                     (Notification.created_at == created_at) & (Notification.id < notification_id),
                 )
             )
+        if category:
+            query = query.where(notification_category_condition(category))
         return list((await db.scalars(query)).all())
 
     @staticmethod

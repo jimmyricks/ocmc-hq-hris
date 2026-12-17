@@ -45,6 +45,7 @@ from app.modules.project_tasks.schemas import (
     TaskSubmissionListItem,
     TaskSubmissionRead,
     TaskSummaryRead,
+    ProjectMemberAvatar,
     ProjectMemberCreate,
     ProjectMemberListItem,
     ProjectMemberUpdate,
@@ -335,6 +336,7 @@ def _task_list_item(task: Task, summary: dict[str, Any], links: list[dict[str, A
         category_name=summary["category_name"],
         assignee_user_id=summary["assignee_user_id"],
         assignee_name=summary["assignee_name"],
+        assignee_avatar_url=summary["assignee_avatar_url"],
         deliverable=TaskDeliverable(
             submission_mode=summary["submission_mode"],
             deliverable_url=summary["deliverable_url"],
@@ -411,6 +413,58 @@ async def _visible_project(
     return project
 
 
+async def _project_member_avatars(
+    db: AsyncSession, projects: list[Project]
+) -> dict[str, list[ProjectMemberAvatar]]:
+    """Batch-load active member identities for project list rows."""
+    project_ids = [project.id for project in projects]
+    if not project_ids:
+        return {}
+
+    users_by_project: dict[str, dict[str, User]] = {project_id: {} for project_id in project_ids}
+    member_rows = await db.execute(
+        select(ProjectMember.project_id, User)
+        .join(User, User.id == ProjectMember.user_id)
+        .where(
+            ProjectMember.project_id.in_(project_ids),
+            ProjectMember.is_active.is_(True),
+        )
+        .order_by(User.full_name, User.username)
+    )
+    for project_id, user in member_rows.all():
+        users_by_project.setdefault(project_id, {})[user.id] = user
+
+    manager_ids = list({project.manager_id for project in projects if project.manager_id})
+    if manager_ids:
+        managers = await db.scalars(select(User).where(User.id.in_(manager_ids)))
+        managers_by_id = {manager.id: manager for manager in managers}
+        for project in projects:
+            manager = managers_by_id.get(project.manager_id or "")
+            if manager:
+                users_by_project.setdefault(project.id, {}).setdefault(manager.id, manager)
+
+    return {
+        project_id: [
+            ProjectMemberAvatar(
+                user_id=user.id,
+                name=user.full_name or user.username or user.email,
+                avatar_url=avatar_url_for(user.avatar_path),
+            )
+            for user in users.values()
+        ]
+        for project_id, users in users_by_project.items()
+    }
+
+
+def _project_list_item(
+    project: Project, members: list[ProjectMemberAvatar]
+) -> ProjectListItem:
+    return ProjectListItem(
+        **ProjectRead.model_validate(project).model_dump(),
+        members=members,
+    )
+
+
 @router.get("/projects", response_model=ListPage[ProjectListItem])
 async def list_projects(
     page: int = Query(1, ge=1),
@@ -420,8 +474,12 @@ async def list_projects(
     row_scope_service: RowScopeService = Depends(get_row_scope_service),
 ):
     rows, total = await _scoped_rows(db, row_scope_service, current_user, Project, "project", page, page_size)
+    members_by_project = await _project_member_avatars(db, list(rows))
     return ListPage[ProjectListItem](
-        data=[ProjectListItem.model_validate(row) for row in rows],
+        data=[
+            _project_list_item(row, members_by_project.get(row.id, []))
+            for row in rows
+        ],
         total=total,
         page=page,
         page_size=page_size,
@@ -868,6 +926,7 @@ async def _build_task_summaries(
             "category_name": None,
             "assignee_user_id": None,
             "assignee_name": None,
+            "assignee_avatar_url": None,
             "submission_mode": "link",
             "deliverable_url": None,
             "deliverable_content": None,
@@ -883,13 +942,14 @@ async def _build_task_summaries(
         if task_id in summaries:
             summaries[task_id].update(display_names)
 
-    for task_id, user_id, display_name in (
+    for task_id, user_id, display_name, avatar_path in (
         await db.execute(active_assignee_display_select(task_ids))
     ).all():
         summary = summaries.get(task_id)
         if summary:
             summary["assignee_user_id"] = user_id
             summary["assignee_name"] = display_name
+            summary["assignee_avatar_url"] = avatar_url_for(avatar_path)
 
     # Latest submission with a deliverable wins per task.
     for task_id, link, content, version in (

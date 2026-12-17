@@ -1,6 +1,6 @@
 ---
 date_created: 2026-12-07
-date_modified: 2026-12-15
+date_modified: 2026-12-16
 title: Agent Instructions
 description: Project rules for AI agents: commands, testing, auth, backend, frontend, git
 ---
@@ -36,6 +36,9 @@ Run everything from the stated directory. The backend uses its own virtualenv at
 | Regenerate permission snapshots | `UPDATE_SNAPSHOTS=1 ...pytest tests/api/test_permission_snapshots.py`, then review the diff |
 | Frontend type check | `cd frontend && npm run check` |
 | Frontend production build | `cd frontend && npm run build` |
+| Mobile dev server | `cd mobile && npx expo start` |
+| Mobile type check / lint | `cd mobile && npx tsc --noEmit` / `npx expo lint` |
+| Regenerate mobile API types | `cd mobile && npm run gen:api` (same OpenAPI source as the frontend) |
 
 ## Testing rules
 

@@ -1,5 +1,6 @@
 """Profile photo upload and profile field tests for /api/profile."""
 import io
+import random
 
 import pytest
 from httpx import AsyncClient
@@ -35,11 +36,30 @@ async def test_avatar_upload_stores_file_and_returns_url(
 
 
 @pytest.mark.asyncio
-async def test_avatar_upload_rejects_files_over_1mb(
+async def test_avatar_upload_accepts_valid_images_up_to_2mb(
     authenticated_client: AsyncClient, tmp_path, monkeypatch
 ):
     monkeypatch.setattr(settings, "UPLOAD_DIR", str(tmp_path))
-    big = b"\x89PNG" + b"0" * (1024 * 1024)
+    noise = random.Random(0).randbytes(700 * 700 * 3)
+    image = Image.frombytes("RGB", (700, 700), noise)
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG")
+    payload = buffer.getvalue()
+    assert 1024 * 1024 < len(payload) < 2 * 1024 * 1024
+
+    response = await authenticated_client.post(
+        "/api/profile/avatar",
+        files={"file": ("large-but-valid.png", payload, "image/png")},
+    )
+    assert response.status_code == 200, response.text
+
+
+@pytest.mark.asyncio
+async def test_avatar_upload_rejects_files_over_2mb(
+    authenticated_client: AsyncClient, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(settings, "UPLOAD_DIR", str(tmp_path))
+    big = b"\x89PNG" + b"0" * (2 * 1024 * 1024)
     response = await authenticated_client.post(
         "/api/profile/avatar",
         files={"file": ("big.png", big, "image/png")},
