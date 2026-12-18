@@ -8,7 +8,11 @@
     "scheme": "oc-hq",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.oneearthmusicfestival.ochq",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -17,7 +21,8 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.oneearthmusicfestival.ochq"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -38,6 +43,12 @@
     ],
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "554038f3-9d0e-4d54-a339-93e2acbe6530"
+      }
+    },
+    "owner": "kyoottee"
   }
 }

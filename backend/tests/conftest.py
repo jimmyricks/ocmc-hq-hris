@@ -9,6 +9,7 @@ from uuid import uuid4
 
 import pytest
 import pytest_asyncio
+from fastapi import Request
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
@@ -133,7 +134,8 @@ async def client(db_session: AsyncSession) -> AsyncClient:
     from app.core.database import get_db
     from app.main import fastapi_app
 
-    async def override_get_db():
+    async def override_get_db(request: Request):
+        request.state.database_engine = db_session.bind
         yield db_session
 
     await app_database.engine.dispose()

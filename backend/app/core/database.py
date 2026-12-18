@@ -9,6 +9,7 @@ Responsibility: Provide database connection and ORM configuration
 import time
 import logging
 
+from fastapi import Request
 from sqlalchemy import event, inspect
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
 from sqlalchemy.orm import DeclarativeBase
@@ -51,8 +52,9 @@ class Base(DeclarativeBase):
     pass
 
 
-async def get_db():
+async def get_db(request: Request):
     async with async_session_maker() as session:
+        request.state.database_engine = session.bind
         try:
             yield session
         finally:

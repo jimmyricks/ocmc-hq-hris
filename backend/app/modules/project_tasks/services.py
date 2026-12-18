@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from typing import Any
 from uuid import uuid4
 
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -19,8 +19,10 @@ from app.core.exceptions import BadRequestError, ConflictError, ForbiddenError, 
 from app.core.roles import RoleCode
 from app.core.constants import DEFAULT_TASK_PRIORITY
 from app.core.framework.models.auth import User
+from app.core.framework.models.infrastructure import Comment as CoreComment
 from app.core.serialization import record_to_dict
 from fastapi.encoders import jsonable_encoder
+from app.modules.collaboration_audit.models import Notification, OcComment
 from app.modules.collaboration_audit.services import AuditLogService, LedgerService, NotificationService
 from app.modules.project_tasks.models import (
     BahandiPressOutbox,
@@ -37,6 +39,15 @@ from app.modules.project_tasks.bahandi_integration import press_submission_paylo
 from app.infrastructure.database.repositories.workflow_repository import WorkflowRepository
 from app.application.services.workflows.workflow_ledger_service import log_workflow_transition
 from app.application.utils.doc_utils import get_user_id
+
+
+TASK_DELETABLE_STATUSES = frozenset({
+    "to_do",
+    "in_progress",
+    "draft",
+    "draft_assigned",
+    "pending",
+})
 
 
 async def _insert(db: AsyncSession, model: type, data: dict[str, Any]) -> Any:
@@ -277,18 +288,85 @@ class ProjectTaskService:
 
     @staticmethod
     async def delete_task(db: AsyncSession, user: Any, record: Task) -> None:
-        """Delete a task that is not payroll-locked and has no dependent records, and audit it."""
+        """Delete a pre-review task, its operational dependents, and audit the deletion."""
         if record.payroll_period_id:
             raise ConflictError("A payroll-locked task cannot be deleted")
+        if record.status not in TASK_DELETABLE_STATUSES:
+            raise ForbiddenError("Tasks cannot be deleted after they move beyond In Progress")
+
+        assignment_ids = list(
+            (
+                await db.scalars(
+                    select(TaskAssignment.id).where(TaskAssignment.task_id == record.id)
+                )
+            ).all()
+        )
+        if assignment_ids and await db.scalar(
+            select(TaskSubmission.id)
+            .where(TaskSubmission.task_assignment_id.in_(assignment_ids))
+            .limit(1)
+        ):
+            raise ConflictError("A task with submitted work cannot be deleted")
+
         old_values = record_to_dict(record)
+        link_count = int(await db.scalar(
+            select(func.count(TaskLink.id)).where(TaskLink.task_id == record.id)
+        ) or 0)
+        comment_count = int(await db.scalar(
+            select(func.count(OcComment.id)).where(
+                OcComment.reference_entity == "task",
+                OcComment.reference_id == record.id,
+            )
+        ) or 0) + int(await db.scalar(
+            select(func.count(CoreComment.id)).where(
+                CoreComment.entity_name == "task",
+                CoreComment.record_id == record.id,
+            )
+        ) or 0)
+        notification_count = int(await db.scalar(
+            select(func.count(Notification.id)).where(
+                Notification.reference_entity == "task",
+                Notification.reference_id == record.id,
+            )
+        ) or 0)
+        old_values["deleted_dependents"] = {
+            "assignments": len(assignment_ids),
+            "links": link_count,
+            "comments": comment_count,
+            "notifications": notification_count,
+        }
+
         await notify_task_watchers(db, record, exclude_user_id=user.id)
         try:
+            if assignment_ids:
+                await db.execute(
+                    delete(TaskAssignment).where(TaskAssignment.id.in_(assignment_ids))
+                )
+            await db.execute(delete(TaskLink).where(TaskLink.task_id == record.id))
+            await db.execute(
+                delete(OcComment).where(
+                    OcComment.reference_entity == "task",
+                    OcComment.reference_id == record.id,
+                )
+            )
+            await db.execute(
+                delete(CoreComment).where(
+                    CoreComment.entity_name == "task",
+                    CoreComment.record_id == record.id,
+                )
+            )
+            await db.execute(
+                delete(Notification).where(
+                    Notification.reference_entity == "task",
+                    Notification.reference_id == record.id,
+                )
+            )
             await db.delete(record)
             await db.flush()
         except IntegrityError as error:
             await db.rollback()
             raise ConflictError(
-                "This task has assignments, submissions, or links and cannot be deleted"
+                "This task is referenced by payroll or workflow records and cannot be deleted"
             ) from error
         await AuditLogService.log_event(
             db,

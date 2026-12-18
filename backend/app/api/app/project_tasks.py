@@ -625,7 +625,9 @@ async def delete_task(
 ):
     if task_id not in await _visible_task_ids(db, row_scope_service, current_user, [task_id]):
         raise NotFoundError("Task", task_id)
-    await ProjectTaskService.delete_task(db, current_user, await db.get(Task, task_id))
+    task = await db.get(Task, task_id)
+    await row_scope_service.authorize_record_write("task", task, {}, current_user)
+    await ProjectTaskService.delete_task(db, current_user, task)
 
 
 @router.patch("/tasks/{task_id}", response_model=DataResponse[TaskRead])
@@ -643,6 +645,7 @@ async def update_task(
     if task.payroll_period_id:
         raise ConflictError("A payroll-locked task cannot be edited")
     changes = payload.model_dump(exclude_unset=True)
+    await row_scope_service.authorize_record_write("task", task, changes, current_user)
     if changes.get("category_id") and not await db.get(TaskCategory, changes["category_id"]):
         raise BadRequestError("Task category must exist")
     if changes.get("task_type_id") and not await db.get(TaskType, changes["task_type_id"]):

@@ -79,7 +79,7 @@ ROLE_ACCESS: dict[RoleCode, dict[str, Access]] = {
         "resource_booking": CRUD,
         "schedule_occurrence": CRUD,
         "schedule_series": CRUD,
-        "task": CRUD,
+        "task": CRUD_DELETE,
         "task_approval": CRUD,
         "task_assignment": CRUD,
         "task_category": CRUD,

@@ -204,14 +204,23 @@
     stateValue === "closed" || stateValue === "cancelled",
   );
   let isPayrollLocked = $derived(Boolean(task?.payroll_locked));
+  let canEditTask = $derived(appState.can("task", "can_update"));
+  let canDeleteTask = $derived(
+    Boolean(task) &&
+      appState.can("task", "can_delete") &&
+      !isPayrollLocked &&
+      ["to_do", "in_progress", "draft", "draft_assigned", "pending"].includes(
+        stateValue ?? "",
+      ),
+  );
   // Only supervisors (project managers/admins) edit task details; employees
   // interact through submission and comments.
   let fieldsLocked = $derived(
-    isForReview || isClosed || isPayrollLocked || (!isNew && !isPM),
+    isForReview || isClosed || isPayrollLocked || (!isNew && !canEditTask),
   );
   let taskTypeLocked = $derived(fieldsLocked || stateValue === "approved");
   let assigneeDisabled = $derived(
-    (isNew && !isPM) || (!isNew && (fieldsLocked || !isPM || saving)),
+    (isNew && !canEditTask) || (!isNew && (fieldsLocked || !canEditTask || saving)),
   );
   let submissionMode = $derived(
     submissionModeOf(
@@ -1257,9 +1266,9 @@
 {/snippet}
 
 {#snippet detailFooter()}
-  {#if (task || isNew) && !loading && !error && activeTab !== "comments" && (isPM || isNew)}
+  {#if (task || isNew) && !loading && !error && activeTab !== "comments" && (canEditTask || isNew)}
     <Dialog.Footer class="mt-8">
-      {#if !isNew}
+      {#if !isNew && canDeleteTask}
         <Button
           variant="destructive"
           type="button"

@@ -22,12 +22,17 @@ All exceptions return consistent JSON format:
 
 Last Updated: 2026-01-29
 """
-from fastapi import Request, status
+import logging
+
+from fastapi import HTTPException, Request, status
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.application.services.integrations.error_logger import log_error
+
+logger = logging.getLogger(__name__)
 
 
 def _should_log_error(status_code: int | None) -> bool:
@@ -37,6 +42,58 @@ def _should_log_error(status_code: int | None) -> bool:
     if status_code is None:
         return False
     return status_code >= 500
+
+
+async def _log_security_audit_event(
+    request: Request,
+    *,
+    action: str,
+    message: str,
+    status_code: int,
+) -> None:
+    engine = getattr(request.state, "database_engine", None)
+    if not isinstance(engine, AsyncEngine):
+        return
+
+    actor_id = None
+    authorization = request.headers.get("authorization", "")
+    if authorization.startswith("Bearer "):
+        try:
+            from app.core.security import decode_token
+
+            actor_id = decode_token(
+                authorization.removeprefix("Bearer ").strip(), "access"
+            ).get("sub")
+        except Exception:
+            actor_id = None
+
+    try:
+        from app.modules.collaboration_audit.services import AuditLogService
+
+        session_maker = async_sessionmaker(
+            engine,
+            class_=AsyncSession,
+            expire_on_commit=False,
+        )
+        async with session_maker() as db:
+            await AuditLogService.log_event(
+                db,
+                entity="security",
+                record_id=None,
+                action=action,
+                actor_id=actor_id,
+                old_values=None,
+                new_values={
+                    "method": request.method,
+                    "path": request.url.path,
+                    "status_code": status_code,
+                    "message": message,
+                },
+                ip_address=request.client.host if request.client else None,
+            )
+            await db.commit()
+    except Exception:
+        logger.exception("Failed to persist security audit event")
 
 
 class APIException(Exception):
@@ -89,6 +146,13 @@ class InternalServerError(APIException):
 
 async def api_exception_handler(request: Request, exc: APIException) -> JSONResponse:
     """Handle custom API exceptions."""
+    if exc.status_code in {status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN}:
+        await _log_security_audit_event(
+            request,
+            action="permission_denied" if exc.status_code == status.HTTP_403_FORBIDDEN else "authentication_failed",
+            message=exc.message,
+            status_code=exc.status_code,
+        )
     if _should_log_error(exc.status_code):
         await log_error(exc.status_code, exc.__class__.__name__, exc.message, path=request.url.path)
     return JSONResponse(
@@ -99,6 +163,22 @@ async def api_exception_handler(request: Request, exc: APIException) -> JSONResp
             "details": exc.details,
             "code": exc.status_code,
         }
+    )
+
+
+async def http_exception_handler(request: Request, exc: HTTPException) -> JSONResponse:
+    if exc.status_code in {status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN}:
+        detail = exc.detail if isinstance(exc.detail, str) else exc.__class__.__name__
+        await _log_security_audit_event(
+            request,
+            action="permission_denied" if exc.status_code == status.HTTP_403_FORBIDDEN else "authentication_failed",
+            message=detail,
+            status_code=exc.status_code,
+        )
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"detail": exc.detail},
+        headers=getattr(exc, "headers", None),
     )
 
 
@@ -240,6 +320,7 @@ def register_exception_handlers(app):
     from sqlalchemy.exc import SQLAlchemyError
     
     app.add_exception_handler(APIException, api_exception_handler)
+    app.add_exception_handler(HTTPException, http_exception_handler)
     app.add_exception_handler(RequestValidationError, validation_exception_handler)
     app.add_exception_handler(SQLAlchemyError, sqlalchemy_exception_handler)
     app.add_exception_handler(Exception, generic_exception_handler)

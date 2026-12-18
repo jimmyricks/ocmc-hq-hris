@@ -912,7 +912,7 @@
     },
     {
       "can_create": true,
-      "can_delete": false,
+      "can_delete": true,
       "can_export": true,
       "can_import": false,
       "can_read": true,
