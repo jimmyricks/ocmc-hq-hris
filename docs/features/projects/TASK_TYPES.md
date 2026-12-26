@@ -1,6 +1,6 @@
 ---
 date_created: 2026-11-25
-date_modified: 2026-12-10
+date_modified: 2026-12-26
 title: Task Types, Rates & Employee Compensation
 description: Task type configuration and how approved work turns into employee pay
 ---
@@ -24,7 +24,10 @@ description, rate unit, submission format, and whether approval is required.
 
 Employee-specific pay is configured on **HRIS → Employees**. An employee can be
 monthly, task-based, or both. For task-based pay, HR adds each task type the
-employee may take and enters a positive rate. The same task type catalog applies
+employee may take and enters a positive rate. A task type can carry a
+`default_rate`. When HR adds it to an employee, the rate is pre-filled with the
+default, and a blank rate saves the default. Changing a default does not change
+existing employee rates. The same task type catalog applies
 across workspaces.
 
 ## How work becomes payable
