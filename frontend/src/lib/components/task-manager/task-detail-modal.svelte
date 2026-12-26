@@ -1039,7 +1039,8 @@
               {#if deliverable?.has_deliverable}
                 {#if deliverable.deliverable_content}
                   <div
-                    class="rounded-lg border border-border bg-muted/50 px-3 py-2 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]"
+                    class="truncate rounded-lg border border-border bg-muted/50 px-3 py-2 text-sm"
+                    title={deliverable.deliverable_content}
                   >
                     {deliverable.deliverable_content}
                   </div>

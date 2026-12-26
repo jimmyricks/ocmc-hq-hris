@@ -379,6 +379,7 @@ async def employee_rate_options(
                     "id": item.id,
                     "name": item.name,
                     "unit": item.unit,
+                    "default_rate": item.default_rate,
                 }
                 for item in task_types
             ],

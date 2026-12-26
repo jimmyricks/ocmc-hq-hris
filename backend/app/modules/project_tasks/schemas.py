@@ -15,10 +15,12 @@ no XUpdate: their changes go through explicit action endpoints, not generic edit
 from __future__ import annotations
 
 from datetime import date, datetime, timezone
+from decimal import Decimal
 from typing import Annotated, Literal, Optional
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, PlainSerializer
 
+Money = Annotated[Decimal, PlainSerializer(float, return_type=float, when_used="json")]
 TaskPriority = Literal["low", "medium", "high", "urgent"]
 TaskStatus = Literal[
     "to_do", "in_progress", "for_review", "approved", "closed", "cancelled",
@@ -242,6 +244,7 @@ class TaskTypeBase(BaseModel):
     unit: TaskUnit
     requires_approval: bool = True
     submission_mode: SubmissionMode = "link"
+    default_rate: Optional[Money] = Field(None, ge=0)
 
 
 class TaskTypeCreate(TaskTypeBase):
@@ -256,6 +259,7 @@ class TaskTypeUpdate(BaseModel):
     unit: Optional[TaskUnit] = None
     requires_approval: Optional[bool] = None
     submission_mode: Optional[SubmissionMode] = None
+    default_rate: Optional[Money] = Field(None, ge=0)
 
 
 class TaskTypeRead(_Orm):
@@ -265,6 +269,7 @@ class TaskTypeRead(_Orm):
     unit: Optional[str] = None
     requires_approval: Optional[bool] = None
     submission_mode: Optional[str] = None
+    default_rate: Optional[Money] = None
 
 
 class TaskTypeListItem(TaskTypeRead):

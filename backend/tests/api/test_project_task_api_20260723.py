@@ -246,6 +246,25 @@ async def test_task_type_crud(superuser_client, record_id_factory):
 
 
 @pytest.mark.asyncio
+async def test_task_type_default_rate_reaches_rate_options(superuser_client, record_id_factory):
+    """The default rate is stored on create, changed on update, and offered to the employee editor."""
+    created = await _create_task_type(superuser_client, record_id_factory, default_rate=500.5)
+    task_type_id = created["id"]
+    assert created["default_rate"] == 500.5
+
+    updated = await superuser_client.patch(
+        f"/api/project-tasks/task-types/{task_type_id}", json={"default_rate": 750}
+    )
+    assert updated.status_code == 200, updated.text
+    assert updated.json()["data"]["default_rate"] == 750
+
+    options = await superuser_client.get("/api/payroll/rate-options")
+    assert options.status_code == 200, options.text
+    listed = [row for row in options.json()["data"]["task_types"] if row["id"] == task_type_id]
+    assert listed[0]["default_rate"] == 750
+
+
+@pytest.mark.asyncio
 async def test_create_task_via_project_tasks_endpoint(
     superuser_client, admin_id, record_id_factory
 ):

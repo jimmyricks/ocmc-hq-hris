@@ -301,6 +301,7 @@ class PayrollTaskTypeListItem(_RecordBase):
     unit: Optional[str]
     requires_approval: Optional[bool]
     submission_mode: Optional[str]
+    default_rate: Optional[Money]
     superseded_by: Optional[str]
     employee_rate_count: int
 
@@ -321,6 +322,7 @@ class RateOptionTaskType(BaseModel):
     id: str
     name: Optional[str]
     unit: Optional[str]
+    default_rate: Optional[Money]
 
 
 class RateOptions(BaseModel):

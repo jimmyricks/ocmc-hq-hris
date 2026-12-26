@@ -14,7 +14,7 @@
   import { toast } from "svelte-sonner";
   import { payrollApi } from "$lib/payroll/api.js";
   import { subscribeEntityInvalidation } from "$lib/entity-sync.js";
-  import { payTypeLabel } from "$lib/payroll/pay-type.js";
+  import { formatPeso, payTypeLabel } from "$lib/payroll/pay-type.js";
   import type {
     EmployeeRateOptions,
     PayrollEmployeeProfile,
@@ -202,12 +202,8 @@
     return value === null || value === undefined ? "" : String(value).trim();
   }
 
-  function formatPeso(value: number | string | null | undefined) {
-    if (value === null || value === undefined || value === "") return "—";
-    return `₱${Number(value).toLocaleString(undefined, {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    })}`;
+  function defaultRate(taskTypeId: string) {
+    return options.task_types.find((taskType) => taskType.id === taskTypeId)?.default_rate;
   }
 
   async function openEdit(employee: PayrollEmployeeProfile) {
@@ -257,7 +253,7 @@
     if (isMonthly) {
       valid = formErrors.requirePositiveNumber("baseRate", baseRate, "Monthly base", { allowZero: true }) && valid;
     }
-    if (assignedRows.some(({ rate }) => !(Number(text(rate)) > 0))) {
+    if (assignedRows.some(({ taskTypeId, rate }) => !(Number(text(rate) || defaultRate(taskTypeId)) > 0))) {
       formErrors.setError("taskRates", "Set a rate above zero for every assigned task type.");
       valid = false;
     }
@@ -282,7 +278,7 @@
       }
       for (const { taskTypeId, rate } of assignedRows) {
         const saved = savedRates[taskTypeId];
-        const amount = Number(text(rate));
+        const amount = Number(text(rate) || defaultRate(taskTypeId));
         if (!saved || amount !== Number(saved.rate) || !saved.is_assigned) {
           await payrollApi.saveEmployeeRate(
             {
@@ -419,7 +415,7 @@
 {/if}
 
 <Dialog.Root bind:open={editorOpen}>
-  <Dialog.Content class="max-w-3xl" aria-labelledby="employee-title">
+  <Dialog.Content class="sm:max-w-md" aria-labelledby="employee-title">
     <form
       class="flex flex-col gap-5"
       onsubmit={(event) => {
@@ -506,7 +502,7 @@
               if (v)
                 assignedRows = [
                   ...assignedRows,
-                  { taskTypeId: v, rate: "" },
+                  { taskTypeId: v, rate: String(defaultRate(v) ?? "") },
                 ];
             }}
           >

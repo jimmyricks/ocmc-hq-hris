@@ -6751,6 +6751,8 @@ export interface components {
             requires_approval: boolean | null;
             /** Submission Mode */
             submission_mode: string | null;
+            /** Default Rate */
+            default_rate: number | null;
             /** Superseded By */
             superseded_by: string | null;
             /** Employee Rate Count */
@@ -7428,6 +7430,8 @@ export interface components {
             name: string | null;
             /** Unit */
             unit: string | null;
+            /** Default Rate */
+            default_rate: number | null;
         };
         /** RateOptionUser */
         RateOptionUser: {
@@ -8230,6 +8234,8 @@ export interface components {
              * @enum {string}
              */
             submission_mode: "link" | "text";
+            /** Default Rate */
+            default_rate?: number | string | null;
         };
         /**
          * TaskTypeListItem
@@ -8248,6 +8254,8 @@ export interface components {
             requires_approval?: boolean | null;
             /** Submission Mode */
             submission_mode?: string | null;
+            /** Default Rate */
+            default_rate?: number | null;
         };
         /** TaskTypeUpdate */
         TaskTypeUpdate: {
@@ -8261,6 +8269,8 @@ export interface components {
             requires_approval?: boolean | null;
             /** Submission Mode */
             submission_mode?: ("link" | "text") | null;
+            /** Default Rate */
+            default_rate?: number | string | null;
         };
         /**
          * TaskUpdate

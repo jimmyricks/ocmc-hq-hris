@@ -19,6 +19,7 @@
   } from "$lib/api/project-tasks";
   import { payrollApi } from "$lib/payroll/api.js";
   import type { PayrollTaskType } from "$lib/payroll/types.js";
+  import { formatPeso } from "$lib/payroll/pay-type.js";
   import { refCache } from "$lib/task-manager/ref-cache.js";
   import { subscribeEntityInvalidation } from "$lib/entity-sync.js";
   import { useAppState } from "$lib/app-state.svelte.js";
@@ -69,6 +70,7 @@
   let unit = $state<TaskTypeCreateBody["unit"]>("per_task");
   let requiresApproval = $state(true);
   let submissionMode = $state<TaskTypeCreateBody["submission_mode"]>("link");
+  let defaultRate = $state("");
 
   const canManageCatalog = $derived(appState.can("task_type", "can_create"));
   const canDeleteCatalog = $derived(appState.can("task_type", "can_delete"));
@@ -234,6 +236,12 @@
       sortable: false,
     },
     {
+      id: "default-rate",
+      label: "Default Rate",
+      value: (record: PayrollTaskType) => formatPeso(record.default_rate),
+      sortable: false,
+    },
+    {
       id: "employees",
       label: "Employees With a Rate",
       value: (record: PayrollTaskType) => String(record.employee_rate_count),
@@ -250,6 +258,7 @@
     unit = "per_task";
     requiresApproval = true;
     submissionMode = "link";
+    defaultRate = "";
     modalOpen = true;
   }
 
@@ -272,6 +281,7 @@
     unit = asUnit(record.unit);
     requiresApproval = record.requires_approval ?? true;
     submissionMode = asSubmissionMode(record.submission_mode);
+    defaultRate = record.default_rate != null ? String(record.default_rate) : "";
     formErrors.clearAll();
     modalOpen = true;
   }
@@ -280,7 +290,11 @@
 
   async function handleSave() {
     formErrors.clearAll();
-    if (!formErrors.requireText("name", name, "Task type name")) {
+    const nameValid = formErrors.requireText("name", name, "Task type name");
+    const rateValid =
+      !defaultRate.trim() ||
+      formErrors.requirePositiveNumber("defaultRate", defaultRate, "Default rate", { allowZero: true });
+    if (!nameValid || !rateValid) {
       return;
     }
     saving = true;
@@ -291,6 +305,7 @@
         unit,
         requires_approval: requiresApproval,
         submission_mode: submissionMode,
+        default_rate: defaultRate.trim() ? Number(defaultRate) : null,
       };
       if (isEdit && editingId) {
         await updateTaskType(editingId, data);
@@ -600,6 +615,26 @@
           </Field.Description>
         </Field.Field>
         </div>
+
+        <Field.Field data-invalid={!!formErrors.errors.defaultRate || undefined}>
+          <Field.Label for="tt-default-rate">Default Rate (PHP)</Field.Label>
+          <Input
+            id="tt-default-rate"
+            name="default_rate"
+            type="number"
+            min="0"
+            step="0.01"
+            bind:value={defaultRate}
+            placeholder="0.00"
+            aria-invalid={!!formErrors.errors.defaultRate || undefined}
+            aria-describedby={formErrors.errors.defaultRate ? "tt-default-rate-error" : "tt-default-rate-help"}
+            oninput={() => formErrors.clearError("defaultRate")}
+          />
+          <Field.Description id="tt-default-rate-help">
+            Pre-filled when this task type is added to an employee. Leave blank for no default.
+          </Field.Description>
+          <FormError errors={formErrors.errors} field="defaultRate" id="tt-default-rate-error" />
+        </Field.Field>
 
         <Field.Field orientation="horizontal">
           <Checkbox
