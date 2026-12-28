@@ -8,17 +8,17 @@ entity CRUD kernel; this module exposes the task-specific workflow helpers.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, TypeVar
+from typing import Any, Literal, TypeVar
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Header, Query
 from fastapi.encoders import jsonable_encoder
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import JSON, func, select
 from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.dependencies import get_db, get_rbac_service, get_row_scope_service, require_permission
+from app.api.dependencies import get_db, get_rbac_service, get_row_scope_service, get_workflow_repo, require_permission
 from app.application.services.access_control.rbac_service import RBACAppService
 from app.application.services.access_control.row_scope_service import RowScopeService
 from app.modules.collaboration_audit.services import AuditLogService
@@ -704,6 +704,140 @@ async def create_task(
     data["workspace_id"] = project.workspace_id
     record = await ProjectTaskService.create_task(db, current_user, data)
     return DataResponse[TaskRead](message="Task created", data=await _task_read_model(db, record, []))
+
+
+# ---------------------------------------------------------------------------
+# Bulk status updates
+# ---------------------------------------------------------------------------
+
+
+class BulkTaskStatusUpdate(BaseModel):
+    task_ids: list[str] = Field(min_length=1, max_length=200)
+    action: Literal["start", "submit", "approve"]
+
+
+async def _bulk_start_task(db, current_user, task, row_scope_service, workflow_repo) -> None:
+    from app.application.services.workflows.transition_service import run_transition
+
+    await run_transition(
+        db,
+        current_user,
+        entity="task",
+        label="Task",
+        model=Task,
+        state_field="status",
+        record_id=task.id,
+        action="start",
+        row_scope_service=row_scope_service,
+        workflow_repo=workflow_repo,
+    )
+
+
+async def _bulk_submit_task(db: AsyncSession, current_user: CurrentUser, task: Task) -> None:
+    """Move one task to for_review with an empty deliverable submission.
+
+    Bulk submission cannot collect per-task links or details, so the link
+    requirement is relaxed; an existing deliverable link is still carried
+    forward by the submission service. Assignees submit their own tasks;
+    superusers may submit on behalf of any assignee, mirroring the
+    single-submission flow.
+    """
+    if task.status not in {"in_progress", "submitted"}:
+        raise BadRequestError("Task is not in progress")
+    assignments = (
+        await db.scalars(
+            select(TaskAssignment)
+            .where(
+                TaskAssignment.task_id == task.id,
+                TaskAssignment.is_active.is_(True),
+            )
+            .order_by(TaskAssignment.idx, TaskAssignment.id)
+        )
+    ).all()
+    if not assignments:
+        raise BadRequestError("Task has no active assignee")
+    own = next((a for a in assignments if a.user_id == current_user.id), None)
+    assignment = own or assignments[0]
+    await TaskSubmissionService.create_submission(
+        db,
+        current_user,
+        {"task_assignment_id": assignment.id},
+        allow_empty_deliverable=True,
+    )
+
+
+async def _bulk_approve_task(db: AsyncSession, current_user: CurrentUser, task: Task) -> None:
+    submission = await db.scalar(
+        select(TaskSubmission)
+        .join(TaskAssignment, TaskSubmission.task_assignment_id == TaskAssignment.id)
+        .where(
+            TaskAssignment.task_id == task.id,
+            TaskSubmission.status.in_(["submitted", "under_review"]),
+        )
+        .order_by(TaskSubmission.version.desc(), TaskSubmission.submitted_at.desc())
+        .limit(1)
+    )
+    if not submission:
+        raise BadRequestError("Task has no submission waiting for review")
+    await TaskApprovalService.create_approval(db, current_user, submission.id, "approved", None)
+
+
+@router.post("/tasks/bulk-status")
+async def bulk_update_task_status(
+    payload: BulkTaskStatusUpdate,
+    current_user: CurrentUser = Depends(require_authenticated_user),
+    db: AsyncSession = Depends(get_db),
+    row_scope_service: RowScopeService = Depends(get_row_scope_service),
+    workflow_repo=Depends(get_workflow_repo),
+):
+    """Move many tasks through the pipeline in one call.
+
+    Each task is processed independently: one task's failure never blocks the
+    others, and per-task errors are returned so the client can report them.
+    ``start`` uses the standard workflow transition; ``submit`` creates an
+    empty-deliverable submission per task; ``approve`` approves each task's
+    outstanding submission without remarks.
+    """
+    results: list[dict[str, Any]] = []
+    for task_id in payload.task_ids:
+        task = await db.get(Task, task_id)
+        if not task:
+            results.append({"task_id": task_id, "ok": False, "error": "Task not found"})
+            continue
+        if not await row_scope_service.can_access_record(
+            task,
+            "task",
+            current_user.id,
+            current_user.role_ids,
+            current_user.roles,
+            current_user.is_superuser,
+        ):
+            results.append({"task_id": task_id, "ok": False, "error": "You don't have permission to update this task"})
+            continue
+        try:
+            if payload.action == "start":
+                await _bulk_start_task(db, current_user, task, row_scope_service, workflow_repo)
+            elif payload.action == "submit":
+                await _bulk_submit_task(db, current_user, task)
+            else:
+                await _bulk_approve_task(db, current_user, task)
+        except Exception as exc:
+            await db.rollback()
+            message = getattr(exc, "message", None) or str(exc)
+            results.append({"task_id": task_id, "ok": False, "error": message})
+        else:
+            results.append({"task_id": task_id, "ok": True})
+
+    succeeded = sum(1 for result in results if result["ok"])
+    return {
+        "status": "success",
+        "message": f"{succeeded} of {len(results)} tasks updated",
+        "data": {
+            "results": results,
+            "succeeded": succeeded,
+            "failed": len(results) - succeeded,
+        },
+    }
 
 
 # ---------------------------------------------------------------------------

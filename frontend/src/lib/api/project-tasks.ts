@@ -288,3 +288,31 @@ export function approveSubmission(submissionId: string, body: TaskApprovalCreate
       .then(unwrap),
   );
 }
+
+export type BulkTaskAction = "start" | "submit" | "approve";
+
+export type BulkTaskResult = {
+  task_id: string;
+  ok: boolean;
+  error?: string | null;
+};
+
+export type BulkTaskStatusResponse = {
+  results: BulkTaskResult[];
+  succeeded: number;
+  failed: number;
+};
+
+export function bulkUpdateTaskStatus(
+  taskIds: string[],
+  action: BulkTaskAction,
+): Promise<BulkTaskStatusResponse> {
+  return mutated(
+    apiClient
+      .POST("/api/project-tasks/tasks/bulk-status", {
+        body: { task_ids: taskIds, action },
+      })
+      .then(unwrap)
+      .then((response) => (response as { data: BulkTaskStatusResponse }).data),
+  ) as Promise<BulkTaskStatusResponse>;
+}

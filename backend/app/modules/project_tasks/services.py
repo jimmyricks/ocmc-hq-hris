@@ -1036,7 +1036,10 @@ class TaskSubmissionService:
 
     @staticmethod
     async def create_submission(
-        db: AsyncSession, user: Any, data: dict[str, Any]
+        db: AsyncSession,
+        user: Any,
+        data: dict[str, Any],
+        allow_empty_deliverable: bool = False,
     ) -> TaskSubmission:
         """Create a task submission against an active assignment.
 
@@ -1116,7 +1119,7 @@ class TaskSubmissionService:
             data["content"] = None
             data["external_link"] = None
         elif submission_mode == "text":
-            if not content:
+            if not content and not allow_empty_deliverable:
                 raise BadRequestError("Pasted content is required for this task type")
             data["content"] = content
             data["external_link"] = None
@@ -1125,7 +1128,7 @@ class TaskSubmissionService:
                 external_link = await TaskSubmissionService._current_deliverable_link(
                     db, assignment
                 )
-            if not external_link:
+            if not external_link and not allow_empty_deliverable:
                 raise BadRequestError("A submission link is required for this task type")
             data["external_link"] = external_link
             data["content"] = None

@@ -1084,6 +1084,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/invites/{invite_id}/rotate-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rotate Invite Link
+         * @description Rotate the invitation token and return a fresh registration link.
+         *
+         *     The previous link stops working immediately, so the list responses can
+         *     keep withholding usable tokens while admins can still recover a link.
+         */
+        post: operations["rotate_invite_link_api_admin_invites__invite_id__rotate_link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/invites/{invite_id}/revoke": {
         parameters: {
             query?: never;
@@ -1722,6 +1745,32 @@ export interface paths {
         get: operations["get_task_activity_api_project_tasks_tasks__task_id__activity_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/project-tasks/tasks/bulk-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bulk Update Task Status
+         * @description Move many tasks through the pipeline in one call.
+         *
+         *     Each task is processed independently: one task's failure never blocks the
+         *     others, and per-task errors are returned so the client can report them.
+         *     ``start`` uses the standard workflow transition; ``submit`` creates an
+         *     empty-deliverable submission per task; ``approve`` approves each task's
+         *     outstanding submission without remarks.
+         */
+        post: operations["bulk_update_task_status_api_project_tasks_tasks_bulk_status_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4771,6 +4820,16 @@ export interface components {
             organization_name: string;
             /** Description */
             description?: string | null;
+        };
+        /** BulkTaskStatusUpdate */
+        BulkTaskStatusUpdate: {
+            /** Task Ids */
+            task_ids: string[];
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "start" | "submit" | "approve";
         };
         /** CarryOverIn */
         CarryOverIn: {
@@ -11566,6 +11625,39 @@ export interface operations {
             };
         };
     };
+    rotate_invite_link_api_admin_invites__invite_id__rotate_link_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                invite_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     revoke_invite_api_admin_invites__invite_id__revoke_post: {
         parameters: {
             query?: never;
@@ -12890,6 +12982,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bulk_update_task_status_api_project_tasks_tasks_bulk_status_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkTaskStatusUpdate"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

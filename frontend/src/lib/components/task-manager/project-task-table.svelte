@@ -1,5 +1,9 @@
 <script lang="ts">
-  import { createTable, FlexRender } from "@tanstack/svelte-table";
+  import {
+    createTable,
+    FlexRender,
+    type RowSelectionState,
+  } from "@tanstack/svelte-table";
   import { Skeleton } from "$lib/components/ui/skeleton/index.js";
   import * as Table from "$lib/components/ui/table/index.js";
   import DataTableEmptyState from "$lib/components/data-table-empty-state.svelte";
@@ -10,6 +14,7 @@
   import { viewSettings } from "$lib/task-manager/view-settings.svelte.js";
   import { cn } from "$lib/utils.js";
   import { toast } from "svelte-sonner";
+  import BulkActionsBar from "./project-task-table/bulk-actions-bar.svelte";
   import { buildTaskTree } from "./project-task-table/task-tree.js";
   import { createProjectTaskColumns } from "./project-task-table/project-task-table-columns.js";
   import { features } from "./project-task-table/project-task-table-features.js";
@@ -25,6 +30,8 @@
     total?: number;
     onPageChange?: (page: number) => void;
     onPageSizeChange?: (pageSize: number) => void;
+    canApprove?: boolean;
+    onBulkUpdated?: () => void;
   };
 
   let {
@@ -38,8 +45,11 @@
     total = 0,
     onPageChange,
     onPageSizeChange,
+    canApprove = false,
+    onBulkUpdated,
   }: Props = $props();
 
+  let rowSelection = $state<RowSelectionState>({});
   let fetchedSubtasks = $state<Record<string, SubtaskRow[]>>({});
   let loadingSubtasks = $state<Record<string, boolean>>({});
   const treeTasks = $derived(buildTaskTree(tasks, fetchedSubtasks));
@@ -93,9 +103,17 @@
     getRowCanExpand: (row) =>
       (row.original.subtask_count ?? 0) > 0 || row.subRows.length > 0,
     autoResetExpanded: false,
+    enableRowSelection: true,
+    onRowSelectionChange: (updater) => {
+      rowSelection =
+        typeof updater === "function" ? updater(rowSelection) : updater;
+    },
     state: {
       get columnVisibility() {
         return columnVisibility;
+      },
+      get rowSelection() {
+        return rowSelection;
       },
     },
   });
@@ -103,9 +121,29 @@
   const visibleColumnCount = $derived(
     Math.max(table.getVisibleLeafColumns().length, 1),
   );
+
+  // Row selection carries across expanding, collapsing, and lazy subtask
+  // loads, so resolve selected rows through the table rather than the page's
+  // task list.
+  const selectedTasks = $derived(
+    table.getSelectedRowModel().rows.map((row) => row.original),
+  );
+
+  function clearSelection() {
+    rowSelection = {};
+  }
 </script>
 
 <div class="flex flex-col gap-3">
+  <BulkActionsBar
+    tasks={selectedTasks}
+    {canApprove}
+    onClear={clearSelection}
+    onDone={() => {
+      clearSelection();
+      onBulkUpdated?.();
+    }}
+  />
   <DataTableFrame caption="Project Tasks" class="task-table-scroll">
     <Table.Root class="min-w-max task-table">
       <Table.Caption class="sr-only">Project Tasks for the Current Filter</Table.Caption>

@@ -731,6 +731,8 @@
         {taskTypes}
         onOpen={openTask}
         onAdd={addTask}
+        canApprove={isProjectManager}
+        onBulkUpdated={() => void loadTasks()}
         page={tasksPage}
         pageSize={tasksPageSize}
         total={tasksTotal}
