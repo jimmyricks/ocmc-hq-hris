@@ -42,6 +42,11 @@ export async function listInvites(query: {
 	};
 }
 
+export async function rotateInviteLink(inviteId: string): Promise<Invite> {
+	const res = await apiJSON(`/api/admin/invites/${inviteId}/rotate-link`, { method: 'POST' });
+	return res.data;
+}
+
 export async function revokeInvite(inviteId: string): Promise<Invite> {
 	const res = await apiJSON(`/api/admin/invites/${inviteId}/revoke`, { method: 'POST' });
 	return res.data;

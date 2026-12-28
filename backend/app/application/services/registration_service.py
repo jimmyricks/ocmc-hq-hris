@@ -107,6 +107,24 @@ class RegistrationService:
         await self.db.commit()
         return InvitationCreateResult(invite=invite, token=token)
 
+    async def rotate_invitation_token(self, invite_id: str, actor_id: str | None = None) -> InvitationCreateResult:
+        invite = await self.db.get(RegistrationInvite, invite_id)
+        if invite is None:
+            raise BadRequestError("Invitation not found")
+        if (
+            invite.consumed_at is not None
+            or invite.revoked_at is not None
+            or invite.expires_at <= datetime.utcnow()
+        ):
+            raise BadRequestError("Only a pending invitation can get a new link")
+        if await self._pending_for(invite.id) is not None:
+            raise BadRequestError(SUBMITTED_INVITATION)
+        token = self._new_token()
+        invite.token_hash = self.token_hash(token)
+        await self._audit(invite.id, "registration_invite_link_regenerated", actor_id, None)
+        await self.db.commit()
+        return InvitationCreateResult(invite=invite, token=token)
+
     async def revoke_invitation(self, invite_id: str) -> None:
         invite = await self.db.get(RegistrationInvite, invite_id)
         if invite and invite.revoked_at is None:

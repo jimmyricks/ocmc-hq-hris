@@ -41,8 +41,35 @@
     return params.get("token") ?? "";
   }
 
+  const TOKEN_STORAGE_KEY = "oc-register-invite-token";
+
+  function storedToken() {
+    try {
+      return sessionStorage.getItem(TOKEN_STORAGE_KEY) ?? "";
+    } catch {
+      return "";
+    }
+  }
+
+  function rememberToken(value: string) {
+    try {
+      sessionStorage.setItem(TOKEN_STORAGE_KEY, value);
+    } catch {
+      // Storage unavailable; the form still works until a reload.
+    }
+  }
+
+  function forgetToken() {
+    try {
+      sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+    } catch {
+      // Nothing to clean up.
+    }
+  }
+
   function readAndStripToken() {
     const value = tokenFromHash();
+    if (value) rememberToken(value);
     const cleanUrl = `${window.location.pathname}${window.location.search}`;
     setTimeout(() => replaceState(cleanUrl, {}), 0);
     return value;
@@ -57,7 +84,7 @@
   });
 
   async function initializeRegistration() {
-    token = readAndStripToken();
+    token = readAndStripToken() || storedToken();
     if (!token) {
       invalidMessage = "This invitation link is incomplete. Open the original invitation and use its full link.";
       phase = "invalid";
@@ -91,6 +118,7 @@
     submitting = true;
     try {
       await registerAccount({ invite_token: token, ...(email ? { email } : {}), ...data });
+      forgetToken();
       phase = "submitted";
     } catch (error) {
       serverError = error instanceof Error ? error.message : "Registration could not be completed.";

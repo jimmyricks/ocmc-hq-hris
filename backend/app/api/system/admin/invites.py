@@ -188,6 +188,26 @@ async def reject_invite(
     )
 
 
+@router.post("/invites/{invite_id}/rotate-link")
+async def rotate_invite_link(
+    invite_id: str,
+    current_user: CurrentUser = Depends(get_current_user_from_token),
+    service: RegistrationService = Depends(get_registration_service),
+):
+    """Rotate the invitation token and return a fresh registration link.
+
+    The previous link stops working immediately, so the list responses can
+    keep withholding usable tokens while admins can still recover a link.
+    """
+    result = await service.rotate_invitation_token(invite_id, actor_id=current_user.id)
+    registration_url = f"{settings.PUBLIC_APP_URL.rstrip('/')}/register#token={result.token}"
+    return api_response(
+        status="success",
+        message="New invitation link generated. Any previously shared link no longer works.",
+        data={**_serialize(result.invite), "registration_url": registration_url},
+    )
+
+
 @router.post("/invites/{invite_id}/revoke")
 async def revoke_invite(
     invite_id: str,

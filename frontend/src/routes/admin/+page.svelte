@@ -6,7 +6,7 @@
   import PageHeader from "$lib/components/page-header.svelte";
   import { Input } from "$lib/components/ui/input/index.js";
   import { deleteUser, listUsers, updateUser } from "$lib/api/users";
-  import { approveInvite, createInvite, listInvites, rejectInvite, revokeInvite, type Invite } from "$lib/api/invites";
+  import { approveInvite, createInvite, listInvites, rejectInvite, revokeInvite, rotateInviteLink, type Invite } from "$lib/api/invites";
   import { listRoles } from "$lib/api/roles";
   import { onDestroy, onMount } from "svelte";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
@@ -22,6 +22,7 @@
   import Trash2Icon from "@lucide/svelte/icons/trash-2";
   import CheckIcon from "@lucide/svelte/icons/check";
   import XIcon from "@lucide/svelte/icons/x";
+  import CopyIcon from "@lucide/svelte/icons/copy";
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
 
   interface User {
@@ -270,6 +271,24 @@
       inviteCopied = true;
     } catch {
       inviteError = "Copy failed. Select the link and copy it manually.";
+    }
+  }
+
+  let copyingInviteId = $state<string | null>(null);
+
+  async function copyInviteForRow(invite: Invite) {
+    if (copyingInviteId) return;
+    copyingInviteId = invite.id;
+    try {
+      const rotated = await rotateInviteLink(invite.id);
+      if (!rotated.registration_url) throw new Error("No link returned");
+      await navigator.clipboard.writeText(rotated.registration_url);
+      toast.success(`Invitation link copied for ${invite.email ?? "the invite"}. Any previously shared link no longer works.`);
+    } catch (error) {
+      console.error("Failed to copy invitation link:", error);
+      toast.error(error instanceof Error ? error.message : "Failed to copy invitation link");
+    } finally {
+      copyingInviteId = null;
     }
   }
 
@@ -547,6 +566,11 @@
             <CheckIcon size={15} />
           </Button>
         {:else if invite.status === "pending" || invite.status === "expired"}
+          {#if invite.status === "pending"}
+            <Button variant="ghost" size="icon-sm" type="button" aria-label={`Copy a new invitation link for ${invite.email ?? "this invite"}`} disabled={copyingInviteId === invite.id} onclick={() => copyInviteForRow(invite)}>
+              <CopyIcon size={15} />
+            </Button>
+          {/if}
           <Button variant="destructive" size="icon-sm" type="button" aria-label={`Revoke invitation for ${invite.email ?? "this invite"}`} onclick={() => revoke(invite)}>
             <XIcon size={15} />
           </Button>
