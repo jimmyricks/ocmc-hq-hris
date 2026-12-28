@@ -11,6 +11,7 @@ from uuid import uuid4
 
 import pytest
 
+from app.modules.project_tasks.models import Task
 from tests.api.test_subtasks_api import (  # noqa: F401
     _create_tables,
     _auth_headers,
@@ -273,3 +274,42 @@ async def test_bulk_rejects_unknown_or_inaccessible_tasks(superuser_client, db_s
     assert data["succeeded"] == 1
     assert results["task-does-not-exist"]["ok"] is False
     assert results["task-does-not-exist"]["error"] == "Task not found"
+
+
+async def test_bulk_delete_removes_eligible_tasks_and_reports_blocked(superuser_client, db_session):
+    """To Do tasks delete cleanly; tasks beyond In Progress or with subtasks report errors."""
+    manager, member, project, task_type = await _setup_project(db_session)
+    deletable = await _make_task(db_session, project, task_type, status="to_do")
+    under_review = await _make_task(db_session, project, task_type, status="for_review")
+    await db_session.commit()
+    deletable_id, under_review_id = deletable.id, under_review.id
+
+    response = await superuser_client.post(
+        "/api/project-tasks/tasks/bulk-status",
+        json={"task_ids": [deletable_id, under_review_id], "action": "delete"},
+    )
+    results, data = _results_by_id(response)
+    assert data["succeeded"] == 1, results
+    assert results[deletable_id]["ok"] is True
+    assert results[under_review_id]["ok"] is False
+
+    assert await db_session.get(Task, deletable_id) is None
+    assert await db_session.get(Task, under_review_id) is not None
+
+
+async def test_bulk_delete_requires_delete_permission(client, db_session):
+    """Users without the task-delete permission are rejected before any task is touched."""
+    manager, member, project, task_type = await _setup_project(db_session)
+    task = await _make_task(db_session, project, task_type, status="to_do")
+    await db_session.commit()
+    task_id = task.id
+
+    await db_session.refresh(member)
+    member_headers = await _auth_headers(db_session, member)
+    response = await client.post(
+        "/api/project-tasks/tasks/bulk-status",
+        json={"task_ids": [task_id], "action": "delete"},
+        headers=member_headers,
+    )
+    assert response.status_code == 403
+    assert await db_session.get(Task, task_id) is not None

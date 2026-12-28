@@ -17,6 +17,7 @@
     updateProject,
   } from "$lib/api/project-tasks";
   import { toPaginatedResult } from "$lib/api/index.js";
+  import type { RowSelectionState } from "@tanstack/svelte-table";
   import { queryKeys } from "$lib/api/query-keys.js";
   import { refCache } from "$lib/task-manager/ref-cache.js";
   import { lookupUsers } from "$lib/api/users";
@@ -31,6 +32,7 @@
   } from "$lib/task-manager/types.js";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
   import * as AlertDialog from "$lib/components/ui/alert-dialog/index.js";
+  import BulkActionsMenu from "$lib/components/task-manager/bulk-actions-menu.svelte";
   import ProjectTaskTable from "$lib/components/task-manager/project-task-table.svelte";
   import ProjectKanban from "$lib/components/task-manager/project-kanban.svelte";
   import TaskDetailModal from "$lib/components/task-manager/task-detail-modal.svelte";
@@ -245,6 +247,9 @@
         isProjectMember ||
         projectId === "all"),
   );
+  let taskRowSelection = $state<RowSelectionState>({});
+  let selectedTasks = $state<Task[]>([]);
+
   const STATUS_FILTERS: { value: string; label: string }[] = [
     { value: "to_do", label: "To Do" },
     { value: "in_progress", label: "In Progress" },
@@ -345,6 +350,12 @@
   async function loadTasks(): Promise<void> {
     await tasksQuery.refetch();
   }
+
+  $effect(() => {
+    if (viewMode !== "table" && Object.keys(taskRowSelection).length > 0) {
+      taskRowSelection = {};
+    }
+  });
 
   $effect(() => {
     loading = tasksQuery.isPending || tasksQuery.isFetching;
@@ -564,7 +575,16 @@
         </Badge>
       {/if}
     {/snippet}
-    {#if canCreateTask}
+    {#if selectedTasks.length > 0}
+      <BulkActionsMenu
+        tasks={selectedTasks}
+        canApprove={isProjectManager}
+        onDone={() => {
+          taskRowSelection = {};
+          void loadTasks();
+        }}
+      />
+    {:else if canCreateTask}
       <Button
         size="sm"
         type="button"
@@ -731,8 +751,8 @@
         {taskTypes}
         onOpen={openTask}
         onAdd={addTask}
-        canApprove={isProjectManager}
-        onBulkUpdated={() => void loadTasks()}
+        bind:rowSelection={taskRowSelection}
+        onSelectionChange={(selected) => (selectedTasks = selected)}
         page={tasksPage}
         pageSize={tasksPageSize}
         total={tasksTotal}

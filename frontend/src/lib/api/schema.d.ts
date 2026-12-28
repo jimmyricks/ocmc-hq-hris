@@ -1768,7 +1768,8 @@ export interface paths {
          *     others, and per-task errors are returned so the client can report them.
          *     ``start`` uses the standard workflow transition; ``submit`` creates an
          *     empty-deliverable submission per task; ``approve`` approves each task's
-         *     outstanding submission without remarks.
+         *     outstanding submission without remarks; ``delete`` removes eligible tasks
+         *     with the same guards as single-task deletion.
          */
         post: operations["bulk_update_task_status_api_project_tasks_tasks_bulk_status_post"];
         delete?: never;
@@ -4829,7 +4830,7 @@ export interface components {
              * Action
              * @enum {string}
              */
-            action: "start" | "submit" | "approve";
+            action: "start" | "submit" | "approve" | "delete";
         };
         /** CarryOverIn */
         CarryOverIn: {

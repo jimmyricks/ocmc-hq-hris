@@ -713,7 +713,7 @@ async def create_task(
 
 class BulkTaskStatusUpdate(BaseModel):
     task_ids: list[str] = Field(min_length=1, max_length=200)
-    action: Literal["start", "submit", "approve"]
+    action: Literal["start", "submit", "approve", "delete"]
 
 
 async def _bulk_start_task(db, current_user, task, row_scope_service, workflow_repo) -> None:
@@ -782,6 +782,17 @@ async def _bulk_approve_task(db: AsyncSession, current_user: CurrentUser, task: 
     await TaskApprovalService.create_approval(db, current_user, submission.id, "approved", None)
 
 
+async def _bulk_delete_task(
+    db: AsyncSession,
+    current_user: CurrentUser,
+    task: Task,
+    row_scope_service: RowScopeService,
+) -> None:
+    """Delete one task with the same guards as the single delete endpoint."""
+    await row_scope_service.authorize_record_write("task", task, {}, current_user)
+    await ProjectTaskService.delete_task(db, current_user, task)
+
+
 @router.post("/tasks/bulk-status")
 async def bulk_update_task_status(
     payload: BulkTaskStatusUpdate,
@@ -789,6 +800,7 @@ async def bulk_update_task_status(
     db: AsyncSession = Depends(get_db),
     row_scope_service: RowScopeService = Depends(get_row_scope_service),
     workflow_repo=Depends(get_workflow_repo),
+    rbac: RBACAppService = Depends(get_rbac_service),
 ):
     """Move many tasks through the pipeline in one call.
 
@@ -796,8 +808,19 @@ async def bulk_update_task_status(
     others, and per-task errors are returned so the client can report them.
     ``start`` uses the standard workflow transition; ``submit`` creates an
     empty-deliverable submission per task; ``approve`` approves each task's
-    outstanding submission without remarks.
+    outstanding submission without remarks; ``delete`` removes eligible tasks
+    with the same guards as single-task deletion.
     """
+    if payload.action == "delete":
+        allowed = current_user.is_superuser or await rbac.check_permission(
+            user_id=current_user.id,
+            entity="task",
+            action="delete",
+            role_ids=current_user.role_ids,
+            is_superuser=current_user.is_superuser,
+        )
+        if not allowed:
+            raise ForbiddenError("You don't have permission to delete task")
     results: list[dict[str, Any]] = []
     for task_id in payload.task_ids:
         task = await db.get(Task, task_id)
@@ -819,6 +842,8 @@ async def bulk_update_task_status(
                 await _bulk_start_task(db, current_user, task, row_scope_service, workflow_repo)
             elif payload.action == "submit":
                 await _bulk_submit_task(db, current_user, task)
+            elif payload.action == "delete":
+                await _bulk_delete_task(db, current_user, task, row_scope_service)
             else:
                 await _bulk_approve_task(db, current_user, task)
         except Exception as exc:

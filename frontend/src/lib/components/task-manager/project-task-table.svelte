@@ -14,7 +14,6 @@
   import { viewSettings } from "$lib/task-manager/view-settings.svelte.js";
   import { cn } from "$lib/utils.js";
   import { toast } from "svelte-sonner";
-  import BulkActionsBar from "./project-task-table/bulk-actions-bar.svelte";
   import { buildTaskTree } from "./project-task-table/task-tree.js";
   import { createProjectTaskColumns } from "./project-task-table/project-task-table-columns.js";
   import { features } from "./project-task-table/project-task-table-features.js";
@@ -30,8 +29,8 @@
     total?: number;
     onPageChange?: (page: number) => void;
     onPageSizeChange?: (pageSize: number) => void;
-    canApprove?: boolean;
-    onBulkUpdated?: () => void;
+    rowSelection?: RowSelectionState;
+    onSelectionChange?: (tasks: Task[]) => void;
   };
 
   let {
@@ -45,11 +44,10 @@
     total = 0,
     onPageChange,
     onPageSizeChange,
-    canApprove = false,
-    onBulkUpdated,
+    rowSelection = $bindable({}),
+    onSelectionChange,
   }: Props = $props();
 
-  let rowSelection = $state<RowSelectionState>({});
   let fetchedSubtasks = $state<Record<string, SubtaskRow[]>>({});
   let loadingSubtasks = $state<Record<string, boolean>>({});
   const treeTasks = $derived(buildTaskTree(tasks, fetchedSubtasks));
@@ -124,26 +122,17 @@
 
   // Row selection carries across expanding, collapsing, and lazy subtask
   // loads, so resolve selected rows through the table rather than the page's
-  // task list.
+  // task list, and report them upward for the bulk-actions menu.
   const selectedTasks = $derived(
     table.getSelectedRowModel().rows.map((row) => row.original),
   );
 
-  function clearSelection() {
-    rowSelection = {};
-  }
+  $effect(() => {
+    onSelectionChange?.(selectedTasks);
+  });
 </script>
 
 <div class="flex flex-col gap-3">
-  <BulkActionsBar
-    tasks={selectedTasks}
-    {canApprove}
-    onClear={clearSelection}
-    onDone={() => {
-      clearSelection();
-      onBulkUpdated?.();
-    }}
-  />
   <DataTableFrame caption="Project Tasks" class="task-table-scroll">
     <Table.Root class="min-w-max task-table">
       <Table.Caption class="sr-only">Project Tasks for the Current Filter</Table.Caption>

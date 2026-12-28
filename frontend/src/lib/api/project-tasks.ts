@@ -289,7 +289,7 @@ export function approveSubmission(submissionId: string, body: TaskApprovalCreate
   );
 }
 
-export type BulkTaskAction = "start" | "submit" | "approve";
+export type BulkTaskAction = "start" | "submit" | "approve" | "delete";
 
 export type BulkTaskResult = {
   task_id: string;

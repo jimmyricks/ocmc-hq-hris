@@ -1,7 +1,10 @@
 <script lang="ts">
   import * as AlertDialog from "$lib/components/ui/alert-dialog/index.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
+  import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
+  import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
+  import TrashIcon from "@lucide/svelte/icons/trash-2";
   import {
     bulkUpdateTaskStatus,
     type BulkTaskAction,
@@ -14,10 +17,9 @@
     tasks: Task[];
     canApprove: boolean;
     onDone: () => void;
-    onClear: () => void;
   };
 
-  let { tasks, canApprove, onDone, onClear }: Props = $props();
+  let { tasks, canApprove, onDone }: Props = $props();
 
   const ACTION_COPY: Record<
     BulkTaskAction,
@@ -41,7 +43,31 @@
       confirmBody:
         "Tasks in For Review are approved without remarks. Tasks without an outstanding submission are skipped.",
     },
+    delete: {
+      label: "Delete",
+      confirmTitle: "Delete selected tasks?",
+      confirmBody:
+        "Tasks are permanently removed — this cannot be undone. Tasks beyond In Progress, or with submissions, subtasks, or payroll locks, are skipped.",
+    },
   };
+
+  // Bulk pipeline actions only apply when every selected task sits in the
+  // same state; mixed selections can only be deleted.
+  const distinctStates = $derived(
+    new Set(tasks.map((task) => task.workflow_state ?? task.status)),
+  );
+  const singleState = $derived(
+    distinctStates.size === 1 ? [...distinctStates][0] : null,
+  );
+  const pipelineAction = $derived<BulkTaskAction | null>(
+    singleState === "to_do"
+      ? "start"
+      : singleState === "in_progress" || singleState === "submitted"
+        ? "submit"
+        : singleState === "for_review" && canApprove
+          ? "approve"
+          : null,
+  );
 
   let confirmAction = $state<BulkTaskAction | null>(null);
   let busy = $state(false);
@@ -94,48 +120,31 @@
   }
 </script>
 
-{#if count > 0}
-<div
-  class="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2"
-  role="region"
-  aria-label="Bulk task actions"
->
-  <p class="text-sm font-medium">
-    {count} {count === 1 ? "task" : "tasks"} selected
-  </p>
-  <div class="ms-auto flex flex-wrap items-center gap-2">
-    <Button
-      size="sm"
-      variant="outline"
-      disabled={busy}
-      onclick={() => (confirmAction = "start")}
-    >
-      Start
-    </Button>
-    <Button
-      size="sm"
-      variant="outline"
-      disabled={busy}
-      onclick={() => (confirmAction = "submit")}
-    >
-      Submit for review
-    </Button>
-    {#if canApprove}
-      <Button
-        size="sm"
-        variant="outline"
-        disabled={busy}
-        onclick={() => (confirmAction = "approve")}
-      >
-        Approve
+<DropdownMenu.Root>
+  <DropdownMenu.Trigger>
+    {#snippet child({ props })}
+      <Button {...props} size="sm" type="button" disabled={busy}>
+        Actions
+        <ChevronDownIcon size={16} aria-hidden="true" />
       </Button>
+    {/snippet}
+  </DropdownMenu.Trigger>
+  <DropdownMenu.Content class="w-48" align="end">
+    {#if pipelineAction}
+      <DropdownMenu.Item onclick={() => (confirmAction = pipelineAction)}>
+        {ACTION_COPY[pipelineAction].label}
+      </DropdownMenu.Item>
+      <DropdownMenu.Separator />
     {/if}
-    <Button size="sm" variant="ghost" disabled={busy} onclick={onClear}>
-      Clear
-    </Button>
-  </div>
-</div>
-{/if}
+    <DropdownMenu.Item
+      variant="destructive"
+      onclick={() => (confirmAction = "delete")}
+    >
+      <TrashIcon class="size-4" />
+      Delete
+    </DropdownMenu.Item>
+  </DropdownMenu.Content>
+</DropdownMenu.Root>
 
 <AlertDialog.Root
   open={confirmAction !== null}
@@ -155,6 +164,7 @@
       <AlertDialog.Footer>
         <AlertDialog.Cancel variant="ghost" disabled={busy}>Cancel</AlertDialog.Cancel>
         <AlertDialog.Action
+          variant={confirmAction === "delete" ? "destructive" : "default"}
           disabled={busy}
           onclick={() => {
             const action = confirmAction;
