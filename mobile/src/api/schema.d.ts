@@ -8229,7 +8229,7 @@ export interface components {
              * @default link
              * @enum {string}
              */
-            submission_mode: "link" | "text";
+            submission_mode: "link" | "text" | "none";
         };
         /**
          * TaskTypeListItem
@@ -8260,7 +8260,7 @@ export interface components {
             /** Requires Approval */
             requires_approval?: boolean | null;
             /** Submission Mode */
-            submission_mode?: ("link" | "text") | null;
+            submission_mode?: ("link" | "text" | "none") | null;
         };
         /**
          * TaskUpdate

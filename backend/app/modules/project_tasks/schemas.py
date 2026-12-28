@@ -32,7 +32,7 @@ AssignmentStatus = Literal["active", "completed", "reassigned"]
 SubmissionStatus = Literal["draft", "submitted", "under_review", "needs_revision", "approved", "rejected"]
 ApprovalDecision = Literal["approved", "rejected", "needs_revision"]
 TaskUnit = Literal["per_task", "per_hour", "per_deliverable", "per_unit"]
-SubmissionMode = Literal["link", "text"]
+SubmissionMode = Literal["link", "text", "none"]
 
 
 class _Orm(BaseModel):

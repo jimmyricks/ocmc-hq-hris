@@ -817,7 +817,7 @@
         toast.error("Add the completed work before submitting.");
         return;
       }
-    } else {
+    } else if (submissionMode === "link") {
       try {
         const url = new URL(externalLink);
         if (!["http:", "https:"].includes(url.protocol)) throw new Error();
@@ -832,7 +832,7 @@
         task_assignment_id: myAssignment.id,
         notes: notes || undefined,
         external_link:
-          submissionMode === "text" ? undefined : externalLink || undefined,
+          submissionMode === "link" ? externalLink || undefined : undefined,
         content: submissionMode === "text" ? content || undefined : undefined,
       });
       submitOpen = false;
@@ -1236,7 +1236,7 @@
                         placeholder="Paste the completed text (e.g. article, caption)"
                         required></Textarea>
                     </Field.Field>
-                  {:else}
+                  {:else if submissionMode === "link"}
                     <Field.Field>
                       <Field.Label for="external-link">
                         External Link

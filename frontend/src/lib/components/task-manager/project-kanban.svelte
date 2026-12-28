@@ -50,7 +50,9 @@
   // text, or when a link-type task has no existing deliverable to reuse.
   function submissionNeedsInput(task: Task): boolean {
     const type = taskTypes.find((t) => t.id === task.task_type_id);
-    if ((type?.submission_mode ?? "link") === "text") return true;
+    const mode = type?.submission_mode ?? "link";
+    if (mode === "none") return false;
+    if (mode === "text") return true;
     return !task.deliverable?.deliverable_url;
   }
 

@@ -1111,7 +1111,11 @@ class TaskSubmissionService:
         content = data.get("content")
         if isinstance(content, str):
             content = content.strip() or None
-        if submission_mode == "text":
+        if submission_mode == "none":
+            external_link = None
+            data["content"] = None
+            data["external_link"] = None
+        elif submission_mode == "text":
             if not content:
                 raise BadRequestError("Pasted content is required for this task type")
             data["content"] = content

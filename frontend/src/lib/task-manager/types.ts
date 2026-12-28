@@ -58,7 +58,7 @@ export interface User {
 	updated_at?: string;
 }
 
-export type SubmissionMode = 'link' | 'text';
+export type SubmissionMode = 'link' | 'text' | 'none';
 
 
 

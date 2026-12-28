@@ -1,6 +1,6 @@
 ---
 date_created: 2026-11-25
-date_modified: 2026-12-26
+date_modified: 2026-12-28
 title: Task Types, Rates & Employee Compensation
 description: Task type configuration and how approved work turns into employee pay
 ---
@@ -19,6 +19,8 @@ description, rate unit, submission format, and whether approval is required.
 
 - A **link** can point to a finished file in a service such as Google Drive.
 - **Text** is pasted into the submission form.
+- **No submission** is for work with no file to deliver, such as shoots and set
+  assistance. The assignee submits a status update and notes only.
 - Only HR and system administrators can add, change, or delete task types.
   Supervisors ask an administrator to add a task type when one is missing.
 

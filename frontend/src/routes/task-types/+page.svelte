@@ -261,7 +261,7 @@
       id: "submission",
       label: "Submission",
       value: (record: PayrollTaskType) =>
-        record.submission_mode === "text" ? "Pasted text" : "External link",
+        record.submission_mode === "text" ? "Pasted text" : record.submission_mode === "none" ? "No submission" : "External link",
       sortable: false,
     },
     {
@@ -302,7 +302,7 @@
   }
 
   const UNIT_VALUES: TaskTypeCreateBody["unit"][] = ["per_task", "per_hour", "per_deliverable", "per_unit"];
-  const SUBMISSION_MODE_VALUES: TaskTypeCreateBody["submission_mode"][] = ["link", "text"];
+  const SUBMISSION_MODE_VALUES: TaskTypeCreateBody["submission_mode"][] = ["link", "text", "none"];
 
   function asUnit(value: string | null | undefined): TaskTypeCreateBody["unit"] {
     return UNIT_VALUES.find((option) => option === value) ?? "per_task";
@@ -674,6 +674,7 @@
             items={[
               { value: "link", label: "External Link" },
               { value: "text", label: "Pasted Text" },
+              { value: "none", label: "No Submission" },
             ]}
           >
             <Select.Trigger size="sm" id="tt-submission-mode" class="w-full min-w-0" aria-describedby="tt-submission-mode-help">
@@ -682,11 +683,13 @@
             <Select.Content>
               <Select.Item value="link" label="External Link">External Link</Select.Item>
               <Select.Item value="text" label="Pasted Text">Pasted Text</Select.Item>
+              <Select.Item value="none" label="No Submission">No Submission</Select.Item>
             </Select.Content>
           </Select.Root>
           <Field.Description id="tt-submission-mode-help" class="whitespace-normal">
             Link tasks (reels, posters) take a URL; text tasks (articles,
-            captions) take pasted content at submission.
+            captions) take pasted content at submission. No-submission tasks
+            (shoots, assistants) need only a status update and notes.
           </Field.Description>
         </Field.Field>
         </div>

@@ -8470,7 +8470,7 @@ export interface components {
              * @default link
              * @enum {string}
              */
-            submission_mode: "link" | "text";
+            submission_mode: "link" | "text" | "none";
             /** Project Type */
             project_type?: ("album_ep" | "event" | "general") | null;
             /** Default Rate */
@@ -8509,7 +8509,7 @@ export interface components {
             /** Requires Approval */
             requires_approval?: boolean | null;
             /** Submission Mode */
-            submission_mode?: ("link" | "text") | null;
+            submission_mode?: ("link" | "text" | "none") | null;
             /** Project Type */
             project_type?: ("album_ep" | "event" | "general") | null;
             /** Default Rate */

@@ -50,7 +50,7 @@ export function taskState(task: { workflow_state?: string | null; status?: strin
 }
 
 export function submissionModeOf(value: string | null | undefined): SubmissionMode {
-	return value === 'text' ? 'text' : 'link';
+	return value === 'text' || value === 'none' ? value : 'link';
 }
 
 // subtask_count is being added to the API ahead of generated type regeneration.
