@@ -70,8 +70,7 @@ async def verify_workspace_schema() -> None:
     """Fail before create_all/seeders obscure an unapplied workspace migration."""
     required_columns = {
         "project": {"workspace_id", "team_id", "is_continuous", "project_type"},
-        "task": {"workspace_id"},
-        "task_type": {"submission_mode", "superseded_by"},
+        "task_type": {"submission_mode", "superseded_by", "project_type"},
         "task_submission": {"content"},
         "core_users": {"is_monthly", "is_task_based", "base_rate", "rate_divisor", "hours_per_day"},
         "payroll_period": {"pay_date", "locked_at", "approved_at", "paid_at"},
@@ -83,6 +82,8 @@ async def verify_workspace_schema() -> None:
             "work_week",
         },
         "task": {
+            "workspace_id",
+            "parent_task_id",
             "pay_amount",
             "approved_at",
             "approved_by",

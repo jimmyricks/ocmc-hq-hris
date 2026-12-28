@@ -5,9 +5,12 @@
   import DataTableEmptyState from "$lib/components/data-table-empty-state.svelte";
   import DataTableFrame from "$lib/components/data-table-frame.svelte";
   import Pagination from "$lib/components/pagination.svelte";
-  import type { Task, TaskType } from "$lib/task-manager/types.js";
+  import { listSubtasks, type SubtaskRow } from "$lib/api/project-tasks.js";
+  import type { Task, TaskTreeRow, TaskType } from "$lib/task-manager/types.js";
   import { viewSettings } from "$lib/task-manager/view-settings.svelte.js";
   import { cn } from "$lib/utils.js";
+  import { toast } from "svelte-sonner";
+  import { buildTaskTree } from "./project-task-table/task-tree.js";
   import { createProjectTaskColumns } from "./project-task-table/project-task-table-columns.js";
   import { features } from "./project-task-table/project-task-table-features.js";
 
@@ -37,7 +40,37 @@
     onPageSizeChange,
   }: Props = $props();
 
-  const columns = $derived(createProjectTaskColumns(taskTypes, onOpen));
+  let fetchedSubtasks = $state<Record<string, SubtaskRow[]>>({});
+  let loadingSubtasks = $state<Record<string, boolean>>({});
+  const treeTasks = $derived(buildTaskTree(tasks, fetchedSubtasks));
+
+  async function loadSubtasks(task: TaskTreeRow) {
+    const expectedCount = task.subtask_count ?? 0;
+    const loadedCount = task.subRows?.length ?? 0;
+    if (
+      !expectedCount ||
+      loadedCount >= expectedCount ||
+      fetchedSubtasks[task.id] ||
+      loadingSubtasks[task.id]
+    ) {
+      return;
+    }
+
+    loadingSubtasks[task.id] = true;
+    try {
+      fetchedSubtasks[task.id] = await listSubtasks(task.id);
+    } catch {
+      toast.error("Subtasks could not be loaded.");
+    } finally {
+      loadingSubtasks[task.id] = false;
+    }
+  }
+
+  const columns = $derived(
+    createProjectTaskColumns(taskTypes, onOpen, (task) => {
+      void loadSubtasks(task);
+    }),
+  );
   const columnVisibility = $derived({
     type: viewSettings.table.type,
     assignee: viewSettings.table.assignee,
@@ -50,12 +83,16 @@
   const table = createTable({
     features,
     get data() {
-      return tasks;
+      return treeTasks;
     },
     get columns() {
       return columns;
     },
     getRowId: (task) => task.id,
+    getSubRows: (task) => task.subRows,
+    getRowCanExpand: (row) =>
+      (row.original.subtask_count ?? 0) > 0 || row.subRows.length > 0,
+    autoResetExpanded: false,
     state: {
       get columnVisibility() {
         return columnVisibility;
@@ -135,7 +172,10 @@
           {#each table.getRowModel().rows as row (row.id)}
             {@const task = row.original}
             <Table.Row
-              class="cursor-pointer hover:bg-muted/55"
+              class={cn(
+                "cursor-pointer hover:bg-muted/55",
+                row.depth > 0 && "bg-muted/25",
+              )}
               data-state={row.getIsSelected() && "selected"}
               onclick={() => onOpen(task)}
             >
@@ -151,6 +191,18 @@
                 </Table.Cell>
               {/each}
             </Table.Row>
+            {#if row.depth === 0 && row.getIsExpanded() && loadingSubtasks[task.id] && !(task.subRows?.length)}
+              <Table.Row class="bg-muted/20">
+                <Table.Cell
+                  colspan={visibleColumnCount}
+                  data-column-id="task"
+                  class="py-3 pl-12 text-sm text-muted-foreground"
+                  aria-live="polite"
+                >
+                  Loading subtasks…
+                </Table.Cell>
+              </Table.Row>
+            {/if}
           {:else}
             <Table.Row>
               <Table.Cell

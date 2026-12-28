@@ -55,7 +55,7 @@ async def test_untracked_legacy_schema_reports_missing_workspace_columns(
     try:
         with pytest.raises(
             RuntimeError,
-            match="task_type\\(submission_mode, superseded_by\\).*no Alembic version marker",
+            match="task_type\\(project_type, submission_mode, superseded_by\\).*no Alembic version marker",
         ):
             await database.verify_workspace_schema()
     finally:

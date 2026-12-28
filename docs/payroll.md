@@ -1,6 +1,6 @@
 ---
 date_created: 2026-12-05
-date_modified: 2026-12-15
+date_modified: 2026-12-26
 title: Payroll Workflow
 description: Technical source of truth for payroll periods, runs, DTR, task pay, and payslip snapshots
 ---
@@ -36,7 +36,11 @@ A task becomes a payroll candidate when it:
 - is in the canonical `approved` state,
 - has a fixed `pay_amount`,
 - has no `payroll_period_id`,
-- has an active assignment,
+- is not the parent of any subtask (approved subtasks are individual candidates),
+- has a deterministic payee: the assignee on the approved submission that
+  produced the pay snapshot, even when that assignment is now inactive; legacy
+  approved tasks without an approved submission use the first active assignment
+  in assignment `idx`/`id` order,
 - was approved inside the period in the company timezone, and
 - was approved no later than the lock time.
 

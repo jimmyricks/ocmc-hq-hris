@@ -64,6 +64,7 @@
   let appliedSearch = $state("");
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
   let statusFilters = $state<string[]>([]);
+  let taskTypeFilters = $state<string[]>([]);
   let assigneeFilter = $state<string[]>([]);
   let assigneePopoverOpen = $state(false);
   let tasksPage = $state(1);
@@ -84,12 +85,14 @@
       tasksPageSize,
       appliedSearch,
       statusFilters.join(","),
+      taskTypeFilters.join(","),
       assigneeFilter.join(","),
     ),
     queryFn: async () => {
       const query = {
         project_id: projectId === "all" ? undefined : projectId,
         states: statusFilters.length ? statusFilters : undefined,
+        task_type_ids: taskTypeFilters.length ? taskTypeFilters : undefined,
         search: appliedSearch.trim() || undefined,
         page: tasksPage,
         page_size: tasksPageSize,
@@ -114,6 +117,7 @@
       projectId,
       appliedSearch,
       statusFilters.join(","),
+      taskTypeFilters.join(","),
       assigneeFilter.join(","),
     ],
     queryFn: async () => {
@@ -124,6 +128,7 @@
         const query = {
           project_id: projectId === "all" ? undefined : projectId,
           states: statusFilters.length ? statusFilters : undefined,
+          task_type_ids: taskTypeFilters.length ? taskTypeFilters : undefined,
           search: appliedSearch.trim() || undefined,
           page,
           page_size: pageSize,
@@ -283,10 +288,44 @@
       label: user.full_name || user.username || user.email,
     })),
   );
+  const taskTypeFilterOptions = $derived.by(() => {
+    const selectedType = projectTypeOf(selectedProject.project_type);
+    return taskTypes
+      .filter(
+        (type) =>
+          projectId === "all" ||
+          !type.project_type ||
+          type.project_type === selectedType,
+      )
+      .map((type) => {
+        const name = type.name ?? "Untitled type";
+        if (projectId === "all") {
+          const scope = type.project_type
+            ? PROJECT_TYPE_LABELS[projectTypeOf(type.project_type)]
+            : "All projects";
+          return { value: type.id, label: `${name} · ${scope}` };
+        }
+        return { value: type.id, label: name };
+      });
+  });
   $effect(() => {
     if (canManageProjects && directoryUsersQuery.data) {
       users = directoryUsersQuery.data;
     }
+
+    if (taskTypes.length) {
+      const validTypeIds = new Set(
+        taskTypeFilterOptions.map((type) => type.value),
+      );
+      const compatibleTypes = taskTypeFilters.filter((typeId) =>
+        validTypeIds.has(typeId),
+      );
+      if (compatibleTypes.length !== taskTypeFilters.length) {
+        taskTypeFilters = compatibleTypes;
+        setTasksPage(1);
+      }
+    }
+
     if (projectId === "all" || !projectAssigneesQuery.data) return;
     if (!canManageProjects) users = projectAssigneeUsers;
 
@@ -377,6 +416,19 @@
     setTasksPage(1);
   }
 
+  function setTaskTypeFilter(taskTypeId: string, selected: boolean) {
+    const nextTypes = new Set(taskTypeFilters);
+    if (selected) nextTypes.add(taskTypeId);
+    else nextTypes.delete(taskTypeId);
+    taskTypeFilters = [...nextTypes].sort();
+    setTasksPage(1);
+  }
+
+  function clearTaskTypeFilters() {
+    taskTypeFilters = [];
+    setTasksPage(1);
+  }
+
   function clearAssigneeFilters() {
     assigneeFilter = [];
     setTasksPage(1);
@@ -413,6 +465,7 @@
       priority: "medium",
       payroll_locked: false,
       links: [],
+      subtask_count: 0,
     };
     detailOpen = true;
   }
@@ -627,6 +680,16 @@
         />
 
         <FilterPopover
+          label="Task Type"
+          options={taskTypeFilterOptions}
+          selected={taskTypeFilters}
+          onchange={setTaskTypeFilter}
+          onclear={clearTaskTypeFilters}
+          emptyMessage="No task types found for this project type."
+          maxInlineSize="20rem"
+        />
+
+        <FilterPopover
           label="All Status"
           options={STATUS_FILTERS}
           selected={statusFilters}
@@ -692,6 +755,10 @@
   {users}
   {onTaskCreated}
   {onTaskDeleted}
+  onOpenTask={(id) => {
+    newTaskDraft = null;
+    detailTaskId = id;
+  }}
   formId="submit-work-project"
 />
 

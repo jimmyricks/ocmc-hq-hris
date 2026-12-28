@@ -175,6 +175,8 @@ class DtrBody(BaseModel):
 class RunTaskRow(BaseModel):
     task_id: str
     task_name: str
+    parent_task_id: Optional[str] = None
+    parent_task_name: Optional[str] = None
     project_id: Optional[str] = None
     project_name: Optional[str]
     reviewable: bool = False
@@ -301,6 +303,7 @@ class PayrollTaskTypeListItem(_RecordBase):
     unit: Optional[str]
     requires_approval: Optional[bool]
     submission_mode: Optional[str]
+    project_type: Optional[str]
     default_rate: Optional[Money]
     superseded_by: Optional[str]
     employee_rate_count: int

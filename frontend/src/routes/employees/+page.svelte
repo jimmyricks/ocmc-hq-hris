@@ -415,7 +415,7 @@
 {/if}
 
 <Dialog.Root bind:open={editorOpen}>
-  <Dialog.Content class="sm:max-w-md" aria-labelledby="employee-title">
+  <Dialog.Content class="sm:max-w-lg" aria-labelledby="employee-title">
     <form
       class="flex flex-col gap-5"
       onsubmit={(event) => {

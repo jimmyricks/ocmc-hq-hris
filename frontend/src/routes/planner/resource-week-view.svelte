@@ -234,7 +234,7 @@
                 {#if personAvatar}
                   <Avatar.Image src={personAvatar} alt={row.name} />
                 {/if}
-                <Avatar.Fallback class="text-sm font-bold">
+                <Avatar.Fallback seed={row.name} class="text-sm font-bold">
                   {resourceInitials(row.name)}
                 </Avatar.Fallback>
               </Avatar.Root>

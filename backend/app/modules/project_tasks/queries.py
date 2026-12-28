@@ -9,10 +9,19 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 from sqlalchemy import func, select
+from sqlalchemy.orm import aliased
 from sqlalchemy.sql import Select
 
 from app.core.framework.models.auth import User
-from app.modules.project_tasks.models import TaskAssignment
+from app.modules.project_tasks.models import Task, TaskAssignment
+
+
+def parent_task_ids_with_subtasks_select() -> Select:
+    """Select every task id referenced as a parent by at least one subtask."""
+    child_task = aliased(Task)
+    return select(child_task.parent_task_id).where(
+        child_task.parent_task_id.is_not(None)
+    )
 
 
 def assignee_display_name_expression():

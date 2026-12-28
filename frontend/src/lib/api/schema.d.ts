@@ -1728,6 +1728,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/project-tasks/tasks/{task_id}/subtasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Subtasks
+         * @description List the subtasks of a song task, in creation order.
+         */
+        get: operations["list_subtasks_api_project_tasks_tasks__task_id__subtasks_get"];
+        put?: never;
+        /**
+         * Create Subtask
+         * @description Create a subtask under an album_ep song task.
+         */
+        post: operations["create_subtask_api_project_tasks_tasks__task_id__subtasks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/project-tasks/subtasks/{subtask_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Subtask
+         * @description Edit a subtask's fields or replace its assignees (project managers only).
+         */
+        patch: operations["update_subtask_api_project_tasks_subtasks__subtask_id__patch"];
+        trace?: never;
+    };
+    "/api/project-tasks/tasks/{task_id}/subtasks/quick-add": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Quick Add Subtasks
+         * @description Create the Writing, Arrangement, Recording, Mixing and mastering subtasks in order.
+         */
+        post: operations["quick_add_subtasks_api_project_tasks_tasks__task_id__subtasks_quick_add_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/project-tasks/tasks/{task_id}/assign": {
         parameters: {
             query?: never;
@@ -5301,6 +5365,17 @@ export interface components {
             message?: string | null;
             data: components["schemas"]["PurchaseRequestRead"];
         };
+        /** DataResponse[SubtaskRead] */
+        DataResponse_SubtaskRead_: {
+            /**
+             * Status
+             * @default success
+             */
+            status: string;
+            /** Message */
+            message?: string | null;
+            data: components["schemas"]["SubtaskRead"];
+        };
         /** DataResponse[TaskApprovalRead] */
         DataResponse_TaskApprovalRead_: {
             /**
@@ -5458,6 +5533,18 @@ export interface components {
             message?: string | null;
             /** Data */
             data: components["schemas"]["PurchaseRequestRead"][];
+        };
+        /** DataResponse[list[SubtaskRead]] */
+        DataResponse_list_SubtaskRead__: {
+            /**
+             * Status
+             * @default success
+             */
+            status: string;
+            /** Message */
+            message?: string | null;
+            /** Data */
+            data: components["schemas"]["SubtaskRead"][];
         };
         /** DataResponse[list[TaskSubmissionListItem]] */
         DataResponse_list_TaskSubmissionListItem__: {
@@ -6751,6 +6838,8 @@ export interface components {
             requires_approval: boolean | null;
             /** Submission Mode */
             submission_mode: string | null;
+            /** Project Type */
+            project_type: string | null;
             /** Default Rate */
             default_rate: number | null;
             /** Superseded By */
@@ -7615,6 +7704,10 @@ export interface components {
             task_id: string;
             /** Task Name */
             task_name: string;
+            /** Parent Task Id */
+            parent_task_id?: string | null;
+            /** Parent Task Name */
+            parent_task_name?: string | null;
             /** Project Id */
             project_id?: string | null;
             /** Project Name */
@@ -7823,6 +7916,136 @@ export interface components {
             /** Catalog Id */
             catalog_id: string;
         };
+        /**
+         * SubtaskAssigneeRead
+         * @description One active assignee of a subtask, with display identity.
+         */
+        SubtaskAssigneeRead: {
+            /** User Id */
+            user_id: string;
+            /** Name */
+            name?: string | null;
+            /** Avatar Url */
+            avatar_url?: string | null;
+        };
+        /**
+         * SubtaskCreate
+         * @description Create a subtask under an album_ep song task.
+         *
+         *     The project and workspace are inherited from the parent task and are never
+         *     client-writable. ``assignee_ids`` may list two or more project members.
+         */
+        SubtaskCreate: {
+            /** Title */
+            title: string;
+            /** Task Type Id */
+            task_type_id: string;
+            /** Description */
+            description?: string | null;
+            /**
+             * Priority
+             * @default medium
+             * @enum {string}
+             */
+            priority: "low" | "medium" | "high" | "urgent";
+            /** Due Date */
+            due_date?: string | null;
+            /** Category Id */
+            category_id?: string | null;
+            /**
+             * Assignee Ids
+             * @default []
+             */
+            assignee_ids: string[];
+        };
+        /**
+         * SubtaskRead
+         * @description A subtask row with every active assignee, not just the first.
+         */
+        SubtaskRead: {
+            /** Id */
+            id: string;
+            /** Workspace Id */
+            workspace_id?: string | null;
+            /** Project Id */
+            project_id?: string | null;
+            /** Parent Task Id */
+            parent_task_id?: string | null;
+            /** Project Name */
+            project_name?: string | null;
+            /** Task Type Id */
+            task_type_id?: string | null;
+            /** Task Type Name */
+            task_type_name?: string | null;
+            /** Category Id */
+            category_id?: string | null;
+            /** Category Name */
+            category_name?: string | null;
+            /** Title */
+            title?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Priority */
+            priority?: string | null;
+            /** Status */
+            status?: string | null;
+            /** Workflow State */
+            workflow_state?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /** Payroll Period Id */
+            payroll_period_id?: string | null;
+            /**
+             * Payroll Locked
+             * @default false
+             */
+            payroll_locked: boolean;
+            /**
+             * Subtask Count
+             * @default 0
+             */
+            subtask_count: number;
+            /**
+             * Links
+             * @default []
+             */
+            links: components["schemas"]["TaskLinkRead"][];
+            /** Created By */
+            created_by?: string | null;
+            /** Created At */
+            created_at?: string | null;
+            /** Updated At */
+            updated_at?: string | null;
+            /**
+             * Assignees
+             * @default []
+             */
+            assignees: components["schemas"]["SubtaskAssigneeRead"][];
+            /** Latest Review Decision */
+            latest_review_decision?: string | null;
+            /** Latest Review Note */
+            latest_review_note?: string | null;
+        };
+        /**
+         * SubtaskUpdate
+         * @description Edit a subtask. ``assignee_ids`` replaces the active assignee set.
+         */
+        SubtaskUpdate: {
+            /** Title */
+            title?: string | null;
+            /** Task Type Id */
+            task_type_id?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Priority */
+            priority?: ("low" | "medium" | "high" | "urgent") | null;
+            /** Due Date */
+            due_date?: string | null;
+            /** Category Id */
+            category_id?: string | null;
+            /** Assignee Ids */
+            assignee_ids?: string[] | null;
+        };
         /** TagCreate */
         TagCreate: {
             /** Name */
@@ -8002,6 +8225,8 @@ export interface components {
             workspace_id?: string | null;
             /** Project Id */
             project_id?: string | null;
+            /** Parent Task Id */
+            parent_task_id?: string | null;
             /** Project Name */
             project_name?: string | null;
             /** Task Type Id */
@@ -8031,6 +8256,11 @@ export interface components {
              * @default false
              */
             payroll_locked: boolean;
+            /**
+             * Subtask Count
+             * @default 0
+             */
+            subtask_count: number;
             /**
              * Links
              * @default []
@@ -8079,6 +8309,8 @@ export interface components {
             workspace_id?: string | null;
             /** Project Id */
             project_id?: string | null;
+            /** Parent Task Id */
+            parent_task_id?: string | null;
             /** Project Name */
             project_name?: string | null;
             /** Task Type Id */
@@ -8108,6 +8340,11 @@ export interface components {
              * @default false
              */
             payroll_locked: boolean;
+            /**
+             * Subtask Count
+             * @default 0
+             */
+            subtask_count: number;
             /**
              * Links
              * @default []
@@ -8234,6 +8471,8 @@ export interface components {
              * @enum {string}
              */
             submission_mode: "link" | "text";
+            /** Project Type */
+            project_type?: ("album_ep" | "event" | "general") | null;
             /** Default Rate */
             default_rate?: number | string | null;
         };
@@ -8254,6 +8493,8 @@ export interface components {
             requires_approval?: boolean | null;
             /** Submission Mode */
             submission_mode?: string | null;
+            /** Project Type */
+            project_type?: string | null;
             /** Default Rate */
             default_rate?: number | null;
         };
@@ -8269,6 +8510,8 @@ export interface components {
             requires_approval?: boolean | null;
             /** Submission Mode */
             submission_mode?: ("link" | "text") | null;
+            /** Project Type */
+            project_type?: ("album_ep" | "event" | "general") | null;
             /** Default Rate */
             default_rate?: number | string | null;
         };
@@ -12288,6 +12531,7 @@ export interface operations {
                 assignee_ids?: string[] | null;
                 state?: string | null;
                 states?: string[] | null;
+                task_type_ids?: string[] | null;
                 search?: string | null;
                 page?: number;
                 page_size?: number;
@@ -12325,6 +12569,7 @@ export interface operations {
             query?: {
                 project_id?: string | null;
                 states?: string[] | null;
+                task_type_ids?: string[] | null;
                 search?: string | null;
                 page?: number;
                 page_size?: number;
@@ -12653,6 +12898,147 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_subtasks_api_project_tasks_tasks__task_id__subtasks_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataResponse_list_SubtaskRead__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_subtask_api_project_tasks_tasks__task_id__subtasks_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Workspace-ID"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubtaskCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataResponse_SubtaskRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_subtask_api_project_tasks_subtasks__subtask_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                subtask_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubtaskUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataResponse_SubtaskRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    quick_add_subtasks_api_project_tasks_tasks__task_id__subtasks_quick_add_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataResponse_list_SubtaskRead__"];
                 };
             };
             /** @description Validation Error */
@@ -14333,6 +14719,7 @@ export interface operations {
                 requires_approval?: boolean | null;
                 submission_mode?: string | null;
                 unit?: string | null;
+                project_type?: string | null;
                 page?: number;
                 page_size?: number;
             };

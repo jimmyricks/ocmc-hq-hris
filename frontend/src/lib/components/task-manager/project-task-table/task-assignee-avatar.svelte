@@ -12,5 +12,5 @@
   {#if src}
     <Avatar.Image {src} alt={name ?? ""} />
   {/if}
-  <Avatar.Fallback class="text-xs">{name ? initials(name) : "—"}</Avatar.Fallback>
+  <Avatar.Fallback seed={name ?? userId} class="text-xs">{name ? initials(name) : "—"}</Avatar.Fallback>
 </Avatar.Root>

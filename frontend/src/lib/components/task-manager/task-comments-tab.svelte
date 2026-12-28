@@ -129,7 +129,7 @@
               {#if authorAvatar}
                 <Avatar.Image src={authorAvatar} alt={userName(comment.author_id)} />
               {/if}
-              <Avatar.Fallback>{userInitials(comment.author_id)}</Avatar.Fallback>
+              <Avatar.Fallback seed={userName(comment.author_id)}>{userInitials(comment.author_id)}</Avatar.Fallback>
             </Avatar.Root>
           </Message.Avatar>
           <Message.Content>

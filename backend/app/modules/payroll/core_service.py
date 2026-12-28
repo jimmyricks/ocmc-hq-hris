@@ -36,7 +36,10 @@ from app.modules.project_tasks.models import (
     ProjectMember,
     Task,
     TaskAssignment,
+    TaskSubmission,
 )
+from app.modules.project_tasks.queries import parent_task_ids_with_subtasks_select
+from app.application.services.workflows.workflow_ledger_service import log_workflow_transition
 
 PERIOD_TRANSITIONS = {
     "OPEN": {"LOCKED"},
@@ -58,7 +61,121 @@ def transition(period: PayrollPeriod, target: str, actor_id: str | None) -> None
     period.last_modified_by = actor_id
 
 
+async def log_period_transition(
+    db: AsyncSession,
+    period: PayrollPeriod,
+    previous_status: str,
+    target: str,
+    actor_id: str | None,
+    extra_new_values: dict[str, Any] | None = None,
+) -> None:
+    """Audit and ledger a payroll-period state change in the open transaction."""
+    await log_workflow_transition(
+        entity_type="payroll_period",
+        record_id=period.id,
+        previous_state=previous_status,
+        next_state=target,
+        action=target.lower(),
+        changed_by=actor_id,
+        db=db,
+    )
+    new_values = {"status": target}
+    if extra_new_values:
+        new_values.update(extra_new_values)
+    await AuditLogService.log_event(
+        db,
+        entity="payroll_period",
+        record_id=period.id,
+        action="update",
+        actor_id=actor_id,
+        old_values={"status": previous_status},
+        new_values=new_values,
+    )
+
+
 class PayrollCoreService:
+    @staticmethod
+    async def _resolve_task_payees(
+        db: AsyncSession, tasks: list[Task]
+    ) -> dict[str, str]:
+        """Resolve one deterministic payee for every approved task.
+
+        The approved submission that carries the pay snapshot wins, even when its
+        assignment has since been deactivated. Legacy approved tasks without an
+        approved submission fall back to their first active assignment in
+        ``idx``/``id`` order.
+        """
+        task_ids = [task.id for task in tasks]
+        if not task_ids:
+            return {}
+
+        submission_rows = (
+            await db.execute(
+                select(
+                    TaskAssignment.task_id,
+                    TaskAssignment.user_id,
+                    TaskSubmission.submitted_by,
+                    TaskSubmission.approved_amount,
+                )
+                .join(
+                    TaskSubmission,
+                    TaskSubmission.task_assignment_id == TaskAssignment.id,
+                )
+                .where(
+                    TaskAssignment.task_id.in_(task_ids),
+                    TaskSubmission.status == "approved",
+                )
+                .order_by(
+                    TaskAssignment.task_id,
+                    TaskSubmission.submitted_at.desc().nullslast(),
+                    TaskSubmission.version.desc().nullslast(),
+                    TaskSubmission.id.asc(),
+                )
+            )
+        ).all()
+        submissions_by_task: dict[str, list[Any]] = {}
+        for row in submission_rows:
+            submissions_by_task.setdefault(row.task_id, []).append(row)
+
+        payees: dict[str, str] = {}
+        for task in tasks:
+            rows = submissions_by_task.get(task.id, [])
+            if not rows:
+                continue
+            chosen = next(
+                (
+                    row
+                    for row in rows
+                    if row.approved_amount is not None
+                    and row.approved_amount == task.pay_amount
+                ),
+                rows[0],
+            )
+            payee_id = chosen.user_id or chosen.submitted_by
+            if payee_id:
+                payees[task.id] = payee_id
+
+        legacy_task_ids = [task.id for task in tasks if task.id not in payees]
+        if legacy_task_ids:
+            assignment_rows = (
+                await db.execute(
+                    select(TaskAssignment.task_id, TaskAssignment.user_id)
+                    .where(
+                        TaskAssignment.task_id.in_(legacy_task_ids),
+                        TaskAssignment.is_active.is_(True),
+                    )
+                    .order_by(
+                        TaskAssignment.task_id,
+                        TaskAssignment.idx.asc(),
+                        TaskAssignment.id.asc(),
+                    )
+                )
+            ).all()
+            for task_id, user_id in assignment_rows:
+                if task_id not in payees and user_id:
+                    payees[task_id] = user_id
+        return payees
+
     @staticmethod
     async def _calculation_settings(db: AsyncSession) -> dict[str, Any]:
         config = await db.scalar(select(PayrollSettings).order_by(PayrollSettings.id).limit(1))
@@ -94,38 +211,51 @@ class PayrollCoreService:
         period_start = datetime.combine(period.start_date, time.min, tzinfo=local_tz)
         period_end = datetime.combine(period.end_date + timedelta(days=1), time.min, tzinfo=local_tz)
         try:
+            previous_status = period.status
             transition(period, "LOCKED", actor_id)
             period.locked_at = now
             period.locked_by = actor_id
+            await log_period_transition(
+                db, period, previous_status, "LOCKED", actor_id,
+                {"locked_at": now.isoformat()},
+            )
             await db.flush()
 
-            task_rows = (await db.execute(
-                select(Task, TaskAssignment.user_id)
-                .join(TaskAssignment, TaskAssignment.task_id == Task.id)
-                .where(
-                    Task.payroll_period_id.is_(None),
-                    Task.status == "approved",
-                    Task.id.not_in(
-                        select(PayrollRunTask.task_id).where(PayrollRunTask.carried_over_at.is_(None))
-                    ),
-                    Task.approved_at.is_not(None),
-                    Task.approved_at >= period_start,
-                    Task.approved_at < period_end,
-                    Task.approved_at <= now,
-                    Task.pay_amount.is_not(None),
-                    TaskAssignment.is_active.is_(True),
-                )
-                .with_for_update()
-            )).all()
+            eligible_tasks = list(
+                (
+                    await db.scalars(
+                        select(Task)
+                        .where(
+                            Task.payroll_period_id.is_(None),
+                            Task.status == "approved",
+                            Task.id.not_in(
+                                select(PayrollRunTask.task_id).where(
+                                    PayrollRunTask.carried_over_at.is_(None)
+                                )
+                            ),
+                            Task.id.not_in(parent_task_ids_with_subtasks_select()),
+                            Task.approved_at.is_not(None),
+                            Task.approved_at >= period_start,
+                            Task.approved_at < period_end,
+                            Task.approved_at <= now,
+                            Task.pay_amount.is_not(None),
+                        )
+                        .order_by(Task.approved_at.asc(), Task.id.asc())
+                        .with_for_update()
+                    )
+                ).all()
+            )
+            payee_by_task = await PayrollCoreService._resolve_task_payees(
+                db, eligible_tasks
+            )
             eligible_by_employee: dict[str, list[Task]] = {}
-            seen_tasks: set[str] = set()
-            for task, employee_id in task_rows:
-                if task.id in seen_tasks:
+            for task in eligible_tasks:
+                employee_id = payee_by_task.get(task.id)
+                if not employee_id:
                     continue
                 employee = await db.get(User, employee_id)
                 if not employee:
                     continue
-                seen_tasks.add(task.id)
                 eligible_by_employee.setdefault(employee_id, []).append(task)
 
             employees = list((await db.scalars(
@@ -177,7 +307,9 @@ class PayrollCoreService:
                     db.add(PayrollRunTask(payroll_run_id=run.id, task_id=task.id, included=False))
                 await PayrollCoreService._recompute(db, run, period, employee, include_tasks=False)
 
+            previous_status = period.status
             transition(period, "IN_REVIEW", actor_id)
+            await log_period_transition(db, period, previous_status, "IN_REVIEW", actor_id)
 
             project_ids = {
                 task.project_id
@@ -495,6 +627,7 @@ class PayrollCoreService:
     async def approve_run(db: AsyncSession, run_id: str, actor_id: str):
         run, period, employee, _, adjustments, task_rows, computed = await PayrollCoreService._get_run_for_update(db, run_id)
         PayrollCoreService._ensure_draft(run, period)
+        run_previous_status = run.status
         if run.is_monthly and run.dtr_status != "APPROVED":
             raise ConflictError("Approve DTR before approving the payslip")
         unreviewed_tasks = await db.scalar(
@@ -555,6 +688,21 @@ class PayrollCoreService:
         )
         db.add(payslip)
         await db.flush()
+        await AuditLogService.log_event(
+            db,
+            entity="payslip",
+            record_id=payslip.id,
+            action="create",
+            actor_id=actor_id,
+            new_values={
+                "payroll_run_id": run.id,
+                "payroll_period_id": period.id,
+                "employee_id": employee.id,
+                "gross_pay": payslip.gross_pay,
+                "total_deductions": payslip.total_deductions,
+                "net_pay": payslip.net_pay,
+            },
+        )
         draft_lines = (await db.scalars(select(PayrollRunLine).where(
             PayrollRunLine.payroll_run_id == run.id
         ))).all()
@@ -565,8 +713,6 @@ class PayrollCoreService:
                 reference_type=line.reference_type, reference_id=line.reference_id,
                 created_by=actor_id,
             ))
-        from app.application.services.workflows.workflow_ledger_service import log_workflow_transition
-
         for task, included in task_rows:
             if included:
                 task.payslip_id = payslip.id
@@ -596,10 +742,24 @@ class PayrollCoreService:
                     old_values={"status": previous_status},
                     new_values={"status": "closed"},
                 )
+        approved_at = datetime.now(timezone.utc)
         run.status = "APPROVED"
         run.approved_by = actor_id
-        run.approved_at = datetime.now(timezone.utc)
+        run.approved_at = approved_at
         run.last_modified_by = actor_id
+        await AuditLogService.log_event(
+            db,
+            entity="payroll_run",
+            record_id=run.id,
+            action="update",
+            actor_id=actor_id,
+            old_values={"status": run_previous_status},
+            new_values={
+                "status": "APPROVED",
+                "approved_at": approved_at.isoformat(),
+                "payslip_id": payslip.id,
+            },
+        )
         await db.commit()
         return payslip
 
@@ -619,9 +779,15 @@ class PayrollCoreService:
             raise ConflictError("Approve every employee payslip before approving the period")
         if any(run.is_monthly and run.dtr_status != "APPROVED" for run in runs):
             raise ConflictError("Resolve and approve each full-time DTR before approving the period")
+        previous_status = period.status
         transition(period, "APPROVED", actor_id)
+        approved_at = datetime.now(timezone.utc)
         period.approved_by = actor_id
-        period.approved_at = datetime.now(timezone.utc)
+        period.approved_at = approved_at
+        await log_period_transition(
+            db, period, previous_status, "APPROVED", actor_id,
+            {"approved_at": approved_at.isoformat()},
+        )
         await db.commit()
         return period
 
@@ -647,16 +813,12 @@ class PayrollCoreService:
             raise ConflictError("All employee payslips must be approved before payment")
         old_status = period.status
         transition(period, "PAID", actor_id)
+        paid_at = datetime.now(timezone.utc)
         period.paid_by = actor_id
-        period.paid_at = datetime.now(timezone.utc)
-        await AuditLogService.log_event(
-            db,
-            entity="payroll_period",
-            record_id=period.id,
-            action="update",
-            actor_id=actor_id,
-            old_values={"status": old_status},
-            new_values={"status": "PAID", "paid_at": period.paid_at.isoformat()},
+        period.paid_at = paid_at
+        await log_period_transition(
+            db, period, old_status, "PAID", actor_id,
+            {"paid_at": paid_at.isoformat()},
         )
         await db.commit()
         return period
@@ -675,12 +837,57 @@ class PayrollCoreService:
         reason = reason.strip()
         if len(reason) < 3:
             raise BadRequestError("A carry-over reason is required")
+        carried_over_at = datetime.now(timezone.utc)
         link.carried_over_by = actor_id
-        link.carried_over_at = datetime.now(timezone.utc)
+        link.carried_over_at = carried_over_at
         link.carry_over_reason = reason
+        previous_status = task.status
+        previous_period_id = task.payroll_period_id
         task.payroll_period_id = None
         task.status = "approved"
         task.last_modified_by = actor_id
+        await log_workflow_transition(
+            entity_type="task",
+            record_id=task.id,
+            previous_state=previous_status,
+            next_state="approved",
+            action="carry_over",
+            changed_by=actor_id,
+            db=db,
+            triggered_by_entity_type="payroll_run",
+            triggered_by_record_id=run.id,
+            notes=reason,
+        )
+        await AuditLogService.log_event(
+            db,
+            entity="task",
+            record_id=task.id,
+            action="update",
+            actor_id=actor_id,
+            old_values={
+                "status": previous_status,
+                "payroll_period_id": previous_period_id,
+            },
+            new_values={
+                "status": "approved",
+                "payroll_period_id": None,
+                "carry_over_reason": reason,
+                "carried_over_at": carried_over_at.isoformat(),
+            },
+        )
+        await AuditLogService.log_event(
+            db,
+            entity="payroll_run_task",
+            record_id=task.id,
+            action="update",
+            actor_id=actor_id,
+            old_values={"payroll_run_id": run.id, "carried_over_at": None},
+            new_values={
+                "payroll_run_id": run.id,
+                "carried_over_at": carried_over_at.isoformat(),
+                "carry_over_reason": reason,
+            },
+        )
         await db.commit()
 
     @staticmethod

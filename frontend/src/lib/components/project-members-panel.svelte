@@ -324,7 +324,7 @@
                 {#if user?.avatar_url}
                   <Avatar.Image src={user.avatar_url} alt={displayName} />
                 {/if}
-                <Avatar.Fallback>{initials(displayName)}</Avatar.Fallback>
+                <Avatar.Fallback seed={displayName}>{initials(displayName)}</Avatar.Fallback>
               </Avatar.Root>
             </Item.Media>
             <Item.Content class="min-w-0">

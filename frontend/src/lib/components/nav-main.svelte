@@ -76,7 +76,7 @@
   <Sidebar.Menu>
     {#each items as item (item.title)}
       {#if item.items?.length}
-        <Collapsible.Root open={itemIsActive(item)} class="group/collapsible">
+        <Collapsible.Root open class="group/collapsible">
           {#snippet child({ props })}
             <Sidebar.MenuItem {...props}>
               <Collapsible.Trigger>

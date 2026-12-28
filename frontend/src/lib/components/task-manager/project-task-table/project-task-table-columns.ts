@@ -2,7 +2,7 @@ import {
   createColumnHelper,
   renderComponent,
 } from "@tanstack/svelte-table";
-import type { Task, TaskType } from "$lib/task-manager/types.js";
+import type { Task, TaskTreeRow, TaskType } from "$lib/task-manager/types.js";
 import type { ProjectTaskTableFeatures } from "./project-task-table-features.js";
 import TaskAssigneeCell from "./task-assignee-cell.svelte";
 import TaskDueCell from "./task-due-cell.svelte";
@@ -16,7 +16,7 @@ import TaskTableHeader from "./task-table-header.svelte";
 import TaskTitleCell from "./task-title-cell.svelte";
 import TaskTypeCell from "./task-type-cell.svelte";
 
-const columnHelper = createColumnHelper<ProjectTaskTableFeatures, Task>();
+const columnHelper = createColumnHelper<ProjectTaskTableFeatures, TaskTreeRow>();
 
 function header(title: string) {
   return () => renderComponent(TaskTableHeader, { title });
@@ -25,6 +25,7 @@ function header(title: string) {
 export function createProjectTaskColumns(
   taskTypes: TaskType[],
   onOpen: (task: Task) => void,
+  onExpandTask: (task: TaskTreeRow) => void,
 ) {
   return columnHelper.columns([
     columnHelper.display({
@@ -54,9 +55,18 @@ export function createProjectTaskColumns(
         const taskType = taskTypes.find(
           (type) => type.id === row.original.task_type_id,
         );
+        const expandable = (row.original.subtask_count ?? 0) > 0;
         return renderComponent(TaskTitleCell, {
           task: row.original,
           typeName: row.original.task_type_name ?? taskType?.name,
+          depth: row.depth,
+          expandable,
+          expanded: row.getIsExpanded(),
+          onToggleExpand: () => {
+            const expanding = !row.getIsExpanded();
+            row.toggleExpanded();
+            if (expanding) onExpandTask(row.original);
+          },
           onOpen,
         });
       },

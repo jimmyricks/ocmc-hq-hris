@@ -34,12 +34,21 @@
   import Trash2Icon from "@lucide/svelte/icons/trash-2";
   import XIcon from "@lucide/svelte/icons/x";
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
+  import {
+    PROJECT_TYPE_LABELS,
+    PROJECT_TYPE_OPTIONS,
+    type ProjectType,
+  } from "$lib/task-manager/project-types.js";
 
   const UNIT_OPTIONS = [
     { value: "per_task", label: "Per Task" },
     { value: "per_hour", label: "Per Hour" },
     { value: "per_deliverable", label: "Per Deliverable" },
     { value: "per_unit", label: "Per Unit" },
+  ];
+  const PROJECT_SCOPE_OPTIONS = [
+    { value: "shared", label: "All projects" },
+    ...PROJECT_TYPE_OPTIONS.map(({ value, label }) => ({ value, label })),
   ];
 
   const appState = useAppState();
@@ -54,6 +63,7 @@
   let approvalFilters = $state<string[]>([]);
   let submissionFilters = $state<string[]>([]);
   let unitFilters = $state<string[]>([]);
+  let projectTypeFilters = $state<string[]>([]);
   let summary = $state<{
     total: number;
     requires_approval_count: number;
@@ -70,6 +80,7 @@
   let unit = $state<TaskTypeCreateBody["unit"]>("per_task");
   let requiresApproval = $state(true);
   let submissionMode = $state<TaskTypeCreateBody["submission_mode"]>("link");
+  let projectScope = $state<"shared" | ProjectType>("shared");
   let defaultRate = $state("");
 
   const canManageCatalog = $derived(appState.can("task_type", "can_create"));
@@ -107,6 +118,10 @@
     return selected.length === 1 ? selected[0] : undefined;
   }
 
+  function text(value: unknown) {
+    return value === null || value === undefined ? "" : String(value).trim();
+  }
+
   function toggleFilter(
     current: string[],
     value: string,
@@ -121,7 +136,8 @@
   const filtersActive = $derived(
     approvalFilters.length > 0 ||
       submissionFilters.length > 0 ||
-      unitFilters.length > 0,
+      unitFilters.length > 0 ||
+      projectTypeFilters.length > 0,
   );
 
   async function loadData(page = recordsPage) {
@@ -136,6 +152,7 @@
           requiresApproval: requiresApprovalFilter(),
           submissionMode: singleFilter(submissionFilters),
           unit: singleFilter(unitFilters),
+          projectType: singleFilter(projectTypeFilters),
         },
       );
       if (!result.items.length && result.total > 0 && page > 1) {
@@ -197,6 +214,21 @@
     setRecordsPage(1);
   }
 
+  function setProjectTypeFilter(value: string, checked: boolean) {
+    projectTypeFilters = toggleFilter(projectTypeFilters, value, checked);
+    setRecordsPage(1);
+  }
+
+  function clearProjectTypeFilters() {
+    projectTypeFilters = [];
+    setRecordsPage(1);
+  }
+
+  function projectScopeLabel(value: string | null | undefined) {
+    if (!value) return "All projects";
+    return PROJECT_TYPE_LABELS[value as ProjectType] ?? value;
+  }
+
   function unitLabel(value: string | null | undefined) {
     return (
       UNIT_OPTIONS.find((option) => option.value === value)?.label ??
@@ -211,6 +243,12 @@
       label: "Task Type",
       value: (record: PayrollTaskType) => record.name,
       description: (record: PayrollTaskType) => record.description ?? "",
+      sortable: false,
+    },
+    {
+      id: "project-scope",
+      label: "Project Scope",
+      value: (record: PayrollTaskType) => projectScopeLabel(record.project_type),
       sortable: false,
     },
     {
@@ -258,6 +296,7 @@
     unit = "per_task";
     requiresApproval = true;
     submissionMode = "link";
+    projectScope = "shared";
     defaultRate = "";
     modalOpen = true;
   }
@@ -281,6 +320,7 @@
     unit = asUnit(record.unit);
     requiresApproval = record.requires_approval ?? true;
     submissionMode = asSubmissionMode(record.submission_mode);
+    projectScope = (record.project_type as ProjectType | null) ?? "shared";
     defaultRate = record.default_rate != null ? String(record.default_rate) : "";
     formErrors.clearAll();
     modalOpen = true;
@@ -291,9 +331,10 @@
   async function handleSave() {
     formErrors.clearAll();
     const nameValid = formErrors.requireText("name", name, "Task type name");
+    const rateText = text(defaultRate);
     const rateValid =
-      !defaultRate.trim() ||
-      formErrors.requirePositiveNumber("defaultRate", defaultRate, "Default rate", { allowZero: true });
+      !rateText ||
+      formErrors.requirePositiveNumber("defaultRate", rateText, "Default rate", { allowZero: true });
     if (!nameValid || !rateValid) {
       return;
     }
@@ -305,7 +346,8 @@
         unit,
         requires_approval: requiresApproval,
         submission_mode: submissionMode,
-        default_rate: defaultRate.trim() ? Number(defaultRate) : null,
+        project_type: projectScope === "shared" ? null : projectScope,
+        default_rate: rateText ? Number(rateText) : null,
       };
       if (isEdit && editingId) {
         await updateTaskType(editingId, data);
@@ -433,6 +475,14 @@
           onchange={setUnitFilter}
           onclear={clearUnitFilters}
         />
+
+        <FilterPopover
+          label="Project Scope"
+          options={PROJECT_SCOPE_OPTIONS}
+          selected={projectTypeFilters}
+          onchange={setProjectTypeFilter}
+          onclear={clearProjectTypeFilters}
+        />
       </div>
     </DataTableToolbar>
 
@@ -455,7 +505,7 @@
       <DataTable
         data={records}
         columns={catalogColumns}
-        mobileColumns={["unit", "approval", "employees"]}
+        mobileColumns={["project-scope", "unit", "approval"]}
         caption="Task Types"
         emptyText={appliedSearch || filtersActive
           ? "No matching task types"
@@ -560,6 +610,31 @@
             rows={3}
             maxlength={1000}
           ></Textarea>
+        </Field.Field>
+
+        <Field.Field>
+          <Field.Label for="tt-project-scope">Project Scope</Field.Label>
+          <Select.Root
+            type="single"
+            value={projectScope}
+            onValueChange={(v) => (projectScope = v as typeof projectScope)}
+            items={PROJECT_SCOPE_OPTIONS}
+          >
+            <Select.Trigger size="sm" id="tt-project-scope" class="w-full min-w-0" aria-describedby="tt-project-scope-help">
+              <Select.Value />
+            </Select.Trigger>
+            <Select.Content>
+              <Select.Group>
+                {#each PROJECT_SCOPE_OPTIONS as option (option.value)}
+                  <Select.Item value={option.value} label={option.label}>{option.label}</Select.Item>
+                {/each}
+              </Select.Group>
+            </Select.Content>
+          </Select.Root>
+          <Field.Description id="tt-project-scope-help" class="whitespace-normal">
+            All projects keeps the type available everywhere. A specific scope hides it
+            from task forms for other project types.
+          </Field.Description>
         </Field.Field>
 
         <div class="grid gap-4 sm:grid-cols-2">

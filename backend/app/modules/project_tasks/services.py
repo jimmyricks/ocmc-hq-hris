@@ -58,6 +58,17 @@ async def _insert(db: AsyncSession, model: type, data: dict[str, Any]) -> Any:
     return record
 
 
+def ensure_task_type_matches_project(task_type: TaskType, project: Project) -> None:
+    """Reject writes that use a project-scoped task type outside that project type."""
+    scope = getattr(task_type, "project_type", None)
+    if not scope or scope == project.project_type:
+        return
+    labels = {"album_ep": "Album / EP", "event": "Event", "general": "General"}
+    raise BadRequestError(
+        f'"{task_type.name}" is only available for {labels.get(scope, scope)} projects'
+    )
+
+
 async def is_task_reviewer(db: AsyncSession, user: Any, project: Project | None) -> bool:
     """Return whether the user may review task submissions for this project."""
     if project is None:
@@ -205,6 +216,22 @@ class ProjectTaskService:
             raise BadRequestError("Project manager must be an active user")
         if changes.get("is_continuous"):
             changes["end_date"] = None
+        if "project_type" in changes and changes["project_type"] != record.project_type:
+            new_project_type = changes["project_type"]
+            incompatible_task = await db.scalar(
+                select(Task.id)
+                .join(TaskType, Task.task_type_id == TaskType.id)
+                .where(
+                    Task.project_id == record.id,
+                    TaskType.project_type.is_not(None),
+                    TaskType.project_type != new_project_type,
+                )
+                .limit(1)
+            )
+            if incompatible_task:
+                raise BadRequestError(
+                    "Project type cannot be changed while tasks use task types scoped to another project type"
+                )
         start_date = changes.get("start_date", record.start_date)
         end_date = changes.get("end_date", record.end_date)
         if start_date and end_date and end_date < start_date:
@@ -293,6 +320,12 @@ class ProjectTaskService:
             raise ConflictError("A payroll-locked task cannot be deleted")
         if record.status not in TASK_DELETABLE_STATUSES:
             raise ForbiddenError("Tasks cannot be deleted after they move beyond In Progress")
+        if await db.scalar(
+            select(Task.id).where(Task.parent_task_id == record.id).limit(1)
+        ):
+            raise ConflictError(
+                "This task has subtasks and cannot be deleted until they are removed"
+            )
 
         assignment_ids = list(
             (
@@ -401,7 +434,13 @@ class ProjectTaskService:
         await db.commit()
 
     @staticmethod
-    async def update_task(db: AsyncSession, user: Any, record: Task, changes: dict[str, Any]) -> Task:
+    async def update_task(
+        db: AsyncSession,
+        user: Any,
+        record: Task,
+        changes: dict[str, Any],
+        commit: bool = True,
+    ) -> Task:
         old_values = jsonable_encoder({key: getattr(record, key) for key in changes})
         for key, value in changes.items():
             setattr(record, key, value)
@@ -416,12 +455,18 @@ class ProjectTaskService:
             new_values=jsonable_encoder(changes),
         )
         await notify_task_watchers(db, record, exclude_user_id=user.id)
-        await db.commit()
-        await db.refresh(record)
+        if commit:
+            await db.commit()
+            await db.refresh(record)
         return record
 
     @staticmethod
-    async def create_task(db: AsyncSession, user: Any, data: dict[str, Any]) -> Task:
+    async def create_task(
+        db: AsyncSession,
+        user: Any,
+        data: dict[str, Any],
+        commit: bool = True,
+    ) -> Task:
         """Create a task, generate its key, and write an audit log."""
         project = await db.get(Project, data.get("project_id"))
         if not project:
@@ -429,6 +474,7 @@ class ProjectTaskService:
         task_type = await db.get(TaskType, data.get("task_type_id"))
         if not task_type:
             raise NotFoundError("Task Type", data.get("task_type_id"))
+        ensure_task_type_matches_project(task_type, project)
         if data.get("workspace_id") not in (None, project.workspace_id):
             raise BadRequestError("Task department is derived from its project")
         data["workspace_id"] = project.workspace_id
@@ -453,8 +499,9 @@ class ProjectTaskService:
             new_values=record_to_dict(record),
         )
         await notify_task_watchers(db, record, exclude_user_id=user.id)
-        await db.commit()
-        await db.refresh(record)
+        if commit:
+            await db.commit()
+            await db.refresh(record)
         return record
 
     # ------------------------------------------------------------------
@@ -475,8 +522,13 @@ class ProjectTaskService:
         db: AsyncSession,
         user: Any,
         task: Task | None = None,
+        deactivate_others: bool = True,
     ) -> Task | None:
-        """Deactivate previous assignments, update task status, notify assignee."""
+        """Deactivate previous assignments, update task status, notify assignee.
+
+        Multi-assignee subtasks pass ``deactivate_others=False`` so every
+        assignee keeps an active assignment row.
+        """
         task = task or await db.get(Task, record.task_id)
         if not task:
             return None
@@ -486,16 +538,17 @@ class ProjectTaskService:
         old_status = task.status
         now = datetime.utcnow()
 
-        # Deactivate earlier active assignments for this task
-        await db.execute(
-            update(TaskAssignment)
-            .where(
-                TaskAssignment.task_id == record.task_id,
-                TaskAssignment.id != record.id,
-                TaskAssignment.is_active == True,
+        if deactivate_others:
+            # Deactivate earlier active assignments for this task
+            await db.execute(
+                update(TaskAssignment)
+                .where(
+                    TaskAssignment.task_id == record.task_id,
+                    TaskAssignment.id != record.id,
+                    TaskAssignment.is_active == True,
+                )
+                .values(is_active=False, unassigned_at=now, status="reassigned")
             )
-            .values(is_active=False, unassigned_at=now, status="reassigned")
-        )
 
         new_status = old_status
         has_configured_workflow = bool(
@@ -547,6 +600,10 @@ class ProjectTaskService:
 
         if task.status in {"approved", "closed", "cancelled"}:
             raise BadRequestError("Cannot assign a task that is already completed or cancelled")
+        if task.parent_task_id:
+            raise BadRequestError(
+                "Subtask assignments are managed as a list through the subtask endpoint"
+            )
 
         assignee = await db.get(User, user_id)
         if not assignee or not assignee.is_active:
@@ -646,6 +703,324 @@ class ProjectTaskService:
         }
 
 
+QUICK_ADD_SUBTASK_NAMES = (
+    "Writing",
+    "Arrangement",
+    "Recording",
+    "Mixing and mastering",
+)
+
+
+class SubtaskService:
+    """Application helpers for album_ep subtasks.
+
+    A subtask is a task row whose ``parent_task_id`` points at the song task.
+    Only projects of type ``album_ep`` may have subtasks. Unlike top-level
+    tasks, a subtask can keep several active assignees at once, and only
+    users with task-management rights (system administrators, the project
+    manager, or project members with the manager role) may change them.
+    """
+
+    @staticmethod
+    async def can_manage_assignments(db: AsyncSession, user: Any, project: Project) -> bool:
+        """Whether the user has task-management rights on this project."""
+        from app.modules.workspaces.services import WorkspaceService
+
+        if WorkspaceService.is_admin(
+            getattr(user, "roles", []) or [], getattr(user, "is_superuser", False)
+        ):
+            return True
+        if project.manager_id and project.manager_id == getattr(user, "id", None):
+            return True
+        return bool(
+            await db.scalar(
+                select(ProjectMember.id).where(
+                    ProjectMember.project_id == project.id,
+                    ProjectMember.user_id == getattr(user, "id", None),
+                    ProjectMember.role == "manager",
+                    ProjectMember.is_active.is_(True),
+                )
+            )
+        )
+
+    @staticmethod
+    async def _require_parent(db: AsyncSession, parent_task_id: str) -> tuple[Task, Project]:
+        """Load the parent task and its project, enforcing the album_ep rule."""
+        parent = await db.get(Task, parent_task_id)
+        if not parent:
+            raise NotFoundError("Task", parent_task_id)
+        if parent.parent_task_id:
+            raise BadRequestError("Subtasks cannot have their own subtasks")
+        project = await db.get(Project, parent.project_id)
+        if not project:
+            raise NotFoundError("Project", parent.project_id)
+        if project.project_type != "album_ep":
+            raise BadRequestError(
+                "Subtasks can only be added to tasks in an Album / EP project"
+            )
+        return parent, project
+
+    @staticmethod
+    async def _validate_assignees(
+        db: AsyncSession, project: Project, assignee_ids: list[str]
+    ) -> list[str]:
+        """Every assignee must be an active user and active project member."""
+        unique_ids = list(dict.fromkeys(assignee_ids))
+        for assignee_id in unique_ids:
+            assignee = await db.get(User, assignee_id)
+            if not assignee or not assignee.is_active:
+                raise BadRequestError("Every assignee must be an active user")
+            membership = await db.scalar(
+                select(ProjectMember.id).where(
+                    ProjectMember.project_id == project.id,
+                    ProjectMember.user_id == assignee_id,
+                    ProjectMember.is_active.is_(True),
+                )
+            )
+            if not membership:
+                raise BadRequestError(
+                    "Assignees must be active members of the project"
+                )
+        return unique_ids
+
+    @staticmethod
+    async def _add_assignment(
+        db: AsyncSession, user: Any, task: Task, assignee_id: str
+    ) -> TaskAssignment:
+        """Add one active assignee without deactivating the others."""
+        idx = await ProjectTaskService.next_assignment_index(db, task.id)
+        now = datetime.utcnow()
+        record = await _insert(
+            db,
+            TaskAssignment,
+            {
+                "id": str(uuid4()),
+                "task_id": task.id,
+                "user_id": assignee_id,
+                "idx": idx,
+                "assigned_by": user.id,
+                "assigned_at": now,
+                "is_active": True,
+                "status": "active",
+                "created_by": user.id,
+                "last_modified_by": user.id,
+            },
+        )
+        await ProjectTaskService.post_create_assignment(
+            record, db, user, task=task, deactivate_others=False
+        )
+        await AuditLogService.log_event(
+            db,
+            entity="task_assignment",
+            record_id=record.id,
+            action="create",
+            actor_id=user.id,
+            old_values=None,
+            new_values=record_to_dict(record),
+        )
+        return record
+
+    @staticmethod
+    async def create_subtask(
+        db: AsyncSession,
+        user: Any,
+        parent_task_id: str,
+        data: dict[str, Any],
+        commit: bool = True,
+    ) -> Task:
+        """Create a subtask under an album_ep song task."""
+        parent, project = await SubtaskService._require_parent(db, parent_task_id)
+        assignee_ids = list(data.pop("assignee_ids", None) or [])
+        if not await SubtaskService.can_manage_assignments(db, user, project):
+            raise ForbiddenError("Only project managers can define subtasks")
+        unique_ids = await SubtaskService._validate_assignees(db, project, assignee_ids)
+
+        data["project_id"] = parent.project_id
+        data["workspace_id"] = parent.workspace_id
+        data["parent_task_id"] = parent.id
+        record = await ProjectTaskService.create_task(db, user, data, commit=False)
+        for assignee_id in unique_ids:
+            await SubtaskService._add_assignment(db, user, record, assignee_id)
+        if commit:
+            await db.commit()
+            await db.refresh(record)
+        return record
+
+    @staticmethod
+    async def list_subtasks(db: AsyncSession, parent_task_id: str) -> list[Task]:
+        """Return the subtasks of one parent task, in creation order."""
+        parent = await db.get(Task, parent_task_id)
+        if not parent:
+            raise NotFoundError("Task", parent_task_id)
+        rows = await db.scalars(
+            select(Task)
+            .where(Task.parent_task_id == parent_task_id)
+            .order_by(Task.created_at.asc(), Task.id.asc())
+        )
+        return list(rows.all())
+
+    @staticmethod
+    async def update_subtask(
+        db: AsyncSession,
+        user: Any,
+        subtask: Task,
+        changes: dict[str, Any],
+        assignee_ids: list[str] | None,
+    ) -> Task:
+        """Edit subtask fields and, separately, replace its active assignees.
+
+        Both kinds of change are reserved to users with task-management
+        rights: subtasks are defined by the project manager.
+        """
+        if subtask.payroll_period_id:
+            raise ConflictError("A payroll-locked task cannot be edited")
+        project = await db.get(Project, subtask.project_id)
+        if not project:
+            raise NotFoundError("Project", subtask.project_id)
+        if not await SubtaskService.can_manage_assignments(db, user, project):
+            raise ForbiddenError("Only project managers can change subtask assignments")
+        if changes.get("task_type_id"):
+            task_type = await db.get(TaskType, changes["task_type_id"])
+            if not task_type:
+                raise BadRequestError("Task type must exist")
+            if changes["task_type_id"] != subtask.task_type_id:
+                ensure_task_type_matches_project(task_type, project)
+        if changes.get("category_id"):
+            from app.modules.project_tasks.models import TaskCategory
+
+            if not await db.get(TaskCategory, changes["category_id"]):
+                raise BadRequestError("Task category must exist")
+        unique_ids: list[str] | None = None
+        if assignee_ids is not None:
+            unique_ids = await SubtaskService._validate_assignees(db, project, assignee_ids)
+        if changes:
+            await ProjectTaskService.update_task(db, user, subtask, changes, commit=False)
+        if unique_ids is not None:
+            active = list(
+                (
+                    await db.scalars(
+                        select(TaskAssignment).where(
+                            TaskAssignment.task_id == subtask.id,
+                            TaskAssignment.is_active.is_(True),
+                        )
+                    )
+                ).all()
+            )
+            active_user_ids = {assignment.user_id for assignment in active}
+            now = datetime.utcnow()
+            removed = [a for a in active if a.user_id not in unique_ids]
+            for assignment in removed:
+                assignment.is_active = False
+                assignment.unassigned_at = now
+                assignment.status = "reassigned"
+                assignment.last_modified_by = user.id
+                await AuditLogService.log_event(
+                    db,
+                    entity="task_assignment",
+                    record_id=assignment.id,
+                    action="update",
+                    actor_id=user.id,
+                    old_values={"is_active": True, "status": "active"},
+                    new_values={"is_active": False, "status": "reassigned"},
+                )
+            for assignee_id in unique_ids:
+                if assignee_id not in active_user_ids:
+                    await SubtaskService._add_assignment(db, user, subtask, assignee_id)
+            if removed or active_user_ids != set(unique_ids):
+                await notify_task_watchers(db, subtask, exclude_user_id=user.id)
+        await db.commit()
+        await db.refresh(subtask)
+        return subtask
+
+    @staticmethod
+    async def quick_add_subtasks(
+        db: AsyncSession, user: Any, parent_task_id: str
+    ) -> list[Task]:
+        """Create the four canonical subtasks in order, idempotently.
+
+        Existing task types are reused by name; missing ones are created.
+        A second run creates no duplicates.
+        """
+        parent, project = await SubtaskService._require_parent(db, parent_task_id)
+        if not await SubtaskService.can_manage_assignments(db, user, project):
+            raise ForbiddenError("Only project managers can quick-add subtasks")
+
+        existing_types = list(
+            (
+                await db.scalars(
+                    select(TaskType).where(
+                        func.lower(TaskType.name).in_(
+                            [name.lower() for name in QUICK_ADD_SUBTASK_NAMES]
+                        ),
+                        TaskType.superseded_by.is_(None),
+                    )
+                )
+            ).all()
+        )
+        def reusable_scope(task_type: TaskType) -> bool:
+            return task_type.project_type in (None, "album_ep")
+
+        def scope_priority(task_type: TaskType) -> int:
+            return 0 if task_type.project_type == "album_ep" else 1
+
+        type_by_name: dict[str, TaskType] = {}
+        for task_type in sorted(
+            (task_type for task_type in existing_types if task_type.name and reusable_scope(task_type)),
+            key=lambda task_type: (task_type.name.lower(), scope_priority(task_type), task_type.created_at or datetime.min),
+        ):
+            type_by_name.setdefault(task_type.name.lower(), task_type)
+
+        existing_subtask_type_ids = set(
+            (
+                await db.scalars(
+                    select(Task.task_type_id).where(Task.parent_task_id == parent.id)
+                )
+            ).all()
+        )
+
+        created: list[Task] = []
+        for name in QUICK_ADD_SUBTASK_NAMES:
+            task_type = type_by_name.get(name.lower())
+            if task_type is None:
+                task_type = await _insert(
+                    db,
+                    TaskType,
+                    {
+                        "id": str(uuid4()),
+                        "name": name,
+                        "unit": "per_task",
+                        "requires_approval": True,
+                        "submission_mode": "link",
+                        "project_type": "album_ep",
+                        "created_by": user.id,
+                        "last_modified_by": user.id,
+                    },
+                )
+                type_by_name[name.lower()] = task_type
+                await AuditLogService.log_event(
+                    db,
+                    entity="task_type",
+                    record_id=task_type.id,
+                    action="create",
+                    actor_id=user.id,
+                    old_values=None,
+                    new_values=record_to_dict(task_type),
+                )
+            if task_type.id in existing_subtask_type_ids:
+                continue
+            subtask = await SubtaskService.create_subtask(
+                db,
+                user,
+                parent.id,
+                {"title": name, "task_type_id": task_type.id, "assignee_ids": []},
+                commit=False,
+            )
+            existing_subtask_type_ids.add(task_type.id)
+            created.append(subtask)
+        await db.commit()
+        return created
+
+
 class TaskSubmissionService:
     """Application helpers for task submissions and revision chains."""
 
@@ -686,6 +1061,13 @@ class TaskSubmissionService:
             raise NotFoundError("Task", assignment.task_id)
         if task.payroll_period_id:
             raise ConflictError("A payroll-locked task cannot receive new submissions")
+        if not task.parent_task_id and await db.scalar(
+            select(Task.id).where(Task.parent_task_id == task.id).limit(1)
+        ):
+            raise BadRequestError(
+                "A song with subtasks is reviewed through its subtasks; "
+                "submit work on the subtask instead"
+            )
         project = await db.get(Project, task.project_id)
         if not project or task.workspace_id != project.workspace_id:
             raise BadRequestError("Task department must match its project")
@@ -918,8 +1300,6 @@ class TaskApprovalService:
         )
         if not submission:
             raise NotFoundError("Task Submission", submission_id)
-        if submission.status in {"approved", "rejected"}:
-            raise BadRequestError("Submission has already been finalized")
 
         assignment = await db.get(TaskAssignment, submission.task_assignment_id)
         if not assignment:
@@ -937,14 +1317,41 @@ class TaskApprovalService:
         if task.payroll_period_id:
             raise ConflictError("A payroll-locked task cannot be re-approved")
 
+        # An approved subtask may be sent back before payroll lock: the
+        # reversal keeps the approved pay snapshot immutable and writes a
+        # compensating ledger entry instead of rewriting history. Ordinary
+        # top-level tasks stay final once approved or rejected.
+        is_subtask_reversal = (
+            submission.status == "approved"
+            and decision in {"rejected", "needs_revision"}
+            and bool(task.parent_task_id)
+        )
+        if submission.status in {"approved", "rejected"} and not is_subtask_reversal:
+            raise BadRequestError("Submission has already been finalized")
+        if not task.parent_task_id and await db.scalar(
+            select(Task.id).where(Task.parent_task_id == task.id).limit(1)
+        ):
+            raise BadRequestError(
+                "A song with subtasks can only be approved through its "
+                "subtask reviews, not directly"
+            )
+
         review_actions = {
             "approved": ("approve",),
             "needs_revision": ("revise",),
             "rejected": ("revise",),
         }
-        workflow, transition = await _find_task_transition(
-            db, user, task, review_actions[decision]
-        )
+        if is_subtask_reversal:
+            # A subtask sent back after approval leaves the approved state
+            # directly: the canonical task workflow intentionally has no user
+            # 'revise' transition out of approved (only the system close), so
+            # the reversal must not depend on a workflow transition. The
+            # fallback path below moves the subtask back to in_progress.
+            workflow, transition = None, None
+        else:
+            workflow, transition = await _find_task_transition(
+                db, user, task, review_actions[decision]
+            )
 
         idx = await TaskApprovalService.next_approval_index(db, submission_id)
         now = datetime.utcnow()
@@ -1025,6 +1432,30 @@ class TaskApprovalService:
                 created_by=user.id,
             )
 
+        if is_subtask_reversal:
+            # Keep the submission's approved_rate/approved_quantity/approved_amount
+            # snapshot immutable; clear the task's approval fields so a later
+            # approval snapshots correctly, and reverse the prior credit.
+            prior_amount = submission.approved_amount
+            task.pay_amount = None
+            task.approved_by = None
+            task.approved_at = None
+            if prior_amount is not None and prior_amount > 0:
+                await LedgerService.create_ledger_entry(
+                    db,
+                    reference_entity="task_submission",
+                    reference_id=submission.id,
+                    user_id=assignment.user_id,
+                    amount=-prior_amount,
+                    entry_type="credit_reversal",
+                    description=(
+                        f"Reversal of credit for approved submission {submission.id} "
+                        f"on task {task.id}"
+                    ),
+                    period=datetime.utcnow().date(),
+                    created_by=user.id,
+                )
+
         await AuditLogService.log_event(
             db,
             entity="task_submission",
@@ -1055,9 +1486,77 @@ class TaskApprovalService:
             actor_id=user.id,
         )
 
+        if task.parent_task_id:
+            await TaskApprovalService.rollup_parent_status(db, user, task)
+
         await db.commit()
         await db.refresh(record)
         return record
+
+    @staticmethod
+    async def rollup_parent_status(
+        db: AsyncSession, user: Any, subtask: Task
+    ) -> None:
+        """Derive the parent song's status from its subtasks.
+
+        Runs inside the review transaction (the caller commits): the parent row
+        is locked with ``with_for_update`` and its status becomes ``approved``
+        only when every subtask is approved, otherwise ``in_progress``.
+        Payroll-locked, closed, or cancelled parents are never touched, and the
+        rollup never credits pay — it only sets approval metadata on the parent.
+        """
+        if not subtask.parent_task_id:
+            return
+        parent = await db.scalar(
+            select(Task).where(Task.id == subtask.parent_task_id).with_for_update()
+        )
+        if not parent:
+            return
+        if parent.payroll_period_id or parent.status in {"closed", "cancelled"}:
+            return
+        statuses = list(
+            (
+                await db.scalars(
+                    select(Task.status).where(Task.parent_task_id == parent.id)
+                )
+            ).all()
+        )
+        if not statuses:
+            return
+        derived = "approved" if all(status == "approved" for status in statuses) else "in_progress"
+        if parent.status == derived:
+            return
+        old_status = parent.status
+        parent.status = derived
+        parent.last_modified_by = user.id
+        if derived == "approved":
+            parent.approved_by = user.id
+            parent.approved_at = datetime.now(timezone.utc)
+        else:
+            parent.approved_by = None
+            parent.approved_at = None
+        await log_workflow_transition(
+            entity_type="task",
+            record_id=parent.id,
+            previous_state=old_status,
+            next_state=derived,
+            action="approve" if derived == "approved" else "revise",
+            changed_by=get_user_id(user),
+            db=db,
+            triggered_by_entity_type="task",
+            triggered_by_record_id=subtask.id,
+            notes="Song status rolled up from its subtasks",
+        )
+        await AuditLogService.log_event(
+            db,
+            entity="task",
+            record_id=parent.id,
+            action="update",
+            actor_id=user.id,
+            old_values={"status": old_status},
+            new_values={"status": derived},
+        )
+        await notify_task_watchers(db, parent, exclude_user_id=get_user_id(user))
 
     @staticmethod
     async def _calculate_submission_amount(

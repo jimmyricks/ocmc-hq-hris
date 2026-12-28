@@ -13,6 +13,7 @@ export const queryKeys = {
       pageSize: number,
       search: string,
       state: string,
+      taskType: string,
       assigneeId: string,
     ) =>
       [
@@ -24,6 +25,7 @@ export const queryKeys = {
         pageSize,
         search,
         state,
+        taskType,
         assigneeId,
       ] as const,
     mine: (userId: string, page: number, pageSize: number) =>

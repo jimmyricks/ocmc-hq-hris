@@ -19,6 +19,8 @@
     taskState,
     WORKFLOW_STATE_META,
     stateIcon,
+    hasSubtasks,
+    isApprovalTransition,
   } from "$lib/task-manager/utils.js";
   import type { Task, TaskType } from "$lib/task-manager/types.js";
   import { viewSettings } from "$lib/task-manager/view-settings.svelte.js";
@@ -216,6 +218,7 @@
         const actions: Record<string, MoveTarget> = {};
         for (const transition of transitions) {
           if (!transition.to_state || targets.has(transition.to_state)) continue;
+          if (hasSubtasks(task) && isApprovalTransition(transition)) continue;
           targets.add(transition.to_state);
           actions[transition.to_state] = {
             action: transition.action_slug,
@@ -281,6 +284,12 @@
           label: transition.action_label || transition.action_slug,
         };
       }
+      if (
+        hasSubtasks(task) &&
+        isApprovalTransition({ action_slug: target.action, to_state: toSlug })
+      ) {
+        return;
+      }
       if (FORM_ACTIONS.has(target.action)) {
         onOpen(task);
         return;
@@ -320,6 +329,7 @@
       const targets: Record<string, MoveTarget> = {};
       for (const transition of transitions) {
         if (!transition.to_state || targets[transition.to_state]) continue;
+        if (hasSubtasks(task) && isApprovalTransition(transition)) continue;
         targets[transition.to_state] = {
           action: transition.action_slug,
           label: transition.action_label || transition.action_slug,
@@ -502,7 +512,7 @@
                       {#if assigneeAvatar}
                         <Avatar.Image src={assigneeAvatar} alt={task.assignee_name} />
                       {/if}
-                      <Avatar.Fallback>{initials(task.assignee_name)}</Avatar.Fallback>
+                      <Avatar.Fallback seed={task.assignee_name}>{initials(task.assignee_name)}</Avatar.Fallback>
                     </Avatar.Root>
                     <span class="min-w-0 truncate text-xs text-foreground/70"
                       >{task.assignee_name}</span

@@ -1,5 +1,7 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
+  import { onMount } from "svelte";
+  import { subscribeEntityInvalidation } from "$lib/entity-sync.js";
   import { useAppState } from "$lib/app-state.svelte.js";
   import NavMain from "./nav-main.svelte";
   import NavProjects from "./nav-projects.svelte";
@@ -187,6 +189,21 @@
       projectsLoading = false;
     }
   }
+
+  async function refreshProjects() {
+    try {
+      projects = await refCache.getProjects();
+    } catch {
+      // Keep the stale list when the refresh fails.
+    }
+  }
+
+  onMount(() =>
+    subscribeEntityInvalidation(
+      (entity) => entity === "project" || entity === "project_member",
+      () => void refreshProjects(),
+    ),
+  );
 
   function handleCreateProject() {
     if (!canManageProjects) return;

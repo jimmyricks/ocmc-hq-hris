@@ -53,6 +53,25 @@ export function submissionModeOf(value: string | null | undefined): SubmissionMo
 	return value === 'text' ? 'text' : 'link';
 }
 
+// subtask_count is being added to the API ahead of generated type regeneration.
+// Read it through a narrow compatibility shape instead of editing schema.d.ts.
+export function subtaskCountOf(task: unknown): number | null {
+	const count = (task as { subtask_count?: unknown } | null)?.subtask_count;
+	return typeof count === 'number' && Number.isFinite(count) ? count : null;
+}
+
+export function hasSubtasks(task: unknown, fallbackCount = 0): boolean {
+	const count = subtaskCountOf(task);
+	return count === null ? fallbackCount > 0 : count > 0;
+}
+
+export function isApprovalTransition(transition: {
+	action_slug?: string | null;
+	to_state?: string | null;
+}): boolean {
+	return transition.action_slug === 'approve' || transition.to_state === 'approved';
+}
+
 export function priorityOf(value: string | null | undefined): Priority {
 	switch (value) {
 		case 'low':

@@ -13,6 +13,7 @@
   import { lookupUsers } from "$lib/api/users";
   import { toast } from "svelte-sonner";
   import { createProject, updateProject } from "$lib/api/project-tasks";
+  import { dispatchEntityInvalidation } from "$lib/entity-sync.js";
   import { listWorkspaceTeams } from "$lib/api/workspaces";
   import { useAppState } from "$lib/app-state.svelte.js";
   import {
@@ -27,14 +28,13 @@
   } from "$lib/task-manager/types.js";
   import { cn } from "$lib/utils.js";
 
-  import FolderIcon from "@lucide/svelte/icons/folder";
-  import BriefcaseIcon from "@lucide/svelte/icons/briefcase";
-  import RocketIcon from "@lucide/svelte/icons/rocket";
-  import CodeIcon from "@lucide/svelte/icons/code";
-  import PaletteIcon from "@lucide/svelte/icons/palette";
-  import MegaphoneIcon from "@lucide/svelte/icons/megaphone";
+  import {
+    ICON_OPTIONS,
+    PROJECT_TYPE_DEFAULT_ICONS,
+  } from "$lib/task-manager/project-icons.js";
   import SettingsIcon from "@lucide/svelte/icons/settings";
   import UsersIcon from "@lucide/svelte/icons/users";
+  import CalendarIcon from "@lucide/svelte/icons/calendar";
   import SaveIcon from "@lucide/svelte/icons/save";
   import CheckIcon from "@lucide/svelte/icons/check";
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
@@ -65,7 +65,7 @@
 
   let isEdit = $derived(Boolean(project?.id));
   let saving = $state(false);
-  let activeTab = $state<"details" | "members">("details");
+  let activeTab = $state<"details" | "schedule" | "members">("details");
   let name = $state("");
   let color = $state("#45aeee");
   let icon = $state("folder");
@@ -90,6 +90,7 @@
   let teams = $state<Array<{ id: string; name: string }>>([]);
   let loadingTeams = $state(false);
   let nameTouched = $state(false);
+  let iconTouched = $state(false);
   let dateError = $state("");
   let teamsRequestId = 0;
   let wasOpen = false;
@@ -110,21 +111,14 @@
     "#eee455",
   ];
 
-  const ICON_OPTIONS = [
-    { value: "folder", label: "Folder", icon: FolderIcon },
-    { value: "briefcase", label: "Briefcase", icon: BriefcaseIcon },
-    { value: "rocket", label: "Rocket", icon: RocketIcon },
-    { value: "code", label: "Code", icon: CodeIcon },
-    { value: "design", label: "Design", icon: PaletteIcon },
-    { value: "marketing", label: "Marketing", icon: MegaphoneIcon },
-  ];
-
   function resetForm() {
     name = project?.name ?? "";
     color = project?.color ?? "#45aeee";
-    icon = ICON_OPTIONS.some((option) => option.value === project?.icon)
-      ? (project?.icon ?? "folder")
-      : "folder";
+    const savedIconValid = ICON_OPTIONS.some(
+      (option) => option.value === project?.icon,
+    );
+    icon = savedIconValid ? (project?.icon ?? "folder") : "folder";
+    iconTouched = savedIconValid;
     managerId = project?.manager_id ?? "";
     managerError = "";
     projectType = projectTypeOf(project?.project_type);
@@ -142,6 +136,13 @@
   $effect(() => {
     if (open && !wasOpen) untrack(resetForm);
     wasOpen = open;
+  });
+
+  $effect(() => {
+    const type = projectType;
+    if (!iconTouched) {
+      icon = PROJECT_TYPE_DEFAULT_ICONS[type] ?? "folder";
+    }
   });
 
   $effect(() => {
@@ -189,7 +190,7 @@
     }
     if (!isContinuous && startDate && endDate && endDate < startDate) {
       dateError = "End date must be the same as or after the start date.";
-      document.getElementById(fieldId("project-end-date"))?.focus();
+      activeTab = "schedule";
       return false;
     }
     return true;
@@ -228,6 +229,7 @@
             ).data;
       toast.success(isEdit ? "Project updated" : "Project created");
       open = false;
+      dispatchEntityInvalidation("project");
       onSaved?.(saved);
     } catch (err: any) {
       toast.error(err.message || "Failed to save project");
@@ -262,6 +264,10 @@
         <Tabs.Trigger value="details">
           <SettingsIcon aria-hidden="true" />
           Details
+        </Tabs.Trigger>
+        <Tabs.Trigger value="schedule">
+          <CalendarIcon aria-hidden="true" />
+          Schedule
         </Tabs.Trigger>
         {#if isEdit}
           <Tabs.Trigger value="members">
@@ -439,61 +445,8 @@
           </section>
 
           <section
-            aria-labelledby={fieldId("project-schedule-heading")}
-            class="space-y-4"
-          >
-            <h3 id={fieldId("project-schedule-heading")} class="font-semibold">
-              Schedule
-            </h3>
-            <Field.Field data-invalid={Boolean(dateError) || undefined}>
-              <Field.Label for={fieldId("project-dates")}>
-                Start and End Dates
-              </Field.Label>
-              <DateRangePicker
-                id={fieldId("project-dates")}
-                label="Start and End Dates"
-                bind:start={startDate}
-                bind:end={endDate}
-                invalid={Boolean(dateError)}
-                ariaDescribedby={dateError
-                  ? fieldId("project-date-error")
-                  : undefined}
-                onValueChange={() => (dateError = "")}
-              />
-              {#if isContinuous}
-                <Field.Description>
-                  Continuous projects use the start date only — pick just the first date.
-                </Field.Description>
-              {/if}
-              {#if dateError}
-                <Field.Error
-                  id={fieldId("project-date-error")}
-                  class="mt-1"
-                >
-                  {dateError}
-                </Field.Error>
-              {/if}
-            </Field.Field>
-            <Field.Field orientation="horizontal">
-              <Checkbox
-                id={fieldId("project-continuous")}
-                name="is_continuous"
-                checked={isContinuous}
-                onCheckedChange={(checked) => {
-                  isContinuous = checked === true;
-                  updateContinuous();
-                }}
-              />
-              <Field.Content>
-                <Field.Label for={fieldId("project-continuous")}>Continuous project</Field.Label>
-                <Field.Description>No fixed end date</Field.Description>
-              </Field.Content>
-            </Field.Field>
-          </section>
-
-          <section
             aria-labelledby={fieldId("project-appearance-heading")}
-            class="space-y-4"
+            class="mt-8 space-y-4"
           >
             <h3
               id={fieldId("project-appearance-heading")}
@@ -529,21 +482,25 @@
 
               <Field.Set>
                 <Field.Legend variant="label">Icon</Field.Legend>
-                <div class="project-icon-grid">
+                <div class="flex flex-wrap gap-2">
                   {#each ICON_OPTIONS as option (option.value)}
                     {@const IconComponent = option.icon}
                     <button
                       type="button"
                       class={cn(
-                        "flex min-h-12 flex-col items-center justify-center gap-1 rounded-lg border border-border px-2 py-2 text-sm transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                        "grid size-12 place-items-center rounded-lg border border-border transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
                         icon === option.value &&
                           "border-primary bg-primary/5 text-primary",
                       )}
-                      onclick={() => (icon = option.value)}
+                      onclick={() => {
+                        icon = option.value;
+                        iconTouched = true;
+                      }}
+                      aria-label={`Select ${option.label} icon`}
+                      title={option.label}
                       aria-pressed={icon === option.value}
                     >
-                      <IconComponent class="size-5" aria-hidden="true" />
-                      <span>{option.label}</span>
+                      <IconComponent weight="fill" class="size-5" aria-hidden="true" />
                     </button>
                   {/each}
                 </div>
@@ -551,6 +508,61 @@
             </div>
           </section>
         </form>
+      </Tabs.Content>
+
+      <Tabs.Content value="schedule" class="pt-4">
+        <section
+          aria-labelledby={fieldId("project-schedule-heading")}
+          class="space-y-4"
+        >
+          <h3 id={fieldId("project-schedule-heading")} class="font-semibold">
+            Schedule
+          </h3>
+          <Field.Field data-invalid={Boolean(dateError) || undefined}>
+            <Field.Label for={fieldId("project-dates")}>
+              Start and End Dates
+            </Field.Label>
+            <DateRangePicker
+              id={fieldId("project-dates")}
+              label="Start and End Dates"
+              bind:start={startDate}
+              bind:end={endDate}
+              invalid={Boolean(dateError)}
+              ariaDescribedby={dateError
+                ? fieldId("project-date-error")
+                : undefined}
+              onValueChange={() => (dateError = "")}
+            />
+            {#if isContinuous}
+              <Field.Description>
+                Continuous projects use the start date only — pick just the first date.
+              </Field.Description>
+            {/if}
+            {#if dateError}
+              <Field.Error
+                id={fieldId("project-date-error")}
+                class="mt-1"
+              >
+                {dateError}
+              </Field.Error>
+            {/if}
+          </Field.Field>
+          <Field.Field orientation="horizontal">
+            <Checkbox
+              id={fieldId("project-continuous")}
+              name="is_continuous"
+              checked={isContinuous}
+              onCheckedChange={(checked) => {
+                isContinuous = checked === true;
+                updateContinuous();
+              }}
+            />
+            <Field.Content>
+              <Field.Label for={fieldId("project-continuous")}>Continuous project</Field.Label>
+              <Field.Description>No fixed end date</Field.Description>
+            </Field.Content>
+          </Field.Field>
+        </section>
       </Tabs.Content>
 
       {#if isEdit}
@@ -567,7 +579,7 @@
     </Tabs.Root>
 
     <Dialog.Footer class="gap-2 mt-8">
-      {#if activeTab === "details"}
+      {#if activeTab !== "members"}
         <Button variant="ghost"
           type="button"
           onclick={() => (open = false)}
@@ -597,11 +609,5 @@
 <style>
   .project-field:user-invalid {
     border-color: var(--color-destructive);
-  }
-
-  .project-icon-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(5.5rem, 100%), 1fr));
-    gap: 0.5rem;
   }
 </style>

@@ -31,6 +31,7 @@ export type TaskApprovalCreateBody = components["schemas"]["TaskApprovalCreate"]
 export type TaskListQuery = {
   project_id?: string;
   states?: string[];
+  task_type_ids?: string[];
   search?: string;
   page?: number;
   page_size?: number;
@@ -219,6 +220,58 @@ export function assignTask(taskId: string, body: TaskAssignmentCreateBody, optio
       .then(unwrap),
     options,
   );
+}
+
+// ---------------------------------------------------------------------------
+// Subtasks (Album / EP)
+// ---------------------------------------------------------------------------
+
+export type SubtaskCreateBody = components["schemas"]["SubtaskCreate"];
+export type SubtaskUpdateBody = components["schemas"]["SubtaskUpdate"];
+export type SubtaskAssignee = components["schemas"]["SubtaskAssigneeRead"];
+export type SubtaskRow = components["schemas"]["SubtaskRead"];
+
+export async function listSubtasks(taskId: string): Promise<SubtaskRow[]> {
+  const response = await apiClient
+    .GET("/api/project-tasks/tasks/{task_id}/subtasks", {
+      params: { path: { task_id: taskId } },
+    })
+    .then(unwrap);
+  return response.data;
+}
+
+export function createSubtask(parentTaskId: string, body: SubtaskCreateBody, options?: TaskMutationOptions) {
+  return optionallyMutated(
+    apiClient
+      .POST("/api/project-tasks/tasks/{task_id}/subtasks", {
+        params: { path: { task_id: parentTaskId } },
+        body,
+      })
+      .then(unwrap),
+    options,
+  );
+}
+
+export function updateSubtask(subtaskId: string, body: SubtaskUpdateBody, options?: TaskMutationOptions) {
+  return optionallyMutated(
+    apiClient
+      .PATCH("/api/project-tasks/subtasks/{subtask_id}", {
+        params: { path: { subtask_id: subtaskId } },
+        body,
+      })
+      .then(unwrap),
+    options,
+  );
+}
+
+export async function quickAddSubtasks(parentTaskId: string, options?: TaskMutationOptions): Promise<SubtaskRow[]> {
+  const request = apiClient
+    .POST("/api/project-tasks/tasks/{task_id}/subtasks/quick-add", {
+      params: { path: { task_id: parentTaskId } },
+    })
+    .then(unwrap)
+    .then((response) => response.data);
+  return optionallyMutated(request, options);
 }
 
 export function submitWork(body: TaskSubmissionCreateBody) {

@@ -85,5 +85,6 @@ export type TaskLink = components['schemas']['TaskLinkRead'];
 export type TaskSubmission = components['schemas']['TaskSubmissionRead'];
 export type TaskApproval = components['schemas']['TaskApprovalRead'];
 export type Task = components['schemas']['TaskListItem'];
+export type TaskTreeRow = Task & { subRows?: TaskTreeRow[] };
 export type TaskDeliverable = components['schemas']['TaskDeliverable'];
 export type TaskSummary = components['schemas']['TaskSummaryRead'];

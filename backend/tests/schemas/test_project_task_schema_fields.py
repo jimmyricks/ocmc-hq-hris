@@ -27,5 +27,6 @@ def test_schema_fields_exist_on_model(schema, model):
         "project_name",
         "task_type_name",
         "category_name",
+        "subtask_count",
     } if schema is s.TaskRead else set()
     assert set(schema.model_fields) - derived <= columns

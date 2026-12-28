@@ -43,6 +43,8 @@
     submissionModeOf,
     formatDueDate,
     taskState,
+    hasSubtasks,
+    isApprovalTransition,
   } from "$lib/task-manager/utils.js";
 
   import * as Dialog from "$lib/components/ui/dialog/index.js";
@@ -54,6 +56,11 @@
   import UserCombobox from "$lib/components/user-combobox.svelte";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
   import TaskCommentsTab from "$lib/components/task-manager/task-comments-tab.svelte";
+  import SubtaskSection from "$lib/components/task-manager/subtask-section.svelte";
+  import {
+    PROJECT_TYPE_LABELS,
+    projectTypeOf,
+  } from "$lib/task-manager/project-types.js";
   import { cn } from "$lib/utils.js";
 
   import PlayIcon from "$lib/components/icons/hero/play.svelte";
@@ -82,6 +89,8 @@
     onTaskUpdated?: () => void;
     onTaskCreated?: (task: Task) => void;
     onTaskDeleted?: (id: string) => void;
+    /** Open another task in this modal (used for subtask rows). */
+    onOpenTask?: (id: string) => void;
     formId?: string;
   }
 
@@ -97,6 +106,7 @@
     onTaskUpdated,
     onTaskCreated,
     onTaskDeleted,
+    onOpenTask,
     formId = "submit-work-form",
   }: Props = $props();
 
@@ -113,6 +123,7 @@
   let users = $state<User[]>([]);
   let workflowProgress = $state<WorkflowProgress | null>(null);
   let workflowActions = $state<WorkflowTransition[]>([]);
+  let subtaskCounts = $state<Record<string, number>>({});
   let deliverable = $state<TaskSummary | null>(null);
   let loading = $state(true);
   let error = $state("");
@@ -133,6 +144,7 @@
     priority: "medium",
     payroll_locked: false,
     links: [],
+    subtask_count: 0,
   };
   function normalizeTaskDraft(task: Partial<Task> = {}): Task {
     return {
@@ -166,6 +178,29 @@
     project ?? projects.find((candidate) => candidate.id === draft.project_id) ?? null,
   );
   const projectDisplayName = $derived(task?.project_name ?? project?.name ?? "");
+  const isSubtask = $derived(
+    Boolean((task as { parent_task_id?: string | null } | null)?.parent_task_id),
+  );
+  // Subtasks exist only on Album / EP song tasks — never on General or
+  // Event projects, and not on a subtask itself.
+  const showSubtasks = $derived(
+    !isNew &&
+      Boolean(task) &&
+      projectTypeOf(draftProject?.project_type) === "album_ep" &&
+      !isSubtask,
+  );
+  const fallbackSubtaskCount = $derived(
+    task?.id ? (subtaskCounts[task.id] ?? 0) : 0,
+  );
+  const subtaskApprovalLocked = $derived(
+    !isSubtask && hasSubtasks(task, fallbackSubtaskCount),
+  );
+  const visibleWorkflowActions = $derived(
+    workflowActions.filter(
+      (transition) =>
+        !(subtaskApprovalLocked && isApprovalTransition(transition)),
+    ),
+  );
   let isPM = $derived(
     appState.isSystemAdmin ||
       draftProject?.manager_id === currentUser?.id ||
@@ -282,6 +317,18 @@
     needs_revision: "Request Revision",
   };
 
+  const reviewDecisionEntries = $derived(
+    Object.entries(decisionLabel).filter(
+      ([decision]) => !(subtaskApprovalLocked && decision === "approved"),
+    ),
+  );
+
+  $effect(() => {
+    if (subtaskApprovalLocked && reviewDecision === "approved") {
+      reviewDecision = "";
+    }
+  });
+
   let due = $derived(formatDueDate(draft.due_date));
   let priorityMeta = $derived(PRIORITY_META[priorityOf(draft.priority)]);
 
@@ -295,6 +342,14 @@
     if (!browser || !open) return;
     activeTab = "details";
     deleteConfirm = false;
+    submitOpen = false;
+    externalLink = "";
+    content = "";
+    notes = "";
+    reviewOpen = false;
+    reviewSubmission = null;
+    reviewDecision = "approved";
+    reviewRemarks = "";
     if (newTask) {
       // Create mode — use props for types/categories/users, no API load
       task = null;
@@ -484,14 +539,24 @@
   let eligibility = $state<Array<{ user_id: string; task_type_id: string }>>(
     [],
   );
+  let eligibilityLoaded = $state(false);
+  let eligibilityUnavailable = $state(false);
   let eligibilityRequest = 0;
 
   async function loadEligibility() {
     const request = ++eligibilityRequest;
     try {
       const rows = await taskApi.getEligibility();
-      if (request === eligibilityRequest) eligibility = rows;
-    } catch {}
+      if (request !== eligibilityRequest) return;
+      eligibility = rows;
+      eligibilityLoaded = true;
+      eligibilityUnavailable = false;
+    } catch {
+      if (request !== eligibilityRequest) return;
+      eligibility = [];
+      eligibilityLoaded = true;
+      eligibilityUnavailable = true;
+    }
   }
 
   $effect(() => {
@@ -505,15 +570,46 @@
   });
 
   function isEligible(userId: string, taskTypeId: string) {
+    if (!eligibilityLoaded || eligibilityUnavailable) return true;
     return eligibility.some(
       (row) => row.user_id === userId && row.task_type_id === taskTypeId,
     );
   }
 
+  const currentProjectType = $derived(projectTypeOf(draftProject?.project_type));
+  const projectScopedTaskTypes = $derived(
+    taskTypes.filter(
+      (taskType) =>
+        !taskType.project_type || taskType.project_type === currentProjectType,
+    ),
+  );
   const assignableTaskTypes = $derived(
     selectedAssigneeId
-      ? taskTypes.filter((tt) => isEligible(selectedAssigneeId, tt.id))
-      : taskTypes,
+      ? projectScopedTaskTypes.filter((tt) => isEligible(selectedAssigneeId, tt.id))
+      : projectScopedTaskTypes,
+  );
+  const selectableTaskTypes = $derived.by(() => {
+    const options = [...assignableTaskTypes];
+    const currentId = draft.task_type_id || task?.task_type_id;
+    if (currentId && !options.some((taskType) => taskType.id === currentId)) {
+      const currentType = taskTypes.find((taskType) => taskType.id === currentId);
+      if (currentType) options.push(currentType);
+    }
+    return options;
+  });
+  const scopedTaskTypeOptions = $derived(
+    selectableTaskTypes.filter(
+      (taskType) => taskType.project_type === currentProjectType,
+    ),
+  );
+  const sharedTaskTypeOptions = $derived(
+    selectableTaskTypes.filter((taskType) => !taskType.project_type),
+  );
+  const legacyTaskTypeOptions = $derived(
+    selectableTaskTypes.filter(
+      (taskType) =>
+        taskType.project_type && taskType.project_type !== currentProjectType,
+    ),
   );
 
   function searchAssignableUsers(search: string) {
@@ -600,7 +696,7 @@
         );
         try {
           const assignmentChanged =
-            selectedAssigneeId && selectedAssigneeId !== activeAssigneeId;
+            !isSubtask && selectedAssigneeId && selectedAssigneeId !== activeAssigneeId;
           if (assignmentChanged) {
             await projectTasks.assignTask(
               task.id,
@@ -658,6 +754,7 @@
 
   function transitionDisabled(transition: WorkflowTransition): boolean {
     const action = transition.action_slug;
+    if (subtaskApprovalLocked && isApprovalTransition(transition)) return true;
     if (submissionActions.has(action)) return !myAssignment;
     if (action in reviewActionDecisions) return !reviewableSubmission;
     return false;
@@ -665,6 +762,7 @@
 
   async function handleWorkflowAction(transition: WorkflowTransition) {
     if (!task || transitionDisabled(transition)) return;
+    if (subtaskApprovalLocked && isApprovalTransition(transition)) return;
     const action = transition.action_slug;
     if (submissionActions.has(action)) {
       openSubmit();
@@ -690,14 +788,14 @@
 
   let canSubmitWork = $derived(
     Boolean(myAssignment) &&
-      workflowActions.some((transition) =>
+      visibleWorkflowActions.some((transition) =>
         submissionActions.has(transition.action_slug),
       ),
   );
 
   let canReview = $derived(
     Boolean(reviewableSubmission) &&
-      workflowActions.some(
+      visibleWorkflowActions.some(
         (transition) => transition.action_slug in reviewActionDecisions,
       ),
   );
@@ -753,7 +851,8 @@
     decision: ApprovalDecision = "approved",
   ) {
     reviewSubmission = submission;
-    reviewDecision = decision;
+    reviewDecision =
+      subtaskApprovalLocked && decision === "approved" ? "" : decision;
     reviewRemarks = "";
     activeTab = "details";
     reviewOpen = true;
@@ -761,6 +860,7 @@
 
   async function handleReview() {
     if (!reviewSubmission || !reviewDecision) return;
+    if (subtaskApprovalLocked && reviewDecision === "approved") return;
     if (reviewDecision !== "approved" && !reviewRemarks.trim()) {
       toast.error("Remarks are required for reject or revision requests");
       return;
@@ -845,12 +945,12 @@
                 {/snippet}
               </DropdownMenu.DropdownMenuTrigger>
               <DropdownMenu.DropdownMenuContent class="w-56" align="end">
-                {#if workflowActions.length === 0}
+                {#if visibleWorkflowActions.length === 0}
                   <DropdownMenu.DropdownMenuItem disabled>
                     No actions available
                   </DropdownMenu.DropdownMenuItem>
                 {:else}
-                  {#each workflowActions as transition}
+                  {#each visibleWorkflowActions as transition}
                     <DropdownMenu.DropdownMenuItem
                       disabled={transitionBusy ||
                         transitionDisabled(transition)}
@@ -883,7 +983,7 @@
       </div>
     </Dialog.Header>
 
-    <Tabs.Root bind:value={activeTab} class="mt-4">
+    <Tabs.Root bind:value={activeTab} class="mt-4 min-w-0">
       <Tabs.List class="w-full">
         <Tabs.Trigger value="details">
           <FileTextIcon />
@@ -902,7 +1002,7 @@
         {/if}
       </Tabs.List>
 
-      <Tabs.Content value="details" class="pt-4">
+      <Tabs.Content value="details" class="min-w-0 pt-4">
 
         {#if task || isNew}
           <form
@@ -948,18 +1048,41 @@
                 <Field.Label for="task-type">Task Type</Field.Label>
                 <Select.Root
                   type="single"
-                  disabled={taskTypeLocked || taskTypes.length === 0}
+                  disabled={taskTypeLocked || selectableTaskTypes.length === 0}
                   value={draft.task_type_id ?? ""}
                   onValueChange={(v) => (draft.task_type_id = v)}
-                  items={assignableTaskTypes.map((tt) => ({ value: tt.id, label: tt.name ?? "" }))}
+                  items={selectableTaskTypes.map((tt) => ({ value: tt.id, label: tt.name ?? "" }))}
                 >
                   <Select.Trigger id="task-type" class="w-full min-w-0">
                     <Select.Value placeholder="Select..." />
                   </Select.Trigger>
                   <Select.Content>
-                    {#each assignableTaskTypes as tt (tt.id)}
-                      <Select.Item value={tt.id} label={tt.name ?? ""}>{tt.name}</Select.Item>
-                    {/each}
+                    {#if scopedTaskTypeOptions.length}
+                      <Select.Group>
+                        <Select.Label>{PROJECT_TYPE_LABELS[currentProjectType]}</Select.Label>
+                        {#each scopedTaskTypeOptions as tt (tt.id)}
+                          <Select.Item value={tt.id} label={tt.name ?? ""}>{tt.name}</Select.Item>
+                        {/each}
+                      </Select.Group>
+                    {/if}
+                    {#if sharedTaskTypeOptions.length}
+                      {#if scopedTaskTypeOptions.length}<Select.Separator />{/if}
+                      <Select.Group>
+                        <Select.Label>All projects</Select.Label>
+                        {#each sharedTaskTypeOptions as tt (tt.id)}
+                          <Select.Item value={tt.id} label={tt.name ?? ""}>{tt.name}</Select.Item>
+                        {/each}
+                      </Select.Group>
+                    {/if}
+                    {#if legacyTaskTypeOptions.length}
+                      {#if scopedTaskTypeOptions.length || sharedTaskTypeOptions.length}<Select.Separator />{/if}
+                      <Select.Group>
+                        <Select.Label>Current selection</Select.Label>
+                        {#each legacyTaskTypeOptions as tt (tt.id)}
+                          <Select.Item value={tt.id} label={tt.name ?? ""}>{tt.name}</Select.Item>
+                        {/each}
+                      </Select.Group>
+                    {/if}
                   </Select.Content>
                 </Select.Root>
               </Field.Field>
@@ -999,30 +1122,48 @@
                 />
               </Field.Field>
 
-              <!-- Assigned To -->
-              <Field.Field>
-                <Field.Label for="task-assignee">Assigned To</Field.Label>
-                <UserCombobox
-                  id="task-assignee"
-                  bind:value={selectedAssigneeId}
-                  selectedLabel={userName(selectedAssigneeId)}
-                  fetchOptions={searchAssignableUsers}
-                  onSelect={selectAssignee}
-                  placeholder={selectedAssigneeId || isNew
-                    ? "Search project members..."
-                    : "Unassigned"}
-                  disabled={assigneeDisabled}
-                  showAvatars
-                  clearOnInput
-                  size="md"
-                />
-              </Field.Field>
+              <!-- Assigned To: subtasks keep a multi-assignee list, edited from the song's subtask list. -->
+              {#if !isSubtask}
+                <Field.Field>
+                  <Field.Label for="task-assignee">Assigned To</Field.Label>
+                  <UserCombobox
+                    id="task-assignee"
+                    bind:value={selectedAssigneeId}
+                    selectedLabel={userName(selectedAssigneeId)}
+                    fetchOptions={searchAssignableUsers}
+                    onSelect={selectAssignee}
+                    placeholder={selectedAssigneeId || isNew
+                      ? "Search project members..."
+                      : "Unassigned"}
+                    disabled={assigneeDisabled}
+                    showAvatars
+                    clearOnInput
+                    size="md"
+                  />
+                </Field.Field>
+              {/if}
             </div>
           </form>
 
+          {#if showSubtasks && task}
+            <SubtaskSection
+              taskId={task.id}
+              projectId={task.project_id ?? draft.project_id ?? ""}
+              projectType={draftProject?.project_type}
+              {taskTypes}
+              canManage={isPM}
+              {onOpenTask}
+              onSubtasksChange={(rows) => {
+                if (task) {
+                  subtaskCounts = { ...subtaskCounts, [task.id]: rows.length };
+                }
+              }}
+            />
+          {/if}
+
           {#if !isNew}
             <section
-              class="space-y-2 mt-4"
+              class="space-y-2 mt-4 min-w-0"
               aria-labelledby="deliverable-heading"
             >
               <div class="flex items-center justify-between">
@@ -1164,7 +1305,7 @@
                         spacing={1}
                         aria-label="Review decision"
                       >
-                        {#each Object.entries(decisionLabel) as [value, label] (value)}
+                        {#each reviewDecisionEntries as [value, label] (value)}
                           <ToggleGroup.Item {value} aria-label={label}>
                             {label}
                           </ToggleGroup.Item>
@@ -1237,23 +1378,30 @@
               <ul class="space-y-2">
                 {#each activity.entries as entry (entry.id)}
                   {@const EntryIcon = stateIcon(entry.next_state)}
-                  <li class="flex items-center gap-2 text-sm">
-                    {#if EntryIcon}
-                      <EntryIcon
-                        class="size-4 shrink-0 text-foreground/50"
-                        aria-hidden="true"
-                      />
-                    {/if}
-                    <span class="shrink-0 font-medium">{entry.actor_name}</span>
-                    <span class="text-foreground/70">
-                      {activityActionText(entry)}
-                    </span>
-                    {#if entry.changed_at}
-                      <span
-                        class="ml-auto shrink-0 text-xs text-foreground/50"
-                      >
-                        {activityTimestamp(entry.changed_at)}
+                  <li class="flex flex-col gap-1 text-sm">
+                    <div class="flex items-center gap-2">
+                      {#if EntryIcon}
+                        <EntryIcon
+                          class="size-4 shrink-0 text-foreground/50"
+                          aria-hidden="true"
+                        />
+                      {/if}
+                      <span class="shrink-0 font-medium">{entry.actor_name}</span>
+                      <span class="text-foreground/70">
+                        {activityActionText(entry)}
                       </span>
+                      {#if entry.changed_at}
+                        <span
+                          class="ml-auto shrink-0 text-xs text-foreground/50"
+                        >
+                          {activityTimestamp(entry.changed_at)}
+                        </span>
+                      {/if}
+                    </div>
+                    {#if entry.notes}
+                      <p class="pl-6 text-sm text-foreground/70 whitespace-pre-wrap">
+                        {entry.notes}
+                      </p>
                     {/if}
                   </li>
                 {/each}
@@ -1306,7 +1454,7 @@
 {/snippet}
 
 <Dialog.Root bind:open>
-  <Dialog.Content class="max-h-[95dvh] overflow-y-auto max-w-xl!">
+  <Dialog.Content class="max-h-[95dvh] overflow-y-auto max-w-2xl!">
     {@render detailBody()}
     {@render detailFooter()}
   </Dialog.Content>

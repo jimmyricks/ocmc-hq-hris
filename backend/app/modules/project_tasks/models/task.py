@@ -39,11 +39,19 @@ class Task(BaseModel):
         ),
         Index("ix_task_workspace_id", "workspace_id"),
         Index("ix_task_project_id", "project_id"),
+        Index("ix_task_task_type_id", "task_type_id"),
         Index("ix_task_status", "status"),
         Index("ix_task_due_date", "due_date"),
+        Index("ix_task_parent_task_id", "parent_task_id"),
     )
-    
+
     project_id: Mapped[str] = mapped_column(String(50), ForeignKey("project.id"), nullable=True, default=None)
+    parent_task_id: Mapped[str | None] = mapped_column(
+        String(50),
+        ForeignKey("task.id", name="fk_task_parent_task"),
+        nullable=True,
+        default=None,
+    )
     workspace_id: Mapped[str] = mapped_column(
         String(50),
         ForeignKey("workspace.id", name="fk_task_workspace"),

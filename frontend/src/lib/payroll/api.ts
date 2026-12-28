@@ -49,6 +49,7 @@ export const payrollApi = {
 			requiresApproval?: boolean;
 			submissionMode?: string;
 			unit?: string;
+			projectType?: string;
 		} = {},
 	): Promise<
 		PaginatedResult<Schemas['PayrollTaskTypeListItem']> & {
@@ -65,6 +66,7 @@ export const payrollApi = {
 						requires_approval: filters.requiresApproval,
 						submission_mode: filters.submissionMode || undefined,
 						unit: filters.unit || undefined,
+						project_type: filters.projectType || undefined,
 					},
 				},
 			})

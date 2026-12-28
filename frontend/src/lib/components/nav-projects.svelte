@@ -5,6 +5,15 @@
   import * as Sidebar from "$lib/components/ui/sidebar/index.js";
   import { useSidebar } from "$lib/components/ui/sidebar/index.js";
   import type { Project } from "$lib/task-manager/types.js";
+  import {
+    projectIcon,
+    PROJECT_TYPE_DEFAULT_ICONS,
+  } from "$lib/task-manager/project-icons.js";
+  import {
+    PROJECT_TYPE_OPTIONS,
+    PROJECT_TYPE_LABELS,
+    projectTypeOf,
+  } from "$lib/task-manager/project-types.js";
 
   let {
     projects,
@@ -27,7 +36,51 @@
   function projectIsActive(project: Project) {
     return page.url.pathname === `/project/${project.id}`;
   }
+
+  const groupedProjects = $derived.by(() => {
+    const groups = new Map<string, Project[]>();
+    for (const project of projects) {
+      const type = projectTypeOf(project.project_type);
+      const list = groups.get(type) ?? [];
+      list.push(project);
+      groups.set(type, list);
+    }
+    for (const list of groups.values()) {
+      list.sort((a, b) => (a.name ?? "").localeCompare(b.name ?? ""));
+    }
+    return PROJECT_TYPE_OPTIONS.map((option) => ({
+      type: option.value,
+      label: PROJECT_TYPE_LABELS[option.value],
+      projects: groups.get(option.value) ?? [],
+    })).filter((group) => group.projects.length > 0);
+  });
 </script>
+
+{#snippet projectLink(project: Project)}
+  {@const IconComponent = projectIcon(
+      project.icon ??
+        PROJECT_TYPE_DEFAULT_ICONS[projectTypeOf(project.project_type)],
+    )}
+  <Sidebar.MenuItem>
+    <Sidebar.MenuButton isActive={projectIsActive(project)}>
+      {#snippet child({ props })}
+        <a
+          href="/project/{project.id}"
+          aria-current={projectIsActive(project) ? "page" : undefined}
+          onclick={closeMobileNavigation}
+          {...props}
+        >
+          <IconComponent
+            weight="fill"
+            style={`color:${project.color || "var(--muted-foreground)"}`}
+            aria-hidden="true"
+          />
+          <span>{project.name}</span>
+        </a>
+      {/snippet}
+    </Sidebar.MenuButton>
+  </Sidebar.MenuItem>
+{/snippet}
 
 <Sidebar.Group class="group-data-[collapsible=icon]:hidden">
   <Sidebar.GroupLabel>Projects</Sidebar.GroupLabel>
@@ -65,28 +118,19 @@
           No projects yet
         </div>
       </Sidebar.MenuItem>
-    {:else}
-      {#each projects as project (project.id)}
-        <Sidebar.MenuItem>
-          <Sidebar.MenuButton isActive={projectIsActive(project)}>
-            {#snippet child({ props })}
-              <a
-                href="/project/{project.id}"
-                aria-current={projectIsActive(project) ? "page" : undefined}
-                onclick={closeMobileNavigation}
-                {...props}
-              >
-                <span
-                  class="size-2 shrink-0 rounded-sm"
-                  style:background-color={project.color || "var(--muted-foreground)"}
-                  aria-hidden="true"
-                ></span>
-                <span>{project.name}</span>
-              </a>
-            {/snippet}
-          </Sidebar.MenuButton>
-        </Sidebar.MenuItem>
-      {/each}
     {/if}
   </Sidebar.Menu>
 </Sidebar.Group>
+
+{#if !loading && projects.length > 0}
+  {#each groupedProjects as group (group.type)}
+    <Sidebar.Group class="group-data-[collapsible=icon]:hidden py-1">
+      <Sidebar.GroupLabel>{group.label}</Sidebar.GroupLabel>
+      <Sidebar.Menu>
+        {#each group.projects as project (project.id)}
+          {@render projectLink(project)}
+        {/each}
+      </Sidebar.Menu>
+    </Sidebar.Group>
+  {/each}
+{/if}

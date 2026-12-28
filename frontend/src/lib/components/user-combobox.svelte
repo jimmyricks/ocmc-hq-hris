@@ -175,7 +175,7 @@
                 {#if triggerAvatar}
                   <Avatar.Image src={triggerAvatar} alt={displayLabel} />
                 {/if}
-                <Avatar.Fallback class="text-[10px]">{initials(displayLabel)}</Avatar.Fallback>
+                <Avatar.Fallback seed={displayLabel} class="text-[10px]">{initials(displayLabel)}</Avatar.Fallback>
               </Avatar.Root>
             {/if}
             <span class="truncate">{displayLabel || placeholder}</span>
@@ -230,7 +230,7 @@
                     {#if user.avatar_url}
                       <Avatar.Image src={user.avatar_url} alt={label} />
                     {/if}
-                    <Avatar.Fallback class="text-xs">{initials(label)}</Avatar.Fallback>
+                    <Avatar.Fallback seed={label} class="text-xs">{initials(label)}</Avatar.Fallback>
                   </Avatar.Root>
                 {/if}
                 <span class="min-w-0 flex-1 truncate font-medium">{label}</span>

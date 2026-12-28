@@ -12,6 +12,7 @@ from typing import Any, TypeVar
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Header, Query
+from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel
 from sqlalchemy import JSON, func, select
 from sqlalchemy.dialects.postgresql import aggregate_order_by
@@ -59,9 +60,15 @@ from app.modules.project_tasks.schemas import (
     TaskTypeListItem,
     TaskTypeUpdate,
     TaskUpdate,
+    SubtaskAssigneeRead,
+    SubtaskCreate,
+    SubtaskRead,
+    SubtaskUpdate,
 )
 from app.modules.project_tasks.services import (
     ProjectTaskService,
+    SubtaskService,
+    ensure_task_type_matches_project,
     TaskApprovalService,
     TaskSubmissionService,
     is_task_reviewer,
@@ -71,6 +78,7 @@ from app.modules.project_tasks.models import (
     Project,
     ProjectMember,
     Task,
+    TaskApproval,
     TaskAssignment,
     TaskLink,
     TaskSubmission,
@@ -223,6 +231,7 @@ async def list_project_member_candidates(
 
 
 _MY_TASKS_STATE_STATUSES: dict[str, set[str]] = {
+    "to_do": {"to_do"},
     "draft_assigned": {"pending", "draft", "draft_assigned"},
     "in_progress": {"in_progress"},
     "for_review": {"submitted", "for_review"},
@@ -240,6 +249,7 @@ async def list_my_tasks(
     assignee_ids: list[str] | None = Query(None),
     state: str | None = Query(None),
     states: list[str] | None = Query(None),
+    task_type_ids: list[str] | None = Query(None),
     search: str | None = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=100),
@@ -252,6 +262,7 @@ async def list_my_tasks(
         "pending",
         "draft",
         "draft_assigned",
+        "to_do",
         "in_progress",
         "submitted",
         "for_review",
@@ -294,6 +305,8 @@ async def list_my_tasks(
         )
     if project_id and project_id != "all":
         query = query.where(Task.project_id == project_id)
+    if task_type_ids:
+        query = query.where(Task.task_type_id.in_(task_type_ids))
     requested_state_filters = set(states or [])
     if state:
         requested_state_filters.add(state)
@@ -334,6 +347,7 @@ def _task_list_item(task: Task, summary: dict[str, Any], links: list[dict[str, A
         project_name=summary["project_name"],
         task_type_name=summary["task_type_name"],
         category_name=summary["category_name"],
+        subtask_count=summary.get("subtask_count", 0),
         assignee_user_id=summary["assignee_user_id"],
         assignee_name=summary["assignee_name"],
         assignee_avatar_url=summary["assignee_avatar_url"],
@@ -351,6 +365,7 @@ def _task_list_item(task: Task, summary: dict[str, Any], links: list[dict[str, A
 async def list_tasks(
     project_id: str | None = Query(None),
     states: list[str] | None = Query(None),
+    task_type_ids: list[str] | None = Query(None),
     search: str | None = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(25, ge=1, le=100),
@@ -370,6 +385,8 @@ async def list_tasks(
     )
     if project_id:
         query = query.where(Task.project_id == project_id)
+    if task_type_ids:
+        query = query.where(Task.task_type_id.in_(task_type_ids))
     if states:
         allowed_statuses = {
             status for state in states for status in _MY_TASKS_STATE_STATUSES.get(state, set())
@@ -598,6 +615,8 @@ async def get_task_activity(
             "actor_name": full_name or username or "System",
             "changed_at": entry.changed_at.isoformat() if entry.changed_at else None,
             "notes": entry.notes,
+            "triggered_by_entity_type": entry.triggered_by_entity_type,
+            "triggered_by_record_id": entry.triggered_by_record_id,
         }
         for entry, full_name, username in rows
     ]
@@ -648,8 +667,14 @@ async def update_task(
     await row_scope_service.authorize_record_write("task", task, changes, current_user)
     if changes.get("category_id") and not await db.get(TaskCategory, changes["category_id"]):
         raise BadRequestError("Task category must exist")
-    if changes.get("task_type_id") and not await db.get(TaskType, changes["task_type_id"]):
-        raise BadRequestError("Task type must exist")
+    if changes.get("task_type_id"):
+        task_type = await db.get(TaskType, changes["task_type_id"])
+        if not task_type:
+            raise BadRequestError("Task type must exist")
+        if changes["task_type_id"] != task.task_type_id:
+            project = await db.get(Project, task.project_id)
+            if project:
+                ensure_task_type_matches_project(task_type, project)
     await ProjectTaskService.update_task(db, current_user, task, changes)
     task, links = await _task_with_links(db, task_id)
     return DataResponse[TaskRead](message="Task updated", data=await _task_read_model(db, task, links))
@@ -679,6 +704,150 @@ async def create_task(
     data["workspace_id"] = project.workspace_id
     record = await ProjectTaskService.create_task(db, current_user, data)
     return DataResponse[TaskRead](message="Task created", data=await _task_read_model(db, record, []))
+
+
+# ---------------------------------------------------------------------------
+# Subtasks (album_ep tasks)
+# ---------------------------------------------------------------------------
+
+
+async def _subtask_read_models(db: AsyncSession, subtasks: list[Task]) -> list[SubtaskRead]:
+    """Build subtask responses, each with every active assignee's identity."""
+    if not subtasks:
+        return []
+    subtask_ids = [subtask.id for subtask in subtasks]
+    display_names = await _task_display_names(db, subtask_ids)
+    assignee_rows = (
+        await db.execute(
+            select(TaskAssignment.task_id, User.id, User.full_name, User.username, User.avatar_path)
+            .join(User, User.id == TaskAssignment.user_id)
+            .where(
+                TaskAssignment.task_id.in_(subtask_ids),
+                TaskAssignment.is_active.is_(True),
+            )
+            .order_by(TaskAssignment.idx)
+        )
+    ).all()
+    assignees_by_task: dict[str, list[SubtaskAssigneeRead]] = {task_id: [] for task_id in subtask_ids}
+    for task_id, user_id, full_name, username, avatar_path in assignee_rows:
+        assignees_by_task.setdefault(task_id, []).append(
+            SubtaskAssigneeRead(
+                user_id=user_id,
+                name=full_name or username,
+                avatar_url=avatar_url_for(avatar_path),
+            )
+        )
+    # Latest review decision per subtask, batched: ordered newest-first, the
+    # first row seen per task wins.
+    latest_review_by_task: dict[str, dict[str, Any]] = {}
+    review_rows = (
+        await db.execute(
+            select(
+                TaskAssignment.task_id,
+                TaskApproval.decision,
+                TaskApproval.remarks,
+            )
+            .join(TaskSubmission, TaskApproval.task_submission_id == TaskSubmission.id)
+            .join(TaskAssignment, TaskSubmission.task_assignment_id == TaskAssignment.id)
+            .where(TaskAssignment.task_id.in_(subtask_ids))
+            .order_by(TaskApproval.decided_at.desc(), TaskApproval.created_at.desc())
+        )
+    ).all()
+    for task_id, decision, remarks in review_rows:
+        if task_id not in latest_review_by_task:
+            latest_review_by_task[task_id] = {"decision": decision, "note": remarks}
+    return [
+        _task_model(
+            SubtaskRead,
+            subtask,
+            links=[],
+            project_name=display_names.get(subtask.id, {}).get("project_name"),
+            task_type_name=display_names.get(subtask.id, {}).get("task_type_name"),
+            category_name=display_names.get(subtask.id, {}).get("category_name"),
+            assignees=assignees_by_task.get(subtask.id, []),
+            latest_review_decision=latest_review_by_task.get(subtask.id, {}).get("decision"),
+            latest_review_note=latest_review_by_task.get(subtask.id, {}).get("note"),
+        )
+        for subtask in subtasks
+    ]
+
+
+@router.post("/tasks/{task_id}/subtasks", status_code=201, response_model=DataResponse[SubtaskRead])
+async def create_subtask(
+    task_id: str,
+    payload: SubtaskCreate,
+    current_user: CurrentUser = Depends(require_authenticated_user),
+    db: AsyncSession = Depends(get_db),
+    workspace_id: str | None = Header(None, alias="X-Workspace-ID"),
+):
+    """Create a subtask under an album_ep song task."""
+    parent = await db.get(Task, task_id)
+    if not parent:
+        raise NotFoundError("Task", task_id)
+    project = await db.get(Project, parent.project_id)
+    if not project:
+        raise ForbiddenError("Project is unavailable")
+    await _check_task_creator(current_user, db, project, workspace_id)
+    record = await SubtaskService.create_subtask(
+        db, current_user, task_id, payload.model_dump(exclude_unset=True)
+    )
+    data = (await _subtask_read_models(db, [record]))[0]
+    return DataResponse[SubtaskRead](message="Subtask created", data=data)
+
+
+@router.get("/tasks/{task_id}/subtasks", response_model=DataResponse[list[SubtaskRead]])
+async def list_subtasks(
+    task_id: str,
+    current_user: CurrentUser = Depends(require_authenticated_user),
+    db: AsyncSession = Depends(get_db),
+    row_scope_service: RowScopeService = Depends(get_row_scope_service),
+):
+    """List the subtasks of a song task, in creation order."""
+    if task_id not in await _visible_task_ids(db, row_scope_service, current_user, [task_id]):
+        raise NotFoundError("Task", task_id)
+    subtasks = await SubtaskService.list_subtasks(db, task_id)
+    return DataResponse[list[SubtaskRead]](data=await _subtask_read_models(db, subtasks))
+
+
+@router.patch("/subtasks/{subtask_id}", response_model=DataResponse[SubtaskRead])
+async def update_subtask(
+    subtask_id: str,
+    payload: SubtaskUpdate,
+    current_user: CurrentUser = Depends(require_authenticated_user),
+    db: AsyncSession = Depends(get_db),
+    row_scope_service: RowScopeService = Depends(get_row_scope_service),
+):
+    """Edit a subtask's fields or replace its assignees (project managers only)."""
+    if subtask_id not in await _visible_task_ids(db, row_scope_service, current_user, [subtask_id]):
+        raise NotFoundError("Task", subtask_id)
+    subtask = await db.get(Task, subtask_id)
+    if not subtask or not subtask.parent_task_id:
+        raise NotFoundError("Task", subtask_id)
+    changes = payload.model_dump(exclude_unset=True)
+    assignee_ids = changes.pop("assignee_ids", None)
+    record = await SubtaskService.update_subtask(
+        db, current_user, subtask, changes, assignee_ids
+    )
+    data = (await _subtask_read_models(db, [record]))[0]
+    return DataResponse[SubtaskRead](message="Subtask updated", data=data)
+
+
+@router.post("/tasks/{task_id}/subtasks/quick-add", response_model=DataResponse[list[SubtaskRead]])
+async def quick_add_subtasks(
+    task_id: str,
+    current_user: CurrentUser = Depends(require_authenticated_user),
+    db: AsyncSession = Depends(get_db),
+    row_scope_service: RowScopeService = Depends(get_row_scope_service),
+):
+    """Create the Writing, Arrangement, Recording, Mixing and mastering subtasks in order."""
+    if task_id not in await _visible_task_ids(db, row_scope_service, current_user, [task_id]):
+        raise NotFoundError("Task", task_id)
+    await SubtaskService.quick_add_subtasks(db, current_user, task_id)
+    subtasks = await SubtaskService.list_subtasks(db, task_id)
+    return DataResponse[list[SubtaskRead]](
+        message="Subtasks created",
+        data=await _subtask_read_models(db, subtasks),
+    )
 
 
 @router.post("/tasks/{task_id}/assign", response_model=DataResponse[TaskAssignmentRead])
@@ -903,6 +1072,9 @@ async def _task_display_names(db: AsyncSession, task_ids: list[str]) -> dict[str
 async def _task_read_model(db: AsyncSession, task: Task, links: list[dict[str, Any]] | None) -> TaskRead:
     """Build one task response with the display names of its direct links."""
     display_names = (await _task_display_names(db, [task.id])).get(task.id, {})
+    subtask_count = int(await db.scalar(
+        select(func.count(Task.id)).where(Task.parent_task_id == task.id)
+    ) or 0)
     return _task_model(
         TaskRead,
         task,
@@ -910,6 +1082,7 @@ async def _task_read_model(db: AsyncSession, task: Task, links: list[dict[str, A
         project_name=display_names.get("project_name"),
         task_type_name=display_names.get("task_type_name"),
         category_name=display_names.get("category_name"),
+        subtask_count=subtask_count,
     )
 
 
@@ -935,11 +1108,23 @@ async def _build_task_summaries(
             "deliverable_content": None,
             "deliverable_version": None,
             "has_deliverable": False,
+            "subtask_count": 0,
         }
         for task_id in task_ids
     }
     if not task_ids:
         return summaries
+
+    for parent_id, count in (
+        await db.execute(
+            select(Task.parent_task_id, func.count(Task.id))
+            .where(Task.parent_task_id.in_(task_ids))
+            .group_by(Task.parent_task_id)
+        )
+    ).all():
+        summary = summaries.get(parent_id)
+        if summary:
+            summary["subtask_count"] = int(count)
 
     for task_id, display_names in (await _task_display_names(db, task_ids)).items():
         if task_id in summaries:
@@ -1173,6 +1358,16 @@ async def create_task_type(
 ):
     record = TaskType(id=str(uuid4()), **payload.model_dump())
     db.add(record)
+    await db.flush()
+    await AuditLogService.log_event(
+        db,
+        entity="task_type",
+        record_id=record.id,
+        action="create",
+        actor_id=current_user.id,
+        old_values=None,
+        new_values=record_to_dict(record),
+    )
     await db.commit()
     await db.refresh(record)
     return {"status": "success", "data": TaskTypeListItem.model_validate(record).model_dump(mode="json")}
@@ -1188,8 +1383,37 @@ async def update_task_type(
     record = await db.get(TaskType, task_type_id)
     if not record:
         raise NotFoundError("Task type", task_type_id)
-    for field, value in payload.model_dump(exclude_unset=True).items():
+    changes = payload.model_dump(exclude_unset=True)
+    if "project_type" in changes and changes["project_type"] != record.project_type:
+        new_project_type = changes["project_type"]
+        incompatible_task = None
+        if new_project_type is not None:
+            incompatible_task = await db.scalar(
+                select(Task.id)
+                .join(Project, Task.project_id == Project.id)
+                .where(
+                    Task.task_type_id == record.id,
+                    Project.project_type != new_project_type,
+                )
+                .limit(1)
+            )
+        if incompatible_task:
+            raise BadRequestError(
+                "Project scope cannot be changed while tasks in another project type use this task type"
+            )
+    old_values = jsonable_encoder(record_to_dict(record))
+    for field, value in changes.items():
         setattr(record, field, value)
+    record.last_modified_by = current_user.id
+    await AuditLogService.log_event(
+        db,
+        entity="task_type",
+        record_id=record.id,
+        action="update",
+        actor_id=current_user.id,
+        old_values=old_values,
+        new_values=jsonable_encoder(changes),
+    )
     await db.commit()
     await db.refresh(record)
     return {"status": "success", "data": TaskTypeListItem.model_validate(record).model_dump(mode="json")}

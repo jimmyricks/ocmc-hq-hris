@@ -74,6 +74,7 @@ from app.modules.project_tasks.models import (
     TaskSubmission,
     TaskType,
 )
+from app.modules.project_tasks.queries import parent_task_ids_with_subtasks_select
 from app.modules.workspaces.models import Workspace
 from app.modules.workspaces.services import WorkspaceService
 from app.schemas.base import ActionResponse
@@ -174,6 +175,7 @@ async def list_payroll_task_types(
     requires_approval: bool | None = Query(None),
     submission_mode: str | None = Query(None),
     unit: str | None = Query(None),
+    project_type: str | None = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=200),
     current_user: CurrentUser = Depends(require_authenticated_user),
@@ -198,6 +200,10 @@ async def list_payroll_task_types(
         filters.append(TaskType.submission_mode == submission_mode)
     if unit:
         filters.append(TaskType.unit == unit)
+    if project_type == "shared":
+        filters.append(TaskType.project_type.is_(None))
+    elif project_type:
+        filters.append(TaskType.project_type == project_type)
     base = (
         select(TaskType, func.coalesce(rate_counts.c.employee_count, 0))
         .outerjoin(rate_counts, rate_counts.c.task_type_id == TaskType.id)
@@ -230,7 +236,16 @@ async def list_payroll_task_types(
     ).one()
     rows = (
         await db.execute(
-            base.order_by(TaskType.name)
+            base.order_by(
+                case(
+                    (TaskType.project_type == "album_ep", 0),
+                    (TaskType.project_type == "event", 1),
+                    (TaskType.project_type == "general", 2),
+                    (TaskType.project_type.is_(None), 3),
+                    else_=4,
+                ),
+                TaskType.name,
+            )
             .offset((page - 1) * page_size)
             .limit(page_size)
         )
@@ -522,6 +537,7 @@ async def get_hr_payroll_summary(
             Task.pay_amount.is_not(None),
             Task.payroll_period_id.is_(None),
             Task.payslip_id.is_(None),
+            Task.id.not_in(parent_task_ids_with_subtasks_select()),
         )
     )
     return {

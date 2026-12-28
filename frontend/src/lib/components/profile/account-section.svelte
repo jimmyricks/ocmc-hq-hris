@@ -176,7 +176,7 @@
       <div class="flex items-center gap-4">
         <Avatar.Root class="size-16">
           <Avatar.Image src={avatarSrc} alt={displayName} />
-          <Avatar.Fallback class="text-xl font-semibold">{initials}</Avatar.Fallback>
+          <Avatar.Fallback seed={displayName} class="text-xl font-semibold">{initials}</Avatar.Fallback>
         </Avatar.Root>
         <div class="min-w-0">
           <Card.Title class="truncate">{displayName}</Card.Title>

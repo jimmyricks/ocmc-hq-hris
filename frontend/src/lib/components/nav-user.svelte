@@ -60,7 +60,7 @@
           >
             <Avatar.Root>
               <Avatar.Image src={user.avatar} alt={user.name} />
-              <Avatar.Fallback>{initials(user.name)}</Avatar.Fallback>
+              <Avatar.Fallback seed={user.name}>{initials(user.name)}</Avatar.Fallback>
             </Avatar.Root>
             <div class="grid flex-1 text-start text-sm leading-tight">
               <span class="truncate font-medium">{user.name}</span>
@@ -80,7 +80,7 @@
           <div class="flex items-center gap-2 px-1 py-1.5 text-start text-sm">
             <Avatar.Root>
               <Avatar.Image src={user.avatar} alt={user.name} />
-              <Avatar.Fallback>{initials(user.name)}</Avatar.Fallback>
+              <Avatar.Fallback seed={user.name}>{initials(user.name)}</Avatar.Fallback>
             </Avatar.Root>
             <div class="grid flex-1 text-start text-sm leading-tight">
               <span class="truncate font-medium">{user.name}</span>

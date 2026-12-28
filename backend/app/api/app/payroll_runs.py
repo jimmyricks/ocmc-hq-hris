@@ -284,6 +284,7 @@ async def get_tasks(run_id: str, user: CurrentUser = Depends(require_authenticat
         select(Task, PayrollRunTask).join(
             PayrollRunTask, PayrollRunTask.task_id == Task.id
         ).where(PayrollRunTask.payroll_run_id == run_id)
+        .order_by(Task.approved_at.asc(), Task.id.asc())
     )).all()
     is_payroll_admin = WorkspaceService.is_payroll_admin(
         user.roles, user.is_superuser
@@ -293,11 +294,23 @@ async def get_tasks(run_id: str, user: CurrentUser = Depends(require_authenticat
         if is_payroll_admin
         else await _supervised_project_ids(db, user.id)
     )
+    parent_ids = {task.parent_task_id for task, _ in rows if task.parent_task_id}
+    parent_names = {}
+    if parent_ids:
+        parent_names = dict(
+            (
+                await db.execute(
+                    select(Task.id, Task.title).where(Task.id.in_(parent_ids))
+                )
+            ).all()
+        )
     items = []
     for task, link in rows:
         project = await db.get(Project, task.project_id) if task.project_id else None
         approver = await db.get(User, task.approved_by) if task.approved_by else None
         items.append({"task_id": task.id, "task_name": task.title,
+                      "parent_task_id": task.parent_task_id,
+                      "parent_task_name": parent_names.get(task.parent_task_id),
                       "project_id": task.project_id,
                       "project_name": project.name if project else None,
                       "reviewable": is_payroll_admin

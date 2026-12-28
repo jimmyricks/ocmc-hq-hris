@@ -165,6 +165,7 @@ class TaskRead(_Orm):
     id: str
     workspace_id: Optional[str] = None
     project_id: Optional[str] = None
+    parent_task_id: Optional[str] = None
     project_name: Optional[str] = None
     task_type_id: Optional[str] = None
     task_type_name: Optional[str] = None
@@ -178,6 +179,7 @@ class TaskRead(_Orm):
     due_date: Optional[datetime] = None
     payroll_period_id: Optional[str] = None
     payroll_locked: bool = False
+    subtask_count: int = 0
     links: list[TaskLinkRead] = []
     created_by: Optional[str] = None
     created_at: Optional[datetime] = None
@@ -203,6 +205,56 @@ class TaskListItem(TaskRead):
 
 # Kept under its previous name for existing imports.
 TaskUpdateRequest = TaskUpdate
+
+
+# ---- subtasks (album_ep) ---------------------------------------------------
+
+class SubtaskCreate(BaseModel):
+    """Create a subtask under an album_ep song task.
+
+    The project and workspace are inherited from the parent task and are never
+    client-writable. ``assignee_ids`` may list two or more project members.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(..., min_length=1, max_length=255)
+    task_type_id: str
+    description: Optional[str] = None
+    priority: TaskPriority = "medium"
+    due_date: DueDate = None
+    category_id: Optional[str] = None
+    assignee_ids: list[str] = []
+
+
+class SubtaskUpdate(BaseModel):
+    """Edit a subtask. ``assignee_ids`` replaces the active assignee set."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    title: Optional[str] = Field(None, min_length=1, max_length=255)
+    task_type_id: Optional[str] = None
+    description: Optional[str] = None
+    priority: Optional[TaskPriority] = None
+    due_date: DueDate = None
+    category_id: Optional[str] = None
+    assignee_ids: Optional[list[str]] = None
+
+
+class SubtaskAssigneeRead(BaseModel):
+    """One active assignee of a subtask, with display identity."""
+
+    user_id: str
+    name: Optional[str] = None
+    avatar_url: Optional[str] = None
+
+
+class SubtaskRead(TaskRead):
+    """A subtask row with every active assignee, not just the first."""
+
+    assignees: list[SubtaskAssigneeRead] = []
+    latest_review_decision: Optional[str] = None
+    latest_review_note: Optional[str] = None
 
 
 # ---- task_category -----------------------------------------------------------
@@ -244,6 +296,7 @@ class TaskTypeBase(BaseModel):
     unit: TaskUnit
     requires_approval: bool = True
     submission_mode: SubmissionMode = "link"
+    project_type: Optional[ProjectType] = None
     default_rate: Optional[Money] = Field(None, ge=0)
 
 
@@ -259,6 +312,7 @@ class TaskTypeUpdate(BaseModel):
     unit: Optional[TaskUnit] = None
     requires_approval: Optional[bool] = None
     submission_mode: Optional[SubmissionMode] = None
+    project_type: Optional[ProjectType] = None
     default_rate: Optional[Money] = Field(None, ge=0)
 
 
@@ -269,6 +323,7 @@ class TaskTypeRead(_Orm):
     unit: Optional[str] = None
     requires_approval: Optional[bool] = None
     submission_mode: Optional[str] = None
+    project_type: Optional[str] = None
     default_rate: Optional[Money] = None
 
 

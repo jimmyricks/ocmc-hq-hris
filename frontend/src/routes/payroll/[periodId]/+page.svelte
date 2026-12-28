@@ -33,6 +33,7 @@
   import * as Tabs from "$lib/components/ui/tabs/index.js";
   import XIcon from "@lucide/svelte/icons/x";
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
+  import { cn } from "$lib/utils.js";
 
   type DtrDraft = { punch_in: string; punch_out: string };
   type OverrideDraft = { description: string; amount: string };
@@ -46,6 +47,68 @@
     total: number;
     final: number;
   };
+  type PayrollTaskParentFields = {
+    parent_task_id?: string | null;
+    parent_task_name?: string | null;
+  };
+  type PayrollTaskTableItem =
+    | { kind: "group"; key: string; label: string }
+    | {
+        kind: "task";
+        key: string;
+        task: PayrollTaskRow;
+        grouped: boolean;
+      };
+
+  function parentGroupFor(task: PayrollTaskRow) {
+    const row = task as PayrollTaskRow & PayrollTaskParentFields;
+    const parentId = row.parent_task_id?.trim() || "";
+    const parentName = row.parent_task_name?.trim() || "";
+    if (!parentId && !parentName) return null;
+    return {
+      key: parentId ? `parent:${parentId}` : `parent-name:${parentName}`,
+      label: parentName || "Song",
+    };
+  }
+
+  function taskTableItemsFor(rows: PayrollTaskRow[]): PayrollTaskTableItem[] {
+    const order: string[] = [];
+    const buckets = new Map<
+      string,
+      { group: { label: string } | null; rows: PayrollTaskRow[] }
+    >();
+    for (const task of rows) {
+      const group = parentGroupFor(task);
+      const key = group?.key ?? `task:${task.task_id}`;
+      let bucket = buckets.get(key);
+      if (!bucket) {
+        bucket = { group, rows: [] };
+        buckets.set(key, bucket);
+        order.push(key);
+      }
+      bucket.rows.push(task);
+    }
+    return order.flatMap((key) => {
+      const bucket = buckets.get(key)!;
+      if (!bucket.group) {
+        return bucket.rows.map((task) => ({
+          kind: "task" as const,
+          key: task.task_id,
+          task,
+          grouped: false,
+        }));
+      }
+      return [
+        { kind: "group" as const, key: `${key}:header`, label: bucket.group.label },
+        ...bucket.rows.map((task) => ({
+          kind: "task" as const,
+          key: task.task_id,
+          task,
+          grouped: true,
+        })),
+      ];
+    });
+  }
 
   const periodId = $derived(page.params.periodId ?? "");
   const appState = useAppState();
@@ -191,6 +254,7 @@
     return "secondary";
   }
 
+  const taskTableItems = $derived(taskTableItemsFor(tasks));
   const eligibleTasks = $derived(tasks.filter((task) => !task.carried_over));
   const reviewScopeTasks = $derived(
     canManage ? eligibleTasks : eligibleTasks.filter((task) => task.reviewable),
@@ -1197,56 +1261,72 @@
                       </Table.Row>
                     </Table.Header>
                     <Table.Body>
-                      {#each tasks as task (task.task_id)}
-                        <Table.Row
-                          class={!task.carried_over &&
-                          task.included !== taskBaseline[task.task_id]
-                            ? "bg-warning/15"
-                            : ""}
-                        >
-                          <Table.Cell>
-                            {#if !task.carried_over}
-                              <Checkbox
-                                aria-label={`Include ${task.task_name}`}
-                                bind:checked={task.included}
-                                disabled={!tasksEditable ||
-                                  !(canManage || task.reviewable)}
-                              />
-                            {/if}
-                          </Table.Cell>
-                          <Table.Head scope="row" class="font-medium">
-                            {task.task_name}
-                          </Table.Head>
-                          <Table.Cell>{task.project_name ?? "—"}</Table.Cell>
-                          <Table.Cell>
-                            {task.approved_by ?? "—"}
-                            <span class="block text-foreground/70">
-                              {task.approved_at
-                                ? new Date(
-                                    task.approved_at,
-                                  ).toLocaleDateString()
-                                : "—"}
-                            </span>
-                          </Table.Cell>
-                          <Table.Cell>
-                            {#if task.carried_over}
-                              <Badge variant="muted">Carried over</Badge>
-                            {:else if task.included !== taskBaseline[task.task_id]}
-                              <Badge variant="muted">
-                                Unsaved
-                              </Badge>
-                            {:else if task.included_at}
-                              <Badge variant="muted">Reviewed</Badge>
-                            {:else}
-                              <Badge variant="muted">
-                                Needs decision
-                              </Badge>
-                            {/if}
-                          </Table.Cell>
-                          <Table.Cell class="text-right tabular-nums">
-                            {formatCurrency(task.amount)}
-                          </Table.Cell>
-                        </Table.Row>
+                      {#each taskTableItems as item (item.key)}
+                        {#if item.kind === "group"}
+                          <Table.Row class="bg-muted/40 hover:bg-muted/40">
+                            <Table.Head
+                              scope="row"
+                              colspan={6}
+                              class="py-2 font-semibold"
+                            >
+                              {item.label}
+                            </Table.Head>
+                          </Table.Row>
+                        {:else}
+                          {@const task = item.task}
+                          <Table.Row
+                            class={!task.carried_over &&
+                            task.included !== taskBaseline[task.task_id]
+                              ? "bg-warning/15"
+                              : ""}
+                          >
+                            <Table.Cell>
+                              {#if !task.carried_over}
+                                <Checkbox
+                                  aria-label={`Include ${task.task_name}`}
+                                  bind:checked={task.included}
+                                  disabled={!tasksEditable ||
+                                    !(canManage || task.reviewable)}
+                                />
+                              {/if}
+                            </Table.Cell>
+                            <Table.Head
+                              scope="row"
+                              class={cn("font-medium", item.grouped && "pl-6")}
+                            >
+                              {task.task_name}
+                            </Table.Head>
+                            <Table.Cell>{task.project_name ?? "—"}</Table.Cell>
+                            <Table.Cell>
+                              {task.approved_by ?? "—"}
+                              <span class="block text-foreground/70">
+                                {task.approved_at
+                                  ? new Date(
+                                      task.approved_at,
+                                    ).toLocaleDateString()
+                                  : "—"}
+                              </span>
+                            </Table.Cell>
+                            <Table.Cell>
+                              {#if task.carried_over}
+                                <Badge variant="muted">Carried over</Badge>
+                              {:else if task.included !== taskBaseline[task.task_id]}
+                                <Badge variant="muted">
+                                  Unsaved
+                                </Badge>
+                              {:else if task.included_at}
+                                <Badge variant="muted">Reviewed</Badge>
+                              {:else}
+                                <Badge variant="muted">
+                                  Needs decision
+                                </Badge>
+                              {/if}
+                            </Table.Cell>
+                            <Table.Cell class="text-right tabular-nums">
+                              {formatCurrency(task.amount)}
+                            </Table.Cell>
+                          </Table.Row>
+                        {/if}
                       {:else}
                         <Table.Row>
                           <Table.Cell colspan={6} class="py-6 text-center">
