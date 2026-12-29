@@ -5783,7 +5783,7 @@ export interface components {
             /** User Id */
             user_id: string;
             /** Rate */
-            rate: number | string;
+            rate?: number | string | null;
             /**
              * Is Assigned
              * @default true
@@ -8806,7 +8806,7 @@ export interface components {
             /** User Id */
             user_id: string;
             /** Rate */
-            rate: number;
+            rate: number | null;
             /** Is Assigned */
             is_assigned: boolean;
         };

@@ -206,6 +206,11 @@
     return options.task_types.find((taskType) => taskType.id === taskTypeId)?.default_rate;
   }
 
+  function defaultRatePlaceholder(taskTypeId: string) {
+    const rate = defaultRate(taskTypeId);
+    return rate != null ? `Base: ${formatPeso(rate)}` : "Override (PHP)";
+  }
+
   async function openEdit(employee: PayrollEmployeeProfile) {
     try {
       const rates = await payrollApi.getEmployeeTaskRates(employee.id);
@@ -217,7 +222,7 @@
         .filter((rate) => rate.is_assigned)
         .map((rate) => ({
           taskTypeId: rate.task_type_id,
-          rate: String(rate.rate),
+          rate: rate.rate == null ? "" : String(rate.rate),
         }));
       isMonthly = employee.is_monthly;
       isTaskBased = employee.is_task_based;
@@ -278,8 +283,10 @@
       }
       for (const { taskTypeId, rate } of assignedRows) {
         const saved = savedRates[taskTypeId];
-        const amount = Number(text(rate) || defaultRate(taskTypeId));
-        if (!saved || amount !== Number(saved.rate) || !saved.is_assigned) {
+        const overrideText = text(rate);
+        const amount = overrideText ? Number(overrideText) : null;
+        const savedOverrideText = saved?.rate == null ? "" : String(saved.rate);
+        if (!saved || overrideText !== savedOverrideText || !saved.is_assigned) {
           await payrollApi.saveEmployeeRate(
             {
               user_id: employee.id,
@@ -502,7 +509,7 @@
               if (v)
                 assignedRows = [
                   ...assignedRows,
-                  { taskTypeId: v, rate: String(defaultRate(v) ?? "") },
+                  { taskTypeId: v, rate: "" },
                 ];
             }}
           >
@@ -516,6 +523,10 @@
             </Select.Content>
           </Select.Root>
         </div>
+        <p class="text-sm text-muted-foreground">
+          Leave a rate blank to use the task type's base rate. Enter an amount
+          only when this employee needs an override.
+        </p>
         <FormError errors={formErrors.errors} field="taskRates" />
         {#if assignedRows.length === 0}
           <Empty.Root class="border px-3 py-4">
@@ -545,9 +556,11 @@
                     min="0.01"
                     step="0.01"
                     class="w-24"
-                    aria-label="Rate"
+                    aria-label={`${options.task_types.find(
+                      (taskType) => taskType.id === row.taskTypeId,
+                    )?.name ?? "Task type"} override rate`}
                     bind:value={assignedRows[index].rate}
-                    placeholder="Rate (PHP)"
+                    placeholder={defaultRatePlaceholder(row.taskTypeId)}
                   />
                   <Button variant="ghost" size="icon-sm"
                     type="button"

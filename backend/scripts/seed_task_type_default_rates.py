@@ -2,7 +2,7 @@
 
 Manual run only. This is not a migration and is not part of tests or CI.
 Names are matched ignoring case and punctuation. Rows that exist get their
-default_rate updated; rows that are missing are inserted (unit per_task,
+default_rate updated; rows that are missing are inserted (unit per_deliverable,
 approval required, link submission, or text submission for captions and
 articles). The dry run prints UPDATE or INSERT for each row — review it
 before applying, especially in production:
@@ -22,36 +22,31 @@ from sqlalchemy import select
 from app.core.database import async_session_maker
 from app.modules.project_tasks.models import TaskType
 
-TEXT_SUBMISSION = {"PR - NORMAL CAPTION", "PR - LONG CAPTION", "PR - FEATURE ARTICLE"}
+TEXT_SUBMISSION = {"PR - Normal Caption", "PR - Long Caption", "PR - Feature Article"}
 
 RATE_CARD = {
-    "FULL SONG": 500,
-    "REELS": 300,
-    "POSTER (SIMPLE)": 200,
-    "POSTER (MULTIPLE REV)": 500,
-    "PHOTO - MANIPULATION/EDITS": 500,
-    "AVP- NEW": 1500,
-    "AVP/MV- MAJOR REVISION (UP TO 10 REV)": 1000,
-    "AVP/MV - MINOR REVISION (UP TO 5 REV)": 500,
-    "LYRIC / PREFORMANCE VIDEO": 3500,
-    "SET ASSISTANT": 500,
-    "SHOOTER INTERNAL (INDOOR)": 1500,
-    "SHOOTER INTERNAL (OUTDOOR)": 2000,
-    "HIGHLIGHTS": 500,
-    "PODCAST SHOOT": 3500,
-    "PODCAST EDIT": 3000,
-    "PODCAST 10 REELS": 3000,
-    "PODCAST 10 REELS (OH MY CHIKA)": 3000,
-    "PITCH DECK - NEW": 1500,
-    "PITCH DECK - REVISION": 200,
-    "LOGO": 1500,
-    "PR - NORMAL CAPTION": 35,
-    "PR - LONG CAPTION": 50,
-    "PR - FEATURE ARTICLE": 200,
-    "PR - CAROUSEL LAYOUT": 200,
-    "PR - POSTER": 150,
-    "PR - VIDEO EDIT": 350,
-    "AUDIO REVISIONS": 100,
+    "Full Song": 500,
+    "Reel": 300,
+    "Posters": 300,
+    "Photo - Manipulation/Edits": 500,
+    "AVP/MV": 1500,
+    "Lyric / Performance Video": 3500,
+    "Set Assistant": 500,
+    "Shooter Internal (Indoor)": 1500,
+    "Shooter Internal (Outdoor)": 2000,
+    "Highlights": 500,
+    "Podcast Shoot": 3500,
+    "Podcast Edit": 3000,
+    "Podcast (10 Reels Package)": 3000,
+    "Pitch Deck": 1500,
+    "Mixing + Mastering": 2000,
+    "Logo": 1500,
+    "PR - Normal Caption": 35,
+    "PR - Long Caption": 50,
+    "PR - Feature Article": 200,
+    "PR - Carousel Layout": 200,
+    "PR - Video Edit": 350,
+    "Audio Revisions": 100,
 }
 
 
@@ -74,7 +69,7 @@ async def seed(apply: bool) -> None:
                         TaskType(
                             id=str(uuid4()),
                             name=name,
-                            unit="per_task",
+                            unit="per_deliverable",
                             requires_approval=True,
                             submission_mode="text" if name in TEXT_SUBMISSION else "link",
                             default_rate=Decimal(rate),

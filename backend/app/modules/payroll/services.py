@@ -136,18 +136,23 @@ class PayrollService:
                 "one deliverable per approved submission"
             )
         employee_rate = await db.scalar(
-            select(UserTaskRate.rate).where(
+            select(UserTaskRate).where(
                 UserTaskRate.task_type_id == task_type.id,
                 UserTaskRate.user_id == user_id,
             )
         )
         if employee_rate is None:
             raise BadRequestError(
-                "Set this employee's rate for this task type before approving the work"
+                "Set up this employee for this task type before approving the work"
             )
-        rate = _money(employee_rate)
+        rate_value = employee_rate.rate if employee_rate.rate is not None else task_type.default_rate
+        if rate_value is None:
+            raise BadRequestError(
+                "Set a base rate or employee override for this task type before approving the work"
+            )
+        rate = _money(rate_value)
         if rate <= 0:
-            raise BadRequestError("A positive employee rate is required")
+            raise BadRequestError("A positive base or override rate is required")
         return rate
 
     @staticmethod

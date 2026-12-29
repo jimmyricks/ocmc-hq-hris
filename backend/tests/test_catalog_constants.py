@@ -66,7 +66,7 @@ class _TaskTypeSeedSession:
 
 
 def test_workspace_catalog_values_are_canonical():
-    assert TASK_TYPES == ("Reel", "Poster", "Caption", "Pitch Deck", "other")
+    assert TASK_TYPES == ("Reel", "Posters", "Pitch Deck")
     assert TASK_PRIORITIES == ("low", "medium", "high", "urgent")
     assert DEFAULT_TASK_PRIORITY == "medium"
     assert WORKSPACE_ROLES == (

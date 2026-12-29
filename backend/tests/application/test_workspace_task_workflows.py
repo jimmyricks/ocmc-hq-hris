@@ -472,6 +472,51 @@ async def test_task_lifecycle_uses_workspace_workflow(
 
 
 @pytest.mark.asyncio
+async def test_approval_uses_task_type_default_when_employee_rate_is_inherited(
+    seeded_workspace, db_session
+):
+    member = await make_user(db_session, "member", "member")
+    supervisor = await make_user(db_session, "supervisor", "supervisor")
+    project, task_type = await make_project(db_session, supervisor)
+    task_type.default_rate = Decimal("120.00")
+    await make_project_member(db_session, project, member)
+    db_session.add(
+        UserTaskRate(
+            id=str(uuid4()),
+            task_type_id=task_type.id,
+            user_id=member.id,
+            rate=None,
+            is_assigned=True,
+        )
+    )
+    await db_session.flush()
+
+    task = await ProjectTaskService.create_task(
+        db_session,
+        actor(supervisor),
+        {"project_id": project.id, "task_type_id": task_type.id, "title": "Inherited rate task", "due_date": datetime(2026, 12, 20)},
+    )
+    assignment = await ProjectTaskService.assign_task(
+        db_session, actor(supervisor), task.id, member.id
+    )
+    start, _ = await WorkflowRepository(db_session).find_transition(
+        "task", task.status, "start", actor(member), task.id, doc=task
+    )
+    await _apply_task_workflow_transition(db_session, actor(member), task, start)
+    submission = await TaskSubmissionService.create_submission(
+        db_session,
+        actor(member),
+        {"task_assignment_id": assignment.id, "external_link": "https://example.com/deliverable"},
+    )
+    await TaskApprovalService.create_approval(
+        db_session, actor(supervisor), submission.id, "approved"
+    )
+
+    assert submission.approved_rate == Decimal("120.00")
+    assert submission.approved_amount == Decimal("120.00")
+
+
+@pytest.mark.asyncio
 async def test_approved_pay_keeps_its_snapshot_after_employee_rate_edit(
     seeded_workspace, db_session
 ):

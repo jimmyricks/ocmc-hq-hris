@@ -22,11 +22,10 @@ PERIOD_ID = "d5212f46-fc48-4528-aecd-e7fedf37d4ab"
 WORKSPACE_ID = "workspace-one-heart"
 EMPLOYEE_COUNT = 8
 TASK_RATES = {
-    "Caption": (Decimal("25.00"), Decimal("2.00")),
+    "PR - Normal Caption": (Decimal("25.00"), Decimal("2.00")),
     "Pitch Deck": (Decimal("500.00"), Decimal("20.00")),
-    "Poster": (Decimal("150.00"), Decimal("5.00")),
+    "Posters": (Decimal("150.00"), Decimal("5.00")),
     "Reel": (Decimal("250.00"), Decimal("10.00")),
-    "other": (Decimal("75.00"), Decimal("3.00")),
 }
 
 

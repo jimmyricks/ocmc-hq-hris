@@ -25,5 +25,5 @@ class UserTaskRate(BaseModel):
     user_id: Mapped[str] = mapped_column(
         String(36), ForeignKey("core_users.id"), nullable=False, index=True
     )
-    rate: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    rate: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
     is_assigned: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")

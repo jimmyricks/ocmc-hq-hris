@@ -293,7 +293,7 @@ class PayrollSettingsSaved(BaseModel):
 class UserTaskRateRead(_RecordBase):
     task_type_id: str
     user_id: str
-    rate: Money
+    rate: Optional[Money]
     is_assigned: bool
 
 

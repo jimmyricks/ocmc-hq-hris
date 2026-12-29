@@ -9,7 +9,7 @@ from datetime import date
 from decimal import Decimal
 from uuid import uuid4
 
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict, Field
@@ -111,12 +111,15 @@ class AdjustPayrollRatesRequest(BaseModel):
     reason: str = Field(min_length=3, max_length=500)
 
 
+PositiveRate = Annotated[Decimal, Field(gt=0, max_digits=12, decimal_places=2)]
+
+
 class EmployeeRateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     task_type_id: str
     user_id: str
-    rate: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
+    rate: PositiveRate | None = None
     is_assigned: bool = True
 
 
@@ -164,6 +167,8 @@ async def _validate_employee_rate(db: AsyncSession, payload: EmployeeRateRequest
     task_type = await db.get(TaskType, payload.task_type_id)
     if not task_type or task_type.superseded_by is not None:
         raise NotFoundError("Task Type", payload.task_type_id)
+    if payload.rate is None and (task_type.default_rate is None or task_type.default_rate <= 0):
+        raise BadRequestError("Set a positive base rate or employee override for this task type")
     user = await db.get(User, payload.user_id)
     if not user or not user.is_active:
         raise NotFoundError("Active User", payload.user_id)
@@ -814,7 +819,9 @@ async def get_employee_rate_breakdown(
                     "task_type_name": task_type.name,
                     "unit": task_type.unit,
                     "override_rate": rate.rate if rate else None,
-                    "applied_rate": rate.rate if rate else None,
+                    "applied_rate": (
+                        rate.rate if rate and rate.rate is not None else task_type.default_rate
+                    ),
                 }
                 for task_type, rate in rate_rows
             ],

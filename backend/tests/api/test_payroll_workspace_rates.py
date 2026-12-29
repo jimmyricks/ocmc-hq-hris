@@ -98,21 +98,31 @@ async def test_period_creation_enforces_canonical_ranges_and_rejects_overlap(
 
 
 class RateQuery:
-    def __init__(self, value):
+    def __init__(self, value, missing=False):
         self.value = value
+        self.missing = missing
 
     async def scalar(self, _query):
-        return self.value
+        if self.missing:
+            return None
+        return SimpleNamespace(rate=self.value)
 
 
 @pytest.mark.asyncio
-async def test_employee_rate_is_required_and_has_no_task_type_default():
-    task_type = SimpleNamespace(id="type-x", unit="per_task")
+async def test_employee_rate_overrides_default_and_default_is_fallback():
+    task_type = SimpleNamespace(id="type-x", unit="per_task", default_rate=Decimal("100.00"))
     assert await PayrollService.resolve_rate(
         RateQuery(Decimal("125.50")), task_type, "employee-a"
     ) == Decimal("125.50")
-    with pytest.raises(BadRequestError, match="Set this employee's rate"):
-        await PayrollService.resolve_rate(RateQuery(None), task_type, "employee-b")
+    assert await PayrollService.resolve_rate(
+        RateQuery(None), task_type, "employee-b"
+    ) == Decimal("100.00")
+
+    without_default = SimpleNamespace(id="type-y", unit="per_task", default_rate=None)
+    with pytest.raises(BadRequestError, match="base rate or employee override"):
+        await PayrollService.resolve_rate(RateQuery(None), without_default, "employee-c")
+    with pytest.raises(BadRequestError, match="Set up this employee"):
+        await PayrollService.resolve_rate(RateQuery(None, missing=True), task_type, "employee-d")
 
 
 def test_payroll_snapshot_uses_decimal_rounding_and_one_deliverable():
@@ -147,9 +157,9 @@ def test_payroll_requires_hr_or_system_admin_for_employee_rates():
     ("task_type", "rate", "message"),
     [
         (None, Decimal("125"), "Task type is required"),
-        (SimpleNamespace(id="x", unit="per_task"), None, "Set this employee's rate"),
-        (SimpleNamespace(id="x", unit="per_task"), Decimal("0"), "positive"),
-        (SimpleNamespace(id="x", unit="per_hour"), Decimal("125"), "captured hours"),
+        (SimpleNamespace(id="x", unit="per_task", default_rate=None), None, "base rate or employee override"),
+        (SimpleNamespace(id="x", unit="per_task", default_rate=None), Decimal("0"), "positive"),
+        (SimpleNamespace(id="x", unit="per_hour", default_rate=Decimal("125")), Decimal("125"), "captured hours"),
     ],
 )
 async def test_payroll_rejects_missing_or_invalid_employee_rates(task_type, rate, message):
@@ -202,6 +212,7 @@ async def test_employee_rate_api_validates_workspace_type_and_membership(
         id=record_id_factory("type"),
         name="API Type",
         unit="per_task",
+        default_rate=Decimal("100.00"),
     )
     db_session.add_all([workspace, other_workspace])
     await db_session.flush()
@@ -229,6 +240,7 @@ async def test_employee_rate_api_validates_workspace_type_and_membership(
         },
     )
     assert response.status_code == 200, response.text
+    rate_id = response.json()["data"]["id"]
     assert response.json()["data"]["rate"] == 125.5
 
     breakdown = await authenticated_client.get(
@@ -236,6 +248,22 @@ async def test_employee_rate_api_validates_workspace_type_and_membership(
     )
     assert breakdown.status_code == 200, breakdown.text
     assert breakdown.json()["data"]["rates"][0]["applied_rate"] == 125.5
+
+    inherited = await authenticated_client.put(
+        f"/api/payroll/rates/{rate_id}",
+        json={
+            "task_type_id": task_type.id,
+            "user_id": authenticated_user.id,
+            "rate": None,
+        },
+    )
+    assert inherited.status_code == 200, inherited.text
+    assert inherited.json()["data"]["rate"] is None
+    breakdown = await authenticated_client.get(
+        f"/api/payroll/hr/users/{authenticated_user.id}/rates"
+    )
+    assert breakdown.json()["data"]["rates"][0]["override_rate"] is None
+    assert breakdown.json()["data"]["rates"][0]["applied_rate"] == 100
     summary = await authenticated_client.get("/api/payroll/hr/summary")
     assert summary.status_code == 200, summary.text
 
