@@ -260,7 +260,6 @@
     </nav>
 
     <div class="flex min-w-0 flex-1 items-center justify-end gap-1">
-      <NotificationBell />
       <Button
         variant="ghost"
         size="icon"
@@ -283,6 +282,7 @@
           </span>
         {/if}
       </Button>
+      <NotificationBell />
       <NavUser {user} />
     </div>
   </div>

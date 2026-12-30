@@ -85,7 +85,8 @@ class SchedulerAppService:
             for part in parts:
                 if "=" in part:
                     key, value = part.split("=")
-                    kwargs[key.strip()] = int(value.strip())
+                    key, value = key.strip(), value.strip()
+                    kwargs[key] = value if key == "timezone" else int(value)
             return CronTrigger(**kwargs)
         else:
             try:
