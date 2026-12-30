@@ -2,15 +2,15 @@
   import * as Field from "$lib/components/ui/field/index.js";
   import * as Alert from "$lib/components/ui/alert/index.js";
   import { Skeleton } from "$lib/components/ui/skeleton/index.js";
+  import { Spinner } from "$lib/components/ui/spinner/index.js";
   import { Badge } from "$lib/components/ui/badge/index.js";
-  import type { BadgeVariant } from "$lib/components/ui/badge/badge.svelte";
   import * as Table from "$lib/components/ui/table/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
-  import PageHeader from "$lib/components/page-header.svelte";
   import { Textarea } from "$lib/components/ui/textarea/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
   import FilterPopover from "$lib/components/filter-popover.svelte";
   import { payTypeLabel } from "$lib/payroll/pay-type.js";
+  import { payrollPeriodStatusMeta } from "$lib/payroll/status.js";
   import { untrack } from "svelte";
   import { page } from "$app/state";
   import { toast } from "svelte-sonner";
@@ -27,12 +27,17 @@
   } from "$lib/payroll/types.js";
   import { useAppState } from "$lib/app-state.svelte.js";
   import { OFFICIAL_CURRENCY } from "$lib/constants.js";
-  import DataTable from "$lib/components/data-table.svelte";
+  import DataTableToolbar from "$lib/components/data-table-toolbar.svelte";
+  import { TOOLBAR_CONTROL_CLASS } from "$lib/components/toolbar-styles.js";
+  import PayrollRunsTable from "./payroll-runs-table.svelte";
   import DataTableEmptyState from "$lib/components/data-table-empty-state.svelte";
     import ResponsiveDialog from "$lib/components/responsive-dialog.svelte";
   import { dialogParts } from "$lib/components/responsive-dialog-parts.svelte.js";
   import * as Tabs from "$lib/components/ui/tabs/index.js";
   import XIcon from "@lucide/svelte/icons/x";
+  import ArrowLeftIcon from "@lucide/svelte/icons/arrow-left";
+  import CircleCheckIcon from "@lucide/svelte/icons/circle-check";
+  import RefreshCwIcon from "@lucide/svelte/icons/refresh-cw";
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
   import { cn } from "$lib/utils.js";
 
@@ -138,6 +143,7 @@
   let statusMessage = $state("");
   let error = $state("");
   let statusFilters = $state<string[]>([]);
+  let runSearch = $state("");
   let activeTab = $state("tasks");
 
   const selectedRun = $derived(
@@ -192,7 +198,9 @@
     runs
       .filter(
         (run) =>
-          statusFilters.length === 0 || statusFilters.includes(run.status),
+          (statusFilters.length === 0 || statusFilters.includes(run.status)) &&
+          (runSearch.trim() === "" ||
+            run.employee_name.toLowerCase().includes(runSearch.trim().toLowerCase())),
       )
       .sort((a, b) => a.employee_name.localeCompare(b.employee_name)),
   );
@@ -211,49 +219,7 @@
   function clearRunStatusFilters() {
     statusFilters = [];
   }
-  const runColumns: {
-    id: string;
-    label: string;
-    value: (run: PayrollRunSummary) => string;
-    sortable?: boolean;
-    badgeVariant?: (run: PayrollRunSummary) => BadgeVariant | undefined;
-  }[] = [
-    {
-      id: "employee",
-      label: "Employee",
-      value: (run) => run.employee_name,
-      sortable: true,
-    },
-    {
-      id: "type",
-      label: "Type",
-      value: (run) => payTypeLabel(run),
-    },
-    { id: "dtr", label: "DTR", value: (run) => run.dtr_status },
-    {
-      id: "tasks",
-      label: "Tasks",
-      value: (run) => `${run.tasks_pending_count} pending`,
-    },
-    {
-      id: "status",
-      label: "Run status",
-      value: (run) => run.status,
-      sortable: true,
-      badgeVariant: (run) => payrollRunBadgeVariant(run.status),
-    },
-    {
-      id: "net",
-      label: "Draft net",
-      value: (run) => formatCurrency(run.draft_net),
-    },
-  ];
 
-  function payrollRunBadgeVariant(status: string): BadgeVariant {
-    if (["APPROVED", "PAID"].includes(status)) return "success";
-    if (["IN_REVIEW", "PENDING"].includes(status)) return "warning";
-    return "secondary";
-  }
 
   const taskTableItems = $derived(taskTableItemsFor(tasks));
   const eligibleTasks = $derived(tasks.filter((task) => !task.carried_over));
@@ -701,6 +667,27 @@
     if (runs.some((run) => run.id === runId)) await fetchDetail(runId);
   }
 
+  async function rerunPeriod() {
+    if (!period) return;
+    saving = true;
+    try {
+      const stats = await payrollApi.rerunPeriod(period.id);
+      const parts = [
+        stats.new_tasks ? `${stats.new_tasks} new task${stats.new_tasks === 1 ? "" : "s"} swept in` : null,
+        stats.new_runs ? `${stats.new_runs} new employee run${stats.new_runs === 1 ? "" : "s"} created` : null,
+        `${stats.recomputed_runs} run${stats.recomputed_runs === 1 ? "" : "s"} recalculated`,
+      ].filter((part): part is string => part !== null);
+      const message = `Payroll rerun complete: ${parts.join(", ")}.`;
+      statusMessage = message;
+      toast.success(message);
+      await reload();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Payroll rerun failed.");
+    } finally {
+      saving = false;
+    }
+  }
+
   async function runPeriodAction(
     action: () => Promise<unknown>,
     message: string,
@@ -900,6 +887,8 @@
   />
 </svelte:head>
 
+<div class="page-canvas page-canvas-flat" data-layout-label="Payroll period canvas">
+  <div class="page-canvas-scroll scroll-fade no-scrollbar">
 <div class="space-y-6">
   <p class="sr-only" role="status" aria-live="polite">{statusMessage}</p>
   {#if error && !detailOpen}
@@ -918,62 +907,95 @@
     <Skeleton class="h-20 w-full rounded-xl" aria-hidden="true"></Skeleton>
     <Skeleton class="h-72 w-full rounded-xl" aria-hidden="true"></Skeleton>
   {:else if period}
-    <PageHeader title={period.label ?? "Payroll period"}>
-      {#snippet above()}
-        <a class="link link-hover text-sm" href="/payroll">Payroll periods</a>
-      {/snippet}
-      {#snippet titleExtras()}
-        <Badge variant="muted">
-          {period!.status.replaceAll("_", " ")}
-        </Badge>
-      {/snippet}
-      {#if canManage && period.status === "OPEN"}
-        <Button size="sm"
-          type="button"
-          onclick={() =>
-            runPeriodAction(
-              () => payrollApi.lockPeriod(period!.id),
-              "Payroll period locked for review.",
-            )}
-          disabled={saving}
+    <div class="flex flex-col gap-1">
+      <div>
+        <Button
+          variant="link"
+          size="sm"
+          href="/payroll"
+          class="-ms-2 px-1 text-foreground/70"
         >
-          Lock period
+          <ArrowLeftIcon aria-hidden="true" />
+          Go back to payroll periods
         </Button>
-      {:else if canManage && period.status === "IN_REVIEW" && runs.every((run) => run.status === "APPROVED")}
-        <Button size="sm"
-          type="button"
-          onclick={() =>
-            runPeriodAction(
-              () => payrollApi.approvePeriod(period!.id),
-              "Payroll period approved.",
-            )}
-          disabled={saving}
-        >
-          Approve period
-        </Button>
-      {:else if canMarkPaid && period.status === "APPROVED"}
-        <Button size="sm"
-          type="button"
-          onclick={() =>
-            runPeriodAction(
-              () => payrollApi.markPeriodPaid(period!.id),
-              "Payroll period marked paid.",
-            )}
-          disabled={saving}
-        >
-          Mark paid
-        </Button>
-      {/if}
-    </PageHeader>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex min-w-0 items-center gap-2.5">
+          <h1 class="line-clamp-2 min-w-0 break-words text-2xl font-bold tracking-tight">
+            {period.label ?? "Payroll period"}
+          </h1>
+          <Badge variant={payrollPeriodStatusMeta(period.status).badgeVariant} class="shrink-0">
+            {payrollPeriodStatusMeta(period.status).label}
+          </Badge>
+        </div>
+        <div class="flex shrink-0 flex-wrap items-center justify-end gap-2">
+          {#if canManage && period.status === "OPEN"}
+            <Button size="sm"
+              type="button"
+              onclick={() =>
+                runPeriodAction(
+                  () => payrollApi.lockPeriod(period!.id),
+                  "Payroll period locked for review.",
+                )}
+              disabled={saving}
+            >
+              {#if saving}<Spinner class="size-4" />{/if}
+              Lock period
+            </Button>
+          {:else if canManage && period.status === "IN_REVIEW"}
+            {@const allRunsApproved = runs.length > 0 && runs.every((run) => run.status === "APPROVED")}
+            <Button size="sm"
+              variant="outline"
+              type="button"
+              onclick={() => void rerunPeriod()}
+              disabled={saving}
+            >
+              {#if saving}<Spinner class="size-4" />{:else}<RefreshCwIcon aria-hidden="true" />{/if}
+              Rerun period
+            </Button>
+            <Button size="sm"
+              type="button"
+              onclick={() =>
+                runPeriodAction(
+                  () => payrollApi.approvePeriod(period!.id),
+                  "Payroll period approved.",
+                )}
+              disabled={saving || !allRunsApproved}
+              title={allRunsApproved ? undefined : "Approve every employee payslip before approving the period"}
+            >
+              {#if saving}<Spinner class="size-4" />{:else}<CircleCheckIcon aria-hidden="true" />{/if}
+              Approve period
+            </Button>
+          {:else if canMarkPaid && period.status === "APPROVED"}
+            <Button size="sm"
+              type="button"
+              onclick={() =>
+                runPeriodAction(
+                  () => payrollApi.markPeriodPaid(period!.id),
+                  "Payroll period marked paid.",
+                )}
+              disabled={saving}
+            >
+              {#if saving}<Spinner class="size-4" />{/if}
+              Mark paid
+            </Button>
+          {/if}
+        </div>
+      </div>
+      <p class="text-sm italic text-foreground/70">
+        Select an employee to review DTR, approved tasks, and final pay.
+      </p>
+    </div>
 
     <section class="space-y-4">
-      <div class="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 class="text-base font-semibold">Employee pay runs</h2>
-          <p class="text-sm text-foreground/70">
-            Select an employee to review DTR, approved tasks, and final pay.
-          </p>
-        </div>
+      <DataTableToolbar
+        label="Payroll run filters"
+        searchLabel="Search employees"
+        placeholder="Search employees..."
+        searchClass="{TOOLBAR_CONTROL_CLASS} bg-card"
+        value={runSearch}
+        onsearch={(value) => (runSearch = value)}
+      >
         <FilterPopover
           label="Run status"
           options={RUN_STATUS_OPTIONS}
@@ -981,16 +1003,10 @@
           onchange={setRunStatusFilter}
           onclear={clearRunStatusFilters}
         />
-      </div>
-      <DataTable
-        class="border-foreground/5"
-        data={visibleRuns}
-        columns={runColumns}
-        caption={`Employee payroll runs for ${period?.label}`}
-        size="sm"
-        onRowClick={(run) => void openRun(run.id)}
-        emptyText="No employee runs yet"
-        emptyDescription="Lock this period to prepare eligible payroll."
+      </DataTableToolbar>
+      <PayrollRunsTable
+        runs={visibleRuns}
+        onOpen={(run) => void openRun(run.id)}
       />
     </section>
 
@@ -1761,4 +1777,5 @@
     </ResponsiveDialog>
   {/if}
 </div>
-
+  </div>
+</div>

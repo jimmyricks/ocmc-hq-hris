@@ -479,16 +479,42 @@ class ProjectTaskService:
             raise BadRequestError("Task department is derived from its project")
         data["workspace_id"] = project.workspace_id
 
+        deliverable_url = data.pop("deliverable_url", None)
+        if isinstance(deliverable_url, str):
+            deliverable_url = deliverable_url.strip() or None
+        deliverable_content = data.get("deliverable_content")
+        if isinstance(deliverable_content, str):
+            deliverable_content = deliverable_content.strip() or None
+            data["deliverable_content"] = deliverable_content
+        if deliverable_url or deliverable_content:
+            submission_mode = getattr(task_type, "submission_mode", None) or "link"
+            if deliverable_url and submission_mode != "link":
+                raise BadRequestError(
+                    "A starting deliverable link is only available for link-mode task types"
+                )
+            if deliverable_content and submission_mode != "text":
+                raise BadRequestError(
+                    "Starting deliverable content is only available for text-mode task types"
+                )
+
         data["id"] = str(uuid4())
         workflow_initial = await WorkflowRepository(db).get_initial_state(
             "task", workspace_id=project.workspace_id
         )
-        data["status"] = workflow_initial or "to_do"
+        initial_status = workflow_initial or "to_do"
+        # A deliverable attached at creation means work has already started.
+        if (deliverable_url or deliverable_content) and initial_status == "to_do":
+            initial_status = "in_progress"
+        data["status"] = initial_status
         data.setdefault("priority", DEFAULT_TASK_PRIORITY)
         data["created_by"] = user.id
         data["last_modified_by"] = user.id
 
         record = await _insert(db, Task, data)
+        if deliverable_url:
+            await TaskSubmissionService._upsert_task_link(
+                db, record.id, deliverable_url, user.id
+            )
         await AuditLogService.log_event(
             db,
             entity="task",
@@ -1119,6 +1145,8 @@ class TaskSubmissionService:
             data["content"] = None
             data["external_link"] = None
         elif submission_mode == "text":
+            if not content:
+                content = task.deliverable_content
             if not content and not allow_empty_deliverable:
                 raise BadRequestError("Pasted content is required for this task type")
             data["content"] = content

@@ -162,11 +162,13 @@
   let saving = $state(false);
   let dueDateInput = $state("");
 
-  // Submit-work dialog
+  // Create-mode starting deliverable
+  let createDeliverableLink = $state("");
+  let createDeliverableContent = $state("");
+
+  // Submit-work dialog (text-mode tasks only)
   let submitOpen = $state(false);
-  let externalLink = $state("");
   let content = $state("");
-  let notes = $state("");
   let submitting = $state(false);
 
   // Review dialog
@@ -270,6 +272,25 @@
   );
   let activity = $state<TaskActivity | null>(null);
 
+  // Dirty check: the draft against the last loaded/saved task snapshot. The
+  // footer save/cancel actions only appear once something actually changed.
+  const baselineDraft = $derived(task ? normalizeTaskDraft(task) : null);
+  const formDirty = $derived.by(() => {
+    if (!baselineDraft || isNew) return false;
+    const dateOf = (value?: string | null) => (value ? value.split("T")[0] : "");
+    const assigneeDirty =
+      Boolean(selectedAssigneeId) && selectedAssigneeId !== activeAssigneeId;
+    return (
+      (draft.title ?? "") !== (baselineDraft.title ?? "") ||
+      (draft.description ?? "") !== (baselineDraft.description ?? "") ||
+      priorityOf(draft.priority) !== priorityOf(baselineDraft.priority) ||
+      (draft.task_type_id ?? "") !== (baselineDraft.task_type_id ?? "") ||
+      (draft.category_id ?? "") !== (baselineDraft.category_id ?? "") ||
+      dateOf(draft.due_date) !== dateOf(baselineDraft.due_date) ||
+      assigneeDirty
+    );
+  });
+
   function humanizeSlug(slug: string | null | undefined): string {
     return (slug ?? "").replace(/[_-]+/g, " ").trim();
   }
@@ -347,9 +368,7 @@
     activeTab = "details";
     deleteConfirm = false;
     submitOpen = false;
-    externalLink = "";
     content = "";
-    notes = "";
     reviewOpen = false;
     reviewSubmission = null;
     reviewDecision = "approved";
@@ -357,6 +376,8 @@
     if (newTask) {
       // Create mode — use props for types/categories/users, no API load
       task = null;
+      createDeliverableLink = "";
+      createDeliverableContent = "";
       draft = normalizeTaskDraft(newTask);
       // Employees can only assign tasks to themselves, so pre-select them.
       selectedAssigneeId = currentUser?.roles.includes("employee")
@@ -656,6 +677,17 @@
     if (!detailErrors.requireText("title", draft.title, "Task name")) {
       return;
     }
+    const startingLink = createDeliverableLink.trim();
+    const startingContent = createDeliverableContent.trim();
+    if (isNew && startingLink) {
+      try {
+        const parsed = new URL(startingLink);
+        if (!["http:", "https:"].includes(parsed.protocol)) throw new Error();
+      } catch {
+        detailErrors.errors.deliverable_url = "Enter a valid URL, including https://";
+        return;
+      }
+    }
     saving = true;
     try {
       if (isNew) {
@@ -668,6 +700,8 @@
             priority: priorityOf(draft.priority),
             due_date: draft.due_date,
             description: draft.description,
+            deliverable_url: startingLink || undefined,
+            deliverable_content: startingContent || undefined,
           },
           { invalidate: false },
         );
@@ -771,7 +805,15 @@
     if (subtaskApprovalLocked && isApprovalTransition(transition)) return;
     const action = transition.action_slug;
     if (submissionActions.has(action)) {
-      openSubmit();
+      // One click submits whenever the deliverable already exists: the backend
+      // falls back to the task's current link or stored content. The minimal
+      // form only appears for text-mode tasks that have no content yet —
+      // pasted text is the work itself, so there is nothing to inherit.
+      if (submissionMode === "text" && !deliverable?.deliverable_content) {
+        openSubmit();
+      } else {
+        void handleSubmit();
+      }
       return;
     }
     if (action in reviewActionDecisions && reviewableSubmission) {
@@ -818,13 +860,6 @@
     }
   }
 
-  let canSubmitWork = $derived(
-    Boolean(myAssignment) &&
-      visibleWorkflowActions.some((transition) =>
-        submissionActions.has(transition.action_slug),
-      ),
-  );
-
   let canReview = $derived(
     Boolean(reviewableSubmission) &&
       visibleWorkflowActions.some(
@@ -833,38 +868,25 @@
   );
 
   function openSubmit() {
-    // Revisions keep the current deliverable link; assignees change it only
-    // when they intend to replace the task's link.
-    externalLink = deliverable?.deliverable_url ?? "";
-    content = "";
-    notes = "";
+    content = deliverable?.deliverable_content ?? "";
     activeTab = "details";
     submitOpen = true;
   }
 
   async function handleSubmit() {
     if (!myAssignment) return;
-    if (submissionMode === "text") {
-      if (!content.trim()) {
-        toast.error("Add the completed work before submitting.");
-        return;
-      }
-    } else if (submissionMode === "link") {
-      try {
-        const url = new URL(externalLink);
-        if (!["http:", "https:"].includes(url.protocol)) throw new Error();
-      } catch {
-        toast.error("Enter a complete HTTP or HTTPS link.");
-        return;
-      }
+    if (
+      submissionMode === "text" &&
+      !content.trim() &&
+      !deliverable?.deliverable_content
+    ) {
+      toast.error("Add the completed work before submitting.");
+      return;
     }
     submitting = true;
     try {
       await projectTasks.submitWork({
         task_assignment_id: myAssignment.id,
-        notes: notes || undefined,
-        external_link:
-          submissionMode === "link" ? externalLink || undefined : undefined,
         content: submissionMode === "text" ? content || undefined : undefined,
       });
       submitOpen = false;
@@ -964,7 +986,11 @@
             <DropdownMenu.DropdownMenu>
               <DropdownMenu.DropdownMenuTrigger>
                 {#snippet child({ props })}
-                  <Button {...props} variant="outline">
+                  <Button
+                    {...props}
+                    variant="outline"
+                    disabled={visibleWorkflowActions.length === 0}
+                  >
                     {@const BadgeIcon = stateIcon(stateValue)}
                     {#if BadgeIcon}
                       <BadgeIcon
@@ -1177,6 +1203,40 @@
                 </Field.Field>
               {/if}
             </div>
+
+            {#if isNew && submissionMode === "text" && draft.task_type_id}
+              <Field.Field>
+                <Field.Label for="task-deliverable-content">Deliverable content (optional)</Field.Label>
+                <Textarea
+                  id="task-deliverable-content"
+                  class="min-h-[120px] resize-none text-sm"
+                  placeholder="Paste existing work (e.g. article, caption draft)"
+                  bind:value={createDeliverableContent}
+                ></Textarea>
+                <Field.Description>
+                  Attach work that already exists — the task starts In progress instead of To do.
+                </Field.Description>
+              </Field.Field>
+            {/if}
+
+            {#if isNew && submissionMode === "link" && draft.task_type_id}
+              <Field.Field data-invalid={!!detailErrors.errors.deliverable_url || undefined}>
+                <Field.Label for="task-deliverable-link">Deliverable link (optional)</Field.Label>
+                <Input
+                  type="url"
+                  id="task-deliverable-link"
+                  class="text-sm"
+                  placeholder="https://…"
+                  bind:value={createDeliverableLink}
+                  aria-invalid={!!detailErrors.errors.deliverable_url || undefined}
+                  oninput={() => detailErrors.clearError("deliverable_url")}
+                />
+                <Field.Description>
+                  Attach work that already exists — the task starts In progress instead of To do.
+                </Field.Description>
+                <FormError errors={detailErrors.errors} field="deliverable_url" />
+              </Field.Field>
+            {/if}
           </form>
 
           {#if showSubtasks && task}
@@ -1239,18 +1299,6 @@
                 </p>
               {/if}
 
-              {#if canSubmitWork && !submitOpen}
-                <div class="pt-1">
-                  <Button
-                    type="button"
-                    onclick={openSubmit}
-                  >
-                    <SendIcon class="size-4" />
-                    Submit work
-                  </Button>
-                </div>
-              {/if}
-
               {#if submitOpen}
                 <form
                   class="flex min-w-0 flex-col gap-3 rounded-lg border border-border p-3"
@@ -1258,40 +1306,16 @@
                     event.preventDefault();
                     handleSubmit();
                   }} novalidate>
-                  {#if submissionMode === "text"}
-                    <Field.Field>
-                      <Field.Label for="submission-content">
-                        Content
-                      </Field.Label>
-                      <Textarea
-                        id="submission-content"
-                        class="min-h-[160px] text-sm"
-                        bind:value={content}
-                        placeholder="Paste the completed text (e.g. article, caption)"
-                        required></Textarea>
-                    </Field.Field>
-                  {:else if submissionMode === "link"}
-                    <Field.Field>
-                      <Field.Label for="external-link">
-                        External Link
-                      </Field.Label>
-                      <Input
-                        id="external-link"
-                        type="url"
-                        class="text-sm"
-                        bind:value={externalLink}
-                        placeholder="https://drive.google.com/..."
-                        required
-                      />
-                    </Field.Field>
-                  {/if}
                   <Field.Field>
-                    <Field.Label for="submit-notes">Notes</Field.Label>
+                    <Field.Label for="submission-content">
+                      Content
+                    </Field.Label>
                     <Textarea
-                      id="submit-notes"
-                      class="min-h-[80px] resize-none text-sm"
-                      bind:value={notes}
-                      placeholder="Describe what was completed"></Textarea>
+                      id="submission-content"
+                      class="min-h-[160px] text-sm"
+                      bind:value={content}
+                      placeholder="Paste the completed text (e.g. article, caption)"
+                      required></Textarea>
                   </Field.Field>
                   <div class="flex justify-end gap-2">
                     <Button variant="ghost"
@@ -1450,7 +1474,7 @@
 {/snippet}
 
 {#snippet detailFooter()}
-  {#if (task || isNew) && !loading && !error && activeTab !== "comments" && (canEditTask || isNew)}
+  {#if (task || isNew) && !loading && !error && activeTab !== "comments" && (canEditTask || isNew) && (isNew || formDirty || (!isNew && canDeleteTask))}
     <Ui.Footer class="mt-8 max-[49.999rem]:mt-0">
       {#if !isNew && canDeleteTask}
         <Button
@@ -1463,28 +1487,30 @@
           {deleteConfirm ? "Click again to confirm" : "Delete"}
         </Button>
       {/if}
-      <Button
-        variant={isMobile.current ? "outline" : "ghost"}
-        type="button"
-        class="max-[49.999rem]:w-full"
-        onclick={() => (open = false)}
-      >
-        Cancel
-      </Button>
-      <Button
-        type="submit"
-        form="task-details-form"
-        disabled={saving || (!isNew && isClosed)}
-        class="max-[49.999rem]:order-first max-[49.999rem]:w-full"
-      >
-        {saving
-          ? isNew
-            ? "Creating..."
-            : "Saving..."
-          : isNew
-            ? "Create Task"
-            : "Save Changes"}
-      </Button>
+      {#if isNew || formDirty}
+        <Button
+          variant={isMobile.current ? "outline" : "ghost"}
+          type="button"
+          class="max-[49.999rem]:w-full"
+          onclick={() => (open = false)}
+        >
+          Cancel
+        </Button>
+        <Button
+          type="submit"
+          form="task-details-form"
+          disabled={saving || (!isNew && isClosed)}
+          class="max-[49.999rem]:order-first max-[49.999rem]:w-full"
+        >
+          {saving
+            ? isNew
+              ? "Creating..."
+              : "Saving..."
+            : isNew
+              ? "Create Task"
+              : "Save Changes"}
+        </Button>
+      {/if}
     </Ui.Footer>
   {/if}
 {/snippet}

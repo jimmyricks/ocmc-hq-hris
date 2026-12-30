@@ -69,6 +69,7 @@ class Task(BaseModel):
     public_summary: Mapped[str | None] = mapped_column(String(2000), nullable=True)
     integration_kind: Mapped[str | None] = mapped_column(String(30), nullable=True)
     pay_amount: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
+    deliverable_content: Mapped[str | None] = mapped_column(Text, nullable=True)
     approved_by: Mapped[str | None] = mapped_column(
         String(50), ForeignKey("core_users.id"), nullable=True
     )

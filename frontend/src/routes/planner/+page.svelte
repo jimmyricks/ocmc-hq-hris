@@ -1051,28 +1051,8 @@
   }
 
 
-  [data-label-placement="center"]::before {
-    inset-inline: 0;
-    width: max-content;
-    margin-inline: auto;
-  }
 
 
-  .planner::after {
-    content: "Planner canvas";
-    position: absolute;
-    inset-block-end: 0.45rem;
-    inset-inline-end: 0.55rem;
-    z-index: 3;
-    padding: 0.24rem 0.5rem;
-    border-radius: 0.45rem;
-    background: var(--foreground);
-    color: var(--background);
-    font-size: 0.8125rem;
-    font-weight: 750;
-    line-height: 1.1;
-    pointer-events: none;
-  }
 
 
 

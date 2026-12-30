@@ -239,5 +239,16 @@ async def build_task_summaries(
             summary["deliverable_url"] = url
             summary["has_deliverable"] = True
 
+    # Fall back to the task's stored content when no submission has content.
+    for task_id, stored_content in (
+        await db.execute(
+            select(Task.id, Task.deliverable_content).where(Task.id.in_(task_ids))
+        )
+    ).all():
+        summary = summaries.get(task_id)
+        if summary and not summary["deliverable_content"] and stored_content:
+            summary["deliverable_content"] = stored_content
+            summary["has_deliverable"] = True
+
     return summaries
 

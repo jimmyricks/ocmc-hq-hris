@@ -408,6 +408,14 @@ export const payrollApi = {
 		dispatchEntityInvalidation("payroll_period");
 	},
 
+	async rerunPeriod(periodId: string): Promise<{ new_runs: number; new_tasks: number; recomputed_runs: number }> {
+		const body = await apiClient
+			.POST('/api/payroll/periods/{period_id}/rerun', { params: { path: { period_id: periodId } } })
+			.then(unwrap);
+		dispatchEntityInvalidation("payroll_period");
+		return requireData(body);
+	},
+
 	async approvePeriod(periodId: string): Promise<Schemas['PayrollPeriodRead']> {
 		const body = await apiClient
 			.POST('/api/payroll/periods/{period_id}/approve', { params: { path: { period_id: periodId } } })

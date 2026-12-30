@@ -10,6 +10,7 @@
   import { onMount } from "svelte";
   import { toast } from "svelte-sonner";
   import { payrollApi } from "$lib/payroll/api.js";
+  import { PAYROLL_PERIOD_STATUS_META, payrollPeriodStatusMeta } from "$lib/payroll/status.js";
   import { subscribeEntityInvalidation } from "$lib/entity-sync.js";
   import type {
     PayrollOverviewSummary,
@@ -91,17 +92,7 @@
     end_date: "",
     cutoff: "",
   });
-  const PERIOD_STATUS_META: Record<
-    PayrollPeriodOverview["status"],
-    { label: string; badgeVariant: BadgeVariant }
-  > = {
-    OPEN: { label: "Open", badgeVariant: "secondary" },
-    LOCKED: { label: "Locked", badgeVariant: "warning" },
-    IN_REVIEW: { label: "In review", badgeVariant: "warning" },
-    APPROVED: { label: "Approved", badgeVariant: "secondary" },
-    PAID: { label: "Paid", badgeVariant: "success" },
-  };
-  const periodStatusOptions = Object.entries(PERIOD_STATUS_META).map(
+  const periodStatusOptions = Object.entries(PAYROLL_PERIOD_STATUS_META).map(
     ([value, meta]) => ({ value, label: meta.label }),
   );
 
@@ -185,9 +176,9 @@
       id: "status",
       label: "Status",
       value: (period: PayrollPeriodOverview) =>
-        PERIOD_STATUS_META[period.status].label,
+        payrollPeriodStatusMeta(period.status).label,
       badgeVariant: (period: PayrollPeriodOverview) =>
-        PERIOD_STATUS_META[period.status].badgeVariant,
+        payrollPeriodStatusMeta(period.status).badgeVariant,
       sortable: false,
     },
     {

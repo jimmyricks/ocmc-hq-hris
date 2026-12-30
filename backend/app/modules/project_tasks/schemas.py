@@ -145,6 +145,10 @@ class TaskCreate(TaskBase):
 
     project_id: str
     task_type_id: str
+    # Optional starting deliverable. When present the task starts in progress
+    # instead of to do. Link-mode types take a URL, text-mode types content.
+    deliverable_url: Optional[str] = Field(None, max_length=255)
+    deliverable_content: Optional[str] = None
 
 
 class TaskUpdate(BaseModel):

@@ -10,6 +10,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_db
+from app.application.services.avatar_service import avatar_url_for
 from app.api.schemas.envelope import DataOnly, ListPage
 from app.core.exceptions import BadRequestError, ForbiddenError, NotFoundError
 from app.core.framework.models.auth import User
@@ -21,6 +22,7 @@ from app.modules.payroll.core_service import PayrollCoreService
 from app.modules.payroll.attention import PayrollAttentionService
 from app.modules.payroll.models import UserTaskRate
 from app.modules.payroll.schemas import (
+    PayrollRerunResult,
     DtrAdjustmentRead, DtrBody, FinalBody, FinalLineRead, PayProfile, PayProfileListItem,
     PayrollPeriodRead, PayrollRunDetail, PayrollRunLineRead, PayrollRunLockBody,
     PayrollRunRead, PayrollRunSummary, PayslipListItem, PayslipRead, RunTaskRow, StatusOnly,
@@ -152,7 +154,7 @@ async def list_my_payslips(
     query = (
         select(Payslip, PayrollPeriod)
         .join(PayrollPeriod, PayrollPeriod.id == Payslip.payroll_period_id)
-        .where(Payslip.employee_id == user.id)
+        .where(Payslip.employee_id == user.id, PayrollPeriod.status == "PAID")
     )
     total = await db.scalar(
         select(func.count()).select_from(query.order_by(None).subquery())
@@ -178,6 +180,7 @@ async def list_my_payslips(
             "period_label": period.label,
             "period_start_date": period.start_date,
             "period_end_date": period.end_date,
+            "period_pay_date": period.pay_date,
             "period_status": period.status,
             "status": "paid" if period.status == "PAID" else "approved",
             "line_items": [record_to_dict(line) for line in lines],
@@ -198,6 +201,13 @@ async def lock_period(period_id: str, user: CurrentUser = Depends(require_authen
     return {"data": {"count": len(runs), "runs": [record_to_dict(run) for run in runs]}}
 
 
+@router.post("/periods/{period_id}/rerun", response_model=DataOnly[PayrollRerunResult])
+async def rerun_period(period_id: str, user: CurrentUser = Depends(require_authenticated_user), db: AsyncSession = Depends(get_db)):
+    _hr(user)
+    stats = await PayrollCoreService.rerun_period(db, period_id, user.id)
+    return {"data": stats}
+
+
 @router.get("/periods/{period_id}/runs", response_model=DataOnly[list[PayrollRunSummary]])
 async def list_runs(period_id: str, user: CurrentUser = Depends(require_authenticated_user), db: AsyncSession = Depends(get_db)):
     _viewer(user)
@@ -216,6 +226,7 @@ async def list_runs(period_id: str, user: CurrentUser = Depends(require_authenti
         ))
         result.append({
             **record_to_dict(run), "employee_name": employee.full_name if employee else run.employee_id,
+            "avatar_url": avatar_url_for(employee.avatar_path) if employee else None,
             "tasks_pending_count": pending or 0, "draft_net": str(net),
         })
     return {"data": result}

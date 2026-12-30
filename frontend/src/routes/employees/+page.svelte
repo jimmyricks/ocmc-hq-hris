@@ -535,9 +535,15 @@
 
       <section class="flex flex-col gap-3" aria-labelledby="task-rates-title">
         <div class="flex items-center justify-between gap-3">
-          <h3 id="task-rates-title" class="text-sm font-semibold">
-            Task types
-          </h3>
+          <div class="flex items-center gap-1">
+            <h3 id="task-rates-title" class="text-sm font-semibold">
+              Task types
+            </h3>
+            <FieldHint label="task type rates">
+              Leave a rate blank to use the task type's base rate. Enter an
+              amount only when this employee needs an override.
+            </FieldHint>
+          </div>
           <Select.Root
             type="single"
             value=""
@@ -562,10 +568,6 @@
             </Select.Content>
           </Select.Root>
         </div>
-        <p class="text-sm text-muted-foreground">
-          Leave a rate blank to use the task type's base rate. Enter an amount
-          only when this employee needs an override.
-        </p>
         <FormError errors={formErrors.errors} field="taskRates" />
         {#if assignedRows.length === 0}
           <Empty.Root class="border px-3 py-4">
@@ -578,10 +580,10 @@
           </Empty.Root>
         {:else}
           <Item.Group
-            class="gap-0 divide-y divide-border rounded-xl border border-border"
+            class="gap-0 has-data-[size=sm]:gap-0 divide-y divide-border rounded-xl border border-border"
           >
             {#each assignedRows as row, index (row.taskTypeId)}
-              <Item.Root role="listitem" size="sm" class="rounded-none">
+              <Item.Root role="listitem" size="sm" class="rounded-none py-1.5">
                 <Item.Content class="min-w-0">
                   <Item.Title class="w-full truncate">
                     {options.task_types.find(
@@ -594,7 +596,7 @@
                     type="number"
                     min="0.01"
                     step="0.01"
-                    class="w-24 text-sm"
+                    class="w-36 text-sm"
                     aria-label={`${options.task_types.find(
                       (taskType) => taskType.id === row.taskTypeId,
                     )?.name ?? "Task type"} override rate`}

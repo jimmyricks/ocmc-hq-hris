@@ -102,8 +102,15 @@ class PayrollRunLockBody(BaseModel):
     runs: list[PayrollRunRead]
 
 
+class PayrollRerunResult(BaseModel):
+    new_runs: int
+    new_tasks: int
+    recomputed_runs: int
+
+
 class PayrollRunSummary(PayrollRunRead):
     employee_name: str
+    avatar_url: str | None = None
     tasks_pending_count: int
     draft_net: str
 
@@ -249,6 +256,7 @@ class PayslipListItem(PayslipRead):
     period_label: Optional[str]
     period_start_date: Optional[date]
     period_end_date: Optional[date]
+    period_pay_date: Optional[date] = None
     period_status: str
     status: Literal["paid", "approved"]
     line_items: list[PayslipLineRead]

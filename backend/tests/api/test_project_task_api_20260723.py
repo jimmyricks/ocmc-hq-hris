@@ -985,3 +985,157 @@ async def test_create_task_rejects_server_controlled_fields(superuser_client):
         json={"project_id": "p", "task_type_id": "t", "title": "x", "status": "done"},
     )
     assert response.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_create_task_with_starting_deliverable_starts_in_progress(
+    superuser_client, admin_id, record_id_factory, db_session
+):
+    """A deliverable link at creation seeds the task link and skips to_do."""
+    from sqlalchemy import select
+
+    from app.modules.project_tasks.models.task_link import TaskLink
+
+    project = await _create_project(superuser_client, admin_id, record_id_factory)
+    task_type = await _create_task_type(superuser_client, record_id_factory)
+
+    task = await _create_task(
+        superuser_client,
+        project["id"],
+        task_type["id"],
+        record_id_factory,
+        deliverable_url="https://drive.example.com/work-in-progress",
+    )
+    assert task["status"] == "in_progress"
+
+    link = await db_session.scalar(
+        select(TaskLink).where(TaskLink.task_id == task["id"])
+    )
+    assert link is not None
+    assert link.url == "https://drive.example.com/work-in-progress"
+
+    plain = await _create_task(
+        superuser_client, project["id"], task_type["id"], record_id_factory
+    )
+    assert plain["status"] == "to_do"
+
+
+@pytest.mark.asyncio
+async def test_create_task_deliverable_rejected_for_text_mode_type(
+    superuser_client, admin_id, record_id_factory
+):
+    """Text-mode task types have no pre-submission link storage."""
+    project = await _create_project(superuser_client, admin_id, record_id_factory)
+    task_type = await _create_task_type(
+        superuser_client, record_id_factory, submission_mode="text"
+    )
+
+    resp = await superuser_client.post(
+        "/api/project-tasks/tasks",
+        json={
+            "project_id": project["id"],
+            "task_type_id": task_type["id"],
+            "title": f"Task-{record_id_factory('task')}",
+            "deliverable_url": "https://drive.example.com/nope",
+        },
+    )
+    assert resp.status_code == 400, resp.text
+
+
+@pytest.mark.asyncio
+async def test_create_task_with_text_deliverable_starts_in_progress(
+    superuser_client, admin_id, record_id_factory, db_session
+):
+    """Text-mode creation stores content on the task and skips to_do."""
+    from sqlalchemy import select
+
+    from app.modules.project_tasks.models.task import Task
+
+    project = await _create_project(superuser_client, admin_id, record_id_factory)
+    task_type = await _create_task_type(
+        superuser_client, record_id_factory, submission_mode="text"
+    )
+
+    task = await _create_task(
+        superuser_client,
+        project["id"],
+        task_type["id"],
+        record_id_factory,
+        deliverable_content="Draft caption copy",
+    )
+    assert task["status"] == "in_progress"
+
+    stored = await db_session.scalar(select(Task).where(Task.id == task["id"]))
+    assert stored is not None
+    assert stored.deliverable_content == "Draft caption copy"
+
+
+@pytest.mark.asyncio
+async def test_create_task_text_content_rejected_for_link_mode_type(
+    superuser_client, admin_id, record_id_factory
+):
+    """Link-mode task types reject pasted content at creation."""
+    project = await _create_project(superuser_client, admin_id, record_id_factory)
+    task_type = await _create_task_type(superuser_client, record_id_factory)
+
+    resp = await superuser_client.post(
+        "/api/project-tasks/tasks",
+        json={
+            "project_id": project["id"],
+            "task_type_id": task_type["id"],
+            "title": f"Task-{record_id_factory('task')}",
+            "deliverable_content": "should not be accepted",
+        },
+    )
+    assert resp.status_code == 400, resp.text
+
+
+@pytest.mark.asyncio
+async def test_text_submission_falls_back_to_task_deliverable_content(
+    superuser_client, admin_id, record_id_factory, db_session
+):
+    """A text submission with no pasted content inherits the task's stored content."""
+    from uuid import uuid4
+
+    from sqlalchemy import select
+
+    from app.modules.project_tasks.models.task_submission import TaskSubmission
+
+    project = await _create_project(superuser_client, admin_id, record_id_factory)
+    task_type = await _create_task_type(
+        superuser_client, record_id_factory, submission_mode="text"
+    )
+    task = await _create_task(
+        superuser_client,
+        project["id"],
+        task_type["id"],
+        record_id_factory,
+        deliverable_content="Caption written before assignment",
+    )
+
+    await superuser_client.post(
+        f"/api/project-tasks/projects/{project['id']}/members",
+        json={"user_id": admin_id, "role": "member"},
+    )
+    await superuser_client.post(
+        "/api/payroll/rates",
+        json={"task_type_id": task_type["id"], "user_id": admin_id, "rate": "100.00"},
+    )
+    assign_resp = await superuser_client.post(
+        f"/api/project-tasks/tasks/{task['id']}/assign",
+        json={"user_id": admin_id},
+    )
+    assert assign_resp.status_code in (200, 201), assign_resp.text
+    assignment_id = assign_resp.json()["data"]["id"]
+
+    submit_resp = await superuser_client.post(
+        "/api/project-tasks/submissions",
+        json={"task_assignment_id": assignment_id},
+    )
+    assert submit_resp.status_code in (200, 201), submit_resp.text
+
+    submission = await db_session.scalar(
+        select(TaskSubmission).where(TaskSubmission.task_assignment_id == assignment_id)
+    )
+    assert submission is not None
+    assert submission.content == "Caption written before assignment"

@@ -4,7 +4,6 @@
     FlexRender,
     type RowSelectionState,
   } from "@tanstack/svelte-table";
-  import { Button } from "$lib/components/ui/button/index.js";
   import { Skeleton } from "$lib/components/ui/skeleton/index.js";
   import * as Table from "$lib/components/ui/table/index.js";
   import DataTableEmptyState from "$lib/components/data-table-empty-state.svelte";
@@ -82,13 +81,8 @@
       void loadSubtasks(task);
     }),
   );
-  function toggleSelectMode() {
-    if (selectMode) rowSelection = {};
-    selectMode = !selectMode;
-  }
-
   const columnVisibility = $derived({
-    select: selectMode,
+    select: true,
     type: viewSettings.table.type,
     assignee: viewSettings.table.assignee,
     priority: viewSettings.table.priority,
@@ -141,17 +135,7 @@
   });
 </script>
 
-<div class="flex flex-col gap-3">
-  <div class="hidden justify-end min-[50rem]:flex">
-    <Button
-      variant="outline"
-      size="sm"
-      aria-pressed={selectMode}
-      onclick={toggleSelectMode}
-    >
-      {selectMode ? "Cancel" : "Select"}
-    </Button>
-  </div>
+<div class="flex flex-col gap-3" data-select-mode={selectMode}>
   <DataTableFrame caption="Project Tasks" class="task-table-scroll">
     <Table.Root class="min-w-max task-table">
       <Table.Caption class="sr-only">Project Tasks for the Current Filter</Table.Caption>
@@ -298,6 +282,11 @@
     :global(.task-table td[data-column-id="select"]) {
       inline-size: 1.625rem;
       padding-inline: 0.5rem 0;
+    }
+
+    :global([data-select-mode="false"] .task-table th[data-column-id="select"]),
+    :global([data-select-mode="false"] .task-table td[data-column-id="select"]) {
+      display: none;
     }
 
     :global(.task-table td[data-column-id="select"] + td.task-title-cell) {

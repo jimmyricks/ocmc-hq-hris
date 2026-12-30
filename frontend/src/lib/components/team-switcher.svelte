@@ -22,8 +22,7 @@
   <div class="flex aspect-square size-8 shrink-0 items-center justify-center">
     <img src={logo} alt="" class="max-h-full max-w-full object-contain" />
   </div>
-  <div class="grid min-w-0 text-start text-sm leading-tight">
-    <span class="truncate font-medium">OCMC HQ</span>
-    <span class="truncate text-muted-foreground">{workspaceLabel}</span>
+  <div class="grid min-w-0 text-start text-lg leading-tight">
+    <span class="truncate font-medium">OC HQ</span>
   </div>
 </a>
