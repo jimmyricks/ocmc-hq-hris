@@ -2,8 +2,6 @@
   import * as Card from "$lib/components/ui/card/index.js";
   import * as Tabs from "$lib/components/ui/tabs/index.js";
   import { Spinner } from "$lib/components/ui/spinner/index.js";
-    import ResponsiveDialog from "$lib/components/responsive-dialog.svelte";
-  import { dialogParts } from "$lib/components/responsive-dialog-parts.svelte.js";
   import * as Empty from "$lib/components/ui/empty/index.js";
   import * as Item from "$lib/components/ui/item/index.js";
   import * as Alert from "$lib/components/ui/alert/index.js";
@@ -30,8 +28,9 @@
   import { listAllProjects } from "$lib/api/project-tasks";
   import { createQuery } from "@tanstack/svelte-query";
   import { browser } from "$app/environment";
-  import { getDashboardAttention } from "$lib/api/dashboard";
+  import { getDashboardAttention, getDashboardDailyActivity } from "$lib/api/dashboard";
   import type { DashboardAttention } from "$lib/api/dashboard";
+  import ActivityHeatmap from "$lib/components/activity-heatmap.svelte";
   import type { components } from "$lib/api/schema";
   import type { BadgeVariant } from "$lib/components/ui/badge/index.js";
   import { payrollApi } from "$lib/payroll/api.js";
@@ -49,7 +48,6 @@
   import AlarmClockIcon from "@lucide/svelte/icons/alarm-clock";
   import ClockIcon from "phosphor-svelte/lib/ClockIcon";
   import EyeIcon from "phosphor-svelte/lib/EyeIcon";
-  import FolderIcon from "phosphor-svelte/lib/FolderIcon";
   import UserCheckIcon from "phosphor-svelte/lib/UserCheckIcon";
   import ArrowUpRightIcon from "@lucide/svelte/icons/arrow-up-right";
   import CalendarClockIcon from "@lucide/svelte/icons/calendar-clock";
@@ -71,8 +69,7 @@
   let loadError = $state("");
   let attendanceRecords = $state<AttendanceRecord[]>([]);
   let attendanceLoading = $state(true);
-  let attendanceSaving = $state(false);
-  let timeDialogOpen = $state(false);
+  let punching = $state<"time-in" | "time-out" | null>(null);
   let now = $state(new Date());
   type MobileSection = "facts" | "tasks" | "actions";
   let mobileSection = $state<MobileSection>("tasks");
@@ -108,6 +105,15 @@
   const attentionQuery = createQuery(() => ({
     queryKey: ["dashboard", "attention", appState.user?.id ?? "anonymous"],
     queryFn: () => getDashboardAttention(50),
+    enabled: browser && Boolean(appState.user?.id),
+  }));
+  const dailyActivityQuery = createQuery(() => ({
+    queryKey: ["dashboard", "daily-activity", appState.user?.id ?? "anonymous"],
+    queryFn: () =>
+      getDashboardDailyActivity(
+        365,
+        Intl.DateTimeFormat().resolvedOptions().timeZone,
+      ),
     enabled: browser && Boolean(appState.user?.id),
   }));
   const payrollSetupQuery = createQuery(() => ({
@@ -370,13 +376,6 @@
     return task.assignee_user_id ?? task.assignee_name ?? "unassigned";
   }
 
-  let dateLabel = $derived(
-    new Intl.DateTimeFormat("en-US", {
-      weekday: "long",
-      month: "long",
-      day: "numeric",
-    }).format(new Date()),
-  );
   let timeLabel = $derived(
     new Intl.DateTimeFormat("en-US", {
       hour: "numeric",
@@ -408,7 +407,6 @@
       stats.push({ label: "Reviews", value: queueCount("task_reviews"), icon: EyeIcon, color: "var(--info)" });
     }
     stats.push({ label: "Assigned", value: queueCount("assigned_tasks"), icon: UserCheckIcon, color: "var(--success)" });
-    stats.push({ label: "Projects", value: activeProjects.length, icon: FolderIcon, color: "var(--primary)" });
     return stats;
   });
   let displayName = $derived(
@@ -506,8 +504,8 @@
   }
 
   async function punchAttendance(direction: "time-in" | "time-out") {
-    if (attendanceSaving) return false;
-    attendanceSaving = true;
+    if (punching) return;
+    punching = direction;
     try {
       await attendanceApi.punch(direction);
       toast.success(
@@ -516,21 +514,13 @@
           : "Time-out recorded and sent to HR.",
       );
       await loadAttendance();
-      return true;
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "DTR could not be saved.",
       );
-      return false;
     } finally {
-      attendanceSaving = false;
+      punching = null;
     }
-  }
-
-  async function confirmPunch() {
-    if (!punchDirection) return;
-    const ok = await punchAttendance(punchDirection);
-    if (ok) timeDialogOpen = false;
   }
 
   onMount(() => {
@@ -553,7 +543,7 @@
     };
   });
 
-  const Ui = $derived(dialogParts());
+
 </script>
 
 <svelte:head>
@@ -627,13 +617,14 @@
     <section class="setup-strip" data-layout-label="Setup strip" data-label-placement="center" aria-labelledby="setup-title">
       <div class="section-heading">
         <div>
-          <h2 id="setup-title">Finish setting up</h2>
+          <div class="flex items-center gap-2">
+            <h2 id="setup-title">Finish setting up</h2>
+            <Badge variant="destructive">
+              {incompleteOnboardingSetups.length} remaining
+            </Badge>
+          </div>
           <p>Complete these workspace basics once, then the cards disappear.</p>
         </div>
-        <Badge variant="secondary">
-          {incompleteOnboardingSetups.length}
-          {incompleteOnboardingSetups.length === 1 ? "remaining" : "remaining"}
-        </Badge>
       </div>
       <div class="setup-grid">
         {#each incompleteOnboardingSetups as setup (setup.key)}
@@ -667,7 +658,7 @@
               </Tabs.Trigger>
             </Tabs.List>
             {#if attentionActionHref}
-              <Button variant="secondary" size="sm" href={attentionActionHref}>
+              <Button variant="default" size="sm" href={attentionActionHref}>
                 {attentionActionLabel}
                 <ArrowUpRightIcon data-icon="inline-end" />
               </Button>
@@ -858,36 +849,75 @@
           <Card.Root size="sm">
             <Card.Header>
               <Card.Title>Attendance</Card.Title>
-              <Card.Description>{attendanceStatus}</Card.Description>
+              <Card.Action>
+                <span class="attendance-status">{attendanceStatus}</span>
+              </Card.Action>
             </Card.Header>
             <Card.Content>
               {#if attendanceLoading}
                 <Skeleton class="h-11 w-full rounded-xl" aria-hidden="true" />
-              {:else if punchDirection}
+              {:else if clockedIn}
+                <div class="punch-state">
+                  <span class="punch-state-big">
+                    <CheckCircle2Icon aria-hidden="true" />
+                    Timed In
+                  </span>
+                  <Button
+                    type="button"
+                    class="w-full"
+                    variant="secondary"
+                    disabled={punching !== null}
+                    onclick={() => void punchAttendance("time-out")}
+                  >
+                    {#if punching === "time-out"}
+                      <Spinner class="size-4" aria-hidden="true" />
+                      Timing out
+                    {:else}
+                      <LogOutIcon data-icon="inline-start" />
+                      Time Out
+                    {/if}
+                  </Button>
+                </div>
+              {:else if dayComplete}
+                <div class="punch-state">
+                  <span class="punch-state-big">
+                    <CheckCircle2Icon aria-hidden="true" />
+                    Timed Out
+                  </span>
+                  {#if regularAttendance?.ended_at}
+                    <span class="punch-state-sub">
+                      Timed out at
+                      {formatAttendanceDateTime(
+                        regularAttendance.ended_at,
+                        regularAttendance.timezone,
+                      )}
+                    </span>
+                  {/if}
+                </div>
+              {:else if punchDirection === "time-in"}
                 <Button
                   type="button"
                   class="w-full"
-                  variant={clockedIn ? "secondary" : "default"}
-                  disabled={attendanceSaving || dayComplete}
-                  onclick={() => (timeDialogOpen = true)}
+                  disabled={punching !== null}
+                  onclick={() => void punchAttendance("time-in")}
                 >
-                  {#if clockedIn}
-                    <LogOutIcon data-icon="inline-start" />
-                    Time Out
+                  {#if punching === "time-in"}
+                    <Spinner class="size-4" aria-hidden="true" />
+                    Timing in
                   {:else}
                     <LogInIcon data-icon="inline-start" />
                     Time In
                   {/if}
                 </Button>
-              {:else if dayComplete}
-                <Badge variant="secondary" class="w-fit">
-                  <CheckCircle2Icon />
-                  Timed out for today
-                </Badge>
               {/if}
             </Card.Content>
           </Card.Root>
         </div>
+
+        <ActivityHeatmap
+          activity={dailyActivityQuery.data ?? null}
+          loading={dailyActivityQuery.isPending}
+        />
 
         <div class="rail-block jump-back" data-layout-label="Jump back in section" data-label-placement="center">
           <div class="rail-heading">
@@ -923,50 +953,6 @@
 
 <FloatingTabBar items={mobileSections} bind:value={mobileSection} label="Dashboard sections" />
 
-<ResponsiveDialog bind:open={timeDialogOpen} class="sm:max-w-sm">
-  {#snippet body()}
-    <Ui.Header>
-      <Ui.Title>
-        {punchDirection === "time-out" ? "Time out" : "Time in"}
-      </Ui.Title>
-      <Ui.Description class="max-[49.999rem]:hidden">
-        {dateLabel} · {timeLabel}
-      </Ui.Description>
-    </Ui.Header>
-    <div class="flex flex-col items-center gap-1 py-2 text-center">
-      <span class="text-4xl font-bold tabular-nums tracking-tight">{timeLabel}</span>
-      <span class="text-sm text-foreground/60">{dateLabel}</span>
-      {#if regularAttendance}
-        <span class="mt-2 text-sm text-foreground/60">
-          Time-in was recorded at
-          {formatAttendanceDateTime(
-            regularAttendance.started_at,
-            regularAttendance.timezone,
-          )}
-        </span>
-      {/if}
-    </div>
-    {/snippet}
-
-    {#snippet footer()}
-    <Ui.Footer>
-      <Button
-        variant="outline"
-        disabled={attendanceSaving}
-        onclick={() => (timeDialogOpen = false)}
-      >
-        Cancel
-      </Button>
-      <Button onclick={confirmPunch} disabled={attendanceSaving || !punchDirection}>
-        {#if attendanceSaving}
-          <Spinner class="size-4" aria-hidden="true" />
-        {/if}
-        {punchDirection === "time-out" ? "Confirm time out" : "Confirm time in"}
-      </Button>
-    </Ui.Footer>
-    {/snippet}
-</ResponsiveDialog>
-
 <TaskDetailModal
   bind:open={detailOpen}
   taskId={detailTaskId}
@@ -993,6 +979,8 @@
   }
 
   .dashboard-hero {
+    position: relative;
+    z-index: 999;
     flex-wrap: nowrap;
     align-items: center;
     justify-content: space-between;
@@ -1017,7 +1005,8 @@
     font-size: clamp(2.25rem, 1.8rem + 1.6vw, 3.4rem);
     line-height: 1.05;
     letter-spacing: -0.055em;
-    overflow: hidden;
+    overflow: clip;
+    overflow-clip-margin: 0.2em;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -1073,6 +1062,19 @@
 
   .section-heading p {
     margin: 0.35rem 0 0;
+  }
+
+  .setup-strip .section-heading h2 {
+    font-size: 1.2rem;
+    line-height: 1.2;
+    letter-spacing: -0.025em;
+  }
+
+  .setup-strip .section-heading p {
+    margin: 0.3rem 0 0;
+    color: color-mix(in oklab, var(--foreground) 64%, transparent);
+    font-size: 0.925rem;
+    line-height: 1.4;
   }
 
   .setup-grid {
@@ -1155,6 +1157,44 @@
     line-height: 1.4;
   }
 
+  .attendance-status {
+    color: color-mix(in oklab, var(--foreground) 64%, transparent);
+    font-size: 0.85rem;
+    font-weight: 500;
+    line-height: 1.3;
+    text-align: right;
+  }
+
+  .punch-state {
+    display: grid;
+    gap: 0.75rem;
+    justify-items: center;
+    padding-block: 0.5rem;
+    text-align: center;
+  }
+
+  .punch-state-big {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 1.6rem;
+    font-weight: 750;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+  }
+
+  .punch-state-big :global(svg) {
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
+    color: var(--success);
+  }
+
+  .punch-state-sub {
+    color: color-mix(in oklab, var(--foreground) 64%, transparent);
+    font-size: 0.9rem;
+    line-height: 1.4;
+  }
+
   .focus-stats {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr));
@@ -1185,10 +1225,6 @@
     gap: 0.5rem;
     padding-inline: 0.75rem;
     text-align: center;
-  }
-
-  .focus-stats div + div {
-    border-inline-start: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent);
   }
 
   .focus-stats dd {
@@ -1240,6 +1276,10 @@
 
   :global(.work-tab-list) {
     flex: none;
+  }
+
+  :global(.work-tab-list [data-slot="tabs-trigger"][data-state="active"]) {
+    min-block-size: 0;
   }
 
   :global(.work-tab-list [data-slot="tabs-trigger"]) {
@@ -1515,28 +1555,8 @@
   }
 
 
-  [data-label-placement="center"]::before {
-    inset-inline: 0;
-    width: max-content;
-    margin-inline: auto;
-  }
 
 
-  .dashboard::after {
-    content: "Dashboard canvas";
-    position: absolute;
-    inset-block-end: 0.45rem;
-    inset-inline-end: 0.55rem;
-    z-index: 3;
-    padding: 0.24rem 0.5rem;
-    border-radius: 0.45rem;
-    background: var(--foreground);
-    color: var(--background);
-    font-size: 0.8125rem;
-    font-weight: 750;
-    line-height: 1.1;
-    pointer-events: none;
-  }
 
   @keyframes arrive {
     from {

@@ -284,6 +284,110 @@ async def test_task_pay_reference_cannot_be_snapshotted_twice(
         await db_session.flush()
     await db_session.rollback()
 
+@pytest.mark.asyncio
+async def test_rerun_period_sweeps_new_tasks_and_recomputes_draft_runs(
+    db_session, authenticated_user, record_id_factory
+):
+    """A rerun attaches newly approved tasks, creates runs for new payees,
+    recomputes draft runs, and leaves approved runs untouched."""
+    employee = make_user(record_id_factory, "Monthly Employee")
+    late_task_payee = User(
+        id=record_id_factory("user"),
+        username=record_id_factory("login"),
+        email=f"{record_id_factory('mail')}@example.test",
+        full_name="Late Task Payee",
+        hashed_password="unused",
+        is_active=True,
+        is_monthly=False, is_task_based=True,
+    )
+    period = make_period(record_id_factory, "OPEN")
+    first_task = Task(
+        id=record_id_factory("task"),
+        title="First approved deliverable",
+        status="approved",
+        pay_amount=Decimal("250.00"),
+        approved_by=authenticated_user.id,
+        approved_at=datetime(2026, 3, 10, 12, tzinfo=timezone.utc),
+    )
+    first_assignment = TaskAssignment(
+        id=record_id_factory("assignment"),
+        task_id=first_task.id,
+        user_id=late_task_payee.id,
+        assigned_by=authenticated_user.id,
+        assigned_at=datetime(2026, 3, 1),
+        is_active=True,
+        status="active",
+    )
+    db_session.add_all([employee, late_task_payee, period, first_task, first_assignment])
+    await db_session.flush()
+    await PayrollCoreService.lock_period(db_session, period.id, authenticated_user.id)
+
+    monthly_run = await db_session.scalar(
+        select(PayrollRun).where(
+            PayrollRun.payroll_period_id == period.id,
+            PayrollRun.employee_id == employee.id,
+        )
+    )
+    assert monthly_run is not None
+    # No new tasks yet: rerun sweeps nothing but still recomputes drafts.
+    stats = await PayrollCoreService.rerun_period(db_session, period.id, authenticated_user.id)
+    assert stats["new_tasks"] == 0
+    assert stats["new_runs"] == 0
+    assert stats["recomputed_runs"] >= 1
+
+    # A task approved after the lock is swept in on the next rerun.
+    late_task = Task(
+        id=record_id_factory("task"),
+        title="Late approved deliverable",
+        status="approved",
+        pay_amount=Decimal("180.00"),
+        approved_by=authenticated_user.id,
+        approved_at=datetime(2026, 3, 12, 12, tzinfo=timezone.utc),
+    )
+    late_assignment = TaskAssignment(
+        id=record_id_factory("assignment"),
+        task_id=late_task.id,
+        user_id=late_task_payee.id,
+        assigned_by=authenticated_user.id,
+        assigned_at=datetime(2026, 3, 1),
+        is_active=True,
+        status="active",
+    )
+    db_session.add_all([late_task, late_assignment])
+    await db_session.flush()
+
+    stats = await PayrollCoreService.rerun_period(db_session, period.id, authenticated_user.id)
+    assert stats["new_tasks"] == 1
+    assert stats["new_runs"] == 0
+    payee_run = await db_session.scalar(
+        select(PayrollRun).where(
+            PayrollRun.payroll_period_id == period.id,
+            PayrollRun.employee_id == late_task_payee.id,
+        )
+    )
+    assert payee_run is not None
+    assert await db_session.get(PayrollRunTask, (payee_run.id, late_task.id)) is not None
+
+    # Approved runs are not recomputed and approved periods reject reruns.
+    monthly_run.status = "APPROVED"
+    await db_session.flush()
+    stats = await PayrollCoreService.rerun_period(db_session, period.id, authenticated_user.id)
+    recomputed_ids = stats["recomputed_runs"]
+    total_draft_runs = await db_session.scalar(
+        select(func.count()).select_from(PayrollRun).where(
+            PayrollRun.payroll_period_id == period.id,
+            PayrollRun.status != "APPROVED",
+        )
+    )
+    assert recomputed_ids == total_draft_runs
+
+    period_row = await db_session.get(PayrollPeriod, period.id)
+    period_row.status = "APPROVED"
+    await db_session.flush()
+    with pytest.raises(ConflictError):
+        await PayrollCoreService.rerun_period(db_session, period.id, authenticated_user.id)
+
+
 
 def test_payroll_run_roles_allow_viewers_but_limit_mutations():
     """Finance can view runs; HR can manage them; employees cannot."""
@@ -340,7 +444,7 @@ async def test_employee_payslip_list_is_scoped_to_authenticated_employee(
     authenticated_client, authenticated_user, db_session, record_id_factory
 ):
     other_employee = make_user(record_id_factory, "Other Employee")
-    period = make_period(record_id_factory, "APPROVED")
+    period = make_period(record_id_factory, "PAID")
     employees = [authenticated_user, other_employee]
     runs = [
         PayrollRun(
@@ -389,8 +493,43 @@ async def test_employee_payslip_list_is_scoped_to_authenticated_employee(
     payload = response.json()
     assert payload["total"] == 1
     assert payload["data"][0]["employee_id"] == authenticated_user.id
-    assert payload["data"][0]["period_status"] == "APPROVED"
+    assert payload["data"][0]["period_status"] == "PAID"
     assert payload["data"][0]["line_items"][0]["description"] == "Semi-monthly base"
+
+    unpaid_period = make_period(record_id_factory, "APPROVED")
+    unpaid_period.start_date = date(2026, 4, 1)
+    unpaid_period.end_date = date(2026, 4, 15)
+    unpaid_period.cutoff = date(2026, 4, 15)
+    unpaid_run = PayrollRun(
+        id=record_id_factory("run"),
+        payroll_period_id=unpaid_period.id,
+        employee_id=authenticated_user.id,
+        is_monthly=True, is_task_based=False,
+        base_rate_snapshot=Decimal("30000.00"),
+        rate_divisor_snapshot=313,
+        hours_per_day_snapshot=Decimal("8.00"),
+        status="APPROVED",
+        dtr_status="APPROVED",
+    )
+    unpaid_slip = Payslip(
+        id=record_id_factory("slip"),
+        payroll_run_id=unpaid_run.id,
+        employee_id=authenticated_user.id,
+        payroll_period_id=unpaid_period.id,
+        snapshot={"base_rate": "30000.00"},
+        gross_pay=Decimal("100.00"),
+        total_deductions=Decimal("0.00"),
+        net_pay=Decimal("100.00"),
+    )
+    db_session.add_all([unpaid_period, unpaid_run, unpaid_slip])
+    await db_session.flush()
+
+    response = await authenticated_client.get("/api/payroll/my-payslips")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["total"] == 1
+    assert all(item["period_status"] == "PAID" for item in payload["data"])
 
 
 @pytest.mark.asyncio

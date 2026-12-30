@@ -30,7 +30,7 @@ fi
 
 # Use the venv's interpreter directly; `source activate` can silently pick up
 # a foreign venv if the script was copied from another project.
-.venv/bin/python -m uvicorn app.main:app --host "$HOST" --port "$PORT" --reload &
+.venv/bin/python -m uvicorn app.main:app --host "$HOST" --port "$PORT" --reload --timeout-graceful-shutdown 3 &
 BACKEND_PID=$!
 cd "$SCRIPT_DIR"
 

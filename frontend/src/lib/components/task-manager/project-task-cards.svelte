@@ -90,7 +90,8 @@
     onCta={onAdd}
   />
 {:else}
-  <div class="grid grid-cols-[minmax(0,1fr)] gap-3 min-[50rem]:grid-cols-[repeat(2,minmax(0,1fr))] min-[70rem]:grid-cols-[repeat(3,minmax(0,1fr))] min-[100rem]:grid-cols-[repeat(5,minmax(0,1fr))]">
+  <div class="task-cards">
+    <div class="task-card-grid">
     {#each tasks as task (task.id)}
       {@const due = formatDueDate(task.due_date)}
       {@const priority = PRIORITY_META[priorityOf(task.priority)]}
@@ -160,6 +161,7 @@
         </div>
       </article>
     {/each}
+    </div>
   </div>
 
   {#if onPageChange && total > 0}
@@ -176,3 +178,33 @@
     />
   {/if}
 {/if}
+
+<style>
+  .task-cards {
+    container-type: inline-size;
+  }
+
+  .task-card-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+
+  @container (inline-size >= 50rem) {
+    .task-card-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @container (inline-size >= 70rem) {
+    .task-card-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  @container (inline-size >= 100rem) {
+    .task-card-grid {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+  }
+</style>

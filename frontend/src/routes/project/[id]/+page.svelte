@@ -328,6 +328,11 @@
     if (taskSelectMode) taskRowSelection = {};
     taskSelectMode = !taskSelectMode;
   }
+
+  function clearTaskSelection() {
+    taskRowSelection = {};
+    taskSelectMode = false;
+  }
   let selectedTasks = $state<Task[]>([]);
 
   const projectAssigneeUsers = $derived.by((): User[] => {
@@ -755,7 +760,7 @@
     <Button
       variant="outline"
       size="icon-sm"
-      class="{ICON_CONTROL_CLASS} min-[50rem]:hidden {selectedTasks.length > 0 ? 'max-[49.999rem]:hidden' : ''}"
+      class="{ICON_CONTROL_CLASS} min-[70rem]:hidden {selectedTasks.length > 0 ? 'max-[49.999rem]:hidden' : ''}"
       aria-label="Show projects"
       title="Show projects"
       onclick={() => (projectsOpen = true)}
@@ -769,7 +774,7 @@
         class="size-11 min-[50rem]:size-7"
         aria-label="Cancel selection"
         title="Cancel selection"
-        onclick={toggleTaskSelect}
+        onclick={clearTaskSelection}
       >
         <XIcon class="size-5 min-[50rem]:size-4" aria-hidden="true" />
       </Button>
@@ -1220,7 +1225,7 @@
     min-width: 0;
   }
 
-  @media (max-width: 49.999rem) {
+  @media (max-width: 69.999rem) {
     .project-list {
       display: none;
     }
@@ -1236,7 +1241,7 @@
       display: grid;
       flex: 1;
       min-block-size: 0;
-      grid-template-columns: 1fr 4fr;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 4fr);
       gap: 1.25rem;
     }
 
@@ -1267,26 +1272,6 @@
   }
 
 
-  [data-label-placement="center"]::before {
-    inset-inline: 0;
-    width: max-content;
-    margin-inline: auto;
-  }
 
 
-  .project-page::after {
-    content: "Project canvas";
-    position: absolute;
-    inset-block-end: 0.45rem;
-    inset-inline-end: 0.55rem;
-    z-index: 3;
-    padding: 0.24rem 0.5rem;
-    border-radius: 0.45rem;
-    background: var(--foreground);
-    color: var(--background);
-    font-size: 0.8125rem;
-    font-weight: 750;
-    line-height: 1.1;
-    pointer-events: none;
-  }
 </style>

@@ -762,6 +762,139 @@ class PayrollCoreService:
         return payslip
 
     @staticmethod
+    async def rerun_period(db: AsyncSession, period_id: str, actor_id: str | None) -> dict[str, int]:
+        """Re-sweep an in-review period: attach newly approved tasks, create
+        runs for employees who have none yet, and recompute every run that is
+        not yet approved. Approved runs are immutable and left untouched."""
+        period = await db.scalar(
+            select(PayrollPeriod).where(PayrollPeriod.id == period_id).with_for_update()
+        )
+        if not period:
+            raise NotFoundError("Payroll Period", period_id)
+        if period.status != "IN_REVIEW":
+            raise ConflictError(
+                f"Payroll period cannot be rerun from {period.status}; only periods in review can be rerun"
+            )
+        if not period.start_date or not period.end_date:
+            raise ConflictError("Payroll period has an invalid date range")
+
+        now = datetime.now(timezone.utc)
+        local_tz = ZoneInfo(settings.PAYROLL_TIMEZONE)
+        period_start = datetime.combine(period.start_date, time.min, tzinfo=local_tz)
+        period_end = datetime.combine(period.end_date + timedelta(days=1), time.min, tzinfo=local_tz)
+
+        try:
+            runs = list((await db.scalars(
+                select(PayrollRun).where(PayrollRun.payroll_period_id == period.id).with_for_update()
+            )).all())
+            run_by_employee = {run.employee_id: run for run in runs}
+
+            stats = {"new_runs": 0, "new_tasks": 0, "recomputed_runs": 0}
+
+            # Sweep approved tasks in the period window that no run carries yet.
+            eligible_tasks = list(
+                (
+                    await db.scalars(
+                        select(Task)
+                        .where(
+                            Task.payroll_period_id.is_(None),
+                            Task.status == "approved",
+                            Task.id.not_in(
+                                PayrollAttentionService.active_payroll_run_task_ids_select()
+                            ),
+                            Task.id.not_in(parent_task_ids_with_subtasks_select()),
+                            Task.approved_at.is_not(None),
+                            Task.approved_at >= period_start,
+                            Task.approved_at < period_end,
+                            Task.approved_at <= now,
+                            Task.pay_amount.is_not(None),
+                        )
+                        .order_by(Task.approved_at.asc(), Task.id.asc())
+                        .with_for_update()
+                    )
+                ).all()
+            )
+            payee_by_task = await PayrollCoreService._resolve_task_payees(db, eligible_tasks)
+
+            async def ensure_run(employee: User) -> PayrollRun:
+                run = run_by_employee.get(employee.id)
+                if run is not None:
+                    return run
+                run = PayrollRun(
+                    id=_new_id(),
+                    payroll_period_id=period.id,
+                    employee_id=employee.id,
+                    is_monthly=employee.is_monthly,
+                    is_task_based=employee.is_task_based,
+                    base_rate_snapshot=employee.base_rate,
+                    rate_divisor_snapshot=employee.rate_divisor,
+                    hours_per_day_snapshot=employee.hours_per_day,
+                    status="DRAFT",
+                    dtr_status="PENDING" if employee.is_monthly else "N/A",
+                    created_by=actor_id,
+                    last_modified_by=actor_id,
+                )
+                db.add(run)
+                await db.flush()
+                run_by_employee[employee.id] = run
+                stats["new_runs"] += 1
+                return run
+
+            for task in eligible_tasks:
+                employee_id = payee_by_task.get(task.id)
+                if not employee_id:
+                    continue
+                employee = await db.get(User, employee_id)
+                if not employee or not employee.is_active:
+                    continue
+                existing_run = run_by_employee.get(employee_id)
+                if existing_run is not None and existing_run.status == "APPROVED":
+                    continue
+                run = await ensure_run(employee)
+                db.add(PayrollRunTask(payroll_run_id=run.id, task_id=task.id, included=False))
+                stats["new_tasks"] += 1
+
+            # Employees who became monthly actives after the lock still need a
+            # run so their DTR can be reviewed, even when they have no tasks.
+            monthly_employees = list((await db.scalars(
+                select(User).where(
+                    User.is_active.is_(True),
+                    User.is_monthly.is_(True),
+                )
+            )).all())
+            for employee in monthly_employees:
+                if employee.id in run_by_employee:
+                    continue
+                if employee.base_rate is None or Decimal(str(employee.base_rate)) <= 0:
+                    continue
+                await ensure_run(employee)
+
+            await db.flush()
+
+            for run in run_by_employee.values():
+                if run.status == "APPROVED":
+                    continue
+                employee = await db.get(User, run.employee_id)
+                if not employee:
+                    continue
+                await PayrollCoreService._recompute(db, run, period, employee)
+                stats["recomputed_runs"] += 1
+
+            await AuditLogService.log_event(
+                db,
+                entity="payroll_period",
+                record_id=period.id,
+                action="rerun",
+                actor_id=actor_id,
+                new_values={key: str(value) for key, value in stats.items()},
+            )
+            await db.commit()
+            return stats
+        except Exception:
+            await db.rollback()
+            raise
+
+    @staticmethod
     async def approve_period(db: AsyncSession, period_id: str, actor_id: str):
         period = await db.scalar(select(PayrollPeriod).where(
             PayrollPeriod.id == period_id

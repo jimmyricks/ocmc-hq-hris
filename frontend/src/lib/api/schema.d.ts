@@ -1628,6 +1628,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dashboard/daily-activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Dashboard Daily Activity
+         * @description Company-wide per-day count of tasks reaching a completed state.
+         */
+        get: operations["get_dashboard_daily_activity_api_dashboard_daily_activity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/project-tasks/projects/{project_id}/member-candidates": {
         parameters: {
             query?: never;
@@ -2831,6 +2851,23 @@ export interface paths {
         put?: never;
         /** Lock Period */
         post: operations["lock_period_api_payroll_periods__period_id__lock_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payroll/periods/{period_id}/rerun": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rerun Period */
+        post: operations["rerun_period_api_payroll_periods__period_id__rerun_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4965,6 +5002,30 @@ export interface components {
             cutoff?: string | null;
         };
         /**
+         * DailyActivityDay
+         * @description One calendar day and the number of tasks that reached a completed state.
+         */
+        DailyActivityDay: {
+            /** Date */
+            date: string;
+            /** Count */
+            count: number;
+        };
+        /**
+         * DailyActivityRead
+         * @description Daily completion counts for a trailing window, one entry per day.
+         */
+        DailyActivityRead: {
+            /** Days */
+            days: number;
+            /** Timezone */
+            timezone: string;
+            /** Total */
+            total: number;
+            /** Items */
+            items: components["schemas"]["DailyActivityDay"][];
+        };
+        /**
          * DashboardAttentionQueue
          * @description One actionable queue and its total count, independent of the card item cap.
          */
@@ -5341,6 +5402,10 @@ export interface components {
         DataOnly_PayrollPeriodRead_: {
             data: components["schemas"]["PayrollPeriodRead"];
         };
+        /** DataOnly[PayrollRerunResult] */
+        DataOnly_PayrollRerunResult_: {
+            data: components["schemas"]["PayrollRerunResult"];
+        };
         /** DataOnly[PayrollRunDetail] */
         DataOnly_PayrollRunDetail_: {
             data: components["schemas"]["PayrollRunDetail"];
@@ -5388,6 +5453,17 @@ export interface components {
             /** Message */
             message?: string | null;
             data: components["schemas"]["CommentRead"];
+        };
+        /** DataResponse[DailyActivityRead] */
+        DataResponse_DailyActivityRead_: {
+            /**
+             * Status
+             * @default success
+             */
+            status: string;
+            /** Message */
+            message?: string | null;
+            data: components["schemas"]["DailyActivityRead"];
         };
         /** DataResponse[DashboardAttentionRead] */
         DataResponse_DashboardAttentionRead_: {
@@ -5687,30 +5763,6 @@ export interface components {
             message?: string | null;
             /** Data */
             data: components["schemas"]["ItemRead"][];
-        };
-        /** DataResponse[list[PurchaseReceiptRead]] */
-        DataResponse_list_PurchaseReceiptRead__: {
-            /**
-             * Status
-             * @default success
-             */
-            status: string;
-            /** Message */
-            message?: string | null;
-            /** Data */
-            data: components["schemas"]["PurchaseReceiptRead"][];
-        };
-        /** DataResponse[list[PurchaseRequestRead]] */
-        DataResponse_list_PurchaseRequestRead__: {
-            /**
-             * Status
-             * @default success
-             */
-            status: string;
-            /** Message */
-            message?: string | null;
-            /** Data */
-            data: components["schemas"]["PurchaseRequestRead"][];
         };
         /** DataResponse[list[SubtaskRead]] */
         DataResponse_list_SubtaskRead__: {
@@ -6598,6 +6650,44 @@ export interface components {
             /** Page Size */
             page_size?: number | null;
         };
+        /** PagedEnvelope[PurchaseReceiptRead] */
+        PagedEnvelope_PurchaseReceiptRead_: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "success" | "error";
+            /**
+             * Data
+             * @default []
+             */
+            data: components["schemas"]["PurchaseReceiptRead"][];
+            /** Total */
+            total?: number | null;
+            /** Page */
+            page?: number | null;
+            /** Page Size */
+            page_size?: number | null;
+        };
+        /** PagedEnvelope[PurchaseRequestRead] */
+        PagedEnvelope_PurchaseRequestRead_: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "success" | "error";
+            /**
+             * Data
+             * @default []
+             */
+            data: components["schemas"]["PurchaseRequestRead"][];
+            /** Total */
+            total?: number | null;
+            /** Page */
+            page?: number | null;
+            /** Page Size */
+            page_size?: number | null;
+        };
         /** PagedEnvelope[UserTaskRateRead] */
         PagedEnvelope_UserTaskRateRead_: {
             /**
@@ -6742,6 +6832,15 @@ export interface components {
             paid_at: string | null;
             /** Paid By */
             paid_by: string | null;
+        };
+        /** PayrollRerunResult */
+        PayrollRerunResult: {
+            /** New Runs */
+            new_runs: number;
+            /** New Tasks */
+            new_tasks: number;
+            /** Recomputed Runs */
+            recomputed_runs: number;
         };
         /** PayrollRunDetail */
         PayrollRunDetail: {
@@ -6897,6 +6996,8 @@ export interface components {
             approved_at: string | null;
             /** Employee Name */
             employee_name: string;
+            /** Avatar Url */
+            avatar_url?: string | null;
             /** Tasks Pending Count */
             tasks_pending_count: number;
             /** Draft Net */
@@ -7113,6 +7214,8 @@ export interface components {
             period_start_date: string | null;
             /** Period End Date */
             period_end_date: string | null;
+            /** Period Pay Date */
+            period_pay_date?: string | null;
             /** Period Status */
             period_status: string;
             /**
@@ -7156,7 +7259,7 @@ export interface components {
             /** Net Pay */
             net_pay: number;
         };
-        /** PeriodOverviewRow */
+        /** PeriodEmployee */
         PeriodEmployee: {
             /** User Id */
             user_id: string;
@@ -7165,6 +7268,7 @@ export interface components {
             /** Avatar Url */
             avatar_url?: string | null;
         };
+        /** PeriodOverviewRow */
         PeriodOverviewRow: {
             /** Id */
             id: string;
@@ -8514,6 +8618,11 @@ export interface components {
             created_at?: string | null;
             /** Updated At */
             updated_at?: string | null;
+            /**
+             * Comment Count
+             * @default 0
+             */
+            comment_count: number;
             /** Assignee User Id */
             assignee_user_id?: string | null;
             /** Assignee Name */
@@ -8521,11 +8630,6 @@ export interface components {
             /** Assignee Avatar Url */
             assignee_avatar_url?: string | null;
             deliverable?: components["schemas"]["TaskDeliverable"] | null;
-            /**
-             * Comment Count
-             * @default 0
-             */
-            comment_count: number;
         };
         /**
          * TaskListPage
@@ -12801,6 +12905,40 @@ export interface operations {
             };
         };
     };
+    get_dashboard_daily_activity_api_dashboard_daily_activity_get: {
+        parameters: {
+            query?: {
+                days?: number;
+                timezone?: string;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataResponse_DailyActivityRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_project_member_candidates_api_project_tasks_projects__project_id__member_candidates_get: {
         parameters: {
             query?: never;
@@ -15889,6 +16027,39 @@ export interface operations {
             };
         };
     };
+    rerun_period_api_payroll_periods__period_id__rerun_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                period_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataOnly_PayrollRerunResult_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_runs_api_payroll_periods__period_id__runs_get: {
         parameters: {
             query?: never;
@@ -17676,7 +17847,10 @@ export interface operations {
     };
     list_requests_api_inventory_purchase_requests_get: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                page_size?: number | null;
+            };
             header?: {
                 authorization?: string | null;
             };
@@ -17691,7 +17865,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DataResponse_list_PurchaseRequestRead__"];
+                    "application/json": components["schemas"]["PagedEnvelope_PurchaseRequestRead_"];
                 };
             };
             /** @description Validation Error */
@@ -17849,7 +18023,10 @@ export interface operations {
     };
     list_receipts_api_inventory_receipts_get: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                page_size?: number | null;
+            };
             header?: {
                 authorization?: string | null;
             };
@@ -17864,7 +18041,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DataResponse_list_PurchaseReceiptRead__"];
+                    "application/json": components["schemas"]["PagedEnvelope_PurchaseReceiptRead_"];
                 };
             };
             /** @description Validation Error */
