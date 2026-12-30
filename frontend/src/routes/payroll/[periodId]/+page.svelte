@@ -986,7 +986,7 @@
         class="border-foreground/5"
         data={visibleRuns}
         columns={runColumns}
-        caption={`Employee payroll runs for ${period.label}`}
+        caption={`Employee payroll runs for ${period?.label}`}
         size="sm"
         onRowClick={(run) => void openRun(run.id)}
         emptyText="No employee runs yet"
@@ -1008,7 +1008,7 @@
                 {#if detail}
                   {payTypeLabel(detail.employee)} · {titleCase(
                     detail.run.status,
-                  )} · {period.label}
+                  )} · {period?.label}
                 {:else}
                   Loading employee payroll details
                 {/if}

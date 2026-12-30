@@ -70,7 +70,6 @@
   let detailTaskId = $state<string | null>(null);
   let loadError = $state("");
   let attendanceRecords = $state<AttendanceRecord[]>([]);
-  let payrollSetup = $derived(payrollSetupQuery.data ?? null);
   let attendanceLoading = $state(true);
   let attendanceSaving = $state(false);
   let timeDialogOpen = $state(false);
@@ -116,6 +115,7 @@
     queryFn: () => payrollApi.getSetupStatus(),
     enabled: browser && Boolean(appState.user?.id) && canManagePayProfiles,
   }));
+  let payrollSetup = $derived(payrollSetupQuery.data ?? null);
   let projects = $derived(projectsQuery.data ?? []);
   let attention = $derived(attentionQuery.data ?? null);
   let loading = $derived(
@@ -1318,15 +1318,6 @@
     block-size: 1.2rem;
   }
 
-  .feed-card-header h3 {
-    flex: 1;
-    min-inline-size: 0;
-    margin: 0;
-    font-size: 1.12rem;
-    line-height: 1.25;
-    letter-spacing: -0.02em;
-  }
-
   .feed-title-button {
     appearance: none;
     display: inline;
@@ -1383,39 +1374,10 @@
     border-block: 1px solid color-mix(in oklab, var(--foreground) 8%, transparent);
   }
 
-  .feed-detail-grid div {
-    min-inline-size: 0;
-  }
-
-  .feed-detail-grid dt,
-  .feed-assignee span,
   .no-members {
     color: color-mix(in oklab, var(--foreground) 62%, transparent);
     font-size: 0.875rem;
     line-height: 1.35;
-  }
-
-  .feed-detail-grid dt {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .feed-detail-grid dd {
-    display: -webkit-box;
-    overflow: clip;
-    overflow-wrap: anywhere;
-    margin: 0.18rem 0 0;
-    font-size: 0.98rem;
-    font-weight: 700;
-    line-height: 1.3;
-    -webkit-box-orient: vertical;
-    line-clamp: 2;
-    -webkit-line-clamp: 2;
-  }
-
-  .feed-detail-grid dd.overdue {
-    color: var(--destructive);
   }
 
   .feed-card-footer {
@@ -1433,13 +1395,6 @@
     min-inline-size: 0;
     align-items: center;
     gap: 0.65rem;
-  }
-
-  .feed-assignee strong {
-    display: block;
-    overflow-wrap: anywhere;
-    font-size: 0.98rem;
-    line-height: 1.3;
   }
 
   .queue-strip {
@@ -1559,11 +1514,6 @@
     }
   }
 
-  [data-layout-label] {
-    position: relative;
-    outline: 1.5px dashed color-mix(in oklab, var(--destructive) 68%, transparent);
-    outline-offset: -1.5px;
-  }
 
   [data-label-placement="center"]::before {
     inset-inline: 0;
@@ -1571,25 +1521,6 @@
     margin-inline: auto;
   }
 
-  [data-layout-label]::before {
-    content: attr(data-layout-label);
-    position: absolute;
-    inset-block-start: 0;
-    inset-inline-start: 0.35rem;
-    z-index: 3;
-    max-inline-size: calc(100% - 0.7rem);
-    overflow: hidden;
-    padding: 0.24rem 0.5rem;
-    border-radius: 0.45rem;
-    background: var(--foreground);
-    color: var(--background);
-    font-size: 0.8125rem;
-    font-weight: 750;
-    line-height: 1.1;
-    pointer-events: none;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
 
   .dashboard::after {
     content: "Dashboard canvas";

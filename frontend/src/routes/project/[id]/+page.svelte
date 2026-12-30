@@ -1266,11 +1266,6 @@
     }
   }
 
-  [data-layout-label] {
-    position: relative;
-    outline: 1.5px dashed color-mix(in oklab, var(--destructive) 68%, transparent);
-    outline-offset: -1.5px;
-  }
 
   [data-label-placement="center"]::before {
     inset-inline: 0;
@@ -1278,25 +1273,6 @@
     margin-inline: auto;
   }
 
-  [data-layout-label]::before {
-    content: attr(data-layout-label);
-    position: absolute;
-    inset-block-start: 0;
-    inset-inline-start: 0.35rem;
-    z-index: 3;
-    max-inline-size: calc(100% - 0.7rem);
-    overflow: hidden;
-    padding: 0.24rem 0.5rem;
-    border-radius: 0.45rem;
-    background: var(--foreground);
-    color: var(--background);
-    font-size: 0.8125rem;
-    font-weight: 750;
-    line-height: 1.1;
-    pointer-events: none;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
 
   .project-page::after {
     content: "Project canvas";

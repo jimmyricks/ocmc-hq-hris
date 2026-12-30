@@ -9,6 +9,8 @@ export function isMobileDialog() {
   return isMobile.current;
 }
 
+export function dialogParts(alert: true): typeof Drawer | typeof AlertDialog;
+export function dialogParts(alert?: false): typeof Drawer | typeof Dialog;
 export function dialogParts(alert = false) {
   if (isMobile.current) return Drawer;
   return alert ? AlertDialog : Dialog;

@@ -144,9 +144,9 @@
               <LinkIcon aria-hidden="true" />
               <span>{task.links.length}</span>
             </li>
-            <li class={DETAIL_ITEM} title="Comments" aria-label={`Comments: ${task.comment_count}`}>
+            <li class={DETAIL_ITEM} title="Comments" aria-label={`Comments: ${task.comment_count ?? 0}`}>
               <MessageSquareIcon aria-hidden="true" />
-              <span>{task.comment_count}</span>
+              <span>{task.comment_count ?? 0}</span>
             </li>
             <li
               class={cn(DETAIL_ITEM, "ms-auto", due.isOverdue && "text-destructive [&_svg]:text-destructive")}
