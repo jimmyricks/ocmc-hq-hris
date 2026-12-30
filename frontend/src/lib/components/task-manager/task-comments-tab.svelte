@@ -200,7 +200,7 @@
 
   <div class="relative">
     <Textarea
-      class="min-h-12 resize-none pr-12"
+      class="min-h-12 resize-none pr-12 text-sm"
       aria-label="Write a comment"
       placeholder="Write a comment..."
       bind:value={commentBody}

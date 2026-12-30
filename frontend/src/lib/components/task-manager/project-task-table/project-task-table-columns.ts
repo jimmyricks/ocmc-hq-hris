@@ -4,11 +4,10 @@ import {
 } from "@tanstack/svelte-table";
 import type { Task, TaskTreeRow, TaskType } from "$lib/task-manager/types.js";
 import type { ProjectTaskTableFeatures } from "./project-task-table-features.js";
+import { timeAgo } from "$lib/timeago.js";
 import TaskAssigneeCell from "./task-assignee-cell.svelte";
 import TaskDueCell from "./task-due-cell.svelte";
 import TaskLinkCell from "./task-link-cell.svelte";
-import TaskOpenCell from "./task-open-cell.svelte";
-import TaskOpenHeader from "./task-open-header.svelte";
 import TaskPriorityCell from "./task-priority-cell.svelte";
 import TaskSelectCheckbox from "./task-select-checkbox.svelte";
 import TaskStateCell from "./task-state-cell.svelte";
@@ -52,13 +51,9 @@ export function createProjectTaskColumns(
       id: "task",
       header: header("Task"),
       cell: ({ row }) => {
-        const taskType = taskTypes.find(
-          (type) => type.id === row.original.task_type_id,
-        );
         const expandable = (row.original.subtask_count ?? 0) > 0;
         return renderComponent(TaskTitleCell, {
           task: row.original,
-          typeName: row.original.task_type_name ?? taskType?.name,
           depth: row.depth,
           expandable,
           expanded: row.getIsExpanded(),
@@ -121,11 +116,10 @@ export function createProjectTaskColumns(
       header: header("Link"),
       cell: ({ row }) => renderComponent(TaskLinkCell, { task: row.original }),
     }),
-    columnHelper.display({
-      id: "details",
-      header: () => renderComponent(TaskOpenHeader),
-      cell: () => renderComponent(TaskOpenCell),
-      enableHiding: false,
+    columnHelper.accessor((task) => task.updated_at, {
+      id: "updated",
+      header: "",
+      cell: ({ row }) => timeAgo(row.original.updated_at),
     }),
   ]);
 }

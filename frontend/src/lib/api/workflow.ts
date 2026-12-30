@@ -1,5 +1,5 @@
 import { apiClient, unwrap } from "./client";
-import { invalidateQueryKey } from "./query-keys";
+import { dispatchEntityInvalidation } from "$lib/entity-sync";
 
 export function getTaskWorkflowProgress(taskId: string) {
   return apiClient
@@ -14,6 +14,6 @@ export async function transitionTask(taskId: string, action: string) {
       body: { action },
     })
     .then(unwrap);
-  invalidateQueryKey(["tasks"]);
+  dispatchEntityInvalidation("task");
   return result;
 }

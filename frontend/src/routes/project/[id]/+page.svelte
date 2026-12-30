@@ -1,10 +1,12 @@
 <script lang="ts">
   import * as Alert from "$lib/components/ui/alert/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
+  import * as Sheet from "$lib/components/ui/sheet/index.js";
   import PageHeader from "$lib/components/page-header.svelte";
   import { Badge } from "$lib/components/ui/badge/index.js";
   import * as Select from "$lib/components/ui/select/index.js";
   import { createQuery } from "@tanstack/svelte-query";
+  import { MediaQuery } from "svelte/reactivity";
   import { page } from "$app/state";
   import { browser } from "$app/environment";
   import { goto, replaceState } from "$app/navigation";
@@ -31,10 +33,12 @@
     WorkflowState,
   } from "$lib/task-manager/types.js";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
-  import * as AlertDialog from "$lib/components/ui/alert-dialog/index.js";
+  import ResponsiveDialog from "$lib/components/responsive-dialog.svelte";
+  import { dialogParts, isMobileDialog } from "$lib/components/responsive-dialog-parts.svelte.js";
   import BulkActionsMenu from "$lib/components/task-manager/bulk-actions-menu.svelte";
   import ProjectTaskTable from "$lib/components/task-manager/project-task-table.svelte";
   import ProjectKanban from "$lib/components/task-manager/project-kanban.svelte";
+  import ProjectTaskCards from "$lib/components/task-manager/project-task-cards.svelte";
   import TaskDetailModal from "$lib/components/task-manager/task-detail-modal.svelte";
   import { useAppState } from "$lib/app-state.svelte.js";
   import ProjectFormModal from "$lib/components/project-form-modal.svelte";
@@ -43,15 +47,25 @@
   import FilterPopover from "$lib/components/filter-popover.svelte";
   import {
     PROJECT_TYPE_LABELS,
+    PROJECT_TYPE_OPTIONS,
     projectTypeOf,
   } from "$lib/task-manager/project-types.js";
 
   import MoreVerticalIcon from "@lucide/svelte/icons/more-vertical";
   import PlusIcon from "@lucide/svelte/icons/plus";
+  import ListChecksIcon from "@lucide/svelte/icons/list-checks";
+  import LayoutGridIcon from "@lucide/svelte/icons/layout-grid";
   import SettingsIcon from "@lucide/svelte/icons/settings";
   import UserPlusIcon from "@lucide/svelte/icons/user-plus";
   import SlidersHorizontalIcon from "@lucide/svelte/icons/sliders-horizontal";
   import XIcon from "@lucide/svelte/icons/x";
+  import { TOOLBAR_CONTROL_CLASS as CONTROL_CLASS, TOOLBAR_FILTER_CLASS as FILTER_CLASS, TOOLBAR_ICON_CLASS as ICON_CONTROL_CLASS } from "$lib/components/toolbar-styles.js";
+
+  import LayersIcon from "@lucide/svelte/icons/layers";
+  import {
+    projectIcon,
+    PROJECT_TYPE_DEFAULT_ICONS,
+  } from "$lib/task-manager/project-icons.js";
 
   const appState = useAppState();
   let projectId = $derived(page.params.id ?? "all");
@@ -65,20 +79,61 @@
   let searchQuery = $state("");
   let appliedSearch = $state("");
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
-  let statusFilters = $state<string[]>([]);
   let taskTypeFilters = $state<string[]>([]);
   let assigneeFilter = $state<string[]>([]);
   let assigneePopoverOpen = $state(false);
+  type ProjectView = "table" | "kanban" | "cards";
   let tasksPage = $state(1);
-  let tasksPageSize = $state(25);
-  let viewMode = $state<"table" | "kanban">("table");
+  const isMobileList = new MediaQuery("max-width: 49.999rem");
+  let tasksPageSize = $state(isMobileList.current ? 10 : 25);
+  const PROJECT_VIEW_STORAGE_KEY = "ocmc-project-task-view";
+  const PROJECT_VIEWS: ProjectView[] = ["table", "kanban", "cards"];
+  const storedView = browser ? window.localStorage.getItem(PROJECT_VIEW_STORAGE_KEY) : null;
+  let viewMode = $state<ProjectView>(
+    PROJECT_VIEWS.find((view) => view === storedView) ?? "table",
+  );
+
+  $effect(() => {
+    if (browser) window.localStorage.setItem(PROJECT_VIEW_STORAGE_KEY, viewMode);
+  });
 
   let detailOpen = $state(false);
   let configOpen = $state(false);
+  let createOpen = $state(false);
+  let projectsOpen = $state(false);
+
+  $effect(() => {
+    page.url.pathname;
+    projectsOpen = false;
+  });
   let configInitialTab = $state<"details" | "members">("details");
   let viewSettingsOpen = $state(false);
   let closeProjectOpen = $state(false);
+  const UiAlert = $derived(dialogParts(true));
   let canManageProjects = $state(false);
+
+  const STATUS_FILTERS: { value: string; label: string }[] = [
+    { value: "to_do", label: "To Do" },
+    { value: "in_progress", label: "In Progress" },
+    { value: "for_review", label: "For Review" },
+    { value: "approved", label: "Approved" },
+    { value: "closed", label: "Closed" },
+  ];
+  const STATUS_FILTER_VALUES = new Set(
+    STATUS_FILTERS.map((status) => status.value),
+  );
+
+  function statusFiltersFromUrl(params: URLSearchParams) {
+    const values = params
+      .getAll("states")
+      .flatMap((value) => value.split(","))
+      .map((value) => value.trim())
+      .filter((value) => STATUS_FILTER_VALUES.has(value));
+    return [...new Set(values)].toSorted();
+  }
+
+  const statusFilters = $derived(statusFiltersFromUrl(page.url.searchParams));
+
   const tasksQuery = createQuery(() => ({
     queryKey: queryKeys.tasks.project(
       appState.user?.id ?? "anonymous",
@@ -108,7 +163,7 @@
         : await listTasks(query);
       return toPaginatedResult<Task>(response, tasksPage, tasksPageSize);
     },
-    enabled: browser && viewMode === "table" && Boolean(appState.user?.id),
+    enabled: browser && viewMode !== "kanban" && Boolean(appState.user?.id),
   }));
   // Kanban needs every matching task, not just the current table page.
   const kanbanTasksQuery = createQuery(() => ({
@@ -191,6 +246,7 @@
       canManageProjects &&
       (detailOpen ||
         configOpen ||
+        createOpen ||
         (assigneePopoverOpen && projectId === "all")),
     staleTime: 60_000,
   }));
@@ -218,6 +274,24 @@
           project_type: "general" as const,
         },
   );
+  const groupedProjects = $derived.by(() => {
+    const groups = new Map<string, Project[]>();
+    for (const project of projects) {
+      const type = projectTypeOf(project.project_type);
+      const list = groups.get(type) ?? [];
+      list.push(project);
+      groups.set(type, list);
+    }
+    for (const list of groups.values()) {
+      list.sort((a, b) => (a.name ?? "").localeCompare(b.name ?? ""));
+    }
+    return PROJECT_TYPE_OPTIONS.map((option) => ({
+      type: option.value,
+      label: PROJECT_TYPE_LABELS[option.value],
+      projects: groups.get(option.value) ?? [],
+    })).filter((group) => group.projects.length > 0);
+  });
+
   const isProjectManager = $derived(
     projectId !== "all" &&
       !!appState.user &&
@@ -248,15 +322,14 @@
         projectId === "all"),
   );
   let taskRowSelection = $state<RowSelectionState>({});
+  let taskSelectMode = $state(false);
+
+  function toggleTaskSelect() {
+    if (taskSelectMode) taskRowSelection = {};
+    taskSelectMode = !taskSelectMode;
+  }
   let selectedTasks = $state<Task[]>([]);
 
-  const STATUS_FILTERS: { value: string; label: string }[] = [
-    { value: "to_do", label: "To Do" },
-    { value: "in_progress", label: "In Progress" },
-    { value: "for_review", label: "For Review" },
-    { value: "approved", label: "Approved" },
-    { value: "closed", label: "Closed" },
-  ];
   const projectAssigneeUsers = $derived.by((): User[] => {
     const projectUsers = projectAssigneesQuery.data;
     if (!projectUsers) return [];
@@ -414,17 +487,28 @@
     }, 300);
   }
 
+  function writeStatusFilters(nextStatuses: string[]) {
+    const nextUrl = new URL(page.url);
+    nextUrl.searchParams.delete("states");
+    for (const status of nextStatuses) {
+      nextUrl.searchParams.append("states", status);
+    }
+    const href = `${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`;
+    const current = `${page.url.pathname}${page.url.search}${page.url.hash}`;
+    if (href === current) return;
+    setTasksPage(1);
+    void goto(href, { replaceState: true, keepFocus: true, noScroll: true });
+  }
+
   function setStatusFilter(value: string, selected: boolean) {
     const nextStatuses = new Set(statusFilters);
     if (selected) nextStatuses.add(value);
     else nextStatuses.delete(value);
-    statusFilters = [...nextStatuses].sort();
-    setTasksPage(1);
+    writeStatusFilters([...nextStatuses].toSorted());
   }
 
   function clearStatusFilters() {
-    statusFilters = [];
-    setTasksPage(1);
+    writeStatusFilters([]);
   }
 
   function setTaskTypeFilter(taskTypeId: string, selected: boolean) {
@@ -477,6 +561,7 @@
       payroll_locked: false,
       links: [],
       subtask_count: 0,
+      comment_count: 0,
     };
     detailOpen = true;
   }
@@ -560,13 +645,105 @@
   });
 </script>
 
-<div class="flex flex-col gap-6">
+<div class="project-page">
+  <div class="project-body">
+    <aside
+      class="project-list"
+      data-layout-label="Projects section"
+      data-label-placement="center"
+      aria-label="Projects"
+    >
+      {@render projectNav()}
+    </aside>
+
+    {#snippet projectNav()}
+      <nav class="project-list-nav scroll-fade">
+        <a
+          class="project-list-item"
+          class:active={projectId === "all"}
+          href="/project/all"
+          aria-current={projectId === "all" ? "page" : undefined}
+        >
+          <span class="project-list-icon" aria-hidden="true">
+            <LayersIcon size={15} />
+          </span>
+          <span class="project-list-name">All Tasks</span>
+        </a>
+        {#if canManageProjects}
+          <button
+            type="button"
+            class="project-list-item project-add-button"
+            onclick={() => {
+              projectsOpen = false;
+              createOpen = true;
+            }}
+          >
+            <span class="project-list-icon" aria-hidden="true">
+              <PlusIcon size={15} />
+            </span>
+            <span class="project-list-name">Add New Project</span>
+          </button>
+        {/if}
+        {#each groupedProjects as group (group.type)}
+          <div class="project-list-group">
+            <h3 class="project-list-group-label">{group.label}</h3>
+            {#each group.projects as project (project.id)}
+              {@const IconComponent = projectIcon(
+                project.icon ??
+                  PROJECT_TYPE_DEFAULT_ICONS[projectTypeOf(project.project_type)],
+              )}
+              <a
+                class="project-list-item"
+                class:active={project.id === projectId}
+                href="/project/{project.id}"
+                aria-current={project.id === projectId ? "page" : undefined}
+              >
+                <span
+                  class="project-list-icon"
+                  style="--row-icon-color: {project.color}"
+                  aria-hidden="true"
+                >
+                  <IconComponent weight="fill" size={20} />
+                </span>
+                <span class="project-list-name">{project.name}</span>
+              </a>
+            {/each}
+          </div>
+        {/each}
+      </nav>
+    {/snippet}
+
+    <Sheet.Root bind:open={projectsOpen}>
+      <Sheet.Content side="left" class="w-4/5 gap-0 p-0 sm:max-w-xs">
+        <Sheet.Header class="border-b border-border p-4 pr-12">
+          <Sheet.Title>Projects</Sheet.Title>
+        </Sheet.Header>
+        <div class="min-h-0 flex-1 overflow-y-auto p-3">
+          {@render projectNav()}
+        </div>
+      </Sheet.Content>
+    </Sheet.Root>
+
+    <section
+      class="project-tasks flex min-w-0 flex-col"
+      data-layout-label="Tasks section"
+      data-label-placement="center"
+      aria-label="Project tasks"
+    >
+      <div class="tasks-scroll scroll-fade flex min-w-0 flex-col gap-6">
   <PageHeader title={selectedProject.name ?? "Project"}>
     {#snippet icon()}
+      {@const HeaderIcon = projectIcon(
+        selectedProject.icon ??
+          PROJECT_TYPE_DEFAULT_ICONS[projectTypeOf(selectedProject.project_type)],
+      )}
       <span
-        class="size-3 rounded-full"
-        style:background-color={selectedProject.color}
-      ></span>
+        class="grid size-8 shrink-0 place-items-center"
+        style:color={selectedProject.color}
+        aria-hidden="true"
+      >
+        <HeaderIcon weight="fill" size={24} />
+      </span>
     {/snippet}
     {#snippet titleExtras()}
       {#if projectId !== "all" && projects.some((project) => project.id === projectId)}
@@ -575,7 +752,27 @@
         </Badge>
       {/if}
     {/snippet}
+    <Button
+      variant="outline"
+      size="icon-sm"
+      class="{ICON_CONTROL_CLASS} min-[50rem]:hidden {selectedTasks.length > 0 ? 'max-[49.999rem]:hidden' : ''}"
+      aria-label="Show projects"
+      title="Show projects"
+      onclick={() => (projectsOpen = true)}
+    >
+      <LayersIcon class="size-5 min-[50rem]:size-4" aria-hidden="true" />
+    </Button>
     {#if selectedTasks.length > 0}
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        class="size-11 min-[50rem]:size-7"
+        aria-label="Cancel selection"
+        title="Cancel selection"
+        onclick={toggleTaskSelect}
+      >
+        <XIcon class="size-5 min-[50rem]:size-4" aria-hidden="true" />
+      </Button>
       <BulkActionsMenu
         tasks={selectedTasks}
         canApprove={isProjectManager}
@@ -588,15 +785,16 @@
       <Button
         size="sm"
         type="button"
+        class="hidden min-[50rem]:inline-flex"
         onclick={addTask}
         disabled={loading}
         aria-label="Add Task"
       >
-        <PlusIcon size={16} aria-hidden="true" />
+        <PlusIcon class="size-5 min-[50rem]:size-4" aria-hidden="true" />
         <span class="hidden sm:inline">Add Task</span>
       </Button>
     {/if}
-    {#if browser && canManageCurrentProject}
+    {#if browser}
       <DropdownMenu.Root>
         <DropdownMenu.Trigger>
           {#snippet child({ props })}
@@ -604,34 +802,66 @@
               {...props}
               variant="outline"
               size="icon-sm"
+              class="{ICON_CONTROL_CLASS} {canManageCurrentProject ? '' : 'min-[50rem]:hidden'} {selectedTasks.length > 0 ? 'max-[49.999rem]:hidden' : ''}"
               aria-label="More Project Actions"
               title="More Project Actions"
             >
-              <MoreVerticalIcon aria-hidden="true" />
+              <MoreVerticalIcon class="size-5 min-[50rem]:size-4" aria-hidden="true" />
             </Button>
           {/snippet}
         </DropdownMenu.Trigger>
-        <DropdownMenu.Content class="w-48" align="end">
-          <DropdownMenu.Item onclick={configureProject}>
-            <SettingsIcon class="size-4" />
-            Configure Project
-          </DropdownMenu.Item>
-          <DropdownMenu.Item onclick={addMember}>
-            <UserPlusIcon class="size-4" />
-            Add Member
-          </DropdownMenu.Item>
-          <DropdownMenu.Item onclick={() => (viewSettingsOpen = true)}>
-            <SlidersHorizontalIcon class="size-4" />
-            View Settings
-          </DropdownMenu.Item>
-          <DropdownMenu.Separator />
-          <DropdownMenu.Item
-            onclick={() => (closeProjectOpen = true)}
-            class="text-destructive"
-          >
-            <XIcon class="size-4" />
-            Close Project
-          </DropdownMenu.Item>
+        <DropdownMenu.Content class="w-52" align="end">
+          {#if canCreateTask}
+            <DropdownMenu.Item class="min-[50rem]:hidden" disabled={loading} onclick={addTask}>
+              <PlusIcon class="size-4" />
+              Add task
+            </DropdownMenu.Item>
+          {/if}
+          {#if viewMode === "table"}
+            <DropdownMenu.Item class="min-[50rem]:hidden" onclick={toggleTaskSelect}>
+              <ListChecksIcon class="size-4" />
+              {taskSelectMode ? "Cancel selection" : "Select tasks"}
+            </DropdownMenu.Item>
+          {/if}
+          <DropdownMenu.Sub>
+            <DropdownMenu.SubTrigger class="min-[50rem]:hidden">
+              <LayoutGridIcon class="size-4" />
+              Change view
+            </DropdownMenu.SubTrigger>
+            <DropdownMenu.SubContent>
+              <DropdownMenu.RadioGroup
+                value={viewMode}
+                onValueChange={(v) => (viewMode = v as ProjectView)}
+              >
+                <DropdownMenu.RadioItem value="table">Table</DropdownMenu.RadioItem>
+                <DropdownMenu.RadioItem value="kanban">Kanban</DropdownMenu.RadioItem>
+                <DropdownMenu.RadioItem value="cards">Cards</DropdownMenu.RadioItem>
+              </DropdownMenu.RadioGroup>
+            </DropdownMenu.SubContent>
+          </DropdownMenu.Sub>
+          {#if canManageCurrentProject}
+            <DropdownMenu.Separator class="min-[50rem]:hidden" />
+            <DropdownMenu.Item onclick={configureProject}>
+              <SettingsIcon class="size-4" />
+              Configure Project
+            </DropdownMenu.Item>
+            <DropdownMenu.Item onclick={addMember}>
+              <UserPlusIcon class="size-4" />
+              Add Member
+            </DropdownMenu.Item>
+            <DropdownMenu.Item onclick={() => (viewSettingsOpen = true)}>
+              <SlidersHorizontalIcon class="size-4" />
+              View Settings
+            </DropdownMenu.Item>
+            <DropdownMenu.Separator />
+            <DropdownMenu.Item
+              onclick={() => (closeProjectOpen = true)}
+              class="text-destructive"
+            >
+              <XIcon class="size-4" />
+              Close Project
+            </DropdownMenu.Item>
+          {/if}
         </DropdownMenu.Content>
       </DropdownMenu.Root>
     {/if}
@@ -642,6 +872,7 @@
       label="Filter Project Tasks"
       searchLabel="Search Tasks"
       placeholder="Search tasks..."
+      searchClass="{CONTROL_CLASS} bg-card"
       value={searchQuery}
       onsearch={(value) => {
         searchQuery = value;
@@ -649,14 +880,15 @@
       }}
     >
       <div class="flex flex-wrap items-center gap-2">
-        <div class="flex items-center gap-2">
+        <div class="hidden items-center gap-2 min-[50rem]:flex">
           <Select.Root
             type="single"
             value={viewMode}
-            onValueChange={(v) => (viewMode = v as "table" | "kanban")}
+            onValueChange={(v) => (viewMode = v as ProjectView)}
             items={[
               { value: "table", label: "Table" },
               { value: "kanban", label: "Kanban" },
+              { value: "cards", label: "Cards" },
             ]}
           >
             <Select.Trigger
@@ -669,12 +901,14 @@
             <Select.Content>
               <Select.Item value="table" label="Table">Table</Select.Item>
               <Select.Item value="kanban" label="Kanban">Kanban</Select.Item>
+              <Select.Item value="cards" label="Cards">Cards</Select.Item>
             </Select.Content>
           </Select.Root>
         </div>
 
         <FilterPopover
           label="Assigned To"
+          triggerClass={FILTER_CLASS}
           options={assigneeFilterOptions}
           selected={assigneeFilter}
           onchange={setAssigneeFilter}
@@ -701,6 +935,7 @@
 
         <FilterPopover
           label="Task Type"
+          triggerClass={FILTER_CLASS}
           options={taskTypeFilterOptions}
           selected={taskTypeFilters}
           onchange={setTaskTypeFilter}
@@ -711,6 +946,7 @@
 
         <FilterPopover
           label="All Status"
+          triggerClass={FILTER_CLASS}
           options={STATUS_FILTERS}
           selected={statusFilters}
           onchange={setStatusFilter}
@@ -744,6 +980,24 @@
           onAdd={addTask}
         />
       {/if}
+    {:else if viewMode === "cards"}
+      <ProjectTaskCards
+        {tasks}
+        {loading}
+        showProject={projectId === "all"}
+        canApprove={isProjectManager}
+        onOpen={openTask}
+        onChanged={() => void loadTasks()}
+        onAdd={addTask}
+        page={tasksPage}
+        pageSize={tasksPageSize}
+        total={tasksTotal}
+        onPageChange={setTasksPage}
+        onPageSizeChange={(size) => {
+          tasksPageSize = size;
+          setTasksPage(1);
+        }}
+      />
     {:else}
       <ProjectTaskTable
         {tasks}
@@ -752,6 +1006,7 @@
         onOpen={openTask}
         onAdd={addTask}
         bind:rowSelection={taskRowSelection}
+        bind:selectMode={taskSelectMode}
         onSelectionChange={(selected) => (selectedTasks = selected)}
         page={tasksPage}
         pageSize={tasksPageSize}
@@ -763,6 +1018,9 @@
         }}
       />
     {/if}
+  </div>
+          </div>
+    </section>
   </div>
 </div>
 
@@ -784,6 +1042,12 @@
   formId="submit-work-project"
 />
 
+<ProjectFormModal
+  bind:open={createOpen}
+  {users}
+  onSaved={onProjectSaved}
+/>
+
 {#if projectId !== "all"}
   <ProjectFormModal
     bind:open={configOpen}
@@ -800,19 +1064,253 @@
   <ViewSettingsDialog bind:open={viewSettingsOpen} />
 {/if}
 
-<AlertDialog.Root bind:open={closeProjectOpen}>
-  <AlertDialog.Content size="sm">
-    <AlertDialog.Header>
-      <AlertDialog.Title>Close Project</AlertDialog.Title>
-      <AlertDialog.Description>
+<ResponsiveDialog bind:open={closeProjectOpen} alert>
+  {#snippet body()}
+    <UiAlert.Header>
+      <UiAlert.Title>Close Project</UiAlert.Title>
+      <UiAlert.Description class="max-[49.999rem]:hidden">
         Close project "{selectedProject?.name}"? This is a destructive action.
-      </AlertDialog.Description>
-    </AlertDialog.Header>
-    <AlertDialog.Footer>
-      <AlertDialog.Cancel variant="ghost">Cancel</AlertDialog.Cancel>
-      <AlertDialog.Action variant="destructive" onclick={closeProject}>
-        Close Project
-      </AlertDialog.Action>
-    </AlertDialog.Footer>
-  </AlertDialog.Content>
-</AlertDialog.Root>
+      </UiAlert.Description>
+    </UiAlert.Header>
+  {/snippet}
+
+  {#snippet footer()}
+    <UiAlert.Footer>
+      <Button variant={isMobileDialog() ? "outline" : "ghost"} type="button" class="max-[49.999rem]:w-full" onclick={() => (closeProjectOpen = false)}>Cancel</Button>
+      <Button variant="destructive" type="button" class="max-[49.999rem]:order-first max-[49.999rem]:w-full" onclick={closeProject}>Close Project</Button>
+    </UiAlert.Footer>
+  {/snippet}
+</ResponsiveDialog>
+
+<style>
+  .project-page {
+    position: relative;
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+  }
+
+  .project-body {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+
+  .project-list {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.85rem;
+    align-content: start;
+    padding: 0.45rem 0.4rem;
+    border: 1px solid color-mix(in oklab, var(--foreground) 9%, transparent);
+    border-radius: 0.9rem;
+    background: color-mix(in oklab, var(--card) 55%, transparent);
+    backdrop-filter: blur(14px) saturate(1.3);
+    -webkit-backdrop-filter: blur(14px) saturate(1.3);
+    box-shadow:
+      0 1.25rem 2.75rem -2.4rem color-mix(in oklab, var(--foreground) 38%, transparent),
+      0 1px 0 color-mix(in oklab, var(--foreground) 4%, transparent);
+  }
+
+  .project-list-nav {
+    display: grid;
+    align-content: start;
+    gap: 0.35rem;
+  }
+
+  .project-list-nav > .project-list-group:first-of-type {
+    margin-block-start: 0.55rem;
+  }
+
+  .project-list-group {
+    display: grid;
+    gap: 0.35rem;
+  }
+
+  .project-list-group + .project-list-group {
+    margin-block-start: 0.55rem;
+  }
+
+  .project-list-group-label {
+    margin: 0;
+    padding-inline: 0.4rem;
+    color: color-mix(in oklab, var(--foreground) 62%, transparent);
+    font-size: 0.85rem;
+    font-weight: 650;
+    line-height: 1.35;
+  }
+
+  .project-list-item {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.15rem 0.4rem;
+    border: 1px solid transparent;
+    border-radius: 0.5rem;
+    color: inherit;
+    text-decoration: none;
+    transition:
+      background-color 160ms ease,
+      border-color 160ms ease;
+  }
+
+  button.project-list-item {
+    width: 100%;
+    appearance: none;
+    border: 1px solid transparent;
+    background: transparent;
+    cursor: pointer;
+    font: inherit;
+    text-align: start;
+  }
+
+  .project-add-button {
+    color: color-mix(in oklab, var(--foreground) 62%, transparent);
+  }
+
+  .project-add-button:hover {
+    color: var(--foreground);
+  }
+
+  .project-list-item:hover {
+    background: color-mix(in oklab, var(--card) 65%, transparent);
+  }
+
+  .project-list-item:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  .project-list-item.active {
+    border-color: transparent;
+    background: var(--foreground);
+    color: var(--background);
+    box-shadow: 0 0.5rem 1.5rem -1.25rem color-mix(in oklab, var(--foreground) 45%, transparent);
+  }
+
+  .project-list-icon {
+    display: grid;
+    inline-size: 1.3rem;
+    block-size: 1.3rem;
+    flex: none;
+    place-items: center;
+    color: var(
+      --row-icon-color,
+      color-mix(in oklab, var(--foreground) 82%, transparent)
+    );
+  }
+
+  .project-list-item.active .project-list-icon {
+    color: inherit;
+  }
+
+  .project-list-name {
+    overflow: hidden;
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .project-tasks {
+    min-width: 0;
+  }
+
+  @media (max-width: 49.999rem) {
+    .project-list {
+      display: none;
+    }
+  }
+
+  @media (min-width: 70rem) {
+    .project-page {
+      block-size: var(--page-canvas-height);
+      overflow: clip;
+    }
+
+    .project-body {
+      display: grid;
+      flex: 1;
+      min-block-size: 0;
+      grid-template-columns: 1fr 4fr;
+      gap: 1.25rem;
+    }
+
+    .project-list,
+    .project-tasks {
+      min-block-size: 0;
+      overflow: clip;
+    }
+
+    .project-list {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .project-list-nav,
+    .tasks-scroll {
+      flex: 1;
+      min-block-size: 0;
+      overflow-x: clip;
+      overflow-y: auto;
+      scrollbar-width: none;
+    }
+
+    .project-list-nav::-webkit-scrollbar,
+    .tasks-scroll::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
+  [data-layout-label] {
+    position: relative;
+    outline: 1.5px dashed color-mix(in oklab, var(--destructive) 68%, transparent);
+    outline-offset: -1.5px;
+  }
+
+  [data-label-placement="center"]::before {
+    inset-inline: 0;
+    width: max-content;
+    margin-inline: auto;
+  }
+
+  [data-layout-label]::before {
+    content: attr(data-layout-label);
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0.35rem;
+    z-index: 3;
+    max-inline-size: calc(100% - 0.7rem);
+    overflow: hidden;
+    padding: 0.24rem 0.5rem;
+    border-radius: 0.45rem;
+    background: var(--foreground);
+    color: var(--background);
+    font-size: 0.8125rem;
+    font-weight: 750;
+    line-height: 1.1;
+    pointer-events: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .project-page::after {
+    content: "Project canvas";
+    position: absolute;
+    inset-block-end: 0.45rem;
+    inset-inline-end: 0.55rem;
+    z-index: 3;
+    padding: 0.24rem 0.5rem;
+    border-radius: 0.45rem;
+    background: var(--foreground);
+    color: var(--background);
+    font-size: 0.8125rem;
+    font-weight: 750;
+    line-height: 1.1;
+    pointer-events: none;
+  }
+</style>

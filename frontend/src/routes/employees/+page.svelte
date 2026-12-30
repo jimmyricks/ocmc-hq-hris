@@ -10,6 +10,11 @@
   import FormError from "$lib/components/form-error.svelte";
   import * as Select from "$lib/components/ui/select/index.js";
   import { onDestroy, onMount } from "svelte";
+  import { MediaQuery } from "svelte/reactivity";
+  import FieldHint from "$lib/components/field-hint.svelte";
+  import { TOOLBAR_CONTROL_CLASS, TOOLBAR_FILTER_CLASS } from "$lib/components/toolbar-styles.js";
+
+  const isMobileList = new MediaQuery("max-width: 49.999rem");
   import { goto } from "$app/navigation";
   import { toast } from "svelte-sonner";
   import { payrollApi } from "$lib/payroll/api.js";
@@ -25,7 +30,8 @@
   import DataTable from "$lib/components/data-table.svelte";
   import DataTableToolbar from "$lib/components/data-table-toolbar.svelte";
   import FilterPopover from "$lib/components/filter-popover.svelte";
-  import * as Dialog from "$lib/components/ui/dialog/index.js";
+  import ResponsiveDialog from "$lib/components/responsive-dialog.svelte";
+  import { dialogParts, isMobileDialog } from "$lib/components/responsive-dialog-parts.svelte.js";
   import PencilIcon from "@lucide/svelte/icons/pencil";
   import XIcon from "@lucide/svelte/icons/x";
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
@@ -50,6 +56,7 @@
   });
 
   let editorOpen = $state(false);
+  const Ui = $derived(dialogParts());
   let saving = $state(false);
   let editing = $state<PayrollEmployeeProfile | null>(null);
   let savedRates = $state<Record<string, UserTaskRate>>({});
@@ -72,6 +79,14 @@
       id: "pay-type",
       label: "Pay Type",
       value: (employee: PayrollEmployeeProfile) => payTypeLabel(employee),
+      badgeVariant: (employee: PayrollEmployeeProfile) =>
+        employee.is_monthly && employee.is_task_based
+          ? "success"
+          : employee.is_monthly
+            ? "info"
+            : employee.is_task_based
+              ? "soft"
+              : "muted",
       sortable: false,
     },
     {
@@ -318,20 +333,31 @@
 </svelte:head>
 
 {#if allowed}
+  <div class="page-canvas page-canvas-flat" data-layout-label="Employees canvas">
+    <div class="page-canvas-scroll scroll-fade no-scrollbar">
   <div class="flex flex-col gap-6">
+    {#snippet pageTitle()}
+      <span class="inline-flex items-center gap-1.5">
+        Employees
+        {#if isMobileList.current}
+          <FieldHint label="Employees" class="size-8 [&_svg]:size-5">
+            Set how each employee is paid. Monthly pay uses attendance and a base salary. Task-based pay uses approved work at the rate set for each task type. Both can apply to one employee.
+          </FieldHint>
+        {/if}
+      </span>
+    {/snippet}
     <PageHeader
-      title="Employees"
-      subtitle="Set how each employee is paid. Monthly pay uses attendance and a base salary. Task-based pay uses approved work at the rate set for each task type. Both can apply to one employee."
-    >
-      <Button variant="outline" size="sm" href="/task-types">
-        Task Types
-      </Button>
-    </PageHeader>
+      title={pageTitle}
+      subtitle={isMobileList.current ? undefined : "Set how each employee is paid. Monthly pay uses attendance and a base salary. Task-based pay uses approved work at the rate set for each task type. Both can apply to one employee."}
+    />
 
+
+  <div class="flex flex-col gap-3">
     <DataTableToolbar
       label="Filter Employees"
       searchLabel="Search Employees"
       placeholder="Search name, username, or email..."
+      searchClass="{TOOLBAR_CONTROL_CLASS} bg-card"
       value={search}
       onsearch={(value) => {
         search = value;
@@ -341,6 +367,7 @@
       <div class="flex flex-wrap items-center gap-2">
         <FilterPopover
           label="Pay Type"
+          triggerClass={TOOLBAR_FILTER_CLASS}
           options={PAY_TYPE_OPTIONS}
           selected={payTypeFilters}
           onchange={setPayTypeFilter}
@@ -348,6 +375,7 @@
         />
         <FilterPopover
           label="Task Rates"
+          triggerClass={TOOLBAR_FILTER_CLASS}
           options={TASK_RATE_OPTIONS}
           selected={taskRateFilters}
           onchange={setTaskRateFilter}
@@ -380,7 +408,11 @@
       <DataTable
         data={employees}
         {columns}
+        timeAgo={(row) => row.updated_at}
         mobileColumns={["pay-type", "task-rates"]}
+        hideMobileDetailLabels
+        mobileRowActions={false}
+        onRowClick={isMobileList.current ? openEdit : undefined}
         caption="Employees"
         emptyText={appliedSearch || payTypeFilters.length || taskRateFilters.length
           ? "No matching employees"
@@ -419,25 +451,29 @@
       }}
     />
   </div>
+  </div>
+    </div>
+  </div>
 {/if}
 
-<Dialog.Root bind:open={editorOpen}>
-  <Dialog.Content class="sm:max-w-lg" aria-labelledby="employee-title">
+<ResponsiveDialog bind:open={editorOpen} class="sm:max-w-lg" labelledBy="employee-title">
+  {#snippet body()}
     <form
+      id="employee-form"
       class="flex flex-col gap-5"
       onsubmit={(event) => {
         event.preventDefault();
         save();
       }} novalidate>
-      <Dialog.Header>
-        <Dialog.Title id="employee-title">
+      <Ui.Header class="max-[49.999rem]:p-0 max-[49.999rem]:pb-2">
+        <Ui.Title id="employee-title">
           {editing?.full_name ?? "Employee"}
-        </Dialog.Title>
-        <Dialog.Description>
+        </Ui.Title>
+        <Ui.Description class="max-[49.999rem]:hidden">
           Pay type and pay basis apply to payroll. Task rates apply when that
           work is approved.
-        </Dialog.Description>
-      </Dialog.Header>
+        </Ui.Description>
+      </Ui.Header>
 
       <Field.Set class="w-full py-2">
         <Field.Legend variant="label">Pay type</Field.Legend>
@@ -456,6 +492,7 @@
           <Field.Label for="emp-monthly-base">Monthly base (PHP)</Field.Label>
           <Input
             id="emp-monthly-base"
+            class="text-sm"
             type="number"
             min="0"
             step="0.01"
@@ -473,6 +510,7 @@
           <Field.Label for="emp-rate-divisor">Rate divisor</Field.Label>
           <Input
             id="emp-rate-divisor"
+            class="text-sm"
             type="number"
             min="1"
             max="366"
@@ -485,6 +523,7 @@
           <Field.Label for="emp-hours-per-day">Hours per day</Field.Label>
           <Input
             id="emp-hours-per-day"
+            class="text-sm"
             type="number"
             min="0.01"
             step="0.01"
@@ -555,7 +594,7 @@
                     type="number"
                     min="0.01"
                     step="0.01"
-                    class="w-24"
+                    class="w-24 text-sm"
                     aria-label={`${options.task_types.find(
                       (taskType) => taskType.id === row.taskTypeId,
                     )?.name ?? "Task type"} override rate`}
@@ -576,18 +615,21 @@
           </Item.Group>
         {/if}
       </section>
-
-      <Dialog.Footer>
-        <Button variant="ghost"
-          type="button"
-          onclick={() => (editorOpen = false)}
-        >
-          Cancel
-        </Button>
-        <Button type="submit" disabled={saving}>
-          {saving ? "Saving…" : "Save changes"}
-        </Button>
-      </Dialog.Footer>
     </form>
-  </Dialog.Content>
-</Dialog.Root>
+  {/snippet}
+
+  {#snippet footer()}
+    <Ui.Footer>
+      <Button variant={isMobileDialog() ? "outline" : "ghost"}
+        type="button"
+        class="max-[49.999rem]:w-full"
+        onclick={() => (editorOpen = false)}
+      >
+        Cancel
+      </Button>
+      <Button type="submit" form="employee-form" disabled={saving} class="max-[49.999rem]:order-first max-[49.999rem]:w-full">
+        {saving ? "Saving…" : "Save changes"}
+      </Button>
+    </Ui.Footer>
+  {/snippet}
+</ResponsiveDialog>

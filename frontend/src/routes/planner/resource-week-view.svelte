@@ -468,4 +468,26 @@
     padding: 4rem 1.5rem;
     text-align: center;
   }
+
+  @media (min-width: 70rem) {
+    .resource-board-wrap {
+      flex: 1;
+      min-block-size: 0;
+      overflow-y: auto;
+    }
+
+    .resource-board {
+      display: flex;
+      min-block-size: 100%;
+      flex-direction: column;
+    }
+
+    .resource-board-header {
+      flex-shrink: 0;
+    }
+
+    .resource-board-row {
+      flex: 1 0 auto;
+    }
+  }
 </style>

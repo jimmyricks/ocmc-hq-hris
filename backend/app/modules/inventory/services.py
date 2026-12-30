@@ -69,6 +69,7 @@ def _item_dict(item: InventoryItem, balance: int, group: ItemGroup | None = None
         "reorder_alert": item.reorder_level > 0 and balance <= item.reorder_level,
         "is_active": item.is_active,
         "opening_balance_recorded": item.opening_balance_recorded,
+        "updated_at": item.updated_at.isoformat() if item.updated_at else None,
     }
 
 
@@ -90,7 +91,7 @@ async def list_items(
     query = (
         select(InventoryItem, ItemGroup, balance)
         .join(ItemGroup, ItemGroup.id == InventoryItem.group_id)
-        .order_by(InventoryItem.name)
+        .order_by(InventoryItem.updated_at.desc(), InventoryItem.name)
     )
     if active_only:
         query = query.where(InventoryItem.is_active.is_(True))
@@ -135,7 +136,7 @@ async def list_reorder_alerts(db: AsyncSession, user: CurrentUser) -> list[dict]
             InventoryItem.reorder_level > 0,
             balance <= InventoryItem.reorder_level,
         )
-        .order_by(InventoryItem.name)
+        .order_by(InventoryItem.updated_at.desc(), InventoryItem.name)
     )
     return [
         _item_dict(item, int(stock), group)
@@ -259,22 +260,38 @@ async def record_opening_balance(db: AsyncSession, user: CurrentUser, item_id: s
     return _item_dict(item, await _item_balance(db, item.id), group)
 
 
-async def _request_data(db: AsyncSession, request: PurchaseRequest) -> dict:
-    lines = (await db.scalars(
-        select(PurchaseRequestLine).where(PurchaseRequestLine.request_id == request.id)
-    )).all()
+async def _request_data(
+    db: AsyncSession,
+    request: PurchaseRequest,
+    *,
+    prefetched_lines: list[PurchaseRequestLine] | None = None,
+    prefetched_items: dict | None = None,
+    prefetched_received: dict | None = None,
+) -> dict:
+    if prefetched_lines is not None:
+        lines = prefetched_lines
+    else:
+        lines = (await db.scalars(
+            select(PurchaseRequestLine).where(PurchaseRequestLine.request_id == request.id)
+        )).all()
     item_ids = [line.item_id for line in lines]
-    items = {item.id: item for item in (await db.scalars(select(InventoryItem).where(InventoryItem.id.in_(item_ids)))).all()} if item_ids else {}
-    received_rows = await db.execute(
-        select(PurchaseReceiptLine.request_line_id, func.coalesce(func.sum(PurchaseReceiptLine.quantity), 0))
-        .join(PurchaseReceipt, PurchaseReceipt.id == PurchaseReceiptLine.receipt_id)
-        .where(
-            PurchaseReceipt.request_id == request.id,
-            PurchaseReceipt.status == "confirmed",
+    if prefetched_items is not None:
+        items = prefetched_items
+    else:
+        items = {item.id: item for item in (await db.scalars(select(InventoryItem).where(InventoryItem.id.in_(item_ids)))).all()} if item_ids else {}
+    if prefetched_received is not None:
+        received = prefetched_received
+    else:
+        received_rows = await db.execute(
+            select(PurchaseReceiptLine.request_line_id, func.coalesce(func.sum(PurchaseReceiptLine.quantity), 0))
+            .join(PurchaseReceipt, PurchaseReceipt.id == PurchaseReceiptLine.receipt_id)
+            .where(
+                PurchaseReceipt.request_id == request.id,
+                PurchaseReceipt.status == "confirmed",
+            )
+            .group_by(PurchaseReceiptLine.request_line_id)
         )
-        .group_by(PurchaseReceiptLine.request_line_id)
-    )
-    received = dict(received_rows.all())
+        received = dict(received_rows.all())
     return {
         "id": request.id,
         "requester_id": request.requester_id,
@@ -284,6 +301,7 @@ async def _request_data(db: AsyncSession, request: PurchaseRequest) -> dict:
         "rejection_reason": request.rejection_reason,
         "submitted_at": request.submitted_at,
         "approved_at": request.approved_at,
+        "updated_at": request.updated_at.isoformat() if request.updated_at else None,
         "lines": [
             {
                 "id": line.id,
@@ -306,13 +324,59 @@ def _request_progress(lines: list[PurchaseRequestLine], received: dict) -> str:
     return "fully_received" if all(int(received.get(line.id, 0)) >= line.quantity for line in lines) else "partially_received"
 
 
-async def list_requests(db: AsyncSession, user: CurrentUser) -> list[dict]:
+async def list_requests(
+    db: AsyncSession,
+    user: CurrentUser,
+    page: int = 1,
+    page_size: int | None = None,
+) -> list[dict] | dict:
     await require_inventory_access(db, user)
-    query = select(PurchaseRequest).order_by(PurchaseRequest.created_at.desc())
+    query = select(PurchaseRequest).order_by(PurchaseRequest.updated_at.desc())
     if not _admin(user):
         query = query.where(PurchaseRequest.requester_id == user.id)
-    requests = (await db.scalars(query)).all()
-    return [await _request_data(db, request) for request in requests]
+    total = None
+    if page_size is not None:
+        total = await db.scalar(select(func.count()).select_from(query.subquery()))
+        query = query.offset((page - 1) * page_size).limit(page_size)
+    requests = list((await db.scalars(query)).all())
+    if not requests:
+        result: list[dict] = []
+    else:
+        request_ids = [request.id for request in requests]
+        all_lines = list((await db.scalars(
+            select(PurchaseRequestLine).where(PurchaseRequestLine.request_id.in_(request_ids))
+        )).all())
+        item_ids = list({line.item_id for line in all_lines})
+        items = {
+            item.id: item
+            for item in (await db.scalars(select(InventoryItem).where(InventoryItem.id.in_(item_ids)))).all()
+        } if item_ids else {}
+        received_rows = await db.execute(
+            select(PurchaseReceiptLine.request_line_id, func.coalesce(func.sum(PurchaseReceiptLine.quantity), 0))
+            .join(PurchaseReceipt, PurchaseReceipt.id == PurchaseReceiptLine.receipt_id)
+            .where(
+                PurchaseReceipt.request_id.in_(request_ids),
+                PurchaseReceipt.status == "confirmed",
+            )
+            .group_by(PurchaseReceiptLine.request_line_id)
+        )
+        received = dict(received_rows.all())
+        lines_by_request: dict[str, list[PurchaseRequestLine]] = {}
+        for line in all_lines:
+            lines_by_request.setdefault(line.request_id, []).append(line)
+        result = [
+            await _request_data(
+                db,
+                request,
+                prefetched_lines=lines_by_request.get(request.id, []),
+                prefetched_items=items,
+                prefetched_received=received,
+            )
+            for request in requests
+        ]
+    if page_size is None:
+        return result
+    return {"items": result, "total": total or 0, "page": page, "page_size": page_size}
 
 
 async def get_request(db: AsyncSession, user: CurrentUser, request_id: str) -> dict:
@@ -445,6 +509,15 @@ async def _receipt_data(db: AsyncSession, receipt: PurchaseReceipt) -> dict:
     request = await db.get(PurchaseRequest, receipt.request_id)
     lines = (await db.scalars(select(PurchaseReceiptLine).where(PurchaseReceiptLine.receipt_id == receipt.id))).all()
     items = {item.id: item for item in (await db.scalars(select(InventoryItem).where(InventoryItem.id.in_([line.item_id for line in lines])))).all()} if lines else {}
+    return _receipt_data_from_parts(receipt, request, lines, items)
+
+
+def _receipt_data_from_parts(
+    receipt: PurchaseReceipt,
+    request: PurchaseRequest | None,
+    lines: list[PurchaseReceiptLine],
+    items: dict,
+) -> dict:
     return {
         "id": receipt.id,
         "request_id": receipt.request_id,
@@ -467,15 +540,50 @@ async def _receipt_data(db: AsyncSession, receipt: PurchaseReceipt) -> dict:
     }
 
 
-async def list_receipts(db: AsyncSession, user: CurrentUser) -> list[dict]:
+async def list_receipts(
+    db: AsyncSession,
+    user: CurrentUser,
+    page: int = 1,
+    page_size: int | None = None,
+) -> list[dict] | dict:
     await require_inventory_access(db, user)
     query = select(PurchaseReceipt).order_by(PurchaseReceipt.created_at.desc())
     if not _admin(user):
         query = query.join(PurchaseRequest, PurchaseRequest.id == PurchaseReceipt.request_id).where(
             PurchaseRequest.requester_id == user.id
         )
-    receipts = (await db.scalars(query)).all()
-    return [await _receipt_data(db, receipt) for receipt in receipts]
+    total = None
+    if page_size is not None:
+        total = await db.scalar(select(func.count()).select_from(query.subquery()))
+        query = query.offset((page - 1) * page_size).limit(page_size)
+    receipts = list((await db.scalars(query)).all())
+    if not receipts:
+        result: list[dict] = []
+    else:
+        receipt_ids = [receipt.id for receipt in receipts]
+        request_ids = list({receipt.request_id for receipt in receipts})
+        all_lines = list((await db.scalars(
+            select(PurchaseReceiptLine).where(PurchaseReceiptLine.receipt_id.in_(receipt_ids))
+        )).all())
+        item_ids = list({line.item_id for line in all_lines})
+        items = {
+            item.id: item
+            for item in (await db.scalars(select(InventoryItem).where(InventoryItem.id.in_(item_ids)))).all()
+        } if item_ids else {}
+        requests = {
+            request.id: request
+            for request in (await db.scalars(select(PurchaseRequest).where(PurchaseRequest.id.in_(request_ids)))).all()
+        } if request_ids else {}
+        lines_by_receipt: dict[str, list[PurchaseReceiptLine]] = {}
+        for line in all_lines:
+            lines_by_receipt.setdefault(line.receipt_id, []).append(line)
+        result = [
+            _receipt_data_from_parts(receipt, requests.get(receipt.request_id), lines_by_receipt.get(receipt.id, []), items)
+            for receipt in receipts
+        ]
+    if page_size is None:
+        return result
+    return {"items": result, "total": total or 0, "page": page, "page_size": page_size}
 
 
 async def get_receipt(db: AsyncSession, user: CurrentUser, receipt_id: str) -> dict:

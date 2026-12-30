@@ -71,10 +71,10 @@
   ];
   const adminItems = [
     { title: "Departments", url: "/admin/workspaces", icon: Settings2Icon },
-    { title: "Audit & Ledger", url: "/audit", icon: ClipboardListIcon },
+    { title: "Audit & Ledger", url: "/admin/audit", icon: ClipboardListIcon },
     { title: "Admin", url: "/admin", icon: Settings2Icon },
     { title: "Permissions", url: "/admin/permissions", icon: Settings2Icon },
-    { title: "Workflows", url: "/workflow", icon: Settings2Icon },
+    { title: "Workflows", url: "/admin/workflow", icon: Settings2Icon },
   ];
 
   const appState = useAppState();

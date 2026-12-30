@@ -498,13 +498,15 @@
   });
 </script>
 
+<div class="page-canvas" data-layout-label="Workflow canvas">
+  <div class="page-canvas-scroll scroll-fade no-scrollbar">
 <div class="flex flex-col gap-6">
   <PageHeader
     title={isNew ? "New Workflow" : formData.name || "Workflow"}
     subtitle="Set states, transitions, and access rules."
   >
     {#snippet above()}
-      <Button variant="ghost" size="sm" href="/workflow">
+      <Button variant="ghost" size="sm" href="/admin/workflow">
         <ArrowLeftIcon class="size-4" />
         Back
       </Button>
@@ -945,4 +947,6 @@
       </div>
     </Card.Root>
   {/if}
+</div>
+  </div>
 </div>

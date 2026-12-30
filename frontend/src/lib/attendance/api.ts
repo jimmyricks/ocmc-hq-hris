@@ -1,6 +1,6 @@
 import { ApiError } from "$lib/api";
 import { apiClient, unwrap } from "$lib/api/client";
-import { invalidateQueryKey } from "$lib/api/query-keys";
+import { dispatchEntityInvalidation } from "$lib/entity-sync";
 import type { components } from "$lib/api/schema";
 import type { AttendancePeriodApprovalRow, AttendancePage, AttendanceEmployeePage } from "./types";
 
@@ -39,7 +39,7 @@ export const attendanceApi = {
     if (result.error || !record) {
       throw new ApiError("Attendance punch could not be recorded.", result.response.status);
     }
-    invalidateQueryKey(["attendance"]);
+    dispatchEntityInvalidation("attendance_record");
     return record;
   },
 
@@ -97,7 +97,7 @@ export const attendanceApi = {
       )
       .then(unwrap);
     if (!body.data) throw new ApiError("Attendance approval could not be saved.", 502);
-    invalidateQueryKey(["attendance"]);
+    dispatchEntityInvalidation("attendance_record");
     return body.data;
   },
 
@@ -110,7 +110,7 @@ export const attendanceApi = {
     if (result.error || !record) {
       throw new ApiError("Attendance decision could not be saved.", result.response.status);
     }
-    invalidateQueryKey(["attendance"]);
+    dispatchEntityInvalidation("attendance_record");
     return record;
   },
 
@@ -126,7 +126,7 @@ export const attendanceApi = {
     if (result.error || !correction) {
       throw new ApiError("Attendance correction could not be submitted.", result.response.status);
     }
-    invalidateQueryKey(["attendance"]);
+    dispatchEntityInvalidation("attendance_record");
     return correction;
   },
 
@@ -150,7 +150,7 @@ export const attendanceApi = {
     if (result.error || !correction) {
       throw new ApiError("Attendance correction decision could not be saved.", result.response.status);
     }
-    invalidateQueryKey(["attendance"]);
+    dispatchEntityInvalidation("attendance_record");
     return correction;
   },
 };

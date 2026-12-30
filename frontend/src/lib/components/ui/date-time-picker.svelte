@@ -49,6 +49,7 @@
     <Input
       id={`${id}-time`}
       type="time"
+      class="text-sm"
       value={timeValue || (dateValue ? defaultTime : "")}
       disabled={!dateValue}
       {step}

@@ -23,6 +23,7 @@ export type PayrollOverviewSummary = Schemas['PeriodOverviewSummary'];
 export type PayrollPayslip = Schemas['PayslipListItem'];
 export type PayrollSettings = Schemas['PayrollSettingsRead'];
 export type PayrollTaskType = Schemas['PayrollTaskTypeListItem'];
+export type PayrollSetupStatus = Schemas['PayrollSetupStatus'];
 export type UserTaskRate = Schemas['UserTaskRateRead'];
 export type EmployeeRateOptions = Schemas['RateOptions'];
 

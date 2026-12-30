@@ -14,7 +14,7 @@
   import { refCache } from "$lib/task-manager/ref-cache.js";
   import { lookupUsers } from "$lib/api/users";
   import { getTaskWorkflowProgress, transitionTask } from "$lib/api/workflow";
-  import { invalidateQueryKey } from "$lib/api/query-keys.js";
+  import { dispatchEntityInvalidation } from "$lib/entity-sync.js";
   import { listTaskComments } from "$lib/api/comments";
   import { getTaskActivity, type TaskActivity } from "$lib/api/project-tasks";
   import type {
@@ -48,6 +48,8 @@
   } from "$lib/task-manager/utils.js";
 
   import * as Dialog from "$lib/components/ui/dialog/index.js";
+  import * as Drawer from "$lib/components/ui/drawer/index.js";
+  import { MediaQuery } from "svelte/reactivity";
   import * as Tabs from "$lib/components/ui/tabs/index.js";
   import * as ToggleGroup from "$lib/components/ui/toggle-group/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
@@ -70,8 +72,6 @@
   import RefreshCwIcon from "$lib/components/icons/hero/arrow-path.svelte";
   import LockIcon from "$lib/components/icons/hero/lock-closed.svelte";
   import ExternalLinkIcon from "$lib/components/icons/hero/arrow-top-right-on-square.svelte";
-  import Trash2Icon from "$lib/components/icons/hero/trash.svelte";
-  import SaveIcon from "$lib/components/icons/hero/save.svelte";
   import ChevronDownIcon from "$lib/components/icons/hero/chevron-down.svelte";
   import FileTextIcon from "@lucide/svelte/icons/file-text";
   import MessageSquareIcon from "@lucide/svelte/icons/message-square";
@@ -111,6 +111,8 @@
   }: Props = $props();
 
   const appState = useAppState();
+  const isMobile = new MediaQuery("max-width: 49.999rem");
+  const Ui = $derived(isMobile.current ? Drawer : Dialog);
   const currentUser = $derived(appState.user);
   let task = $state<Task | null>(null);
   let project = $state<Project | null>(null);
@@ -145,6 +147,7 @@
     payroll_locked: false,
     links: [],
     subtask_count: 0,
+    comment_count: 0,
   };
   function normalizeTaskDraft(task: Partial<Task> = {}): Task {
     return {
@@ -173,6 +176,7 @@
   let reviewing = $state(false);
   let reviewSubmission = $state<TaskSubmission | null>(null);
   let transitionBusy = $state(false);
+  let lastOwnMutationAt = 0;
 
   const draftProject = $derived(
     project ?? projects.find((candidate) => candidate.id === draft.project_id) ?? null,
@@ -517,7 +521,8 @@
       (entity) =>
         entity.startsWith("task") || entity === "oc_comment",
       () => {
-        if (saving || !taskId) return;
+        if (saving || transitionBusy || !taskId) return;
+        if (Date.now() - lastOwnMutationAt < 1200) return;
         const draftDirty =
           task &&
           JSON.stringify(draft) !== JSON.stringify(normalizeTaskDraft(task));
@@ -646,6 +651,7 @@
   const detailErrors = createFormErrors();
 
   async function handleSave() {
+    lastOwnMutationAt = Date.now();
     detailErrors.clearAll();
     if (!detailErrors.requireText("title", draft.title, "Task name")) {
       return;
@@ -676,7 +682,7 @@
             );
           }
         } finally {
-          invalidateQueryKey(["tasks"]);
+          dispatchEntityInvalidation("task");
         }
         toast.success("Task created");
         onTaskCreated?.(created);
@@ -711,7 +717,7 @@
             applyTaskSnapshot(updated as Task);
           }
         } finally {
-          invalidateQueryKey(["tasks"]);
+          dispatchEntityInvalidation("task");
         }
         toast.success("Task saved");
         onTaskUpdated?.();
@@ -775,9 +781,35 @@
 
     transitionBusy = true;
     try {
+      lastOwnMutationAt = Date.now();
       await transitionTask(task.id, action);
       toast.success(transition.action_label || "Status updated");
-      await load();
+      // Only refetch what a state change can affect: the task itself, its
+      // workflow position, the activity feed, and submissions (submit-style
+      // transitions can create them). Assignments, comments, deliverable and
+      // members are unchanged by a transition.
+      if (taskId) {
+        const [{ data: latest }, act, prog, subs] = await Promise.all([
+          projectTasks.getTask(taskId),
+          getTaskActivity(taskId).catch(() => null as TaskActivity | null),
+          getTaskWorkflowProgress(taskId)
+            .then((res) => res.data)
+            .catch(() => null as WorkflowProgress | null),
+          projectTasks
+            .listTaskSubmissions(taskId)
+            .then((res) => res.data)
+            .catch(() => [] as TaskSubmission[]),
+        ]);
+        applyTaskSnapshot(latest as Task);
+        activity = act ?? null;
+        submissions = subs ?? [];
+        workflowProgress = prog;
+        workflowActions =
+          prog?.node?.next_actions ??
+          (await taskApi
+            .getAvailableWorkflowTransitions("task", taskState(latest as Task), taskId)
+            .catch(() => [] as WorkflowTransition[]));
+      }
       onTaskUpdated?.();
     } catch (err: any) {
       toast.error(err.message || "Failed to update task status");
@@ -885,40 +917,41 @@
 
 {#snippet detailBody()}
   {#if loading}
-    <Dialog.Header>
-      <Dialog.Title>Loading task...</Dialog.Title>
-    </Dialog.Header>
+    <Ui.Header>
+      <Ui.Title>Loading task...</Ui.Title>
+    </Ui.Header>
     <div class="space-y-4 py-2">
       <Skeleton class="h-8 w-2/3" aria-hidden="true"></Skeleton>
       <Skeleton class="h-64 w-full" aria-hidden="true"></Skeleton>
     </div>
   {:else if error}
-    <Dialog.Header>
-      <Dialog.Title>{error}</Dialog.Title>
-      <Dialog.Description>The task may have been removed.</Dialog.Description>
-    </Dialog.Header>
+    <Ui.Header>
+      <Ui.Title>{error}</Ui.Title>
+      <Ui.Description class="max-[49.999rem]:hidden">The task may have been removed.</Ui.Description>
+    </Ui.Header>
   {:else if task || isNew}
-    <Dialog.Header class="mb-0!">
+    <Ui.Header class="mb-0! max-[49.999rem]:p-0">
       <div>
         {#if isNew}
-          <Dialog.Title>New Task</Dialog.Title>
-          <Dialog.Description>
+          <Ui.Title>New Task</Ui.Title>
+          <Ui.Description class="max-[49.999rem]:hidden">
             Create a new task and assign it to a project member.
-          </Dialog.Description>
+          </Ui.Description>
         {:else}
           <div class="flex items-center gap-2.5">
-            <Dialog.Title class="flex min-w-0 flex-1 items-center gap-2">
+            <Ui.Title class="flex min-w-0 flex-1 items-center gap-2">
               {#if projectDisplayName}
                 <span
-                  class="size-2 shrink-0 rounded-full"
+                  class="size-2 shrink-0 rounded-full max-[49.999rem]:hidden"
                   style:background-color={project?.color ??
                     "var(--color-foreground)"}
                 ></span>
-                <span class="truncate">{projectDisplayName}</span>
+                <span class="truncate max-[49.999rem]:hidden">{projectDisplayName}</span>
+                <span class="hidden max-[49.999rem]:inline">Task</span>
               {:else}
                 Task
               {/if}
-            </Dialog.Title>
+            </Ui.Title>
             {#if fieldsLocked || taskTypeLocked}
               <Badge variant="secondary">
                 <LockIcon class="size-3" />
@@ -981,9 +1014,9 @@
           </div>
         {/if}
       </div>
-    </Dialog.Header>
+    </Ui.Header>
 
-    <Tabs.Root bind:value={activeTab} class="mt-4 min-w-0">
+    <Tabs.Root bind:value={activeTab} class="mt-4 min-w-0 max-[49.999rem]:mt-0">
       <Tabs.List class="w-full">
         <Tabs.Trigger value="details">
           <FileTextIcon />
@@ -1018,6 +1051,7 @@
               <Input
                 type="text"
                 id="task-title"
+                class="text-sm"
                 placeholder="Task Name"
                 bind:value={() => draft.title ?? "", (v) => (draft.title = v)}
                 disabled={fieldsLocked}
@@ -1034,7 +1068,7 @@
               <Field.Label for="task-description">Description</Field.Label>
               <Textarea
                 id="task-description"
-                class="min-h-[80px] resize-none"
+                class="min-h-[80px] resize-none text-sm"
                 placeholder="Add details..."
                 bind:value={
                   () => draft.description ?? "", (v) => (draft.description = v)
@@ -1231,7 +1265,7 @@
                       </Field.Label>
                       <Textarea
                         id="submission-content"
-                        class="min-h-[160px]"
+                        class="min-h-[160px] text-sm"
                         bind:value={content}
                         placeholder="Paste the completed text (e.g. article, caption)"
                         required></Textarea>
@@ -1244,6 +1278,7 @@
                       <Input
                         id="external-link"
                         type="url"
+                        class="text-sm"
                         bind:value={externalLink}
                         placeholder="https://drive.google.com/..."
                         required
@@ -1254,7 +1289,7 @@
                     <Field.Label for="submit-notes">Notes</Field.Label>
                     <Textarea
                       id="submit-notes"
-                      class="min-h-[80px] resize-none"
+                      class="min-h-[80px] resize-none text-sm"
                       bind:value={notes}
                       placeholder="Describe what was completed"></Textarea>
                   </Field.Field>
@@ -1325,7 +1360,7 @@
                     <Field.Label for="review-remarks">Remarks</Field.Label>
                     <Textarea
                       id="review-remarks"
-                      class="min-h-[100px] resize-none"
+                      class="min-h-[100px] resize-none text-sm"
                       bind:value={reviewRemarks}
                       placeholder="Feedback for the worker..."></Textarea>
                   </Field.Field>
@@ -1416,21 +1451,22 @@
 
 {#snippet detailFooter()}
   {#if (task || isNew) && !loading && !error && activeTab !== "comments" && (canEditTask || isNew)}
-    <Dialog.Footer class="mt-8">
+    <Ui.Footer class="mt-8 max-[49.999rem]:mt-0">
       {#if !isNew && canDeleteTask}
         <Button
           variant="destructive"
           type="button"
-          class="me-auto"
+          class="me-auto max-[49.999rem]:order-last max-[49.999rem]:w-full"
           onclick={handleDelete}
           aria-label={deleteConfirm ? "Confirm task deletion" : "Delete task"}
         >
-          <Trash2Icon />
-          {deleteConfirm ? "Click again to confirm" : ""}
+          {deleteConfirm ? "Click again to confirm" : "Delete"}
         </Button>
       {/if}
-      <Button variant="ghost"
+      <Button
+        variant={isMobile.current ? "outline" : "ghost"}
         type="button"
+        class="max-[49.999rem]:w-full"
         onclick={() => (open = false)}
       >
         Cancel
@@ -1439,8 +1475,8 @@
         type="submit"
         form="task-details-form"
         disabled={saving || (!isNew && isClosed)}
+        class="max-[49.999rem]:order-first max-[49.999rem]:w-full"
       >
-        <SaveIcon />
         {saving
           ? isNew
             ? "Creating..."
@@ -1449,15 +1485,26 @@
             ? "Create Task"
             : "Save Changes"}
       </Button>
-    </Dialog.Footer>
+    </Ui.Footer>
   {/if}
 {/snippet}
 
-<Dialog.Root bind:open>
-  <Dialog.Content class="max-h-[95dvh] overflow-y-auto max-w-2xl!">
-    {@render detailBody()}
-    {@render detailFooter()}
-  </Dialog.Content>
-</Dialog.Root>
+{#if isMobile.current}
+  <Drawer.Root bind:open direction="bottom">
+    <Drawer.Content class="max-h-[90dvh] gap-0 p-0 [&>div:first-child]:!hidden">
+      <div class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4 pb-10 [mask-image:linear-gradient(to_bottom,black_calc(100%_-_2rem),transparent)]">
+        {@render detailBody()}
+      </div>
+      {@render detailFooter()}
+    </Drawer.Content>
+  </Drawer.Root>
+{:else}
+  <Dialog.Root bind:open>
+    <Dialog.Content class="max-h-[95dvh] overflow-y-auto max-w-2xl!">
+      {@render detailBody()}
+      {@render detailFooter()}
+    </Dialog.Content>
+  </Dialog.Root>
+{/if}
 
 

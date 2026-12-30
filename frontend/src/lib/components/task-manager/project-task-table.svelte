@@ -4,6 +4,7 @@
     FlexRender,
     type RowSelectionState,
   } from "@tanstack/svelte-table";
+  import { Button } from "$lib/components/ui/button/index.js";
   import { Skeleton } from "$lib/components/ui/skeleton/index.js";
   import * as Table from "$lib/components/ui/table/index.js";
   import DataTableEmptyState from "$lib/components/data-table-empty-state.svelte";
@@ -30,6 +31,7 @@
     onPageChange?: (page: number) => void;
     onPageSizeChange?: (pageSize: number) => void;
     rowSelection?: RowSelectionState;
+    selectMode?: boolean;
     onSelectionChange?: (tasks: Task[]) => void;
   };
 
@@ -45,6 +47,7 @@
     onPageChange,
     onPageSizeChange,
     rowSelection = $bindable({}),
+    selectMode = $bindable(false),
     onSelectionChange,
   }: Props = $props();
 
@@ -79,7 +82,13 @@
       void loadSubtasks(task);
     }),
   );
+  function toggleSelectMode() {
+    if (selectMode) rowSelection = {};
+    selectMode = !selectMode;
+  }
+
   const columnVisibility = $derived({
+    select: selectMode,
     type: viewSettings.table.type,
     assignee: viewSettings.table.assignee,
     priority: viewSettings.table.priority,
@@ -133,6 +142,16 @@
 </script>
 
 <div class="flex flex-col gap-3">
+  <div class="hidden justify-end min-[50rem]:flex">
+    <Button
+      variant="outline"
+      size="sm"
+      aria-pressed={selectMode}
+      onclick={toggleSelectMode}
+    >
+      {selectMode ? "Cancel" : "Select"}
+    </Button>
+  </div>
   <DataTableFrame caption="Project Tasks" class="task-table-scroll">
     <Table.Root class="min-w-max task-table">
       <Table.Caption class="sr-only">Project Tasks for the Current Filter</Table.Caption>
@@ -144,9 +163,6 @@
                 scope="col"
                 colspan={header.colSpan}
                 data-column-id={header.column.id}
-                class={cn(
-                  header.column.id === "details" && "whitespace-nowrap",
-                )}
               >
                 {#if !header.isPlaceholder}
                   <FlexRender {header} />
@@ -165,7 +181,6 @@
                   data-column-id={column.id}
                   class={cn(
                     column.id === "task" && "task-title-cell",
-                    column.id === "details" && "whitespace-nowrap",
                   )}
                 >
                   {#if column.id === "task"}
@@ -204,14 +219,16 @@
                 row.depth > 0 && "bg-muted/25",
               )}
               data-state={row.getIsSelected() && "selected"}
-              onclick={() => onOpen(task)}
+              onclick={() => (selectMode ? row.toggleSelected() : onOpen(task))}
             >
               {#each row.getVisibleCells() as cell (cell.id)}
                 <Table.Cell
                   data-column-id={cell.column.id}
                   class={cn(
-                    cell.column.id === "task" && "task-title-cell",
-                    cell.column.id === "details" && "whitespace-nowrap",
+                    cell.column.id === "task" && "task-title-cell max-w-72",
+                    cell.column.id === "type" && "max-w-40",
+                    cell.column.id === "updated" &&
+                      "whitespace-nowrap text-right text-muted-foreground",
                   )}
                 >
                   <FlexRender {cell} />
@@ -274,15 +291,25 @@
     }
 
     :global(.task-table th[data-column-id="task"]) {
-      inline-size: 100%;
+      inline-size: auto;
+    }
+
+    :global(.task-table th[data-column-id="select"]),
+    :global(.task-table td[data-column-id="select"]) {
+      inline-size: 1.625rem;
+      padding-inline: 0.5rem 0;
+    }
+
+    :global(.task-table td[data-column-id="select"] + td.task-title-cell) {
+      padding-inline-start: 0.5rem;
     }
 
     :global(.task-desktop-title) {
       display: none;
     }
 
-    :global(.task-table th:not([data-column-id="task"])),
-    :global(.task-table td:not([data-column-id="task"])) {
+    :global(.task-table th:not([data-column-id="task"], [data-column-id="select"])),
+    :global(.task-table td:not([data-column-id="task"], [data-column-id="select"])) {
       display: none;
     }
 
@@ -293,6 +320,9 @@
 
     :global(.task-mobile-summary) {
       display: flex;
+    }
+    :global(.task-mobile-summary [data-slot="badge"]) {
+      font-weight: 400;
     }
   }
 </style>

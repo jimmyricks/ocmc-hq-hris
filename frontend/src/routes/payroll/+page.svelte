@@ -22,7 +22,8 @@
   import DataTable from "$lib/components/data-table.svelte";
   import DataTableFilter from "$lib/components/data-table-filter.svelte";
 
-  import * as Dialog from "$lib/components/ui/dialog/index.js";
+  import ResponsiveDialog from "$lib/components/responsive-dialog.svelte";
+  import { dialogParts, isMobileDialog } from "$lib/components/responsive-dialog-parts.svelte.js";
   import * as Popover from "$lib/components/ui/popover/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import PageHeader from "$lib/components/page-header.svelte";
@@ -32,6 +33,10 @@
   import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import CheckIcon from "@lucide/svelte/icons/check";
   import PlusIcon from "@lucide/svelte/icons/plus";
+  import { TOOLBAR_FILTER_CLASS, TOOLBAR_ICON_CLASS } from "$lib/components/toolbar-styles.js";
+  import { MediaQuery } from "svelte/reactivity";
+
+  const isMobileList = new MediaQuery("max-width: 49.999rem");
 
   const appState = useAppState();
   const canManagePayroll = $derived(
@@ -293,6 +298,7 @@
       () => void loadOverview(page, pageSize, statusFilters, periodMonthFilter),
     ),
   );
+  const Ui = $derived(dialogParts());
 </script>
 
 <svelte:head>
@@ -303,15 +309,20 @@
   />
 </svelte:head>
 
+<div class="page-canvas page-canvas-flat" data-layout-label="Payroll canvas">
+  <div class="page-canvas-scroll scroll-fade no-scrollbar">
 <div class="flex flex-col gap-6">
   <PageHeader title="Payroll">
     {#if canManagePayroll}
       <Button size="sm"
+        variant={isMobileList.current ? "outline" : "default"}
         type="button"
+        aria-label="New Pay Period"
+        class={TOOLBAR_ICON_CLASS}
         onclick={openCreateDialog}
       >
-        <PlusIcon class="size-4" aria-hidden="true" />
-        New Pay Period
+        <PlusIcon class="size-4 max-[49.999rem]:size-5" aria-hidden="true" />
+        <span class="max-[49.999rem]:sr-only">New Pay Period</span>
       </Button>
     {/if}
   </PageHeader>
@@ -353,6 +364,7 @@
       <div class="flex w-full min-w-0 items-center gap-2">
         <div class="shrink-0">
           <DataTableFilter
+            triggerClass={TOOLBAR_FILTER_CLASS}
             label="Status"
             options={periodStatusOptions}
             selected={statusFilters}
@@ -380,7 +392,7 @@
                   type="button"
                   variant="secondary"
                   size="sm"
-                  class="w-full min-w-0 justify-between"
+                  class="w-full min-w-0 justify-between {TOOLBAR_FILTER_CLASS}"
                 >
                   <span class="flex min-w-0 items-center gap-2">
                     <CalendarDaysIcon data-icon="inline-start" aria-hidden="true" />
@@ -499,7 +511,9 @@
           caption="Payroll Pay Periods"
           size="sm"
           hideMobileDetailLabels={true}
-          mobileColumns={["status", "employees", "payroll", "paid"]}
+          mobileColumns={["payroll", "status"]}
+          mobileLayout="stacked"
+          rowAvatars={(period) => period.employees.map((person) => ({ id: person.user_id, name: person.name, avatar_url: person.avatar_url }))}
           onRowClick={(period) => void goto(`/payroll/${period.id}`)}
           emptyText={statusFilters.length || periodMonthFilter
             ? "No Matching Pay Periods"
@@ -531,21 +545,24 @@
     {/if}
   </section>
 </div>
+  </div>
+</div>
 
-<Dialog.Root bind:open={createOpen}>
-  <Dialog.Content class="max-w-lg">
+<ResponsiveDialog bind:open={createOpen} class="max-w-lg">
+  {#snippet body()}
     <form
+      id="period-form"
       class="contents"
       onsubmit={(event) => {
         event.preventDefault();
         void handleCreate();
       }} novalidate>
-    <Dialog.Header>
-      <Dialog.Title>Create a Pay Period</Dialog.Title>
-      <Dialog.Description>
+    <Ui.Header class="max-[49.999rem]:p-0 max-[49.999rem]:pb-2">
+      <Ui.Title>Create a Pay Period</Ui.Title>
+      <Ui.Description>
         Payroll periods follow the 1st-14th and 15th-to-month-end schedule.
-      </Dialog.Description>
-    </Dialog.Header>
+      </Ui.Description>
+    </Ui.Header>
     <div class="flex min-w-0 flex-col gap-4">
       <div class="grid grid-cols-2 gap-4">
         <Field.Set>
@@ -561,7 +578,7 @@
               }}
               items={monthOptions}
             >
-              <Select.Trigger size="sm" id="period-create-month" class="w-full min-w-0">
+              <Select.Trigger id="period-create-month" class="w-full min-w-0">
                 <Select.Value />
               </Select.Trigger>
               <Select.Content>
@@ -580,7 +597,7 @@
               }}
               items={yearOptions.map((year) => ({ value: year, label: year }))}
             >
-              <Select.Trigger size="sm" id="period-create-year" class="w-full min-w-0">
+              <Select.Trigger id="period-create-year" class="w-full min-w-0">
                 <Select.Value />
               </Select.Trigger>
               <Select.Content>
@@ -606,7 +623,7 @@
               { value: "second", label: "15th-Month-End" },
             ]}
           >
-            <Select.Trigger size="sm" id="period-half" class="w-full min-w-0">
+            <Select.Trigger id="period-half" class="w-full min-w-0">
               <Select.Value />
             </Select.Trigger>
             <Select.Content>
@@ -625,23 +642,30 @@
           >Period Name</Field.Label>
         <Input
           id="period-label"
+          class="text-sm"
           bind:value={newPeriod.label}
         />
       </Field.Field>
     </div>
-    <Dialog.Footer>
-      <Button variant="ghost"
+    </form>
+  {/snippet}
+
+  {#snippet footer()}
+    <Ui.Footer>
+      <Button variant={isMobileDialog() ? "outline" : "ghost"}
         type="button"
+        class="max-[49.999rem]:w-full"
         onclick={() => (createOpen = false)}>Cancel</Button>
       <Button
         type="submit"
+        form="period-form"
         disabled={creating}
+        class="max-[49.999rem]:order-first max-[49.999rem]:w-full"
       >
         {#if creating}<Spinner class="size-4" />{:else}<CheckIcon class="size-4" aria-hidden="true" />{/if}
         {creating ? "Creating..." : "Create Period"}
       </Button>
-    </Dialog.Footer>
-    </form>
-  </Dialog.Content>
-</Dialog.Root>
+    </Ui.Footer>
+  {/snippet}
+</ResponsiveDialog>
 

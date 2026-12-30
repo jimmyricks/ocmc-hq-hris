@@ -29,7 +29,8 @@
   import { OFFICIAL_CURRENCY } from "$lib/constants.js";
   import DataTable from "$lib/components/data-table.svelte";
   import DataTableEmptyState from "$lib/components/data-table-empty-state.svelte";
-  import * as Dialog from "$lib/components/ui/dialog/index.js";
+    import ResponsiveDialog from "$lib/components/responsive-dialog.svelte";
+  import { dialogParts } from "$lib/components/responsive-dialog-parts.svelte.js";
   import * as Tabs from "$lib/components/ui/tabs/index.js";
   import XIcon from "@lucide/svelte/icons/x";
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
@@ -888,6 +889,7 @@
       500,
     ),
   );
+  const Ui = $derived(dialogParts());
 </script>
 
 <svelte:head>
@@ -992,19 +994,17 @@
       />
     </section>
 
-    <Dialog.Root bind:open={detailOpen}>
-      <Dialog.Content
-        class="max-h-[90dvh] max-w-4xl! overflow-y-auto overscroll-contain"
-      >
-        <Dialog.Header>
+    <ResponsiveDialog bind:open={detailOpen} class="max-h-[90dvh] max-w-4xl! overflow-y-auto overscroll-contain">
+      {#snippet body()}
+        <Ui.Header class="max-[49.999rem]:p-0 max-[49.999rem]:pb-2">
           <div class="flex justify-between">
             <div class="flex flex-col gap-1">
-              <Dialog.Title class="text-lg font-semibold">
+              <Ui.Title class="text-lg font-semibold">
                 {detail?.employee.full_name ??
                   selectedRun?.employee_name ??
                   "Employee payroll"}
-              </Dialog.Title>
-              <Dialog.Description class="text-sm text-foreground/70">
+              </Ui.Title>
+              <Ui.Description class="text-sm text-foreground/70">
                 {#if detail}
                   {payTypeLabel(detail.employee)} · {titleCase(
                     detail.run.status,
@@ -1012,22 +1012,23 @@
                 {:else}
                   Loading employee payroll details
                 {/if}
-              </Dialog.Description>
+              </Ui.Description>
             </div>
-            <Dialog.Close>
+            <Ui.Close>
               {#snippet child({ props })}
                 <Button
                   {...props}
                   variant="ghost"
                   size="icon-sm"
+                  class="max-[49.999rem]:hidden"
                   aria-label="Close employee payroll"
                 >
                   <XIcon aria-hidden="true" />
                 </Button>
               {/snippet}
-            </Dialog.Close>
+            </Ui.Close>
           </div>
-        </Dialog.Header>
+        </Ui.Header>
 
         <div class="space-y-4" aria-busy={detailLoading}>
           {#if detailLoading}
@@ -1131,7 +1132,7 @@
                             <Table.Cell>
                               {#if dtrEditable && dtrDraft[row.work_date]}
                                 <Input
-                                  class="w-32"
+                                  class="w-32 text-sm"
                                   type="time"
                                   step="60"
                                   aria-label="Time in on {row.work_date}"
@@ -1144,7 +1145,7 @@
                             <Table.Cell>
                               {#if dtrEditable && dtrDraft[row.work_date]}
                                 <Input
-                                  class="w-32"
+                                  class="w-32 text-sm"
                                   type="time"
                                   step="60"
                                   aria-label="Time out on {row.work_date}"
@@ -1197,7 +1198,7 @@
                       <Field.Field class="mb-4">
                         <Field.Label for="dtr-change-reason">Reason for changes</Field.Label>
                         <Textarea
-                          id="dtr-change-reason"
+                          id="dtr-change-reason" class="text-sm"
                           bind:value={reviewReason}
                           placeholder="Explain what was corrected and why"></Textarea>
                       </Field.Field>
@@ -1370,7 +1371,7 @@
                     <Field.Field>
                       <Field.Label for="carry-over-reason">Reason for carry-over</Field.Label>
                       <Textarea
-                        id="carry-over-reason"
+                        id="carry-over-reason" class="text-sm"
                         bind:value={carryOverReason}
                         minlength={3}
                         maxlength={1000}
@@ -1446,7 +1447,7 @@
                             <Table.Cell class="text-right tabular-nums">
                               {#if overrideEditing}
                                 <Input
-                                  class="w-32"
+                                  class="w-32 text-sm"
                                   type="number"
                                   required
                                   min="0"
@@ -1477,7 +1478,7 @@
                           <Table.Head scope="row">
                             {#if editable}
                               <Input
-                                aria-label="Override description"
+                                aria-label="Override description" class="text-sm"
                                 bind:value={overrideDrafts[line.id].description}
                                 maxlength={500}
                               />
@@ -1502,7 +1503,7 @@
                             <Table.Cell class="text-right tabular-nums">
                               {#if editable}
                                 <Input
-                                  class="w-32 text-right"
+                                  class="w-32 text-right text-sm"
                                   type="number"
                                   required
                                   min="0.01"
@@ -1585,7 +1586,7 @@
                       <Field.Field class="mb-4">
                         <Field.Label for="override-reason">Reason for overrides</Field.Label>
                         <Textarea
-                          id="override-reason"
+                          id="override-reason" class="text-sm"
                           bind:value={overrideReason}
                           minlength={3}
                           maxlength={1000}
@@ -1756,8 +1757,8 @@
             </p>
           {/if}
         </div>
-      </Dialog.Content>
-    </Dialog.Root>
+      {/snippet}
+    </ResponsiveDialog>
   {/if}
 </div>
 

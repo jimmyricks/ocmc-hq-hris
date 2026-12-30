@@ -592,14 +592,17 @@
 <style>
   .kanban-board {
     display: flex;
-    flex-wrap: wrap;
     gap: 1rem;
     align-items: stretch;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    padding-block-end: 0.5rem;
+    scrollbar-width: thin;
   }
 
   .kanban-col {
     display: flex;
-    flex: 1 1 16rem;
+    flex: 0 0 17rem;
     flex-direction: column;
     gap: 0.5rem;
     min-width: 0;

@@ -18,6 +18,7 @@ from app.core.security import CurrentUser, require_authenticated_user
 from app.core.serialization import record_to_dict
 from app.modules.collaboration_audit.services import AuditLogService
 from app.modules.payroll.core_service import PayrollCoreService
+from app.modules.payroll.attention import PayrollAttentionService
 from app.modules.payroll.models import UserTaskRate
 from app.modules.payroll.schemas import (
     DtrAdjustmentRead, DtrBody, FinalBody, FinalLineRead, PayProfile, PayProfileListItem,
@@ -28,7 +29,7 @@ from app.modules.payroll.models import (
     PayrollPeriod, PayrollRun, PayrollRunLine, PayrollRunTask,
     Payslip, PayslipLine,
 )
-from app.modules.project_tasks.models import Project, ProjectMember, Task
+from app.modules.project_tasks.models import Project, Task
 from app.modules.workspaces.services import WorkspaceService
 
 router = APIRouter()
@@ -53,25 +54,7 @@ def _pay_profile_manager(user: CurrentUser):
 
 
 async def _supervised_project_ids(db: AsyncSession, user_id: str) -> set[str]:
-    """Projects the user supervises: manager_id owner or active manager member."""
-    managed_member = select(ProjectMember.project_id).where(
-        ProjectMember.user_id == user_id,
-        ProjectMember.role == "manager",
-        ProjectMember.is_active.is_(True),
-    )
-    return set(
-        (
-            await db.scalars(
-                select(Project.id).where(
-                    or_(
-                        Project.manager_id == user_id,
-                        Project.id.in_(managed_member),
-                    )
-                )
-            )
-        ).all()
-    )
-
+    return await PayrollAttentionService.supervised_project_ids(db, user_id)
 
 async def _assert_task_inclusion_scope(
     db: AsyncSession, user: CurrentUser, task_ids: list[str]
@@ -228,8 +211,8 @@ async def list_runs(period_id: str, user: CurrentUser = Depends(require_authenti
         lines = (await db.scalars(select(PayrollRunLine).where(PayrollRunLine.payroll_run_id == run.id))).all()
         net = sum((line.amount if line.line_type == "earning" else -line.amount for line in lines), Decimal("0.00"))
         pending = await db.scalar(select(func.count()).select_from(PayrollRunTask).where(
-            PayrollRunTask.payroll_run_id == run.id, PayrollRunTask.included_at.is_(None),
-            PayrollRunTask.carried_over_at.is_(None),
+            PayrollRunTask.payroll_run_id == run.id,
+            *PayrollAttentionService.unreviewed_task_inclusion_conditions(),
         ))
         result.append({
             **record_to_dict(run), "employee_name": employee.full_name if employee else run.employee_id,
@@ -409,6 +392,7 @@ async def update_employee_profile(employee_id: str, payload: EmployeeProfileIn, 
         "base_rate": str(employee.base_rate) if employee.base_rate is not None else None,
         "rate_divisor": employee.rate_divisor,
         "hours_per_day": str(employee.hours_per_day),
+        "updated_at": employee.updated_at.isoformat() if employee.updated_at else None,
     }
     employee.is_monthly = payload.is_monthly
     employee.is_task_based = payload.is_task_based
@@ -447,6 +431,7 @@ def _pay_profile(employee: User) -> dict:
         "base_rate": str(employee.base_rate) if employee.base_rate is not None else None,
         "rate_divisor": employee.rate_divisor,
         "hours_per_day": str(employee.hours_per_day),
+        "updated_at": employee.updated_at.isoformat() if employee.updated_at else None,
     }
 
 
@@ -496,7 +481,7 @@ async def list_employee_pay_profiles(
     total = await db.scalar(select(func.count()).select_from(query.order_by(None).subquery()))
     rows = (
         await db.execute(
-            query.order_by(User.full_name, User.username).offset((page - 1) * page_size).limit(page_size)
+            query.order_by(User.updated_at.desc(), User.full_name).offset((page - 1) * page_size).limit(page_size)
         )
     ).all()
     return {

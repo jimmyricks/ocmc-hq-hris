@@ -52,9 +52,9 @@
         (page.url.pathname.startsWith("/payroll/") &&
           !page.url.pathname.startsWith("/payroll/invoices"))
       );
-    if (url === "/workflow") {
+    if (url === "/admin/workflow") {
       return (
-        page.url.pathname === url || page.url.pathname.startsWith("/workflow/")
+        page.url.pathname === url || page.url.pathname.startsWith("/admin/workflow/")
       );
     }
     if (url === "/utils") {

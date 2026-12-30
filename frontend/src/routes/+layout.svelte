@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { blur, fade } from "svelte/transition";
   import { onMount } from "svelte";
   import { page } from "$app/state";
   import { goto } from "$app/navigation";
@@ -9,22 +8,12 @@
   import { getToken, hasSessionHint } from "$lib/auth";
   import { QueryClient, QueryClientProvider } from "@tanstack/svelte-query";
   import { createAppState } from "$lib/app-state.svelte.js";
-  import { theme, toggleTheme } from "$lib/theme";
   import { refCache } from "$lib/task-manager/ref-cache.js";
-  import { payrollApi } from "$lib/payroll/api.js";
-  import { workflowApi } from "$lib/workflow/api";
   import type { Project, User } from "$lib/task-manager/types.js";
-  import AppSidebar from "$lib/components/app-sidebar.svelte";
+  import AppHeader from "$lib/components/app-header.svelte";
   import ProjectFormModal from "$lib/components/project-form-modal.svelte";
-  import Breadcrumbs from "$lib/components/breadcrumbs.svelte";
   import { Toaster } from "$lib/components/ui/sonner/index.js";
   import WorkspaceLoadingScreen from "$lib/components/workspace-loading-screen.svelte";
-  import NotificationBell from "$lib/components/notification-bell.svelte";
-  import { Button } from "$lib/components/ui/button/index.js";
-  import { Separator } from "$lib/components/ui/separator/index.js";
-  import * as Sidebar from "$lib/components/ui/sidebar/index.js";
-  import MoonIcon from "@lucide/svelte/icons/moon";
-  import SunIcon from "@lucide/svelte/icons/sun";
 
   let { children } = $props();
   const appState = createAppState();
@@ -60,6 +49,19 @@
   let afterProjectSaved: ((project: Project) => void) | null = null;
 
   const user = $derived(appState.user);
+  const workspaceContext = $derived(appState.workspaceContext);
+  const activeWorkspace = $derived(
+    workspaceContext?.workspaces.find(
+      (workspace) => workspace.id === workspaceContext.active_workspace_id,
+    ) ?? null,
+  );
+  const workspaceLabel = $derived(
+    activeWorkspace?.name ??
+      (workspaceContext && workspaceContext.workspaces.length > 1
+        ? `${workspaceContext.workspaces.length} workspaces`
+        : "Operations"),
+  );
+
   function requestProjectCreate(onSaved: (project: Project) => void) {
     afterProjectSaved = onSaved;
     createProjectOpen = true;
@@ -103,129 +105,6 @@
       window.location.replace("/awaiting-access");
     }
   });
-
-  const LABEL_OVERRIDES: Record<string, string> = {
-    assistant: "AI Chatbot",
-    utils: "Tools",
-    "task-types": "Task Types",
-    workspaces: "Departments",
-    "task-type": "Task Types",
-    "oc-audit-log": "Audit Logs",
-    "task-assignment": "Task Assignments",
-    "task-submission": "Task Submissions",
-    "task-approval": "Task Approvals",
-  };
-
-  let crumbNames = $state<Record<string, string>>({});
-
-  $effect(() => {
-    const parts = page.url.pathname.split("/").filter(Boolean);
-    const names: Record<string, string> = {};
-    const jobs: Promise<void>[] = [];
-    const collect = (
-      href: string,
-      promise: Promise<string | null | undefined>,
-    ) => {
-      jobs.push(
-        promise
-          .then((label) => {
-            if (label) names[href] = label;
-          })
-          .catch(() => {}),
-      );
-    };
-
-    if (parts[0] === "project" && parts[1]) {
-      const id = parts[1];
-      if (id === "all") {
-        names["/project/all"] = "All Tasks";
-      } else {
-        collect(
-          `/project/${id}`,
-          refCache
-            .getProjects()
-            .then((projects) => projects.find((p) => p.id === id)?.name),
-        );
-      }
-    }
-
-    if (parts[0] === "payroll" && parts[1]) {
-      const periodId = parts[1];
-      collect(
-        `/payroll/${periodId}`,
-        payrollApi.getPeriod(periodId).then((period) => period.label),
-      );
-      if (parts[2]) {
-        const runId = parts[2];
-        collect(
-          `/payroll/${periodId}/${runId}`,
-          payrollApi.getRun(runId).then((detail) => detail.employee.full_name),
-        );
-      }
-    }
-
-    if (parts[0] === "workflow" && parts[1]) {
-      const id = parts[1];
-      if (id === "new") {
-        names["/workflow/new"] = "New Workflow";
-      } else {
-        collect(
-          `/workflow/${id}`,
-          workflowApi.get(id).then((workflow) => workflow.name),
-        );
-      }
-    }
-
-    let cancelled = false;
-    void Promise.all(jobs).then(() => {
-      if (!cancelled) crumbNames = { ...names };
-    });
-    return () => {
-      cancelled = true;
-    };
-  });
-
-  function formatSegment(segment: string) {
-    return (
-      LABEL_OVERRIDES[segment] ||
-      segment
-        .replace(/-/g, " ")
-        .replace(/_/g, " ")
-        .replace(/\b\w/g, (c) => c.toUpperCase())
-    );
-  }
-
-  function fallbackLabel(parts: string[], i: number, segment: string) {
-    if (parts[i - 1] === "project")
-      return segment === "all" ? "All Tasks" : "Project";
-    if (parts[0] === "payroll") return i === 1 ? "Period" : "Entry";
-    if (parts[0] === "workflow")
-      return segment === "new" ? "New Workflow" : "Workflow";
-    return segment;
-  }
-
-  function buildCrumbs(
-    pathname: string,
-    routeId: string | null,
-    names: Record<string, string>,
-  ) {
-    const parts = pathname.split("/").filter(Boolean);
-    const routeParts = (routeId || "").split("/").filter(Boolean);
-    const out: { label: string; href: string }[] = [];
-    let href = "";
-    for (let i = 0; i < parts.length; i++) {
-      const segment = parts[i];
-      href += `/${segment}`;
-      const match = (routeParts[i] || "").match(/^\[(\w+)\]$/);
-      const label = match ? (names[href] ?? fallbackLabel(parts, i, segment)) : formatSegment(segment);
-      out.push({ label, href });
-    }
-    return out.length ? out : [{ label: "Home", href: "/dashboard" }];
-  }
-
-  const crumbs = $derived(
-    buildCrumbs(page.url.pathname, page.route?.id ?? null, crumbNames),
-  );
 </script>
 
 <svelte:head>
@@ -249,66 +128,79 @@
       progress={appState.prefetchProgress}
     />
   {:else}
-    <Sidebar.Provider>
-      <AppSidebar onCreateProject={requestProjectCreate} />
-      <Sidebar.Inset>
-        <header
-          class="sticky top-0 z-10 flex h-16 shrink-0 items-center gap-2 border-b bg-background px-4"
-        >
-          <Sidebar.Trigger class="-ms-1" />
-          <Separator
-            orientation="vertical"
-            class="me-2 data-vertical:h-4 data-vertical:self-auto"
-          />
-          <Breadcrumbs items={crumbs} class="min-w-0 text-sm" />
-          <div class="ms-auto flex items-center gap-2">
-            {#if user}
-              <NotificationBell />
-            {/if}
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label={$theme === "dark"
-                ? "Switch to light theme"
-                : "Switch to dark theme"}
-              aria-pressed={$theme === "dark"}
-              title={$theme === "dark"
-                ? "Switch to light theme"
-                : "Switch to dark theme"}
-              onclick={toggleTheme}
-            >
-              {#if $theme === "dark"}
-                <span
-                  class="inline-flex"
-                  in:fade={{ duration: 140 }}
-                  out:blur={{ amount: 4, duration: 140 }}
-                >
-                  <SunIcon strokeWidth={1.75} aria-hidden="true" />
-                </span>
-              {:else}
-                <span
-                  class="inline-flex"
-                  in:fade={{ duration: 140 }}
-                  out:blur={{ amount: 4, duration: 140 }}
-                >
-                  <MoonIcon strokeWidth={1.75} aria-hidden="true" />
-                </span>
-              {/if}
-            </Button>
-          </div>
-        </header>
-        <div class="flex flex-1 flex-col px-4 py-5 sm:px-6 sm:py-6">
-          {@render children()}
-        </div>
-      </Sidebar.Inset>
+    <div class="flex min-h-dvh flex-col text-foreground">
+      <div class="app-background" aria-hidden="true"></div>
+      <a
+        href="#main-content"
+        class="absolute top-3 left-3 z-50 -translate-y-20 rounded-md bg-primary px-4 py-2 text-primary-foreground transition-transform focus:translate-y-0 focus:outline-2 focus:outline-offset-2 focus:outline-ring"
+      >
+        Skip to content
+      </a>
+      {#if user}
+        <AppHeader
+          {workspaceLabel}
+          user={{
+            name: user.full_name,
+            email: user.email,
+            avatar: user.avatar_url ?? undefined,
+          }}
+          roles={user.roles ?? []}
+          isSuperuser={user.is_superuser}
+          isSystemAdmin={Boolean(
+            workspaceContext?.capabilities?.is_system_admin,
+          )}
+        />
+      {/if}
+      <main
+        id="main-content"
+        class="flex min-w-0 flex-1 flex-col p-[var(--page-pad)]"
+      >
+        {@render children()}
+      </main>
       <ProjectFormModal
         bind:open={createProjectOpen}
         users={projectUsers}
         onSaved={handleProjectSaved}
       />
-    </Sidebar.Provider>
+    </div>
   {/if}
 
   <Toaster />
 </QueryClientProvider>
+
+<style>
+  .app-background {
+    --in-oklab: ;
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(
+        circle at 8% 0%,
+        color-mix(in oklab, var(--info) 20%, transparent),
+        transparent 30rem
+      ),
+      radial-gradient(
+        circle at 94% 12%,
+        color-mix(in oklab, var(--success) 18%, transparent),
+        transparent 28rem
+      ),
+      radial-gradient(
+        circle at 55% 100%,
+        color-mix(in oklab, var(--warning) 12%, transparent),
+        transparent 30rem
+      ),
+      linear-gradient(
+        135deg var(--in-oklab),
+        color-mix(in oklab, var(--info) 10%, var(--background)),
+        color-mix(in oklab, var(--success) 7%, var(--background))
+      );
+  }
+
+  @supports (background: linear-gradient(in oklab, white, black)) {
+    .app-background {
+      --in-oklab: in oklab;
+    }
+  }
+</style>

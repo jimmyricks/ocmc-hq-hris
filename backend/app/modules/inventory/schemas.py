@@ -79,6 +79,7 @@ class ItemRead(BaseModel):
     reorder_alert: bool
     is_active: Optional[bool] = None
     opening_balance_recorded: Optional[bool] = None
+    updated_at: Optional[datetime] = None
 
 
 class PurchaseRequestLineRead(BaseModel):
@@ -101,6 +102,7 @@ class PurchaseRequestRead(BaseModel):
     rejection_reason: Optional[str] = None
     submitted_at: Optional[datetime] = None
     approved_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
     lines: list[PurchaseRequestLineRead]
 
 

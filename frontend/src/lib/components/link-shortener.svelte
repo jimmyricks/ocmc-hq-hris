@@ -10,7 +10,8 @@
   import FormError from "$lib/components/form-error.svelte";
   import { onMount } from "svelte";
   import { toast } from "svelte-sonner";
-  import * as Dialog from "$lib/components/ui/dialog/index.js";
+    import ResponsiveDialog from "$lib/components/responsive-dialog.svelte";
+  import { dialogParts, isMobileDialog } from "$lib/components/responsive-dialog-parts.svelte.js";
   import * as Select from "$lib/components/ui/select/index.js";
   import DateTimePicker from "$lib/components/ui/date-time-picker.svelte";
   import { apiJSON, toPaginatedResult } from "$lib/api/index.js";
@@ -207,6 +208,7 @@
   }
 
   onMount(() => void load());
+  const Ui = $derived(dialogParts());
 </script>
 
 <Card.Root role="region" class="py-0">
@@ -399,16 +401,16 @@
   </div>
 </Card.Root>
 
-<Dialog.Root bind:open={createOpen}>
-  <Dialog.Content class="max-h-[95dvh] max-w-xl! overflow-y-auto" aria-labelledby="create-short-link-title">
-    <Dialog.Header>
-      <Dialog.Title id="create-short-link-title">Create Short Link</Dialog.Title>
-      <Dialog.Description>
+<ResponsiveDialog bind:open={createOpen} class="max-h-[95dvh] max-w-xl! overflow-y-auto" labelledBy="create-short-link-title">
+  {#snippet body()}
+    <Ui.Header>
+      <Ui.Title id="create-short-link-title">Create Short Link</Ui.Title>
+      <Ui.Description class="max-[49.999rem]:hidden">
         Create a compact link and collect click telemetry when people use it.
-      </Dialog.Description>
-    </Dialog.Header>
+      </Ui.Description>
+    </Ui.Header>
 
-    <form class="grid gap-4" aria-labelledby="create-short-link-title" onsubmit={handleCreateSubmit} novalidate>
+    <form id="create-short-link-form" class="grid gap-4" aria-labelledby="create-short-link-title" onsubmit={handleCreateSubmit} novalidate>
       <Field.Field data-invalid={!!createErrors.errors.destination || undefined}>
         <Field.Label for="short-link-destination">Destination URL</Field.Label>
         <Input
@@ -490,27 +492,31 @@
         </Field.Label>
       </div>
 
-      <Dialog.Footer class="mt-2">
-        <Button variant="ghost"
-          type="button"
-          onclick={() => (createOpen = false)}
-        >
-          Cancel
-        </Button>
-        <Button type="submit" disabled={saving}>
-          {saving ? "Creating..." : "Create Short Link"}
-        </Button>
-      </Dialog.Footer>
     </form>
-  </Dialog.Content>
-</Dialog.Root>
+  {/snippet}
 
-<Dialog.Root bind:open={detailsOpen}>
-  <Dialog.Content class="max-h-[95dvh] max-w-4xl! overflow-y-auto" aria-labelledby="short-link-analytics-title">
+  {#snippet footer()}
+    <Ui.Footer class="mt-2">
+      <Button variant={isMobileDialog() ? "outline" : "ghost"}
+        type="button"
+        class="max-[49.999rem]:w-full"
+        onclick={() => (createOpen = false)}
+      >
+        Cancel
+      </Button>
+      <Button type="submit" form="create-short-link-form" disabled={saving} class="max-[49.999rem]:order-first max-[49.999rem]:w-full">
+        {saving ? "Creating..." : "Create Short Link"}
+      </Button>
+    </Ui.Footer>
+  {/snippet}
+</ResponsiveDialog>
+
+<ResponsiveDialog bind:open={detailsOpen} class="max-h-[95dvh] max-w-4xl! overflow-y-auto" labelledBy="short-link-analytics-title">
+  {#snippet body()}
     {#if detailsLoading}
-      <Dialog.Header>
-        <Dialog.Title id="short-link-analytics-title">Loading analytics...</Dialog.Title>
-      </Dialog.Header>
+      <Ui.Header>
+        <Ui.Title id="short-link-analytics-title">Loading analytics...</Ui.Title>
+      </Ui.Header>
       <div class="grid gap-3 py-4">
         <Skeleton class="h-24 w-full"></Skeleton>
         <Skeleton class="h-48 w-full"></Skeleton>
@@ -518,12 +524,12 @@
     {:else if selected}
       {@const record = selected.record}
       {@const analytics = selected.analytics}
-      <Dialog.Header>
-        <Dialog.Title id="short-link-analytics-title">{record.title || record.slug}</Dialog.Title>
-        <Dialog.Description class="break-all">
+      <Ui.Header>
+        <Ui.Title id="short-link-analytics-title">{record.title || record.slug}</Ui.Title>
+        <Ui.Description class="break-all">
           {record.short_url} → {record.destination_url}
-        </Dialog.Description>
-      </Dialog.Header>
+        </Ui.Description>
+      </Ui.Header>
 
       <div class="grid gap-3 sm:grid-cols-3">
         <div class="rounded-xl border border-border p-4">
@@ -642,13 +648,18 @@
       </section>
     {/if}
 
-    <Dialog.Footer class="mt-6">
+    {/snippet}
+
+
+    {#snippet footer()}
+
+    <Ui.Footer class="mt-6">
       <Button variant="ghost"
         type="button"
         onclick={() => (detailsOpen = false)}
       >
         Close
       </Button>
-    </Dialog.Footer>
-  </Dialog.Content>
-</Dialog.Root>
+    </Ui.Footer>
+    {/snippet}
+</ResponsiveDialog>

@@ -8,8 +8,13 @@
   import { Input } from "$lib/components/ui/input/index.js";
   import { createFormErrors } from "$lib/forms/validation.svelte.js";
   import FormError from "$lib/components/form-error.svelte";
+  import FieldHint from "$lib/components/field-hint.svelte";
+  import { TOOLBAR_CONTROL_CLASS, TOOLBAR_FILTER_CLASS, TOOLBAR_ICON_CLASS } from "$lib/components/toolbar-styles.js";
   import * as Select from "$lib/components/ui/select/index.js";
   import { onMount } from "svelte";
+  import { MediaQuery } from "svelte/reactivity";
+
+  const isMobileList = new MediaQuery("max-width: 49.999rem");
   import { toast } from "svelte-sonner";
   import {
     createTaskType,
@@ -27,15 +32,14 @@
   import DataTable from "$lib/components/data-table.svelte";
   import DataTableToolbar from "$lib/components/data-table-toolbar.svelte";
   import FilterPopover from "$lib/components/filter-popover.svelte";
-  import * as Dialog from "$lib/components/ui/dialog/index.js";
-  import * as AlertDialog from "$lib/components/ui/alert-dialog/index.js";
+  import ResponsiveDialog from "$lib/components/responsive-dialog.svelte";
+  import { dialogParts, isMobileDialog } from "$lib/components/responsive-dialog-parts.svelte.js";
   import PlusIcon from "@lucide/svelte/icons/plus";
   import PencilIcon from "@lucide/svelte/icons/pencil";
   import Trash2Icon from "@lucide/svelte/icons/trash-2";
   import XIcon from "@lucide/svelte/icons/x";
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
   import {
-    PROJECT_TYPE_LABELS,
     PROJECT_TYPE_OPTIONS,
     type ProjectType,
   } from "$lib/task-manager/project-types.js";
@@ -72,6 +76,8 @@
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
   let modalOpen = $state(false);
   let deleteOpen = $state(false);
+  const Ui = $derived(dialogParts());
+  const UiAlert = $derived(dialogParts(true));
   let isEdit = $state(false);
   let editingId = $state<string | null>(null);
   let saving = $state(false);
@@ -224,11 +230,6 @@
     setRecordsPage(1);
   }
 
-  function projectScopeLabel(value: string | null | undefined) {
-    if (!value) return "All projects";
-    return PROJECT_TYPE_LABELS[value as ProjectType] ?? value;
-  }
-
   function unitLabel(value: string | null | undefined) {
     return (
       UNIT_OPTIONS.find((option) => option.value === value)?.label ??
@@ -243,12 +244,6 @@
       label: "Task Type",
       value: (record: PayrollTaskType) => record.name,
       description: (record: PayrollTaskType) => record.description ?? "",
-      sortable: false,
-    },
-    {
-      id: "project-scope",
-      label: "Project Scope",
-      value: (record: PayrollTaskType) => projectScopeLabel(record.project_type),
       sortable: false,
     },
     {
@@ -277,12 +272,6 @@
       id: "default-rate",
       label: "Default Rate",
       value: (record: PayrollTaskType) => formatPeso(record.default_rate),
-      sortable: false,
-    },
-    {
-      id: "employees",
-      label: "Employees With a Rate",
-      value: (record: PayrollTaskType) => String(record.employee_rate_count),
       sortable: false,
     },
   ];
@@ -390,63 +379,37 @@
   />
 </svelte:head>
 
+<div class="page-canvas page-canvas-flat" data-layout-label="Task Types canvas">
+  <div class="page-canvas-scroll scroll-fade no-scrollbar">
 <div class="flex flex-col gap-6">
+  {#snippet pageTitle()}
+    <span class="inline-flex items-center gap-1.5">
+    Task Types
+    {#if isMobileList.current}
+      <FieldHint label="Task Types" class="size-8 [&_svg]:size-5">
+        One catalog shared by every department. Pay is set per employee on the Employees page.
+      </FieldHint>
+    {/if}
+    </span>
+  {/snippet}
   <PageHeader
-    title="Task Types"
-    subtitle="One catalog shared by every department. Pay is set per employee on the Employees page."
+    title={pageTitle}
+    subtitle={isMobileList.current ? undefined : "One catalog shared by every department. Pay is set per employee on the Employees page."}
   >
-    <Button variant="outline" size="sm" href="/employees">Employees</Button>
     {#if canManageCatalog}
-      <Button size="sm" type="button" onclick={openCreate}>
-        <PlusIcon size={16} />
-        Add Task Type
+      <Button size="sm" variant={isMobileList.current ? "outline" : "default"} type="button" aria-label="Add Task Type" class={TOOLBAR_ICON_CLASS} onclick={openCreate}>
+        <PlusIcon size={16} class="max-[49.999rem]:size-5" />
+        <span class="max-[49.999rem]:sr-only">Add Task Type</span>
       </Button>
     {/if}
   </PageHeader>
 
-  <div
-    class="grid gap-3 w-full grid-flow-row border border-border bg-card lg:grid-flow-col lg:auto-cols-fr"
-    aria-label="Task Type Summary"
-  >
-    <Card.Root class="grid gap-1 p-4">
-      <div class="text-sm text-muted-foreground">Task Types</div>
-      <div class="text-2xl font-semibold tabular-nums">
-        {summary?.total ?? recordsTotal}
-      </div>
-      <div class="text-sm text-muted-foreground">
-        {filtersActive ? "matching filters" : "in the catalog"}
-      </div>
-    </Card.Root>
-    <Card.Root class="grid gap-1 p-4">
-      <div class="text-sm text-muted-foreground">Approval Required</div>
-      <div class="text-2xl font-semibold tabular-nums"
-        >{summary?.requires_approval_count ??
-          records.filter((record) => record.requires_approval).length}</div
-      >
-      <div class="text-sm text-muted-foreground">
-        {filtersActive ? "matching filters" : "in the catalog"}
-      </div>
-    </Card.Root>
-    <Card.Root class="grid gap-1 p-4">
-      <div class="text-sm text-muted-foreground">Employee Rates Set</div>
-      <div class="text-2xl font-semibold tabular-nums"
-        >{summary?.employee_rate_total ??
-          records.reduce((total, record) => total + record.employee_rate_count, 0)}</div
-      >
-      <div class="text-sm text-muted-foreground">
-        {filtersActive ? "matching filters" : "in the catalog"}
-      </div>
-    </Card.Root>
-  </div>
-
-  <section class="flex flex-col gap-3" aria-labelledby="catalog-title">
-    <header>
-      <h2 id="catalog-title" class="font-semibold">Catalog</h2>
-    </header>
+  <section class="flex flex-col gap-3">
     <DataTableToolbar
       label="Filter Task Types"
       searchLabel="Search Task Types"
       placeholder="Search task types..."
+      searchClass="{TOOLBAR_CONTROL_CLASS} bg-card"
       value={search}
       onsearch={(value) => {
         search = value;
@@ -456,6 +419,7 @@
       <div class="flex flex-wrap items-center gap-2">
         <FilterPopover
           label="Approval"
+          triggerClass={TOOLBAR_FILTER_CLASS}
           options={APPROVAL_OPTIONS}
           selected={approvalFilters}
           onchange={setApprovalFilter}
@@ -463,6 +427,7 @@
         />
         <FilterPopover
           label="Submission"
+          triggerClass={TOOLBAR_FILTER_CLASS}
           options={SUBMISSION_OPTIONS}
           selected={submissionFilters}
           onchange={setSubmissionFilter}
@@ -470,6 +435,7 @@
         />
         <FilterPopover
           label="Rate Unit"
+          triggerClass={TOOLBAR_FILTER_CLASS}
           options={UNIT_FILTER_OPTIONS}
           selected={unitFilters}
           onchange={setUnitFilter}
@@ -478,6 +444,7 @@
 
         <FilterPopover
           label="Project Scope"
+          triggerClass={TOOLBAR_FILTER_CLASS}
           options={PROJECT_SCOPE_OPTIONS}
           selected={projectTypeFilters}
           onchange={setProjectTypeFilter}
@@ -504,8 +471,14 @@
     {:else}
       <DataTable
         data={records}
+        timeAgo={(row) => row.updated_at}
         columns={catalogColumns}
-        mobileColumns={["project-scope", "unit", "approval"]}
+        mobileColumns={["unit", "approval"]}
+        mobileLayout="stacked"
+        selectable
+        class="task-types-compact-select"
+        mobileRowActions={false}
+        onRowClick={isMobileList.current && canManageCatalog ? openEdit : undefined}
         caption="Task Types"
         emptyText={appliedSearch || filtersActive
           ? "No matching task types"
@@ -522,6 +495,7 @@
           {#if canManageCatalog}
             <Button variant="ghost" size="icon-sm"
               type="button"
+              class="max-[49.999rem]:size-11"
               aria-label={`Edit ${record.name} task type`}
               onclick={() => openEdit(record)}
             >
@@ -547,45 +521,49 @@
     />
   </section>
 </div>
+  </div>
+</div>
 
-<Dialog.Root bind:open={modalOpen}>
-  <Dialog.Content class="max-w-xl" aria-labelledby="task-type-title">
+<ResponsiveDialog bind:open={modalOpen} class="max-w-xl" labelledBy="task-type-title">
+  {#snippet body()}
     <form
+      id="task-type-form"
       onsubmit={(event) => {
         event.preventDefault();
         handleSave();
       }} novalidate>
-      <Dialog.Close>
+      <Ui.Close>
         {#snippet child({ props })}
           <Button
             {...props}
             variant="ghost"
             size="icon-sm"
-            class="absolute top-2 right-2 rounded-full"
+            class="absolute top-2 right-2 rounded-full max-[49.999rem]:hidden"
             aria-label="Close Dialog"
           >
             <XIcon />
           </Button>
         {/snippet}
-      </Dialog.Close>
-      <Dialog.Header>
-        <Dialog.Title id="task-type-title">
+      </Ui.Close>
+      <Ui.Header class="max-[49.999rem]:p-0 max-[49.999rem]:pb-2">
+        <Ui.Title id="task-type-title">
           {isEdit ? "Edit task type" : "Add a task type"}
-        </Dialog.Title>
-        <Dialog.Description>
+        </Ui.Title>
+        <Ui.Description class="max-[49.999rem]:hidden">
           {isEdit
             ? "Update this task type's details. Rates are set per employee."
             : "Name the task type and set how its work is submitted and approved."}
-        </Dialog.Description>
-      </Dialog.Header>
+        </Ui.Description>
+      </Ui.Header>
 
       <Field.Group>
         <Field.Field data-invalid={!!formErrors.errors.name || undefined}>
           <Field.Label for="tt-name">
-            Task Type Name <span class="text-primary">*</span>
+            Task Type Name <span class="text-destructive">*</span>
           </Field.Label>
           <Input
             id="tt-name"
+            class="text-sm"
             name="name"
             type="text"
             bind:value={name}
@@ -604,7 +582,7 @@
           <Textarea
             id="tt-description"
             name="description"
-            class="min-h-[80px] resize-none"
+            class="min-h-[80px] resize-none text-sm"
             bind:value={description}
             placeholder="A short note to help the team choose the right type"
             rows={3}
@@ -613,14 +591,14 @@
         </Field.Field>
 
         <Field.Field>
-          <Field.Label for="tt-project-scope">Project Scope</Field.Label>
+          <div class="flex w-full items-center gap-1.5"><Field.Label for="tt-project-scope">Project Scope</Field.Label><FieldHint label="Project Scope" class="ml-auto">All projects keeps the type available everywhere. A specific scope hides it from task forms for other project types.</FieldHint></div>
           <Select.Root
             type="single"
             value={projectScope}
             onValueChange={(v) => (projectScope = v as typeof projectScope)}
             items={PROJECT_SCOPE_OPTIONS}
           >
-            <Select.Trigger size="sm" id="tt-project-scope" class="w-full min-w-0" aria-describedby="tt-project-scope-help">
+            <Select.Trigger id="tt-project-scope" class="w-full min-w-0">
               <Select.Value />
             </Select.Trigger>
             <Select.Content>
@@ -631,24 +609,21 @@
               </Select.Group>
             </Select.Content>
           </Select.Root>
-          <Field.Description id="tt-project-scope-help" class="whitespace-normal">
-            All projects keeps the type available everywhere. A specific scope hides it
-            from task forms for other project types.
-          </Field.Description>
+          
         </Field.Field>
 
         <div class="grid gap-4 sm:grid-cols-2">
         <Field.Field>
-          <Field.Label for="tt-rate-unit">
-            Rate Unit <span class="text-primary">*</span>
-          </Field.Label>
+          <div class="flex w-full items-center gap-1.5"><Field.Label for="tt-rate-unit">
+            Rate Unit <span class="text-destructive">*</span>
+          </Field.Label><FieldHint label="Rate Unit" class="ml-auto">Payroll pays one approved deliverable at the employee's rate. Hourly rates stay unavailable until submissions capture hours.</FieldHint></div>
           <Select.Root
             type="single"
             value={unit}
             onValueChange={(v) => (unit = v as typeof unit)}
             items={UNIT_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
           >
-            <Select.Trigger size="sm" id="tt-rate-unit" class="w-full min-w-0" aria-describedby="tt-rate-unit-help">
+            <Select.Trigger id="tt-rate-unit" class="w-full min-w-0">
               <Select.Value />
             </Select.Trigger>
             <Select.Content>
@@ -657,16 +632,13 @@
               {/each}
             </Select.Content>
           </Select.Root>
-          <Field.Description id="tt-rate-unit-help" class="whitespace-normal">
-            Payroll pays one approved deliverable at the employee's rate.
-            Hourly rates stay unavailable until submissions capture hours.
-          </Field.Description>
+          
         </Field.Field>
 
         <Field.Field>
-          <Field.Label for="tt-submission-mode">
-            Submission Format <span class="text-primary">*</span>
-          </Field.Label>
+          <div class="flex w-full items-center gap-1.5"><Field.Label for="tt-submission-mode">
+            Submission Format <span class="text-destructive">*</span>
+          </Field.Label><FieldHint label="Submission Format" class="ml-auto">Link tasks (reels, posters) take a URL; text tasks (articles, captions) take pasted content at submission. No-submission tasks (shoots, assistants) need only a status update and notes.</FieldHint></div>
           <Select.Root
             type="single"
             value={submissionMode}
@@ -677,7 +649,7 @@
               { value: "none", label: "No Submission" },
             ]}
           >
-            <Select.Trigger size="sm" id="tt-submission-mode" class="w-full min-w-0" aria-describedby="tt-submission-mode-help">
+            <Select.Trigger id="tt-submission-mode" class="w-full min-w-0">
               <Select.Value />
             </Select.Trigger>
             <Select.Content>
@@ -686,18 +658,15 @@
               <Select.Item value="none" label="No Submission">No Submission</Select.Item>
             </Select.Content>
           </Select.Root>
-          <Field.Description id="tt-submission-mode-help" class="whitespace-normal">
-            Link tasks (reels, posters) take a URL; text tasks (articles,
-            captions) take pasted content at submission. No-submission tasks
-            (shoots, assistants) need only a status update and notes.
-          </Field.Description>
+          
         </Field.Field>
         </div>
 
         <Field.Field data-invalid={!!formErrors.errors.defaultRate || undefined}>
-          <Field.Label for="tt-default-rate">Default Rate (PHP)</Field.Label>
+          <div class="flex w-full items-center gap-1.5"><Field.Label for="tt-default-rate">Default Rate (PHP)</Field.Label><FieldHint label="Default Rate" class="ml-auto">Pre-filled when this task type is added to an employee. Leave blank for no default.</FieldHint></div>
           <Input
             id="tt-default-rate"
+            class="text-sm"
             name="default_rate"
             type="number"
             min="0"
@@ -705,12 +674,10 @@
             bind:value={defaultRate}
             placeholder="0.00"
             aria-invalid={!!formErrors.errors.defaultRate || undefined}
-            aria-describedby={formErrors.errors.defaultRate ? "tt-default-rate-error" : "tt-default-rate-help"}
+            aria-describedby={formErrors.errors.defaultRate ? "tt-default-rate-error" : undefined}
             oninput={() => formErrors.clearError("defaultRate")}
           />
-          <Field.Description id="tt-default-rate-help">
-            Pre-filled when this task type is added to an employee. Leave blank for no default.
-          </Field.Description>
+          
           <FormError errors={formErrors.errors} field="defaultRate" id="tt-default-rate-error" />
         </Field.Field>
 
@@ -722,46 +689,56 @@
             bind:checked={requiresApproval}
           />
           <Field.Content>
-            <Field.Label for="tt-requires-approval">Require Approval</Field.Label>
-            <Field.Description>
-              Work must be approved before it can be included in payroll.
-            </Field.Description>
+            <div class="flex w-full items-center gap-1.5"><Field.Label for="tt-requires-approval">Require Approval</Field.Label><FieldHint label="Require Approval" class="ml-auto">Work must be approved before it can be included in payroll.</FieldHint></div>
+            
           </Field.Content>
         </Field.Field>
       </Field.Group>
-
-      <Dialog.Footer>
-        {#if isEdit && canDeleteCatalog}
-          <Button variant="destructive" type="button" class="me-auto" disabled={saving} onclick={() => (deleteOpen = true)}>
-            <Trash2Icon />
-            Delete
-          </Button>
-        {/if}
-        <Button variant="ghost" type="button" onclick={() => (modalOpen = false)}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={saving}>
-          {saving ? "Saving…" : isEdit ? "Save changes" : "Create task type"}
-        </Button>
-      </Dialog.Footer>
     </form>
-  </Dialog.Content>
-</Dialog.Root>
+  {/snippet}
 
+  {#snippet footer()}
+    <Ui.Footer>
+      {#if isEdit && canDeleteCatalog}
+        <Button variant="destructive" type="button" class="me-auto max-[49.999rem]:order-last max-[49.999rem]:w-full" disabled={saving} onclick={() => (deleteOpen = true)}>
+          <Trash2Icon />
+          Delete
+        </Button>
+      {/if}
+      <Button variant={isMobileDialog() ? "outline" : "ghost"} type="button" class="max-[49.999rem]:w-full" onclick={() => (modalOpen = false)}>
+        Cancel
+      </Button>
+      <Button type="submit" form="task-type-form" disabled={saving} class="max-[49.999rem]:order-first max-[49.999rem]:w-full">
+        {saving ? "Saving…" : isEdit ? "Save changes" : "Create task type"}
+      </Button>
+    </Ui.Footer>
+  {/snippet}
+</ResponsiveDialog>
 
-<AlertDialog.Root bind:open={deleteOpen}>
-  <AlertDialog.Content size="sm">
-    <AlertDialog.Header>
-      <AlertDialog.Title>Delete Task Type</AlertDialog.Title>
-      <AlertDialog.Description>
+<ResponsiveDialog bind:open={deleteOpen} alert>
+  {#snippet body()}
+    <UiAlert.Header>
+      <UiAlert.Title>Delete Task Type</UiAlert.Title>
+      <UiAlert.Description class="max-[49.999rem]:hidden">
         Delete this task type? This action cannot be undone.
-      </AlertDialog.Description>
-    </AlertDialog.Header>
-    <AlertDialog.Footer>
-      <AlertDialog.Cancel variant="ghost">Cancel</AlertDialog.Cancel>
-      <AlertDialog.Action variant="destructive" onclick={handleDelete}>
-        Delete
-      </AlertDialog.Action>
-    </AlertDialog.Footer>
-  </AlertDialog.Content>
-</AlertDialog.Root>
+      </UiAlert.Description>
+    </UiAlert.Header>
+  {/snippet}
+
+  {#snippet footer()}
+    <UiAlert.Footer>
+      <Button variant={isMobileDialog() ? "outline" : "ghost"} type="button" class="max-[49.999rem]:w-full" onclick={() => (deleteOpen = false)}>Cancel</Button>
+      <Button variant="destructive" type="button" class="max-[49.999rem]:order-first max-[49.999rem]:w-full" onclick={handleDelete}>Delete</Button>
+    </UiAlert.Footer>
+  {/snippet}
+</ResponsiveDialog>
+
+<style>
+  @media (max-width: 49.999rem) {
+    :global(.task-types-compact-select td.data-table-select-col),
+    :global(.task-types-compact-select th.data-table-select-col) {
+      inline-size: 1.625rem;
+      padding-inline-end: 0;
+    }
+  }
+</style>

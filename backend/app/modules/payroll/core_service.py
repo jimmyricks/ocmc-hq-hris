@@ -19,6 +19,7 @@ from app.modules.collaboration_audit.services import (
     AuditLogService,
     NotificationService,
 )
+from app.modules.payroll.attention import PayrollAttentionService
 from app.modules.payroll.calculations import calculate_payroll
 from app.modules.payroll.models import (
     DtrAdjustment,
@@ -229,9 +230,7 @@ class PayrollCoreService:
                             Task.payroll_period_id.is_(None),
                             Task.status == "approved",
                             Task.id.not_in(
-                                select(PayrollRunTask.task_id).where(
-                                    PayrollRunTask.carried_over_at.is_(None)
-                                )
+                                PayrollAttentionService.active_payroll_run_task_ids_select()
                             ),
                             Task.id.not_in(parent_task_ids_with_subtasks_select()),
                             Task.approved_at.is_not(None),
@@ -633,8 +632,7 @@ class PayrollCoreService:
         unreviewed_tasks = await db.scalar(
             select(func.count()).select_from(PayrollRunTask).where(
                 PayrollRunTask.payroll_run_id == run.id,
-                PayrollRunTask.included_at.is_(None),
-                PayrollRunTask.carried_over_at.is_(None),
+                *PayrollAttentionService.unreviewed_task_inclusion_conditions(),
             )
         )
         if unreviewed_tasks:

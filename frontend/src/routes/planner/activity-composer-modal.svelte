@@ -5,7 +5,8 @@
   import { Textarea } from "$lib/components/ui/textarea/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
   import * as Select from "$lib/components/ui/select/index.js";
-  import * as Dialog from "$lib/components/ui/dialog/index.js";
+    import ResponsiveDialog from "$lib/components/responsive-dialog.svelte";
+  import { dialogParts, isMobileDialog } from "$lib/components/responsive-dialog-parts.svelte.js";
   import DatePicker from "$lib/components/ui/date-picker.svelte";
   import DateRangePicker from "$lib/components/ui/date-range-picker.svelte";
   import DateTimePicker from "$lib/components/ui/date-time-picker.svelte";
@@ -236,6 +237,7 @@
       .then((rows) => (teams = rows))
       .catch(() => (teams = []));
   });
+  const Ui = $derived(dialogParts());
 </script>
 
 {#snippet plusIcon(className: string)}
@@ -254,21 +256,19 @@
   </svg>
 {/snippet}
 
-<Dialog.Root bind:open>
-  <Dialog.Content
-    class="max-h-[95dvh] overflow-y-auto max-w-xl!"
-    aria-labelledby="planned-activity-title"
-  >
-    <Dialog.Header class="mb-0!">
-      <Dialog.Title id="planned-activity-title">
+<ResponsiveDialog bind:open class="max-h-[95dvh] overflow-y-auto max-w-xl!" labelledBy="planned-activity-title">
+  {#snippet body()}
+    <Ui.Header class="mb-0! max-[49.999rem]:p-0">
+      <Ui.Title id="planned-activity-title">
         Add Planned Activity
-      </Dialog.Title>
-      <Dialog.Description>
+      </Ui.Title>
+      <Ui.Description class="max-[49.999rem]:hidden">
         Add an event, milestone, lesson, or recurring series.
-      </Dialog.Description>
-    </Dialog.Header>
+      </Ui.Description>
+    </Ui.Header>
 
     <form
+      id="activity-form"
       class="flex min-w-0 flex-col gap-5 py-4"
       aria-labelledby="planned-activity-title"
       onsubmit={(event) => {
@@ -280,6 +280,7 @@
         <Input
           type="text"
           id="planner-title"
+          class="text-sm"
           placeholder="Activity name"
           bind:value={activityTitle}
           maxlength={255}
@@ -291,7 +292,7 @@
         <Field.Label for="planner-description">Description</Field.Label>
         <Textarea
           id="planner-description"
-          class="min-h-[96px] resize-none"
+          class="min-h-[96px] resize-none text-sm"
           placeholder="Add details..."
           bind:value={activityDescription}></Textarea>
       </Field.Field>
@@ -463,6 +464,7 @@
             <Field.Label for="planner-interval">Repeat every</Field.Label>
             <Input
               id="planner-interval"
+              class="text-sm"
               type="number"
               min="1"
               max="52"
@@ -517,21 +519,27 @@
         </Alert.Root>
       {/if}
 
-      <Dialog.Footer class="mt-2 gap-2">
-        <Button variant="ghost"
-          type="button"
-          onclick={() => (open = false)}
-        >
-          Cancel
-        </Button>
-        <Button
-          type="submit"
-          disabled={activitySaving || !canManage}
-        >
-          {@render plusIcon("size-4")}
-          {activitySaving ? "Saving…" : "Create activity"}
-        </Button>
-      </Dialog.Footer>
     </form>
-  </Dialog.Content>
-</Dialog.Root>
+  {/snippet}
+
+  {#snippet footer()}
+    <Ui.Footer class="mt-2 gap-2">
+      <Button variant={isMobileDialog() ? "outline" : "ghost"}
+        type="button"
+        class="max-[49.999rem]:w-full"
+        onclick={() => (open = false)}
+      >
+        Cancel
+      </Button>
+      <Button
+        type="submit"
+        form="activity-form"
+        disabled={activitySaving || !canManage}
+        class="max-[49.999rem]:order-first max-[49.999rem]:w-full"
+      >
+        {@render plusIcon("size-4")}
+        {activitySaving ? "Saving…" : "Create activity"}
+      </Button>
+    </Ui.Footer>
+  {/snippet}
+</ResponsiveDialog>

@@ -45,7 +45,7 @@
     position: relative;
     min-width: 0;
     min-height: var(--calendar-cell-min-height, 7.2rem);
-    padding: 0.6rem 0.55rem 0.5rem;
+    padding: 0.35rem;
     border-right: 1px solid var(--color-border);
     border-bottom: 1px solid var(--color-border);
     background: var(--color-card);
@@ -74,8 +74,8 @@
 
   .day-number {
     position: absolute;
-    top: 0.6rem;
-    left: 0.55rem;
+    top: 0.35rem;
+    left: 0.35rem;
     display: inline-flex;
     width: 1.7rem;
     height: 1.7rem;

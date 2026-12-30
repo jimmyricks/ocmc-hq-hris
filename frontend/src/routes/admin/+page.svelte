@@ -9,7 +9,8 @@
   import { approveInvite, createInvite, listInvites, rejectInvite, revokeInvite, rotateInviteLink, type Invite } from "$lib/api/invites";
   import { listRoles } from "$lib/api/roles";
   import { onDestroy, onMount } from "svelte";
-  import * as Dialog from "$lib/components/ui/dialog/index.js";
+  import ResponsiveDialog from "$lib/components/responsive-dialog.svelte";
+  import { dialogParts, isMobileDialog } from "$lib/components/responsive-dialog-parts.svelte.js";
   import { toPaginatedResult } from "$lib/api/index.js";
   import { toast } from "svelte-sonner";
   import { useAppState } from "$lib/app-state.svelte.js";
@@ -60,6 +61,7 @@
   let editIsActive = $state(true);
   let editSaving = $state(false);
   let inviteDialogOpen = $state(false);
+  const Ui = $derived(dialogParts());
   let inviteEmail = $state("");
   let inviteCreating = $state(false);
   let inviteError = $state("");
@@ -427,6 +429,8 @@
   onDestroy(() => clearTimeout(searchTimer));
 </script>
 
+<div class="page-canvas" data-layout-label="Admin canvas">
+  <div class="page-canvas-scroll scroll-fade no-scrollbar">
 <div class="flex flex-col gap-6">
   <PageHeader title="Users">
     <Button size="sm" type="button" onclick={openInviteDialog}>Add User</Button>
@@ -607,66 +611,72 @@
     {/if}
   </div>
 
-  <Dialog.Root bind:open={inviteDialogOpen}>
-    <Dialog.Content>
-      <Dialog.Header>
-        <Dialog.Title>Add User</Dialog.Title>
-        <Dialog.Description>
+  <ResponsiveDialog bind:open={inviteDialogOpen}>
+    {#snippet body()}
+      <Ui.Header>
+        <Ui.Title>Add User</Ui.Title>
+        <Ui.Description class="max-[49.999rem]:hidden">
           {#if createdInvite}
             Invitation created for {createdInvite.email}. Copy the link now — it is only shown once.
           {:else}
             Enter the person's email, or leave it blank and they enter it themselves when they register. After they register, approve or reject the request in the Invitations list. Roles are assigned to the account afterward.
           {/if}
-        </Dialog.Description>
-      </Dialog.Header>
+        </Ui.Description>
+      </Ui.Header>
       {#if createdInvite}
         <div class="flex flex-col gap-3 py-2">
           <Field.Field>
             <Field.Label for="invite-link">Registration link</Field.Label>
-            <Input id="invite-link" type="text" readonly value={createdInvite.registration_url} onclick={(e) => e.currentTarget.select()} />
+            <Input id="invite-link" class="text-sm" type="text" readonly value={createdInvite.registration_url} onclick={(e) => e.currentTarget.select()} />
           </Field.Field>
           <p class="text-sm text-foreground/60">
             Expires {formatDate(createdInvite.expires_at)}. Every link is tracked in the Invitations list below.
           </p>
         </div>
-        <Dialog.Footer>
-          <Button variant="ghost" type="button" onclick={() => (inviteDialogOpen = false)}>Done</Button>
-          <Button type="button" onclick={copyInviteLink}>
-            {inviteCopied ? "Copied" : "Copy link"}
-          </Button>
-        </Dialog.Footer>
       {:else}
-        <form class="flex flex-col gap-3 py-2" onsubmit={(event) => { event.preventDefault(); void submitInvite(); }} novalidate>
+        <form id="invite-form" class="flex flex-col gap-3 py-2" onsubmit={(event) => { event.preventDefault(); void submitInvite(); }} novalidate>
           <Field.Field>
             <Field.Label for="invite-email">
               Email <span class="font-normal text-foreground/60">(optional)</span>
             </Field.Label>
-            <Input id="invite-email" type="email" autocomplete="off" placeholder="person@example.com" bind:value={inviteEmail} />
+            <Input id="invite-email" class="text-sm" type="email" autocomplete="off" placeholder="person@example.com" bind:value={inviteEmail} />
           </Field.Field>
           {#if inviteError}
             <Field.Error>{inviteError}</Field.Error>
           {/if}
-          <Dialog.Footer>
-            <Button variant="ghost" type="button" onclick={() => (inviteDialogOpen = false)}>Cancel</Button>
-            <Button type="submit" disabled={inviteCreating}>
-              {inviteCreating ? "Creating..." : "Create invite"}
-            </Button>
-          </Dialog.Footer>
         </form>
       {/if}
-    </Dialog.Content>
-  </Dialog.Root>
+    {/snippet}
 
-  <Dialog.Root bind:open={editDialogOpen}>
-    <Dialog.Content>
-      <Dialog.Header>
-        <Dialog.Title>Edit User</Dialog.Title>
-        <Dialog.Description>
+    {#snippet footer()}
+      {#if createdInvite}
+        <Ui.Footer>
+          <Button variant={isMobileDialog() ? "outline" : "ghost"} type="button" class="max-[49.999rem]:w-full" onclick={() => (inviteDialogOpen = false)}>Done</Button>
+          <Button type="button" class="max-[49.999rem]:order-first max-[49.999rem]:w-full" onclick={copyInviteLink}>
+            {inviteCopied ? "Copied" : "Copy link"}
+          </Button>
+        </Ui.Footer>
+      {:else}
+        <Ui.Footer>
+          <Button variant={isMobileDialog() ? "outline" : "ghost"} type="button" class="max-[49.999rem]:w-full" onclick={() => (inviteDialogOpen = false)}>Cancel</Button>
+          <Button type="submit" form="invite-form" disabled={inviteCreating} class="max-[49.999rem]:order-first max-[49.999rem]:w-full">
+            {inviteCreating ? "Creating..." : "Create invite"}
+          </Button>
+        </Ui.Footer>
+      {/if}
+    {/snippet}
+  </ResponsiveDialog>
+
+  <ResponsiveDialog bind:open={editDialogOpen}>
+    {#snippet body()}
+      <Ui.Header>
+        <Ui.Title>Edit User</Ui.Title>
+        <Ui.Description class="max-[49.999rem]:hidden">
           {#if editingUser}
             {editingUser.full_name} ({editingUser.username})
           {/if}
-        </Dialog.Description>
-      </Dialog.Header>
+        </Ui.Description>
+      </Ui.Header>
       <div class="flex flex-col gap-4 py-2">
         <Field.Set>
           <Field.Legend variant="label">Roles</Field.Legend>
@@ -691,32 +701,40 @@
           <Field.Label for="edit-is-active" class="font-normal">Account is active</Field.Label>
         </Field.Field>
       </div>
-      <Dialog.Footer>
-        <Button variant="ghost" size="sm" type="button" onclick={() => (editDialogOpen = false)}>
+    {/snippet}
+
+    {#snippet footer()}
+      <Ui.Footer>
+        <Button variant={isMobileDialog() ? "outline" : "ghost"} size="sm" type="button" class="max-[49.999rem]:w-full" onclick={() => (editDialogOpen = false)}>
           Cancel
         </Button>
-        <Button size="sm" type="button" onclick={saveEdit} disabled={editSaving}>
+        <Button size="sm" type="button" class="max-[49.999rem]:order-first max-[49.999rem]:w-full" onclick={saveEdit} disabled={editSaving}>
           {editSaving ? "Saving..." : "Save"}
         </Button>
-      </Dialog.Footer>
-    </Dialog.Content>
-  </Dialog.Root>
+      </Ui.Footer>
+    {/snippet}
+  </ResponsiveDialog>
 
-  <Dialog.Root bind:open={deleteDialogOpen}>
-    <Dialog.Content>
-      <Dialog.Header>
-        <Dialog.Title>Delete User</Dialog.Title>
-        <Dialog.Description>
+  <ResponsiveDialog bind:open={deleteDialogOpen}>
+    {#snippet body()}
+      <Ui.Header>
+        <Ui.Title>Delete User</Ui.Title>
+        <Ui.Description class="max-[49.999rem]:hidden">
           Are you sure you want to delete this user? This action cannot be
           undone.
-        </Dialog.Description>
-      </Dialog.Header>
-      <Dialog.Footer>
-        <Button variant="ghost" size="sm" type="button" onclick={() => (deleteDialogOpen = false)}>
+        </Ui.Description>
+      </Ui.Header>
+    {/snippet}
+
+    {#snippet footer()}
+      <Ui.Footer>
+        <Button variant={isMobileDialog() ? "outline" : "ghost"} size="sm" type="button" class="max-[49.999rem]:w-full" onclick={() => (deleteDialogOpen = false)}>
           Cancel
         </Button>
-        <Button variant="destructive" size="sm" type="button" onclick={confirmDelete}>Delete</Button>
-      </Dialog.Footer>
-    </Dialog.Content>
-  </Dialog.Root>
+        <Button variant="destructive" size="sm" type="button" class="max-[49.999rem]:order-first max-[49.999rem]:w-full" onclick={confirmDelete}>Delete</Button>
+      </Ui.Footer>
+    {/snippet}
+  </ResponsiveDialog>
+</div>
+  </div>
 </div>

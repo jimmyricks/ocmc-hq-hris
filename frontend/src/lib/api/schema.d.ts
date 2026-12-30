@@ -1608,6 +1608,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dashboard/attention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Dashboard Attention
+         * @description Aggregate role-aware task and HR queues for the Overview dashboard.
+         */
+        get: operations["get_dashboard_attention_api_dashboard_attention_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/project-tasks/projects/{project_id}/member-candidates": {
         parameters: {
             query?: never;
@@ -2496,6 +2516,26 @@ export interface paths {
         put?: never;
         /** Create Employee Rate */
         post: operations["create_employee_rate_api_payroll_rates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payroll/setup-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Payroll Setup Status
+         * @description Count employee-pay setup gaps for the dashboard onboarding checklist.
+         */
+        get: operations["payroll_setup_status_api_payroll_setup_status_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4925,6 +4965,64 @@ export interface components {
             cutoff?: string | null;
         };
         /**
+         * DashboardAttentionQueue
+         * @description One actionable queue and its total count, independent of the card item cap.
+         */
+        DashboardAttentionQueue: {
+            /** Key */
+            key: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "task" | "hr";
+            /** Label */
+            label: string;
+            /** Count */
+            count: number;
+            /** Href */
+            href: string;
+        };
+        /**
+         * DashboardAttentionRead
+         * @description Aggregated role-aware attention summary for the signed-in user.
+         */
+        DashboardAttentionRead: {
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /** Total Count */
+            total_count: number;
+            /** Task Count */
+            task_count: number;
+            /** Hr Count */
+            hr_count: number;
+            /** Action Queue Key */
+            action_queue_key: string | null;
+            /** Action Href */
+            action_href: string | null;
+            /** Queues */
+            queues: components["schemas"]["DashboardAttentionQueue"][];
+            /** Task Items */
+            task_items: components["schemas"]["DashboardAttentionTaskItem"][];
+        };
+        /**
+         * DashboardAttentionTaskItem
+         * @description A task shown in the dashboard card, with the reason it needs attention.
+         */
+        DashboardAttentionTaskItem: {
+            /** Queue Key */
+            queue_key: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "review" | "revision" | "overdue" | "due_soon" | "open";
+            task: components["schemas"]["TaskListItem"];
+        };
+        /**
          * DashboardPreferencesUpdate
          * @description Request model for updating dashboard preferences.
          */
@@ -5089,6 +5187,15 @@ export interface components {
              */
             status: "success" | "error";
             data?: components["schemas"]["PayrollSettingsRead"] | null;
+        };
+        /** DataEnvelope[PayrollSetupStatus] */
+        DataEnvelope_PayrollSetupStatus_: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "success" | "error";
+            data?: components["schemas"]["PayrollSetupStatus"] | null;
         };
         /** DataEnvelope[RateOptions] */
         DataEnvelope_RateOptions_: {
@@ -5281,6 +5388,17 @@ export interface components {
             /** Message */
             message?: string | null;
             data: components["schemas"]["CommentRead"];
+        };
+        /** DataResponse[DashboardAttentionRead] */
+        DataResponse_DashboardAttentionRead_: {
+            /**
+             * Status
+             * @default success
+             */
+            status: string;
+            /** Message */
+            message?: string | null;
+            data: components["schemas"]["DashboardAttentionRead"];
         };
         /** DataResponse[DepartmentListItem] */
         DataResponse_DepartmentListItem_: {
@@ -5981,6 +6099,8 @@ export interface components {
             is_active?: boolean | null;
             /** Opening Balance Recorded */
             opening_balance_recorded?: boolean | null;
+            /** Updated At */
+            updated_at?: string | null;
         };
         /** ItemWrite */
         ItemWrite: {
@@ -6549,6 +6669,8 @@ export interface components {
             hours_per_day: string;
             /** Task Rate Count */
             task_rate_count: number;
+            /** Updated At */
+            updated_at?: string | null;
         };
         /** PayrollGenerateActionResponse */
         PayrollGenerateActionResponse: {
@@ -6847,6 +6969,19 @@ export interface components {
             /** Work Week */
             work_week?: string | null;
         };
+        /** PayrollSetupStatus */
+        PayrollSetupStatus: {
+            /** Active Employee Count */
+            active_employee_count: number;
+            /** Task Type Count */
+            task_type_count: number;
+            /** Missing Pay Type Count */
+            missing_pay_type_count: number;
+            /** Missing Monthly Base Rate Count */
+            missing_monthly_base_rate_count: number;
+            /** Missing Task Rate Count */
+            missing_task_rate_count: number;
+        };
         /** PayrollTaskTypeCatalogPage */
         PayrollTaskTypeCatalogPage: {
             /** Status */
@@ -7022,6 +7157,14 @@ export interface components {
             net_pay: number;
         };
         /** PeriodOverviewRow */
+        PeriodEmployee: {
+            /** User Id */
+            user_id: string;
+            /** Name */
+            name: string;
+            /** Avatar Url */
+            avatar_url?: string | null;
+        };
         PeriodOverviewRow: {
             /** Id */
             id: string;
@@ -7071,6 +7214,11 @@ export interface components {
             run_count: number;
             /** Task Count */
             task_count: number;
+            /**
+             * Employees
+             * @default []
+             */
+            employees: components["schemas"]["PeriodEmployee"][];
             /** Review Run Count */
             review_run_count: number;
             /** Awaiting Payment Run Count */
@@ -7278,6 +7426,7 @@ export interface components {
              * @default []
              */
             members: components["schemas"]["ProjectMemberAvatar"][];
+            task_counts?: components["schemas"]["ProjectTaskCounts"] | null;
         };
         /**
          * ProjectMemberAvatar
@@ -7355,6 +7504,37 @@ export interface components {
             color?: string | null;
             /** Icon */
             icon?: string | null;
+        };
+        /**
+         * ProjectTaskCounts
+         * @description Task state buckets for one project, aggregated in SQL.
+         */
+        ProjectTaskCounts: {
+            /**
+             * To Do
+             * @default 0
+             */
+            to_do: number;
+            /**
+             * In Progress
+             * @default 0
+             */
+            in_progress: number;
+            /**
+             * For Review
+             * @default 0
+             */
+            for_review: number;
+            /**
+             * Completed
+             * @default 0
+             */
+            completed: number;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
         };
         /** ProjectUpdate */
         ProjectUpdate: {
@@ -7481,6 +7661,8 @@ export interface components {
             submitted_at?: string | null;
             /** Approved At */
             approved_at?: string | null;
+            /** Updated At */
+            updated_at?: string | null;
             /** Lines */
             lines: components["schemas"]["PurchaseRequestLineRead"][];
         };
@@ -8339,6 +8521,11 @@ export interface components {
             /** Assignee Avatar Url */
             assignee_avatar_url?: string | null;
             deliverable?: components["schemas"]["TaskDeliverable"] | null;
+            /**
+             * Comment Count
+             * @default 0
+             */
+            comment_count: number;
         };
         /**
          * TaskListPage
@@ -12581,6 +12768,39 @@ export interface operations {
             };
         };
     };
+    get_dashboard_attention_api_dashboard_attention_get: {
+        parameters: {
+            query?: {
+                task_limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataResponse_DashboardAttentionRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_project_member_candidates_api_project_tasks_projects__project_id__member_candidates_get: {
         parameters: {
             query?: never;
@@ -14939,6 +15159,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DataEnvelope_UserTaskRateRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    payroll_setup_status_api_payroll_setup_status_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_PayrollSetupStatus_"];
                 };
             };
             /** @description Validation Error */

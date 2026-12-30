@@ -162,17 +162,17 @@ export function formatDueDate(iso: string | null | undefined): {
 
 	const diffDays = Math.round((target.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
 
+	const compact = (days: number): string => {
+		const abs = Math.abs(days);
+		if (abs < 7) return `${abs}d`;
+		if (abs < 30) return `${Math.floor(abs / 7)}w`;
+		if (abs < 365) return `${Math.floor(abs / 30)}M`;
+		return `${Math.floor(abs / 365)}y`;
+	};
 	let relative = '';
-	if (diffDays === 0) relative = 'Today';
-	else if (diffDays === 1) relative = 'Tomorrow';
-	else if (diffDays === -1) relative = 'Yesterday';
-	else if (diffDays > 1 && diffDays <= 6) {
-		relative = date.toLocaleDateString('en-US', { weekday: 'long' });
-	} else if (diffDays < -1 && diffDays >= -6) {
-		relative = `${Math.abs(diffDays)} days ago`;
-	} else {
-		relative = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-	}
+	if (diffDays === 0) relative = 'today';
+	else if (diffDays > 0) relative = `in ${compact(diffDays)}`;
+	else relative = `${compact(diffDays)} ago`;
 
 	const absolute = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 	const isOverdue = diffDays < 0;

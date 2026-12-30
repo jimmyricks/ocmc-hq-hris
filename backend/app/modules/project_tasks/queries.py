@@ -25,8 +25,16 @@ def parent_task_ids_with_subtasks_select() -> Select:
 
 
 def assignee_display_name_expression():
-    """The canonical human-readable assignee name used by task read models."""
+    """The canonical human-readable assignee name used by task read models.
+
+    Prefers the shortest personal name — nickname, then first, then last — so
+    dense list rows stay compact, and degrades to the fuller identity fields
+    only when no short name exists.
+    """
     return func.coalesce(
+        func.nullif(User.nickname, ""),
+        func.nullif(User.first_name, ""),
+        func.nullif(User.last_name, ""),
         func.nullif(User.full_name, ""),
         func.nullif(User.username, ""),
         User.email,

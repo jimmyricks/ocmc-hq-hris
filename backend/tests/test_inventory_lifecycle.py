@@ -144,6 +144,7 @@ async def test_request_visibility_opening_balance_once_and_over_receipt_guard():
                 "reorder_alert": False,
                 "is_active": True,
                 "opening_balance_recorded": False,
+                "updated_at": item.updated_at.isoformat() if item.updated_at else None,
             }
         ]
         with pytest.raises(PermissionError, match="supervisors and system administrators"):

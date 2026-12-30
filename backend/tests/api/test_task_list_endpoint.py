@@ -64,9 +64,15 @@ async def _task_type(db_session) -> TaskType:
     return task_type
 
 
-async def _task(db_session, project: Project, task_type: TaskType, assignee: User | None = None) -> Task:
+async def _task(
+    db_session,
+    project: Project,
+    task_type: TaskType,
+    assignee: User | None = None,
+    status: str = "in_progress",
+) -> Task:
     task = Task(id=str(uuid4()), workspace_id=WORKSPACE_ID, project_id=project.id, task_type_id=task_type.id,
-                title=f"Task {uuid4().hex[:6]}", status="in_progress", priority="medium")
+                title=f"Task {uuid4().hex[:6]}", status=status, priority="medium")
     db_session.add(task)
     await db_session.flush()
     if assignee is not None:
@@ -128,6 +134,41 @@ async def test_query_count_is_constant_for_5_and_50_tasks(seeded, db_session, cl
 
 
 @pytest.mark.asyncio
+async def test_canonical_state_filters_include_legacy_task_statuses(seeded, db_session, client):
+    manager = await _user(db_session, RoleCode.PROJECT_MANAGER)
+    project = await _project(db_session, manager)
+    task_type = await _task_type(db_session)
+    legacy_rows = {
+        status: await _task(
+            db_session, project, task_type, manager, status=status
+        )
+        for status in (
+            "draft",
+            "draft_assigned",
+            "pending",
+            "needs_revision",
+            "for_approval",
+        )
+    }
+    await db_session.commit()
+
+    headers = await _headers(db_session, manager)
+    to_do = await _list(client, headers, states=["to_do"])
+    in_progress = await _list(client, headers, states=["in_progress"])
+    for_review = await _list(client, headers, states=["for_review"])
+
+    assert {legacy_rows["draft"].id, legacy_rows["draft_assigned"].id} <= {
+        row["id"] for row in to_do["data"]
+    }
+    assert {legacy_rows["pending"].id, legacy_rows["needs_revision"].id} <= {
+        row["id"] for row in in_progress["data"]
+    }
+    assert legacy_rows["for_approval"].id in {
+        row["id"] for row in for_review["data"]
+    }
+
+
+@pytest.mark.asyncio
 async def test_employee_sees_only_tasks_assigned_to_them(seeded, db_session, client):
     manager = await _user(db_session, RoleCode.PROJECT_MANAGER)
     employee = await _user(db_session, RoleCode.EMPLOYEE)
@@ -160,3 +201,54 @@ async def test_project_manager_sees_tasks_of_projects_they_manage(seeded, db_ses
     ids = {item["id"] for item in body["data"]}
     assert own_task.id in ids
     assert foreign_task.id not in ids
+
+
+@pytest.mark.asyncio
+async def test_assignee_display_name_prefers_nickname_then_first_then_last(seeded, db_session, client):
+    admin = await _user(db_session, RoleCode.ADMINISTRATOR)
+    admin.is_superuser = True
+    project = await _project(db_session, admin)
+    task_type = await _task_type(db_session)
+
+    async def named_assignee(**overrides) -> User:
+        suffix = uuid4().hex[:8]
+        user = User(
+            id=str(uuid4()),
+            username=f"n-{suffix}",
+            email=f"n-{suffix}@example.com",
+            full_name=overrides.get("full_name", f"Full {suffix}"),
+            first_name=overrides.get("first_name"),
+            last_name=overrides.get("last_name"),
+            nickname=overrides.get("nickname"),
+            hashed_password=hash_password("secret-password-123"),
+            is_active=True,
+            is_superuser=False,
+        )
+        db_session.add(user)
+        await db_session.flush()
+        return user
+
+    with_nickname = await named_assignee(
+        nickname="Nick", first_name="First", last_name="Last"
+    )
+    with_first = await named_assignee(first_name="First", last_name="Last")
+    with_last = await named_assignee(last_name="Last")
+    with_none = await named_assignee()
+
+    tasks = {}
+    for key, assignee in {
+        "nickname": with_nickname,
+        "first": with_first,
+        "last": with_last,
+        "none": with_none,
+    }.items():
+        tasks[key] = await _task(db_session, project, task_type, assignee)
+    await db_session.commit()
+
+    body = await _list(client, await _headers(db_session, admin), project_id=project.id)
+
+    names = {row["id"]: row["assignee_name"] for row in body["data"]}
+    assert names[tasks["nickname"].id] == "Nick"
+    assert names[tasks["first"].id] == "First"
+    assert names[tasks["last"].id] == "Last"
+    assert names[tasks["none"].id] == with_none.full_name

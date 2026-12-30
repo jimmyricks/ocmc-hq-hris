@@ -8,14 +8,13 @@ entity CRUD kernel; this module exposes the task-specific workflow helpers.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Literal, TypeVar
+from typing import Any, Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Header, Query
 from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel, Field
-from sqlalchemy import JSON, func, select
-from sqlalchemy.dialects.postgresql import aggregate_order_by
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_db, get_rbac_service, get_row_scope_service, get_workflow_repo, require_permission
@@ -30,6 +29,7 @@ from app.core.security import require_authenticated_user, CurrentUser
 from app.core.serialization import record_to_dict
 from app.modules.project_tasks.schemas import (
     ProjectListItem,
+    ProjectTaskCounts,
     ProjectUpdate,
     ProjectCreate,
     ProjectRead,
@@ -73,7 +73,18 @@ from app.modules.project_tasks.services import (
     TaskSubmissionService,
     is_task_reviewer,
 )
-from app.modules.project_tasks.queries import active_assignee_display_select
+from app.modules.project_tasks.states import TASK_STATE_STATUSES
+from app.modules.project_tasks.read_models import (
+    build_task_summaries,
+    latest_link_url,
+    task_display_names,
+    task_links_json,
+    task_list_item,
+    task_model,
+    task_page_rows,
+    task_read_model,
+    task_with_links,
+)
 from app.modules.project_tasks.models import (
     Project,
     ProjectMember,
@@ -230,17 +241,6 @@ async def list_project_member_candidates(
     )
 
 
-_MY_TASKS_STATE_STATUSES: dict[str, set[str]] = {
-    "to_do": {"to_do"},
-    "draft_assigned": {"pending", "draft", "draft_assigned"},
-    "in_progress": {"in_progress"},
-    "for_review": {"submitted", "for_review"},
-    "needs_revision": {"needs_revision"},
-    "approved": {"approved"},
-    "closed": {"closed", "approved", "cancelled"},
-}
-
-
 @router.get("/my-tasks", response_model=TaskListPage)
 async def list_my_tasks(
     status: str = Query("active", pattern="^(active|completed|all)$"),
@@ -313,7 +313,7 @@ async def list_my_tasks(
     requested_state_filters.discard("all")
     state_statuses = set().union(
         *(
-            _MY_TASKS_STATE_STATUSES.get(state_filter, set())
+            TASK_STATE_STATUSES.get(state_filter, set())
             for state_filter in requested_state_filters
         )
     )
@@ -325,40 +325,17 @@ async def list_my_tasks(
     total = await db.scalar(
         select(func.count()).select_from(query.order_by(None).subquery())
     )
-    rows = await _task_page_rows(db, query, page, page_size)
-    summaries = await _build_task_summaries(
-        db, [task.id for task, _ in rows], {task.id: _latest_link_url(links) for task, links in rows}
+    rows = await task_page_rows(db, query, page, page_size)
+    summaries = await build_task_summaries(
+        db, [task.id for task, _ in rows], {task.id: latest_link_url(links) for task, links in rows}
     )
     return {
         "status": "success",
-        "data": [_task_list_item(task, summaries[task.id], links) for task, links in rows],
+        "data": [task_list_item(task, summaries[task.id], links) for task, links in rows],
         "total": total or 0,
         "page": page,
         "page_size": page_size,
     }
-
-
-def _task_list_item(task: Task, summary: dict[str, Any], links: list[dict[str, Any]] | None) -> TaskListItem:
-    """One table row: the task plus its links, active assignee, and current deliverable."""
-    return _task_model(
-        TaskListItem,
-        task,
-        links=links or [],
-        project_name=summary["project_name"],
-        task_type_name=summary["task_type_name"],
-        category_name=summary["category_name"],
-        subtask_count=summary.get("subtask_count", 0),
-        assignee_user_id=summary["assignee_user_id"],
-        assignee_name=summary["assignee_name"],
-        assignee_avatar_url=summary["assignee_avatar_url"],
-        deliverable=TaskDeliverable(
-            submission_mode=summary["submission_mode"],
-            deliverable_url=summary["deliverable_url"],
-            deliverable_content=summary["deliverable_content"],
-            deliverable_version=summary["deliverable_version"],
-            has_deliverable=summary["has_deliverable"],
-        ),
-    )
 
 
 @router.get("/tasks", response_model=TaskListPage)
@@ -389,20 +366,20 @@ async def list_tasks(
         query = query.where(Task.task_type_id.in_(task_type_ids))
     if states:
         allowed_statuses = {
-            status for state in states for status in _MY_TASKS_STATE_STATUSES.get(state, set())
+            status for state in states for status in TASK_STATE_STATUSES.get(state, set())
         }
         query = query.where(Task.status.in_(allowed_statuses))
     if search:
         query = query.where(Task.title.ilike(f"%{search.strip()}%"))
 
     total = await db.scalar(select(func.count()).select_from(query.order_by(None).subquery()))
-    rows = await _task_page_rows(db, query, page, page_size)
-    summaries = await _build_task_summaries(
-        db, [task.id for task, _ in rows], {task.id: _latest_link_url(links) for task, links in rows}
+    rows = await task_page_rows(db, query, page, page_size)
+    summaries = await build_task_summaries(
+        db, [task.id for task, _ in rows], {task.id: latest_link_url(links) for task, links in rows}
     )
     return {
         "status": "success",
-        "data": [_task_list_item(task, summaries[task.id], links) for task, links in rows],
+        "data": [task_list_item(task, summaries[task.id], links) for task, links in rows],
         "total": total or 0,
         "page": page,
         "page_size": page_size,
@@ -473,12 +450,48 @@ async def _project_member_avatars(
     }
 
 
+_TO_DO_STATES = {"to_do", "draft", "draft_assigned"}
+_IN_PROGRESS_STATES = {"in_progress", "pending", "needs_revision"}
+_FOR_REVIEW_STATES = {"for_review", "for_approval", "submitted"}
+_COMPLETED_STATES = {"approved", "closed"}
+
+
+async def _project_task_counts(
+    db: AsyncSession, project_ids: list[str]
+) -> dict[str, ProjectTaskCounts]:
+    """One GROUP BY aggregate for task state buckets across visible projects."""
+    if not project_ids:
+        return {}
+    rows = await db.execute(
+        select(Task.project_id, Task.status, func.count())
+        .where(Task.project_id.in_(project_ids))
+        .group_by(Task.project_id, Task.status)
+    )
+    counts: dict[str, ProjectTaskCounts] = {}
+    for project_id, status, count in rows.all():
+        bucket = counts.setdefault(project_id, ProjectTaskCounts())
+        state = "for_review" if status == "submitted" else (status or "to_do")
+        if state in _TO_DO_STATES:
+            bucket.to_do += count
+        elif state in _IN_PROGRESS_STATES:
+            bucket.in_progress += count
+        elif state in _FOR_REVIEW_STATES:
+            bucket.for_review += count
+        elif state in _COMPLETED_STATES:
+            bucket.completed += count
+        bucket.total += count
+    return counts
+
+
 def _project_list_item(
-    project: Project, members: list[ProjectMemberAvatar]
+    project: Project,
+    members: list[ProjectMemberAvatar],
+    task_counts: ProjectTaskCounts | None = None,
 ) -> ProjectListItem:
     return ProjectListItem(
         **ProjectRead.model_validate(project).model_dump(),
         members=members,
+        task_counts=task_counts,
     )
 
 
@@ -491,10 +504,16 @@ async def list_projects(
     row_scope_service: RowScopeService = Depends(get_row_scope_service),
 ):
     rows, total = await _scoped_rows(db, row_scope_service, current_user, Project, "project", page, page_size)
-    members_by_project = await _project_member_avatars(db, list(rows))
+    rows = list(rows)
+    members_by_project = await _project_member_avatars(db, rows)
+    counts_by_project = await _project_task_counts(db, [row.id for row in rows])
     return ListPage[ProjectListItem](
         data=[
-            _project_list_item(row, members_by_project.get(row.id, []))
+            _project_list_item(
+                row,
+                members_by_project.get(row.id, []),
+                counts_by_project.get(row.id),
+            )
             for row in rows
         ],
         total=total,
@@ -574,12 +593,12 @@ async def get_task(
     """One task the caller can see under row scope."""
     if task_id not in await _visible_task_ids(db, row_scope_service, current_user, [task_id]):
         raise NotFoundError("Task", task_id)
-    task, links = await _task_with_links(db, task_id)
-    summaries = await _build_task_summaries(
-        db, [task_id], {task_id: _latest_link_url(links)}
+    task, links = await task_with_links(db, task_id)
+    summaries = await build_task_summaries(
+        db, [task_id], {task_id: latest_link_url(links)}
     )
     return DataResponse[TaskListItem](
-        data=_task_list_item(task, summaries[task_id], links)
+        data=task_list_item(task, summaries[task_id], links)
     )
 
 
@@ -676,8 +695,8 @@ async def update_task(
             if project:
                 ensure_task_type_matches_project(task_type, project)
     await ProjectTaskService.update_task(db, current_user, task, changes)
-    task, links = await _task_with_links(db, task_id)
-    return DataResponse[TaskRead](message="Task updated", data=await _task_read_model(db, task, links))
+    task, links = await task_with_links(db, task_id)
+    return DataResponse[TaskRead](message="Task updated", data=await task_read_model(db, task, links))
 
 
 @router.post("/tasks", response_model=DataResponse[TaskRead])
@@ -703,7 +722,7 @@ async def create_task(
         raise ForbiddenError("Task department is derived from its project")
     data["workspace_id"] = project.workspace_id
     record = await ProjectTaskService.create_task(db, current_user, data)
-    return DataResponse[TaskRead](message="Task created", data=await _task_read_model(db, record, []))
+    return DataResponse[TaskRead](message="Task created", data=await task_read_model(db, record, []))
 
 
 # ---------------------------------------------------------------------------
@@ -875,7 +894,7 @@ async def _subtask_read_models(db: AsyncSession, subtasks: list[Task]) -> list[S
     if not subtasks:
         return []
     subtask_ids = [subtask.id for subtask in subtasks]
-    display_names = await _task_display_names(db, subtask_ids)
+    display_names = await task_display_names(db, subtask_ids)
     assignee_rows = (
         await db.execute(
             select(TaskAssignment.task_id, User.id, User.full_name, User.username, User.avatar_path)
@@ -916,7 +935,7 @@ async def _subtask_read_models(db: AsyncSession, subtasks: list[Task]) -> list[S
         if task_id not in latest_review_by_task:
             latest_review_by_task[task_id] = {"decision": decision, "note": remarks}
     return [
-        _task_model(
+        task_model(
             SubtaskRead,
             subtask,
             links=[],
@@ -1156,186 +1175,6 @@ async def _visible_task_ids(
     return [row[0] for row in rows.all()]
 
 
-ModelT = TypeVar("ModelT", bound=BaseModel)
-
-
-def _task_model(model: type[ModelT], task: Task, **joined: Any) -> ModelT:
-    """Build a response model from the task's columns and derived properties, plus joined data."""
-    fields = {name: getattr(task, name) for name in model.model_fields if hasattr(task, name)}
-    return model.model_validate(fields | joined)
-
-
-def _task_links_json():
-    """All links of a task as one JSON array, newest first, joined into the query that returns the task."""
-    link = func.json_build_object(
-        "id", TaskLink.id, "task_id", TaskLink.task_id, "url", TaskLink.url, "label", TaskLink.label
-    )
-    return (
-        select(func.json_agg(aggregate_order_by(link, TaskLink.updated_at.desc()), type_=JSON))
-        .where(TaskLink.task_id == Task.id)
-        .correlate(Task)
-        .scalar_subquery()
-        .label("links")
-    )
-
-
-def _latest_link_url(links: list[dict[str, Any]] | None) -> str | None:
-    """The most recently updated link: the deliverable fallback when no submission has a link."""
-    return links[0]["url"] if links else None
-
-
-async def _task_with_links(db: AsyncSession, task_id: str) -> tuple[Task, list[dict[str, Any]]]:
-    task, links = (await db.execute(select(Task, _task_links_json()).where(Task.id == task_id))).one()
-    return task, links or []
-
-
-async def _task_page_rows(db: AsyncSession, query, page: int, page_size: int) -> list[tuple[Task, list[dict[str, Any]] | None]]:
-    """One page of tasks with each task's links, in a single query."""
-    result = await db.execute(
-        query.add_columns(_task_links_json())
-        .order_by(Task.updated_at.desc())
-        .offset((page - 1) * page_size)
-        .limit(page_size)
-    )
-    return [(task, links) for task, links in result.all()]
-
-
-async def _task_display_names(db: AsyncSession, task_ids: list[str]) -> dict[str, dict[str, Any]]:
-    """Batch-resolve display names for a task's directly linked records."""
-    if not task_ids:
-        return {}
-    rows = await db.execute(
-        select(
-            Task.id,
-            Project.name.label("project_name"),
-            TaskType.name.label("task_type_name"),
-            TaskType.submission_mode.label("submission_mode"),
-            TaskCategory.name.label("category_name"),
-        )
-        .outerjoin(Project, Project.id == Task.project_id)
-        .outerjoin(TaskType, TaskType.id == Task.task_type_id)
-        .outerjoin(TaskCategory, TaskCategory.id == Task.category_id)
-        .where(Task.id.in_(task_ids))
-    )
-    return {
-        task_id: {
-            "project_name": project_name,
-            "task_type_name": task_type_name,
-            "category_name": category_name,
-            "submission_mode": submission_mode or "link",
-        }
-        for task_id, project_name, task_type_name, submission_mode, category_name in rows.all()
-    }
-
-
-async def _task_read_model(db: AsyncSession, task: Task, links: list[dict[str, Any]] | None) -> TaskRead:
-    """Build one task response with the display names of its direct links."""
-    display_names = (await _task_display_names(db, [task.id])).get(task.id, {})
-    subtask_count = int(await db.scalar(
-        select(func.count(Task.id)).where(Task.parent_task_id == task.id)
-    ) or 0)
-    return _task_model(
-        TaskRead,
-        task,
-        links=links or [],
-        project_name=display_names.get("project_name"),
-        task_type_name=display_names.get("task_type_name"),
-        category_name=display_names.get("category_name"),
-        subtask_count=subtask_count,
-    )
-
-
-async def _build_task_summaries(
-    db: AsyncSession, task_ids: list[str], fallback_urls: dict[str, str | None]
-) -> dict[str, dict[str, Any]]:
-    """Return member-safe per-task summaries keyed by task id.
-
-    Exposes only the active assignee and the current deliverable — never raw
-    submission, approval, or payroll fields.
-    """
-    summaries: dict[str, dict[str, Any]] = {
-        task_id: {
-            "task_id": task_id,
-            "project_name": None,
-            "task_type_name": None,
-            "category_name": None,
-            "assignee_user_id": None,
-            "assignee_name": None,
-            "assignee_avatar_url": None,
-            "submission_mode": "link",
-            "deliverable_url": None,
-            "deliverable_content": None,
-            "deliverable_version": None,
-            "has_deliverable": False,
-            "subtask_count": 0,
-        }
-        for task_id in task_ids
-    }
-    if not task_ids:
-        return summaries
-
-    for parent_id, count in (
-        await db.execute(
-            select(Task.parent_task_id, func.count(Task.id))
-            .where(Task.parent_task_id.in_(task_ids))
-            .group_by(Task.parent_task_id)
-        )
-    ).all():
-        summary = summaries.get(parent_id)
-        if summary:
-            summary["subtask_count"] = int(count)
-
-    for task_id, display_names in (await _task_display_names(db, task_ids)).items():
-        if task_id in summaries:
-            summaries[task_id].update(display_names)
-
-    for task_id, user_id, display_name, avatar_path in (
-        await db.execute(active_assignee_display_select(task_ids))
-    ).all():
-        summary = summaries.get(task_id)
-        if summary:
-            summary["assignee_user_id"] = user_id
-            summary["assignee_name"] = display_name
-            summary["assignee_avatar_url"] = avatar_url_for(avatar_path)
-
-    # Latest submission with a deliverable wins per task.
-    for task_id, link, content, version in (
-        await db.execute(
-            select(
-                TaskAssignment.task_id,
-                TaskSubmission.external_link,
-                TaskSubmission.content,
-                TaskSubmission.version,
-            )
-            .join(
-                TaskAssignment,
-                TaskSubmission.task_assignment_id == TaskAssignment.id,
-            )
-            .where(TaskAssignment.task_id.in_(task_ids))
-            .order_by(
-                TaskSubmission.version.desc(), TaskSubmission.submitted_at.desc()
-            )
-        )
-    ).all():
-        summary = summaries.get(task_id)
-        if (
-            summary
-            and summary["deliverable_version"] is None
-            and (link or content)
-        ):
-            summary["deliverable_url"] = link
-            summary["deliverable_content"] = content
-            summary["deliverable_version"] = version
-            summary["has_deliverable"] = True
-
-    # Fall back to the task's current link when no submission link exists.
-    for task_id, url in fallback_urls.items():
-        summary = summaries.get(task_id)
-        if summary and not summary["deliverable_url"] and url:
-            summary["deliverable_url"] = url
-            summary["has_deliverable"] = True
-
-    return summaries
 
 
 @router.get("/tasks/{task_id}/deliverable", response_model=DataResponse[TaskSummaryRead])
@@ -1375,8 +1214,8 @@ async def get_task_deliverable(
     ):
         raise ForbiddenError("You don't have permission to view this task")
 
-    links = await db.scalar(select(_task_links_json()).where(Task.id == task_id))
-    summaries = await _build_task_summaries(db, [task_id], {task_id: _latest_link_url(links)})
+    links = await db.scalar(select(task_links_json()).where(Task.id == task_id))
+    summaries = await build_task_summaries(db, [task_id], {task_id: latest_link_url(links)})
     return DataResponse[TaskSummaryRead](message="Task deliverable retrieved", data=summaries[task_id])
 
 

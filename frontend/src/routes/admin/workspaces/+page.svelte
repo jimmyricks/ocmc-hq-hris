@@ -128,6 +128,8 @@
   <title>Departments · OCMC HQ</title>
 </svelte:head>
 
+<div class="page-canvas" data-layout-label="Workspaces canvas">
+  <div class="page-canvas-scroll scroll-fade no-scrollbar">
 <div class="flex flex-col gap-6">
   <PageHeader
     title="Departments"
@@ -261,4 +263,6 @@
       </div>
     </Card.Root>
   {/if}
+</div>
+  </div>
 </div>

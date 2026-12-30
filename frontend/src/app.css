@@ -98,6 +98,8 @@
 	--focus-ring-color: var(--ring);
 	--focus-ring-width: 1px;
 	--focus-ring-offset: 2px;
+	--page-pad: clamp(1rem, 2vw, 1.5rem);
+	--page-canvas-height: calc(100dvh - 4.875rem - var(--page-pad) - var(--page-pad));
 	color-scheme: light;
 }
 
@@ -201,4 +203,73 @@
 	:where(:focus-visible, [role="combobox"]:focus:not(:focus-visible)) {
 		outline-color: Highlight;
 	}
+}
+
+/* Page canvas: translucent rounded container whose content scrolls inside
+   its borders instead of the document scrolling past the header. */
+.page-canvas {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
+  border-radius: var(--radius-xl);
+  background: color-mix(in oklab, var(--card) 55%, transparent);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+  backdrop-filter: blur(14px) saturate(1.3);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+}
+
+.page-canvas-scroll {
+  flex: 1;
+  min-block-size: 0;
+  overflow-y: auto;
+  padding: 1.25rem;
+}
+
+@media (min-width: 70rem) {
+  .page-canvas {
+    block-size: var(--page-canvas-height);
+  }
+}
+
+@media (max-width: 49.999rem) {
+  .page-canvas-flat {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .page-canvas-flat .page-canvas-scroll {
+    padding: 0;
+  }
+}
+
+[data-layout-label] {
+  position: relative;
+  outline: 1.5px dashed color-mix(in oklab, var(--destructive) 68%, transparent);
+  outline-offset: -1.5px;
+}
+
+[data-layout-label]::before {
+  content: attr(data-layout-label);
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0.35rem;
+  z-index: 3;
+  max-inline-size: calc(100% - 0.7rem);
+  overflow: hidden;
+  padding: 0.24rem 0.5rem;
+  border-radius: 0.45rem;
+  background: var(--foreground);
+  color: var(--background);
+  font-size: 0.8125rem;
+  font-weight: 750;
+  line-height: 1.1;
+  pointer-events: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

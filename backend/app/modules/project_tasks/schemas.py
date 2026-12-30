@@ -113,10 +113,21 @@ class ProjectMemberAvatar(BaseModel):
     avatar_url: Optional[str] = None
 
 
+class ProjectTaskCounts(BaseModel):
+    """Task state buckets for one project, aggregated in SQL."""
+
+    to_do: int = 0
+    in_progress: int = 0
+    for_review: int = 0
+    completed: int = 0
+    total: int = 0
+
+
 class ProjectListItem(ProjectRead):
     """Row shape for project lists, including compact member identities."""
 
     members: list[ProjectMemberAvatar] = []
+    task_counts: Optional[ProjectTaskCounts] = None
 
 
 # ---- task ------------------------------------------------------------------
@@ -197,6 +208,7 @@ class TaskDeliverable(BaseModel):
 class TaskListItem(TaskRead):
     """Row for the task table: the task plus its assignee and deliverable summary."""
 
+    comment_count: int = 0
     assignee_user_id: Optional[str] = None
     assignee_name: Optional[str] = None
     assignee_avatar_url: Optional[str] = None

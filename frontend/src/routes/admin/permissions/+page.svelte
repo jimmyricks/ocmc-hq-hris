@@ -184,6 +184,8 @@
   onDestroy(() => clearTimeout(entitySearchTimer));
 </script>
 
+<div class="page-canvas" data-layout-label="Permissions canvas">
+  <div class="page-canvas-scroll scroll-fade no-scrollbar">
 <div class="flex flex-col gap-6">
   <PageHeader title="Permissions" subtitle="Choose what each role can do.">
     <Button size="sm" type="button"
@@ -322,5 +324,7 @@
         {/if}
       {/if}
     </div>
+  </div>
+</div>
   </div>
 </div>

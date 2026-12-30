@@ -15,7 +15,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.application.services.access_control.row_scope_service import RowScopeService
-from app.api.app.project_tasks import _build_task_summaries
+from app.modules.project_tasks.read_models import build_task_summaries
 from app.application.services.documents.naming_service import NamingAppService
 from app.core.database import Base
 from app.core.exceptions import BadRequestError
@@ -312,7 +312,7 @@ async def test_member_sees_task_and_deliverable_summary(db_session):
             len((await db_session.scalars(link_query)).all()) == len(expected)
         )
 
-    summaries = await _build_task_summaries(db_session, [task.id], {task.id: None})
+    summaries = await build_task_summaries(db_session, [task.id], {task.id: None})
     summary = summaries[task.id]
     assert summary["assignee_user_id"] == worker.id
     assert summary["assignee_name"] == "Worker"

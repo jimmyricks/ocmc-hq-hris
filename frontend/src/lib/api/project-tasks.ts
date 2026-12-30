@@ -1,24 +1,23 @@
 import { apiClient, unwrap } from "./client";
 import { apiFetch } from "$lib/api/index";
-import { invalidateQueryKey } from "./query-keys";
-import { invalidateRefCache } from "$lib/entity-sync";
+import { dispatchEntityInvalidation } from "$lib/entity-sync";
 import type { components } from "./schema";
 
 async function mutated<T>(request: Promise<T>): Promise<T> {
   const result = await request;
-  invalidateQueryKey(["tasks"]);
+  dispatchEntityInvalidation("task");
   return result;
 }
 
 async function mutatedProjects<T>(request: Promise<T>): Promise<T> {
   const result = await request;
-  invalidateRefCache("projects");
+  dispatchEntityInvalidation("project");
   return result;
 }
 
 async function mutatedTaskTypes<T>(request: Promise<T>): Promise<T> {
   const result = await request;
-  invalidateRefCache("task_types");
+  dispatchEntityInvalidation("task_type");
   return result;
 }
 
@@ -48,18 +47,21 @@ export type TaskTypeUpdateBody = components["schemas"]["TaskTypeUpdate"];
 export type ProjectCreateBody = components["schemas"]["ProjectCreate"];
 export type ProjectUpdateBody = components["schemas"]["ProjectUpdate"];
 
-export function listProjects(query: { page?: number; page_size?: number } = {}) {
+function listProjects(query: { page?: number; page_size?: number } = {}) {
   return apiClient.GET("/api/project-tasks/projects", { params: { query } }).then(unwrap);
 }
 
 export async function listAllProjects() {
-  return (await listProjects({ page_size: 100 })).data;
-}
-
-export function getProject(projectId: string) {
-  return apiClient
-    .GET("/api/project-tasks/projects/{project_id}", { params: { path: { project_id: projectId } } })
-    .then(unwrap);
+  const pageSize = 200;
+  const first = await listProjects({ page: 1, page_size: pageSize });
+  if (first.total <= first.data.length) return first.data;
+  const pageCount = Math.ceil(first.total / pageSize);
+  const remaining = await Promise.all(
+    Array.from({ length: pageCount - 1 }, (_, index) =>
+      listProjects({ page: index + 2, page_size: pageSize }),
+    ),
+  );
+  return [first.data, ...remaining.map((page) => page.data)].flat();
 }
 
 export function createProject(body: ProjectCreateBody) {
@@ -76,7 +78,7 @@ export function updateProject(projectId: string, body: ProjectUpdateBody) {
 
 export type ProjectMemberCreateBody = components["schemas"]["ProjectMemberCreate"];
 
-export function listProjectMembers(projectId: string, query: { page?: number; page_size?: number } = {}) {
+function listProjectMembers(projectId: string, query: { page?: number; page_size?: number } = {}) {
   return apiClient
     .GET("/api/project-tasks/projects/{project_id}/members", {
       params: { path: { project_id: projectId }, query },
@@ -144,6 +146,19 @@ export function listTaskCategories(query: { page?: number; page_size?: number } 
 
 export function listTasks(query: TaskListQuery = {}) {
   return apiClient.GET("/api/project-tasks/tasks", { params: { query } }).then(unwrap);
+}
+
+export async function listAllTasks(query: Omit<TaskListQuery, "page" | "page_size"> = {}) {
+  const pageSize = 100;
+  const first = await listTasks({ ...query, page: 1, page_size: pageSize });
+  if (first.total <= first.data.length) return first.data;
+  const pageCount = Math.ceil(first.total / pageSize);
+  const remaining = await Promise.all(
+    Array.from({ length: pageCount - 1 }, (_, index) =>
+      listTasks({ ...query, page: index + 2, page_size: pageSize }),
+    ),
+  );
+  return [first.data, ...remaining.map((page) => page.data)].flat();
 }
 
 export function listMyTasks(query: MyTasksQuery = {}) {

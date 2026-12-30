@@ -19,6 +19,24 @@ sio = socketio.AsyncServer(
 )
 
 
+# In-process listeners invoked synchronously on every entity change.
+# Used for server-side cache invalidation (e.g. dashboard attention).
+_entity_change_listeners: list = []
+
+
+def register_entity_change_listener(callback) -> None:
+    """Register a synchronous callback(entity, event_type) fired on entity changes."""
+    _entity_change_listeners.append(callback)
+
+
+def _notify_entity_change(entity: str, event_type: str) -> None:
+    for callback in _entity_change_listeners:
+        try:
+            callback(entity, event_type)
+        except Exception:
+            pass
+
+
 class SocketIOManager:
     """Manager for Socket.IO events."""
     
@@ -73,6 +91,7 @@ class SocketIOManager:
             "record_id": record_id,
             "data": data,
         }
+        _notify_entity_change(entity, event_type)
         print(f"Emitting entity:{event_type} and entity:change entity={entity} record_id={record_id}")
         await self.sio.emit(
             f"entity:{event_type}",

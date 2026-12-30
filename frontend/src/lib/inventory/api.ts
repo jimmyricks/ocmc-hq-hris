@@ -1,6 +1,6 @@
 import { apiClient, unwrap } from "$lib/api/client";
 import type { components } from "$lib/api/schema";
-import { invalidateQueryKey } from "$lib/api/query-keys.js";
+import { dispatchEntityInvalidation } from "$lib/entity-sync.js";
 
 type ItemWrite = components["schemas"]["ItemWrite"];
 type ItemGroupWrite = components["schemas"]["ItemGroupWrite"];
@@ -41,7 +41,7 @@ export const inventoryApi = {
           .PUT("/api/inventory/groups/{group_id}", { params: { path: { group_id: id } }, body: payload })
           .then(unwrap)
       : await apiClient.POST("/api/inventory/groups", { body: payload }).then(unwrap);
-    invalidateQueryKey(["inventory"]);
+    dispatchEntityInvalidation("inventory_item");
     return res.data;
   },
 
@@ -51,7 +51,7 @@ export const inventoryApi = {
           .PUT("/api/inventory/items/{item_id}", { params: { path: { item_id: id } }, body: payload })
           .then(unwrap)
       : await apiClient.POST("/api/inventory/items", { body: payload }).then(unwrap);
-    invalidateQueryKey(["inventory"]);
+    dispatchEntityInvalidation("inventory_item");
     return res.data;
   },
 
@@ -62,7 +62,7 @@ export const inventoryApi = {
         body: { quantity, reason },
       })
       .then(unwrap);
-    invalidateQueryKey(["inventory"]);
+    dispatchEntityInvalidation("inventory_item");
     return res.data;
   },
 
@@ -76,7 +76,7 @@ export const inventoryApi = {
           .PUT("/api/inventory/purchase-requests/{request_id}", { params: { path: { request_id: id } }, body: payload })
           .then(unwrap)
       : await apiClient.POST("/api/inventory/purchase-requests", { body: payload }).then(unwrap);
-    invalidateQueryKey(["inventory"]);
+    dispatchEntityInvalidation("inventory_item");
     return res.data;
   },
 
@@ -87,7 +87,7 @@ export const inventoryApi = {
         body: { action, reason },
       })
       .then(unwrap);
-    invalidateQueryKey(["inventory"]);
+    dispatchEntityInvalidation("inventory_item");
     return res.data;
   },
 
@@ -101,7 +101,7 @@ export const inventoryApi = {
           .PUT("/api/inventory/receipts/{receipt_id}", { params: { path: { receipt_id: id } }, body: payload })
           .then(unwrap)
       : await apiClient.POST("/api/inventory/receipts", { body: payload }).then(unwrap);
-    invalidateQueryKey(["inventory"]);
+    dispatchEntityInvalidation("inventory_item");
     return res.data;
   },
 
@@ -112,7 +112,7 @@ export const inventoryApi = {
         body: { action, reason },
       })
       .then(unwrap);
-    invalidateQueryKey(["inventory"]);
+    dispatchEntityInvalidation("inventory_item");
     return res.data;
   },
 };

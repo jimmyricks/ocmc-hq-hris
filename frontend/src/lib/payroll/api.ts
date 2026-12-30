@@ -1,6 +1,6 @@
 import { ApiError, type PaginatedResult } from '$lib/api/index.js';
 import { apiClient, unwrap } from '$lib/api/client';
-import { invalidateQueryKey } from '$lib/api/query-keys.js';
+import { dispatchEntityInvalidation } from '$lib/entity-sync.js';
 import type { components } from '$lib/api/schema';
 
 type Schemas = components['schemas'];
@@ -74,6 +74,11 @@ export const payrollApi = {
 		return { ...toPage(body, page, pageSize), summary: body.summary };
 	},
 
+	async getSetupStatus(): Promise<Schemas['PayrollSetupStatus']> {
+		const body = await apiClient.GET('/api/payroll/setup-status').then(unwrap);
+		return requireData(body);
+	},
+
 	async getEmployeeRateOptions(workspaceId?: string): Promise<Schemas['RateOptions']> {
 		const body = await apiClient
 			.GET('/api/payroll/rate-options', {
@@ -92,7 +97,7 @@ export const payrollApi = {
 					.PUT('/api/payroll/rates/{rate_id}', { params: { path: { rate_id: id } }, body: payload })
 					.then(unwrap)
 			: await apiClient.POST('/api/payroll/rates', { body: payload }).then(unwrap);
-		invalidateQueryKey(['payroll']);
+		dispatchEntityInvalidation("payroll_period");
 		return requireData(body);
 	},
 
@@ -100,7 +105,7 @@ export const payrollApi = {
 		await apiClient
 			.DELETE('/api/payroll/rates/{rate_id}', { params: { path: { rate_id: id } } })
 			.then(unwrap);
-		invalidateQueryKey(['payroll']);
+		dispatchEntityInvalidation("payroll_period");
 	},
 
 	async getHrSummary(): Promise<Schemas['HrPayrollSummary']> {
@@ -195,8 +200,8 @@ export const payrollApi = {
 				body: { records, reason },
 			})
 			.then(unwrap);
-		invalidateQueryKey(['payroll']);
-		invalidateQueryKey(['attendance']);
+		dispatchEntityInvalidation("payroll_period");
+		dispatchEntityInvalidation("attendance_record");
 		return requireData(body);
 	},
 
@@ -211,8 +216,8 @@ export const payrollApi = {
 				body: { decision, note },
 			})
 			.then(unwrap);
-		invalidateQueryKey(['payroll']);
-		invalidateQueryKey(['attendance']);
+		dispatchEntityInvalidation("payroll_period");
+		dispatchEntityInvalidation("attendance_record");
 		return requireData(body);
 	},
 
@@ -223,7 +228,7 @@ export const payrollApi = {
 
 	async saveSettings(data: Schemas['PayrollSettingsUpdate']): Promise<Schemas['PayrollSettingsRead']> {
 		const body = await apiClient.PUT('/api/payroll/settings', { body: data }).then(unwrap);
-		invalidateQueryKey(['payroll']);
+		dispatchEntityInvalidation("payroll_period");
 		return body.data;
 	},
 
@@ -233,7 +238,7 @@ export const payrollApi = {
 		const body = await apiClient
 			.POST('/api/payroll/periods', { body: { period_type: 'bi_monthly', ...payload } })
 			.then(unwrap);
-		invalidateQueryKey(['payroll']);
+		dispatchEntityInvalidation("payroll_period");
 		return body.data;
 	},
 
@@ -241,7 +246,7 @@ export const payrollApi = {
 		const body = await apiClient
 			.POST('/api/payroll/periods/generate', { body: { payroll_period_id: periodId } })
 			.then(unwrap);
-		invalidateQueryKey(['payroll']);
+		dispatchEntityInvalidation("payroll_period");
 		return body.data;
 	},
 
@@ -249,7 +254,7 @@ export const payrollApi = {
 		const body = await apiClient
 			.POST('/api/payroll/periods/{period_id}/lock', { params: { path: { period_id: periodId } } })
 			.then(unwrap);
-		invalidateQueryKey(['payroll']);
+		dispatchEntityInvalidation("payroll_period");
 		return requireData(body);
 	},
 
@@ -281,7 +286,7 @@ export const payrollApi = {
 				body: payload,
 			})
 			.then(unwrap);
-		invalidateQueryKey(['payroll']);
+		dispatchEntityInvalidation("payroll_period");
 	},
 
 	async approveRunDtr(runId: string, acknowledgeAnomalies = false, acknowledgementReason?: string): Promise<void> {
@@ -294,7 +299,7 @@ export const payrollApi = {
 				},
 			})
 			.then(unwrap);
-		invalidateQueryKey(['payroll']);
+		dispatchEntityInvalidation("payroll_period");
 	},
 
 	async getRunTasks(runId: string): Promise<Schemas['RunTaskRow'][]> {
@@ -308,7 +313,7 @@ export const payrollApi = {
 		await apiClient
 			.PUT('/api/payroll/runs/{run_id}/tasks', { params: { path: { run_id: runId } }, body: { tasks } })
 			.then(unwrap);
-		invalidateQueryKey(['payroll']);
+		dispatchEntityInvalidation("payroll_period");
 	},
 
 	async getRunFinal(runId: string): Promise<Schemas['FinalBody']> {
@@ -322,7 +327,7 @@ export const payrollApi = {
 		await apiClient
 			.POST('/api/payroll/runs/{run_id}/lines', { params: { path: { run_id: runId } }, body: payload })
 			.then(unwrap);
-		invalidateQueryKey(['payroll']);
+		dispatchEntityInvalidation("payroll_period");
 	},
 
 	async updateRunOverride(runId: string, lineId: string, payload: Schemas['OverrideUpdateIn']): Promise<void> {
@@ -332,21 +337,21 @@ export const payrollApi = {
 				body: payload,
 			})
 			.then(unwrap);
-		invalidateQueryKey(['payroll']);
+		dispatchEntityInvalidation("payroll_period");
 	},
 
 	async approveRun(runId: string): Promise<void> {
 		await apiClient
 			.POST('/api/payroll/runs/{run_id}/approve', { params: { path: { run_id: runId } } })
 			.then(unwrap);
-		invalidateQueryKey(['payroll']);
+		dispatchEntityInvalidation("payroll_period");
 	},
 
 	async markPeriodPaid(periodId: string): Promise<Schemas['PayrollPeriodRead']> {
 		const body = await apiClient
 			.POST('/api/payroll/periods/{period_id}/mark-paid', { params: { path: { period_id: periodId } } })
 			.then(unwrap);
-		invalidateQueryKey(['payroll']);
+		dispatchEntityInvalidation("payroll_period");
 		return requireData(body);
 	},
 
@@ -389,7 +394,7 @@ export const payrollApi = {
 				body: profile,
 			})
 			.then(unwrap);
-		invalidateQueryKey(['payroll']);
+		dispatchEntityInvalidation("payroll_period");
 		return requireData(body);
 	},
 
@@ -400,14 +405,14 @@ export const payrollApi = {
 				body: { task_id: taskId, reason },
 			})
 			.then(unwrap);
-		invalidateQueryKey(['payroll']);
+		dispatchEntityInvalidation("payroll_period");
 	},
 
 	async approvePeriod(periodId: string): Promise<Schemas['PayrollPeriodRead']> {
 		const body = await apiClient
 			.POST('/api/payroll/periods/{period_id}/approve', { params: { path: { period_id: periodId } } })
 			.then(unwrap);
-		invalidateQueryKey(['payroll']);
+		dispatchEntityInvalidation("payroll_period");
 		return body.data;
 	},
 };

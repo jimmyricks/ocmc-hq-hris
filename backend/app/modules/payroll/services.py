@@ -11,10 +11,11 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from typing import Any
 from uuid import uuid4
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import BadRequestError, ConflictError, NotFoundError
+from app.core.framework.models.auth import User
 from app.core.serialization import record_to_dict
 from app.modules.collaboration_audit.services import AuditLogService
 from app.modules.payroll.models import (
@@ -40,6 +41,57 @@ def _money(value: Any) -> Decimal:
 
 class PayrollService:
     """Shared payroll period and task-pricing helpers."""
+
+    @staticmethod
+    async def get_setup_status(db: AsyncSession) -> dict[str, int]:
+        """Count employee-pay setup gaps for the dashboard onboarding checklist."""
+        active_users = User.is_active.is_(True)
+        assigned_rate_users = (
+            select(UserTaskRate.user_id)
+            .join(TaskType, TaskType.id == UserTaskRate.task_type_id)
+            .where(
+                UserTaskRate.is_assigned.is_(True),
+                TaskType.superseded_by.is_(None),
+            )
+        )
+
+        active_employee_count = await db.scalar(
+            select(func.count(User.id)).where(active_users)
+        )
+        missing_pay_type_count = await db.scalar(
+            select(func.count(User.id)).where(
+                active_users,
+                User.is_monthly.is_(False),
+                User.is_task_based.is_(False),
+            )
+        )
+        missing_monthly_base_rate_count = await db.scalar(
+            select(func.count(User.id)).where(
+                active_users,
+                User.is_monthly.is_(True),
+                or_(User.base_rate.is_(None), User.base_rate <= 0),
+            )
+        )
+        missing_task_rate_count = await db.scalar(
+            select(func.count(User.id)).where(
+                active_users,
+                User.is_task_based.is_(True),
+                User.id.not_in(assigned_rate_users),
+            )
+        )
+        task_type_count = await db.scalar(
+            select(func.count(TaskType.id)).where(TaskType.superseded_by.is_(None))
+        )
+
+        return {
+            "active_employee_count": int(active_employee_count or 0),
+            "task_type_count": int(task_type_count or 0),
+            "missing_pay_type_count": int(missing_pay_type_count or 0),
+            "missing_monthly_base_rate_count": int(
+                missing_monthly_base_rate_count or 0
+            ),
+            "missing_task_rate_count": int(missing_task_rate_count or 0),
+        }
 
     @staticmethod
     async def create_payroll_period(

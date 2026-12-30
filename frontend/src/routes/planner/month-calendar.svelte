@@ -32,6 +32,7 @@
     selectedDate?: string;
     activityTimeLabel: (activity: PlannerActivity) => string;
     onOpenActivity: (activity: PlannerActivity) => void;
+    onSelectDay?: (key: string) => void;
   }
 
   let {
@@ -41,6 +42,7 @@
     selectedDate = $bindable(""),
     activityTimeLabel,
     onOpenActivity,
+    onSelectDay,
   }: Props = $props();
 
   const monthCells = $derived.by(() => {
@@ -68,7 +70,7 @@
     const weeks: CalendarWeek[] = [];
     for (let weekIndex = 0; weekIndex < 6; weekIndex += 1) {
       const cells = monthCells.slice(weekIndex * 7, weekIndex * 7 + 7);
-      if (cells.length < 7) continue;
+      if (cells.length < 7 || !cells.some((cell) => cell.inMonth)) continue;
       const layout = segmentsForWindow(activities, cells[0].key, cells[6].key);
       const overflowColumns =
         layout.laneCount > 3
@@ -129,7 +131,10 @@
                 {cell}
                 selected={selectedDate === cell.key}
                 today={cell.key === dateKey(new Date())}
-                onclick={() => (selectedDate = cell.key)}
+                onclick={() => {
+                  selectedDate = cell.key;
+                  onSelectDay?.(cell.key);
+                }}
               />
             {/each}
           </div>
@@ -147,14 +152,19 @@
             {/each}
             {#each week.overflowColumns as column (`${week.key}:overflow:${column}`)}
               {@const day = week.cells[column - 1]}
+              {@const overflowLabel = `Show all activity for ${day.date.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`}
               <button
                 type="button"
                 class="calendar-overflow"
                 style={`grid-column: ${column}; grid-row: 3;`}
-                title={`Show all activity for ${day.date.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`}
-                onclick={() => (selectedDate = day.key)}
+                title={overflowLabel}
+                aria-label={overflowLabel}
+                onclick={() => {
+                  selectedDate = day.key;
+                  onSelectDay?.(day.key);
+                }}
               >
-                ... more
+                …
               </button>
             {/each}
           </div>
@@ -178,14 +188,50 @@
     grid-template-columns: repeat(7, minmax(0, 1fr));
   }
 
+  @media (max-width: 49.999rem), (min-width: 70rem) {
+    .calendar-wrap {
+      flex: 1;
+      min-block-size: 0;
+      display: flex;
+      flex-direction: column;
+      --calendar-cell-min-height: 0rem;
+    }
+
+    .calendar-weeks {
+      flex: 1;
+      min-block-size: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .calendar-week {
+      flex: 1;
+      min-block-size: 0;
+      display: flex;
+    }
+
+    .calendar-week-cells {
+      flex: 1;
+      grid-template-rows: minmax(0, 1fr);
+    }
+
+    .calendar-loading-grid {
+      flex: 1;
+      min-block-size: 0;
+      grid-auto-rows: 1fr;
+    }
+  }
+
   .calendar-event-layer {
     position: absolute;
     z-index: 2;
-    inset: 2.35rem 0 0.45rem;
+    inset: 2.1rem 0 0.3rem;
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
-    grid-template-rows: repeat(3, 1.22rem);
-    row-gap: 0.2rem;
+    grid-template-rows: repeat(3, minmax(0, 1.05rem));
+    align-content: start;
+    row-gap: 0.15rem;
+    overflow: hidden;
     pointer-events: none;
   }
 

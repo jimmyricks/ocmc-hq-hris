@@ -8,6 +8,7 @@
     onchange,
     onclear,
     maxInlineSize = "20rem",
+    triggerClass = "",
   }: {
     label: string;
     options: { value: string; label: string }[];
@@ -15,7 +16,8 @@
     onchange: (value: string, checked: boolean) => void;
     onclear?: () => void;
     maxInlineSize?: string;
+    triggerClass?: string;
   } = $props();
 </script>
 
-<FilterPopover {label} {options} {selected} {onchange} {onclear} {maxInlineSize} />
+<FilterPopover {label} {options} {selected} {onchange} {onclear} {maxInlineSize} {triggerClass} />

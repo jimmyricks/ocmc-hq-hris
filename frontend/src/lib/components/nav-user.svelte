@@ -1,13 +1,11 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
-  import ChevronsUpDownIcon from "@lucide/svelte/icons/chevrons-up-down";
   import LogOutIcon from "@lucide/svelte/icons/log-out";
   import UserIcon from "@lucide/svelte/icons/user";
   import { useAppState } from "$lib/app-state.svelte.js";
-  import * as Avatar from "$lib/components/ui/avatar/index.js";
-  import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
-  import * as Sidebar from "$lib/components/ui/sidebar/index.js";
-  import { useSidebar } from "$lib/components/ui/sidebar/index.js";
+  import * as Avatar from "$lib/components/ui/avatar";
+  import { Button } from "$lib/components/ui/button";
+  import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
 
   let {
     user,
@@ -15,12 +13,11 @@
     user: {
       name: string;
       email: string;
-      avatar?: string;
+      avatar?: string | null;
     };
   } = $props();
 
   const appState = useAppState();
-  const sidebar = useSidebar();
 
   function initials(name: string) {
     return name
@@ -32,75 +29,63 @@
       .toUpperCase();
   }
 
-  function closeMobileNavigation() {
-    if (sidebar.isMobile) sidebar.setOpenMobile(false);
-  }
-
   function openProfile() {
-    closeMobileNavigation();
     goto("/profile");
   }
 
   function logout() {
-    closeMobileNavigation();
     appState.signOut();
     goto("/login");
   }
 </script>
 
-<Sidebar.Menu>
-  <Sidebar.MenuItem>
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger>
-        {#snippet child({ props })}
-          <Sidebar.MenuButton
-            size="lg"
-            class="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
-            {...props}
-          >
-            <Avatar.Root>
-              <Avatar.Image src={user.avatar} alt={user.name} />
-              <Avatar.Fallback seed={user.name}>{initials(user.name)}</Avatar.Fallback>
-            </Avatar.Root>
-            <div class="grid flex-1 text-start text-sm leading-tight">
-              <span class="truncate font-medium">{user.name}</span>
-              <span class="truncate text-sidebar-foreground/70">{user.email}</span>
-            </div>
-            <ChevronsUpDownIcon class="ms-auto" />
-          </Sidebar.MenuButton>
-        {/snippet}
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Content
-        class="min-w-56 rounded-lg"
-        side={sidebar.isMobile ? "bottom" : "right"}
-        align="end"
-        sideOffset={4}
+<DropdownMenu.Root>
+  <DropdownMenu.Trigger>
+    {#snippet child({ props })}
+      <Button
+        {...props}
+        variant="ghost"
+        class="size-11 rounded-full p-1.5"
+        aria-label={`${user.name} profile menu`}
       >
-        <DropdownMenu.Label class="p-0 font-normal">
-          <div class="flex items-center gap-2 px-1 py-1.5 text-start text-sm">
-            <Avatar.Root>
-              <Avatar.Image src={user.avatar} alt={user.name} />
-              <Avatar.Fallback seed={user.name}>{initials(user.name)}</Avatar.Fallback>
-            </Avatar.Root>
-            <div class="grid flex-1 text-start text-sm leading-tight">
-              <span class="truncate font-medium">{user.name}</span>
-              <span class="truncate text-muted-foreground">{user.email}</span>
-            </div>
-          </div>
-        </DropdownMenu.Label>
-        <DropdownMenu.Separator />
-        <DropdownMenu.Group>
-          <DropdownMenu.Item onclick={openProfile}>
-            <UserIcon />
-            Profile
-          </DropdownMenu.Item>
-        </DropdownMenu.Group>
-        <DropdownMenu.Separator />
-        <DropdownMenu.Item variant="destructive" onclick={logout}>
-          <LogOutIcon />
-          Log out
-        </DropdownMenu.Item>
-      </DropdownMenu.Content>
-    </DropdownMenu.Root>
-  </Sidebar.MenuItem>
-</Sidebar.Menu>
+        <Avatar.Root>
+          <Avatar.Image src={user.avatar ?? undefined} alt="" />
+          <Avatar.Fallback seed={user.name}>{initials(user.name)}</Avatar.Fallback>
+        </Avatar.Root>
+      </Button>
+    {/snippet}
+  </DropdownMenu.Trigger>
+  <DropdownMenu.Content
+    class="min-w-56 rounded-lg"
+    side="bottom"
+    align="end"
+    sideOffset={6}
+  >
+    <DropdownMenu.Label class="p-0 font-normal">
+      <div class="flex items-center gap-2 px-1 py-1.5 text-start text-sm">
+        <Avatar.Root>
+          <Avatar.Image src={user.avatar ?? undefined} alt="" />
+          <Avatar.Fallback seed={user.name}>{initials(user.name)}</Avatar.Fallback>
+        </Avatar.Root>
+        <div class="grid flex-1 text-start text-sm leading-tight">
+          <span class="truncate font-medium">{user.name}</span>
+          <span class="truncate text-muted-foreground">{user.email}</span>
+        </div>
+      </div>
+    </DropdownMenu.Label>
+    <DropdownMenu.Separator />
+    <DropdownMenu.Group>
+      <DropdownMenu.Item onclick={openProfile}>
+        <UserIcon />
+        Profile
+      </DropdownMenu.Item>
+    </DropdownMenu.Group>
+    <DropdownMenu.Separator />
+    <DropdownMenu.Group>
+      <DropdownMenu.Item variant="destructive" onclick={logout}>
+        <LogOutIcon />
+        Log out
+      </DropdownMenu.Item>
+    </DropdownMenu.Group>
+  </DropdownMenu.Content>
+</DropdownMenu.Root>

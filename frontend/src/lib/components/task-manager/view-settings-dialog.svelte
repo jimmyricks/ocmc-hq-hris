@@ -1,5 +1,6 @@
 <script lang="ts">
-  import * as Dialog from "$lib/components/ui/dialog/index.js";
+    import ResponsiveDialog from "$lib/components/responsive-dialog.svelte";
+  import { dialogParts } from "$lib/components/responsive-dialog-parts.svelte.js";
   import * as Field from "$lib/components/ui/field/index.js";
   import Checkbox from "$lib/components/ui/checkbox/checkbox.svelte";
   import {
@@ -14,16 +15,17 @@
   let { open = $bindable(false) }: { open?: boolean } = $props();
 
   const tableKeys = Object.keys(TABLE_COLUMN_LABELS) as TableColumnKey[];
+  const Ui = $derived(dialogParts());
 </script>
 
-<Dialog.Root bind:open>
-  <Dialog.Content class="max-w-sm">
-    <Dialog.Header>
-      <Dialog.Title>View Settings</Dialog.Title>
-      <Dialog.Description>
+<ResponsiveDialog bind:open class="max-w-sm">
+  {#snippet body()}
+    <Ui.Header>
+      <Ui.Title>View Settings</Ui.Title>
+      <Ui.Description class="max-[49.999rem]:hidden">
         Choose which columns to show. Saved on this device.
-      </Dialog.Description>
-    </Dialog.Header>
+      </Ui.Description>
+    </Ui.Header>
     <div class="flex flex-col gap-5 py-2">
       <section class="flex flex-col gap-2">
         <h3 class="text-sm font-semibold">Table columns</h3>
@@ -56,5 +58,5 @@
         </div>
       </section>
     </div>
-  </Dialog.Content>
-</Dialog.Root>
+  {/snippet}
+</ResponsiveDialog>

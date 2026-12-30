@@ -1,6 +1,6 @@
 <script lang="ts">
-  import * as AlertDialog from "$lib/components/ui/alert-dialog/index.js";
-  import * as Dialog from "$lib/components/ui/dialog/index.js";
+    import ResponsiveDialog from "$lib/components/responsive-dialog.svelte";
+  import { dialogParts, isMobileDialog } from "$lib/components/responsive-dialog-parts.svelte.js";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
@@ -118,14 +118,23 @@
       busy = false;
     }
   }
+  const Ui = $derived(dialogParts());
+  const UiAlert = $derived(dialogParts(true));
 </script>
 
 <DropdownMenu.Root>
   <DropdownMenu.Trigger>
     {#snippet child({ props })}
-      <Button {...props} size="sm" type="button" disabled={busy}>
-        Actions
-        <ChevronDownIcon size={16} aria-hidden="true" />
+      <Button
+        {...props}
+        size="sm"
+        type="button"
+        disabled={busy}
+        aria-label="Actions"
+        class="h-11 w-11 px-0 min-[50rem]:h-7 min-[50rem]:w-auto min-[50rem]:px-2.5"
+      >
+        <span class="hidden min-[50rem]:inline">Actions</span>
+        <ChevronDownIcon class="size-5 min-[50rem]:size-4" aria-hidden="true" />
       </Button>
     {/snippet}
   </DropdownMenu.Trigger>
@@ -146,25 +155,30 @@
   </DropdownMenu.Content>
 </DropdownMenu.Root>
 
-<AlertDialog.Root
-  open={confirmAction !== null}
-  onOpenChange={(open) => {
-    if (!open && !busy) confirmAction = null;
-  }}
+<ResponsiveDialog
+  bind:open={() => confirmAction !== null, (open) => { if (!open && !busy) confirmAction = null; }}
+  alert
 >
-  <AlertDialog.Content size="sm">
+  {#snippet body()}
     {#if confirmAction}
-      <AlertDialog.Header>
-        <AlertDialog.Title>{ACTION_COPY[confirmAction].confirmTitle}</AlertDialog.Title>
-        <AlertDialog.Description>
+      <UiAlert.Header>
+        <UiAlert.Title>{ACTION_COPY[confirmAction].confirmTitle}</UiAlert.Title>
+        <UiAlert.Description class="max-[49.999rem]:hidden">
           {count}
           {count === 1 ? "task" : "tasks"} selected. {ACTION_COPY[confirmAction].confirmBody}
-        </AlertDialog.Description>
-      </AlertDialog.Header>
-      <AlertDialog.Footer>
-        <AlertDialog.Cancel variant="ghost" disabled={busy}>Cancel</AlertDialog.Cancel>
-        <AlertDialog.Action
+        </UiAlert.Description>
+      </UiAlert.Header>
+    {/if}
+  {/snippet}
+
+  {#snippet footer()}
+    {#if confirmAction}
+      <UiAlert.Footer>
+        <Button variant={isMobileDialog() ? "outline" : "ghost"} type="button" class="max-[49.999rem]:w-full" disabled={busy} onclick={() => (confirmAction = null)}>Cancel</Button>
+        <Button
           variant={confirmAction === "delete" ? "destructive" : "default"}
+          type="button"
+          class="max-[49.999rem]:order-first max-[49.999rem]:w-full"
           disabled={busy}
           onclick={() => {
             const action = confirmAction;
@@ -173,20 +187,20 @@
           }}
         >
           {ACTION_COPY[confirmAction].label}
-        </AlertDialog.Action>
-      </AlertDialog.Footer>
+        </Button>
+      </UiAlert.Footer>
     {/if}
-  </AlertDialog.Content>
-</AlertDialog.Root>
+  {/snippet}
+</ResponsiveDialog>
 
-<Dialog.Root bind:open={resultsOpen}>
-  <Dialog.Content class="max-w-lg">
-    <Dialog.Header>
-      <Dialog.Title>Some tasks were skipped</Dialog.Title>
-      <Dialog.Description>
+<ResponsiveDialog bind:open={resultsOpen} class="max-w-lg">
+  {#snippet body()}
+    <Ui.Header>
+      <Ui.Title>Some tasks were skipped</Ui.Title>
+      <Ui.Description class="max-[49.999rem]:hidden">
         These tasks could not be updated. Fix each task individually, then try again.
-      </Dialog.Description>
-    </Dialog.Header>
+      </Ui.Description>
+    </Ui.Header>
     <ul class="flex max-h-80 flex-col gap-3 overflow-y-auto py-2">
       {#each failures as failure (failure.task.id)}
         <li class="flex flex-col gap-0.5">
@@ -195,8 +209,11 @@
         </li>
       {/each}
     </ul>
-    <Dialog.Footer>
+    {/snippet}
+
+    {#snippet footer()}
+    <Ui.Footer>
       <Button variant="ghost" onclick={() => (resultsOpen = false)}>Close</Button>
-    </Dialog.Footer>
-  </Dialog.Content>
-</Dialog.Root>
+    </Ui.Footer>
+    {/snippet}
+</ResponsiveDialog>

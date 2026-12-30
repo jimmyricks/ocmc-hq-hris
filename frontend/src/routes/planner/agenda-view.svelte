@@ -118,4 +118,12 @@
     );
     color: var(--color-foreground);
   }
+
+  @media (min-width: 70rem) {
+    .agenda-list {
+      flex: 1;
+      min-block-size: 0;
+      overflow-y: auto;
+    }
+  }
 </style>

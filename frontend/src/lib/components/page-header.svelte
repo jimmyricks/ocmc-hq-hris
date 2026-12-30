@@ -18,16 +18,16 @@
   } = $props();
 </script>
 
-<header class="flex flex-wrap items-center justify-between gap-4">
-  <div class="min-w-0">
+<header class="flex items-start justify-between gap-3">
+  <div class="min-w-0 flex-1">
     {#if above}
       <div class="mb-1">{@render above()}</div>
     {/if}
-    <div class="flex min-w-0 flex-wrap items-center gap-2.5">
+    <div class="flex min-w-0 items-start gap-2.5">
       {#if icon}
         {@render icon()}
       {/if}
-      <h1 class="min-w-0 text-2xl font-bold tracking-tight">
+      <h1 class="line-clamp-2 min-w-0 flex-1 break-words text-2xl font-bold tracking-tight">
         {#if typeof title === "string"}
           {title}
         {:else}
@@ -43,6 +43,6 @@
     {/if}
   </div>
   {#if children}
-    <div class="flex flex-wrap items-center gap-2">{@render children()}</div>
+    <div class="flex shrink-0 flex-wrap items-center justify-end gap-2">{@render children()}</div>
   {/if}
 </header>

@@ -10,7 +10,8 @@
   import Pagination from "$lib/components/pagination.svelte";
   import DataTableFilter from "$lib/components/data-table-filter.svelte";
   import DataTableToolbar from "$lib/components/data-table-toolbar.svelte";
-  import * as AlertDialog from "$lib/components/ui/alert-dialog/index.js";
+  import ResponsiveDialog from "$lib/components/responsive-dialog.svelte";
+  import { dialogParts, isMobileDialog } from "$lib/components/responsive-dialog-parts.svelte.js";
 
   import type { WorkflowSummary as Workflow } from "$lib/workflow/types";
 
@@ -25,6 +26,7 @@
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
   let workflowToDelete = $state<string | null>(null);
   let deleteOpen = $state(false);
+  const UiAlert = $derived(dialogParts(true));
   const statusOptions = [
     { value: "active", label: "Active" },
     { value: "inactive", label: "Inactive" },
@@ -149,9 +151,11 @@
   onDestroy(() => clearTimeout(searchTimer));
 </script>
 
-  <div class="flex flex-col gap-6">
+  <div class="page-canvas" data-layout-label="Workflows canvas">
+  <div class="page-canvas-scroll scroll-fade no-scrollbar">
+<div class="flex flex-col gap-6">
   <PageHeader title="Workflows" subtitle="Set workflow rules by entity.">
-    <Button variant="default" size="sm" href="/workflow/new">New Workflow</Button>
+    <Button variant="default" size="sm" href="/admin/workflow/new">New Workflow</Button>
   </PageHeader>
 
   <DataTableToolbar
@@ -209,7 +213,7 @@
             </Button>
           {/if}
           <Button variant="ghost" size="sm"
-            href={`/workflow/${workflow.id}`}
+            href={`/admin/workflow/${workflow.id}`}
             aria-label={`Edit ${workflow.name}`}
           >
             Edit
@@ -240,21 +244,24 @@
     />
   </section>
 
-  <AlertDialog.Root bind:open={deleteOpen}>
-    <AlertDialog.Content size="sm">
-      <AlertDialog.Header>
-        <AlertDialog.Title>Delete Workflow</AlertDialog.Title>
-        <AlertDialog.Description>
+  <ResponsiveDialog bind:open={deleteOpen} alert>
+    {#snippet body()}
+      <UiAlert.Header>
+        <UiAlert.Title>Delete Workflow</UiAlert.Title>
+        <UiAlert.Description class="max-[49.999rem]:hidden">
           Are you sure you want to delete this workflow? This action cannot be
           undone.
-        </AlertDialog.Description>
-      </AlertDialog.Header>
-      <AlertDialog.Footer>
-        <AlertDialog.Cancel variant="ghost">Cancel</AlertDialog.Cancel>
-        <AlertDialog.Action variant="destructive" onclick={confirmDelete}>
-          Delete
-        </AlertDialog.Action>
-      </AlertDialog.Footer>
-    </AlertDialog.Content>
-  </AlertDialog.Root>
+        </UiAlert.Description>
+      </UiAlert.Header>
+    {/snippet}
+
+    {#snippet footer()}
+      <UiAlert.Footer>
+        <Button variant={isMobileDialog() ? "outline" : "ghost"} type="button" class="max-[49.999rem]:w-full" onclick={() => (deleteOpen = false)}>Cancel</Button>
+        <Button variant="destructive" type="button" class="max-[49.999rem]:order-first max-[49.999rem]:w-full" onclick={confirmDelete}>Delete</Button>
+      </UiAlert.Footer>
+    {/snippet}
+  </ResponsiveDialog>
+</div>
+  </div>
 </div>

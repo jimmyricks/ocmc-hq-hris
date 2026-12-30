@@ -15,6 +15,7 @@
     onchange,
     onclear,
     maxInlineSize = "20rem",
+    triggerClass = "",
     loading = false,
     error = false,
     emptyMessage = "No options found.",
@@ -29,6 +30,7 @@
     onchange: (value: string, checked: boolean) => void;
     onclear?: () => void;
     maxInlineSize?: string;
+    triggerClass?: string;
     loading?: boolean;
     error?: boolean;
     emptyMessage?: string;
@@ -65,7 +67,11 @@
         variant="outline"
         size="sm"
         aria-expanded={open}
-        class="border-dashed"
+        class={cn(
+          "border-dashed bg-transparent dark:bg-transparent",
+          triggerClass,
+          selected.length > 0 && "max-[49.999rem]:bg-primary/10 max-[49.999rem]:text-primary",
+        )}
       >
         <CirclePlusIcon />
         {label}

@@ -6,6 +6,8 @@
   import * as Select from "$lib/components/ui/select/index.js";
   import { untrack } from "svelte";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
+  import * as Drawer from "$lib/components/ui/drawer/index.js";
+  import { MediaQuery } from "svelte/reactivity";
   import * as Tabs from "$lib/components/ui/tabs/index.js";
   import DateRangePicker from "$lib/components/ui/date-range-picker.svelte";
   import UserCombobox from "$lib/components/user-combobox.svelte";
@@ -57,6 +59,9 @@
     onSaved,
     onMembersChanged,
   }: Props = $props();
+
+  const isMobile = new MediaQuery("max-width: 49.999rem");
+  const Ui = $derived(isMobile.current ? Drawer : Dialog);
 
   const appState = useAppState();
   const workspaceContext = $derived(appState.workspaceContext);
@@ -244,20 +249,17 @@
   }
 </script>
 
-<Dialog.Root bind:open>
-  <Dialog.Content
-    class="max-h-[95dvh] max-w-2xl! overflow-y-auto"
-  >
-    <Dialog.Header class="mb-0">
-      <Dialog.Title id={fieldId("project-form-title")}>
+{#snippet formBody()}
+    <Ui.Header class="mb-0 max-[49.999rem]:p-0">
+      <Ui.Title id={fieldId("project-form-title")}>
         {isEdit ? "Configure Project" : "New Project"}
-      </Dialog.Title>
-      <Dialog.Description>
+      </Ui.Title>
+      <Ui.Description class="max-[49.999rem]:hidden">
         {isEdit
           ? "Update project details and manage the people assigned to it."
           : "Choose a type, manager, and schedule for this project."}
-      </Dialog.Description>
-    </Dialog.Header>
+      </Ui.Description>
+    </Ui.Header>
 
     <Tabs.Root bind:value={activeTab} class="mt-4">
       <Tabs.List class="w-full">
@@ -354,12 +356,12 @@
 
             <Field.Field>
               <Field.Label for={fieldId("project-name")}>
-                Project Name <span aria-hidden="true">*</span>
+                Project Name <span class="text-destructive" aria-hidden="true">*</span>
               </Field.Label>
               <Input
                 id={fieldId("project-name")}
                 name="name"
-                class={cn("project-field", showNameError && "border-destructive")}
+                class={cn("project-field text-sm", showNameError && "border-destructive")}
                 bind:value={name}
                 placeholder="Project name"
                 required
@@ -383,7 +385,7 @@
 
             <Field.Field>
               <Field.Label for={fieldId("project-manager")}>
-                Project Manager <span aria-hidden="true">*</span>
+                Project Manager <span class="text-destructive" aria-hidden="true">*</span>
               </Field.Label>
               <UserCombobox
                 id={fieldId("project-manager")}
@@ -438,7 +440,7 @@
               <Textarea
                 id={fieldId("project-description")}
                 name="description"
-                class="min-h-24 resize-none project-field"
+                class="min-h-24 resize-none text-sm project-field"
                 bind:value={description}
                 placeholder="Add project details..."></Textarea>
             </Field.Field>
@@ -577,11 +579,15 @@
         </Tabs.Content>
       {/if}
     </Tabs.Root>
+{/snippet}
 
-    <Dialog.Footer class="gap-2 mt-8">
+{#snippet formFooter()}
+    <Ui.Footer class="gap-2 mt-8 max-[49.999rem]:mt-0">
       {#if activeTab !== "members"}
-        <Button variant="ghost"
+        <Button
+          variant={isMobile.current ? "outline" : "ghost"}
           type="button"
+          class="max-[49.999rem]:w-full"
           onclick={() => (open = false)}
         >
           Cancel
@@ -590,6 +596,7 @@
           type="submit"
           form={fieldId("project-form")}
           disabled={saving}
+          class="max-[49.999rem]:order-first max-[49.999rem]:w-full"
         >
           <SaveIcon class="size-4" aria-hidden="true" />
           {saving ? "Saving..." : isEdit ? "Save Changes" : "Create Project"}
@@ -597,14 +604,32 @@
       {:else}
         <Button
           type="button"
+          class="max-[49.999rem]:w-full"
           onclick={() => (open = false)}
         >
           Done
         </Button>
       {/if}
-    </Dialog.Footer>
-  </Dialog.Content>
-</Dialog.Root>
+    </Ui.Footer>
+{/snippet}
+
+{#if isMobile.current}
+  <Drawer.Root bind:open direction="bottom">
+    <Drawer.Content class="max-h-[90dvh] gap-0 p-0 [&>div:first-child]:!hidden">
+      <div class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4 pb-10 [mask-image:linear-gradient(to_bottom,black_calc(100%_-_2rem),transparent)]">
+        {@render formBody()}
+      </div>
+      {@render formFooter()}
+    </Drawer.Content>
+  </Drawer.Root>
+{:else}
+  <Dialog.Root bind:open>
+    <Dialog.Content class="max-h-[95dvh] max-w-2xl! overflow-y-auto">
+      {@render formBody()}
+      {@render formFooter()}
+    </Dialog.Content>
+  </Dialog.Root>
+{/if}
 
 <style>
   .project-field:user-invalid {

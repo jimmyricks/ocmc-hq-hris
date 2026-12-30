@@ -13,10 +13,12 @@
     type RowData,
   } from "@tanstack/svelte-table";
   import * as Table from "$lib/components/ui/table/index.js";
+  import * as Avatar from "$lib/components/ui/avatar/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Badge } from "$lib/components/ui/badge/index.js";
   import type { BadgeVariant } from "$lib/components/ui/badge/badge.svelte";
   import DataTableEmptyState from "$lib/components/data-table-empty-state.svelte";
+  import { timeAgo as formatTimeAgo } from "$lib/timeago.js";
   import DataTableFrame from "$lib/components/data-table-frame.svelte";
   import TaskSelectCheckbox from "$lib/components/task-manager/project-task-table/task-select-checkbox.svelte";
 
@@ -33,9 +35,12 @@
     mobileColumns,
     hideMobileDetailLabels = false,
     mobileRowActions = true,
+    mobileLayout = "default",
+    rowAvatars,
     onRowClick,
     rowActions,
     rowActionsLabel = "Actions",
+    timeAgo,
     selectable = false,
     rowKey,
     class: className,
@@ -59,9 +64,12 @@
     mobileColumns?: string[];
     hideMobileDetailLabels?: boolean;
     mobileRowActions?: boolean;
+    mobileLayout?: "default" | "stacked";
+    rowAvatars?: (row: TData) => { id: string; name: string; avatar_url?: string | null }[];
     onRowClick?: (row: TData) => void;
     rowActions?: Snippet<[TData]>;
     rowActionsLabel?: string;
+    timeAgo?: (row: TData) => string | Date | null | undefined;
     selectable?: boolean;
     rowKey?: (row: TData) => string;
     class?: string;
@@ -184,7 +192,7 @@
             )}
             <Table.Head
               scope="col"
-              class={`text-sm font-semibold leading-normal ${
+              class={`text-sm font-medium leading-normal ${
                 header.column.id === "select" ? "data-table-select-col " : ""
               }${headerColumnIndex === 0 ? "data-table-primary-col " : ""}${
                 header.column.getCanSort()
@@ -205,7 +213,7 @@
                 <Button
                   variant="ghost"
                   size={size === "sm" ? "sm" : "default"}
-                  class="w-full justify-start px-0 font-semibold"
+                  class="w-full justify-start px-0 font-medium"
                   onclick={header.column.getToggleSortingHandler()}
                 >
                   <FlexRender {header} />
@@ -220,9 +228,17 @@
           {#if rowActions}
             <Table.Head
               scope="col"
-              class={`text-right text-sm font-semibold leading-normal ${size === "sm" ? "py-3" : ""}`}
+              class={`text-right text-sm font-medium leading-normal ${size === "sm" ? "py-3" : ""}`}
             >
-              {rowActionsLabel}
+              <span class="sr-only">{rowActionsLabel}</span>
+            </Table.Head>
+          {/if}
+          {#if timeAgo}
+            <Table.Head
+              scope="col"
+              class={`whitespace-nowrap text-right text-sm font-medium leading-normal ${size === "sm" ? "py-3" : ""}`}
+            >
+              <span class="sr-only">Updated</span>
             </Table.Head>
           {/if}
         </Table.Row>
@@ -287,6 +303,70 @@
                   row.original,
                 )}
                 {@const showMobileActions = rowActions && mobileRowActions}
+                {#if mobileLayout === "stacked"}
+                  {@const stackPrimary = mobileDetailItems.find((item) => !item.badgeVariant) ?? primaryDetail}
+                  {@const stackSecondary = mobileDetailItems.filter((item) => item !== stackPrimary)}
+                  <div class="data-table-mobile-summary">
+                    <div class="flex min-w-0 flex-1 flex-col gap-1">
+                      <div class="flex min-w-0 items-center justify-between gap-3">
+                        <div class="min-w-0 truncate text-base font-normal">
+                          {String(columns[0]?.value(row.original) ?? "")}
+                        </div>
+                        {#if stackSecondary.length}
+                          <div class="flex shrink-0 items-center gap-2">
+                            {#each stackSecondary as item (item.detail.id)}
+                              {#if item.badgeVariant}
+                                <Badge variant={item.badgeVariant} class="font-normal">{String(item.value)}</Badge>
+                              {:else}
+                                <span class="text-sm font-normal">{String(item.value)}</span>
+                              {/if}
+                            {/each}
+                          </div>
+                        {/if}
+                      </div>
+                      {#if rowAvatars}
+                        {@const avatars = rowAvatars(row.original)}
+                        <div class="flex min-w-0 items-center justify-between gap-3 text-sm font-normal text-foreground/65">
+                          <div class="flex min-w-0 items-center gap-2">
+                            {#if avatars.length}
+                              <Avatar.Group aria-label={`${avatars.length} employees`}>
+                                {#each avatars.slice(0, 4) as person (person.id)}
+                                  <Avatar.Root size="sm">
+                                    {#if person.avatar_url}
+                                      <Avatar.Image src={person.avatar_url} alt="" />
+                                    {/if}
+                                    <Avatar.Fallback seed={person.id}>
+                                      {person.name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "?"}
+                                    </Avatar.Fallback>
+                                  </Avatar.Root>
+                                {/each}
+                                {#if avatars.length > 4}
+                                  <Avatar.GroupCount>+{avatars.length - 4}</Avatar.GroupCount>
+                                {/if}
+                              </Avatar.Group>
+                            {/if}
+                          </div>
+                          {#if stackPrimary}
+                            <span class="shrink-0 font-normal">{String(stackPrimary.value)}</span>
+                          {/if}
+                        </div>
+                      {:else if stackPrimary || mobileDescription}
+                        <div class="truncate text-sm font-normal text-foreground/65">
+                          {#if stackPrimary}
+                            <span class="font-normal">{String(stackPrimary?.value)}</span>
+                          {/if}
+                          {#if stackPrimary && mobileDescription} · {/if}
+                          {mobileDescription ?? ""}
+                        </div>
+                      {/if}
+                    </div>
+                    {#if showMobileActions}
+                      <div class="data-table-row-actions flex shrink-0 items-center gap-1">
+                        {@render rowActions?.(row.original)}
+                      </div>
+                    {/if}
+                  </div>
+                {:else}
                 <div class="data-table-mobile-summary">
                   <div class="flex min-w-0 flex-1 flex-col gap-0.5">
                     <div class="flex items-center gap-2">
@@ -353,6 +433,7 @@
                     </div>
                   {/if}
                 </div>
+                {/if}
               {:else if cellBadgeVariant}
                 <Badge variant={cellBadgeVariant}>
                   <FlexRender {cell} />
@@ -371,12 +452,20 @@
               </div>
             </Table.Cell>
           {/if}
+          {#if timeAgo}
+            <Table.Cell
+              class="whitespace-nowrap text-right text-sm text-muted-foreground"
+              title={formatTimeAgo(timeAgo(row.original)) ? String(timeAgo(row.original)) : undefined}
+            >
+              {formatTimeAgo(timeAgo(row.original))}
+            </Table.Cell>
+          {/if}
         </Table.Row>
       {:else}
         <Table.Row>
           <Table.Cell
             colspan={Math.max(
-              columns.length + (selectable ? 1 : 0) + (rowActions ? 1 : 0),
+              columns.length + (selectable ? 1 : 0) + (rowActions ? 1 : 0) + (timeAgo ? 1 : 0),
               1,
             )}
             class="text-center"

@@ -268,6 +268,15 @@ class PayProfile(BaseModel):
 
 class PayProfileListItem(PayProfile):
     task_rate_count: int
+    updated_at: Optional[datetime] = None
+
+
+class PayrollSetupStatus(BaseModel):
+    active_employee_count: int
+    task_type_count: int
+    missing_pay_type_count: int
+    missing_monthly_base_rate_count: int
+    missing_task_rate_count: int
 
 
 class PayrollPeriodActionResponse(BaseModel):
@@ -346,9 +355,16 @@ class HrPayrollSummary(BaseModel):
     payslip_total: Money
 
 
+class PeriodEmployee(BaseModel):
+    user_id: str
+    name: str
+    avatar_url: str | None = None
+
+
 class PeriodOverviewRow(PayrollPeriodRead):
     run_count: int
     task_count: int
+    employees: list[PeriodEmployee] = []
     review_run_count: int
     awaiting_payment_run_count: int
     paid_run_count: int

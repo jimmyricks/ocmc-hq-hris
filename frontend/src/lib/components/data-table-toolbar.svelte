@@ -9,6 +9,7 @@
     placeholder,
     value,
     onsearch,
+    searchClass = "",
     children,
   }: {
     label: string;
@@ -16,6 +17,7 @@
     placeholder: string;
     value: string;
     onsearch: (value: string) => void;
+    searchClass?: string;
     children?: Snippet;
   } = $props();
 
@@ -28,11 +30,12 @@
   </div>
   <div class="data-table-toolbar-search">
     <label class="sr-only" for={searchId}>{searchLabel}</label>
-    <InputGroup.Root>
-      <InputGroup.Addon align="inline-start">
-        <SearchIcon aria-hidden="true" />
+    <InputGroup.Root class={searchClass}>
+      <InputGroup.Addon>
+        <SearchIcon />
       </InputGroup.Addon>
       <InputGroup.Input
+        class="h-full text-sm"
         id={searchId}
         type="search"
         {placeholder}

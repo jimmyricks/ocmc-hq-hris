@@ -66,13 +66,7 @@
 
   const appState = useAppState();
   const user = $derived(appState.user);
-  const workspaceContext = $derived(appState.workspaceContext);
   const isAdmin = $derived(appState.isSystemAdmin);
-  const canAccessInventory = $derived(
-    isAdmin ||
-      Boolean(workspaceContext?.can_manage),
-  );
-
   let view = $state("items");
   let loading = $state(true);
   let saving = $state(false);
@@ -181,7 +175,7 @@
       ]);
       return { items, groups, requests, receipts };
     },
-    enabled: Boolean(getToken()) && canAccessInventory,
+    enabled: Boolean(getToken()),
   }));
   const itemColumns = [
     { id: "name", label: "Item", value: (item: InventoryItem) => item.name, sortable: false },
@@ -283,9 +277,6 @@
     if (!getToken()) {
       void goto("/login");
       return;
-    }
-    if (!canAccessInventory) {
-      void goto("/dashboard");
     }
   });
 
@@ -606,7 +597,9 @@
 
 <svelte:window onkeydown={handleDrawerKeydown} />
 
-<div class="flex w-full min-w-0 flex-col gap-5">
+<div class="page-canvas" data-layout-label="Inventory canvas">
+  <div class="page-canvas-scroll scroll-fade no-scrollbar">
+  <div class="flex w-full min-w-0 flex-col gap-5">
   <PageHeader
     title={view === "items" ? "Items" : view === "requests" ? "Purchase Requests" : "Inventory"}
   >
@@ -657,6 +650,7 @@
       <DataTable
         data={visibleItems}
         columns={itemColumns}
+        timeAgo={(row) => row.updated_at}
         mobileColumns={["code", "group", "status"]}
         caption="Inventory Items"
         emptyText={items.length ? "No items match your search." : "No items yet"}
@@ -697,6 +691,7 @@
       <DataTable
         data={visibleStock}
         columns={stockColumns}
+        timeAgo={(row) => row.updated_at}
         mobileColumns={["group", "on-hand", "reorder"]}
         caption="Inventory Stock"
         emptyText={items.length
@@ -737,6 +732,7 @@
       <DataTable
         data={visibleRequests}
         columns={requestColumns}
+        timeAgo={(row) => row.updated_at}
         caption="Purchase Requests"
         emptyText={requests.length
           ? "No matching purchase requests"
@@ -750,6 +746,8 @@
       />
     {/if}
   {/if}
+  </div>
+  </div>
 </div>
 
 <Sheet.Root bind:open={panelOpen}>

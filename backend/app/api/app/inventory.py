@@ -142,12 +142,23 @@ async def update_group(
     return {"data": await _run(services.save_group(db, user, payload.model_dump(exclude_unset=True), group_id))}
 
 
-@router.get("/purchase-requests", response_model=DataResponse[list[PurchaseRequestRead]])
+@router.get("/purchase-requests", response_model=PagedEnvelope[PurchaseRequestRead])
 async def list_requests(
+    page: int = Query(1, ge=1),
+    page_size: int | None = Query(None, ge=1, le=100),
     user: CurrentUser = Depends(require_authenticated_user),
     db: AsyncSession = Depends(get_db),
 ):
-    return {"data": await services.list_requests(db, user)}
+    result = await services.list_requests(db, user, page=page, page_size=page_size)
+    if isinstance(result, dict):
+        return {
+            "status": "success",
+            "data": result["items"],
+            "total": result["total"],
+            "page": page,
+            "page_size": page_size,
+        }
+    return {"status": "success", "data": result}
 
 
 @router.post("/purchase-requests", response_model=DataResponse[PurchaseRequestRead])
@@ -188,12 +199,23 @@ async def request_action(
     return {"data": await _run(services.request_action(db, user, request_id, payload.action or "", payload.reason))}
 
 
-@router.get("/receipts", response_model=DataResponse[list[PurchaseReceiptRead]])
+@router.get("/receipts", response_model=PagedEnvelope[PurchaseReceiptRead])
 async def list_receipts(
+    page: int = Query(1, ge=1),
+    page_size: int | None = Query(None, ge=1, le=100),
     user: CurrentUser = Depends(require_authenticated_user),
     db: AsyncSession = Depends(get_db),
 ):
-    return {"data": await services.list_receipts(db, user)}
+    result = await services.list_receipts(db, user, page=page, page_size=page_size)
+    if isinstance(result, dict):
+        return {
+            "status": "success",
+            "data": result["items"],
+            "total": result["total"],
+            "page": page,
+            "page_size": page_size,
+        }
+    return {"status": "success", "data": result}
 
 
 @router.post("/receipts", response_model=DataResponse[PurchaseReceiptRead])

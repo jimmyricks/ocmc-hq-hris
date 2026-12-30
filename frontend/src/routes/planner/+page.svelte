@@ -1,15 +1,21 @@
 <script lang="ts">
   import * as Card from "$lib/components/ui/card/index.js";
+  import * as Avatar from "$lib/components/ui/avatar/index.js";
   import * as Empty from "$lib/components/ui/empty/index.js";
-  import * as Item from "$lib/components/ui/item/index.js";
   import * as Alert from "$lib/components/ui/alert/index.js";
   import { Skeleton } from "$lib/components/ui/skeleton/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
-  import PageHeader from "$lib/components/page-header.svelte";
-  import { Badge } from "$lib/components/ui/badge/index.js";
   import * as Select from "$lib/components/ui/select/index.js";
+  import * as Sheet from "$lib/components/ui/sheet/index.js";
+  import FloatingTabBar, { type FloatingTabItem } from "$lib/components/floating-tab-bar.svelte";
+  import CalendarDaysIcon from "@lucide/svelte/icons/calendar-days";
+  import LayoutGridIcon from "@lucide/svelte/icons/layout-grid";
+  import ListIcon from "@lucide/svelte/icons/list";
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
+  import { browser } from "$app/environment";
+  import { MediaQuery } from "svelte/reactivity";
+  import { createQuery, useQueryClient } from "@tanstack/svelte-query";
   import { getToken } from "$lib/auth";
   import TaskDetailModal from "$lib/components/task-manager/task-detail-modal.svelte";
   import MonthCalendar from "./month-calendar.svelte";
@@ -21,6 +27,7 @@
   import { lookupUsers } from "$lib/api/users";
   import type { PlannerActivity } from "$lib/workspaces/types";
   import { useAppState } from "$lib/app-state.svelte.js";
+  import { avatarUrlForUser } from "$lib/user-avatar-cache.svelte.js";
   import { listAllProjects } from "$lib/api/project-tasks";
   import type { Project } from "$lib/task-manager/types.js";
   import {
@@ -33,10 +40,7 @@
     startOfWeekKey,
   } from "./planner-date-utils.js";
 
-  let projects = $state<Project[]>([]);
-  let activities = $state<PlannerActivity[]>([]);
-  let loading = $state(true);
-  let errorMessage = $state("");
+
   let month = $state(
     new Date(new Date().getFullYear(), new Date().getMonth(), 1),
   );
@@ -44,18 +48,62 @@
   let projectFilters = $state<string[]>([]);
   let teamFilters = $state<string[]>([]);
   let workspaceFilters = $state<string[]>([]);
-  let view = $state<"month" | "day" | "agenda">("month");
+  type PlannerView = "month" | "day" | "agenda";
+  let view = $state<PlannerView>("month");
+  const plannerViews: FloatingTabItem<PlannerView>[] = [
+    { key: "month", label: "Month", icon: CalendarDaysIcon },
+    { key: "day", label: "Week board", icon: LayoutGridIcon },
+    { key: "agenda", label: "Agenda", icon: ListIcon },
+  ];
+  const isMobile = new MediaQuery("max-width: 49.999rem");
+  let drawerOpen = $state(false);
 
   let detailOpen = $state(false);
   let detailTaskId = $state<string | null>(null);
   const appState = useAppState();
+  const queryClient = useQueryClient();
   const workspaceContext = $derived(appState.workspaceContext);
   let activityOpen = $state(false);
-  let loadGeneration = 0;
-  let directoryUsers = $state<
-    Array<{ id: string; username: string; full_name: string }>
-  >([]);
-  let insightPanelsOpen = $state(true);
+
+  const activityRange = $derived.by(() => {
+    const first = new Date(month.getFullYear(), month.getMonth(), 1);
+    const offset = (first.getDay() + 6) % 7;
+    const rangeStart = new Date(first);
+    rangeStart.setDate(first.getDate() - offset);
+    const rangeEnd = new Date(rangeStart);
+    rangeEnd.setDate(rangeStart.getDate() + 42);
+    return { start: rangeStart.toISOString(), end: rangeEnd.toISOString() };
+  });
+  const projectsQuery = createQuery(() => ({
+    queryKey: ["projects", "list"],
+    queryFn: () => listAllProjects(),
+    enabled: browser,
+  }));
+  const activitiesQuery = createQuery(() => ({
+    queryKey: ["planner", "activities", activityRange.start, activityRange.end],
+    queryFn: () => workspaceApi.getPlannerActivities(activityRange.start, activityRange.end),
+    enabled: browser,
+  }));
+  const usersQuery = createQuery(() => ({
+    queryKey: ["users", "directory", "planner"],
+    queryFn: () => lookupUsers({ page: 1, pageSize: 100 }).catch(() => []),
+    enabled: browser,
+  }));
+  let projects = $derived(projectsQuery.data ?? []);
+  let activities = $derived(activitiesQuery.data ?? []);
+  let loading = $derived(projectsQuery.isPending || activitiesQuery.isPending);
+  let errorMessage = $derived(
+    projectsQuery.isError || activitiesQuery.isError
+      ? "The planner couldn't load. Refresh to try again."
+      : "",
+  );
+  let directoryUsers = $derived(
+    (usersQuery.data ?? []).map((user) => ({
+      id: user.id,
+      username: user.username ?? "",
+      full_name: user.full_name ?? user.username ?? user.id,
+    })),
+  );
   const canManage = $derived(
     Boolean(
       workspaceContext?.capabilities?.can_manage_active_workspace ??
@@ -164,7 +212,6 @@
   function changeMonth(amount: number) {
     month = new Date(month.getFullYear(), month.getMonth() + amount, 1);
     selectedDate = dateKey(month);
-    load();
   }
 
   function changeSelectedDay(amount: number) {
@@ -176,8 +223,12 @@
       next.getMonth() !== month.getMonth()
     ) {
       month = new Date(next.getFullYear(), next.getMonth(), 1);
-      load();
     }
+  }
+
+  function selectDay(key: string) {
+    selectedDate = key;
+    if (isMobile.current) drawerOpen = true;
   }
 
   function stepPeriod(amount: number) {
@@ -189,7 +240,6 @@
     const today = new Date();
     month = new Date(today.getFullYear(), today.getMonth(), 1);
     selectedDate = dateKey(today);
-    load();
   }
 
   function updateFilterValues(
@@ -288,14 +338,28 @@
     return label.charAt(0).toUpperCase() + label.slice(1);
   }
 
-  function dueDateLabel(iso?: string | null) {
-    const date = parsePlannerDate(iso);
-    if (!date) return "No due date";
-    return new Intl.DateTimeFormat("en-US", {
-      weekday: "short",
-      month: "short",
-      day: "numeric",
-    }).format(date);
+  function userInitials(name: string | null | undefined) {
+    if (!name) return "?";
+    return name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part.charAt(0).toUpperCase())
+      .join("");
+  }
+
+  function activityOwner(activity: PlannerActivity) {
+    if (activity.assignee_name) {
+      return {
+        name: activity.assignee_name,
+        userId: activity.assignee_user_id ?? null,
+      };
+    }
+    const person = activity.resources.find(
+      (resource) => resource.resource_type === "person",
+    );
+    if (person) return { name: person.name, userId: person.id };
+    return { name: "Unassigned", userId: null };
   }
 
   onMount(() => {
@@ -303,51 +367,8 @@
       goto("/login");
       return;
     }
-    load();
+    void appState.ensureBoot();
   });
-
-  $effect(() => {
-    insightPanelsOpen = view === "month";
-  });
-
-  async function load() {
-    const generation = ++loadGeneration;
-    loading = true;
-    errorMessage = "";
-    try {
-      const first = new Date(month.getFullYear(), month.getMonth(), 1);
-      const offset = (first.getDay() + 6) % 7;
-      const rangeStart = new Date(first);
-      rangeStart.setDate(first.getDate() - offset);
-      const rangeEnd = new Date(rangeStart);
-      rangeEnd.setDate(rangeStart.getDate() + 42);
-      const [projectData, activityData, boot, users] = await Promise.all([
-        listAllProjects(),
-        workspaceApi.getPlannerActivities(
-          rangeStart.toISOString(),
-          rangeEnd.toISOString(),
-        ),
-        appState.ensureBoot(),
-        lookupUsers({ page: 1, pageSize: 100 }).catch(() => []),
-      ]);
-      if (generation !== loadGeneration) return;
-      projects = projectData;
-      activities = activityData;
-      directoryUsers = users.map((user) => ({
-        id: user.id,
-        username: user.username ?? "",
-        full_name: user.full_name ?? user.username ?? user.id,
-      }));
-      const contextData = boot?.workspace_context;
-      if (!contextData) throw new Error("Department access could not be loaded");
-    } catch (error) {
-      if (generation !== loadGeneration) return;
-      console.error("Failed to load planner:", error);
-      errorMessage = "The planner couldn't load. Refresh to try again.";
-    } finally {
-      if (generation === loadGeneration) loading = false;
-    }
-  }
 </script>
 
 <svelte:head>
@@ -512,31 +533,92 @@
   </svg>
 {/snippet}
 
-<div class="planner flex flex-col gap-6">
-  <PageHeader title="Planner">
-    {#if canManage}
-      <Button size="sm"
-        type="button"
-        onclick={openActivityComposer}
+{#snippet activityCard(activity: PlannerActivity)}
+  {@const owner = activityOwner(activity)}
+  {@const ownerAvatar = owner.userId ? avatarUrlForUser(owner.userId) : null}
+  <article class="feed-card activity-feed-card">
+    <header class="feed-card-header">
+      <span
+        class="feed-card-icon"
+        style="color: {activity.workspace.color}"
+        aria-hidden="true"
       >
-        <!-- if mobile: + Activity -->
-        <!-- else: Add Activity -->
-        {@render calendarDaysIcon("size-4")}
-        Add Activity
-      </Button>
-    {/if}
-  </PageHeader>
+        {#if activity.source_type === "task"}
+          {@render clipboardDocumentListIcon("")}
+        {:else}
+          {@render calendarDaysIcon("")}
+        {/if}
+      </span>
+      <h3>
+        <button
+          type="button"
+          class="feed-title-button"
+          onclick={() => openActivity(activity)}
+        >
+          {activity.title}
+        </button>
+      </h3>
+    </header>
 
-  <!-- Filters -->
+    <footer class="feed-card-footer">
+      <div class="feed-assignee">
+        <Avatar.Root size="sm">
+          {#if ownerAvatar}
+            <Avatar.Image src={ownerAvatar} alt="" />
+          {/if}
+          <Avatar.Fallback seed={owner.userId ?? owner.name}>
+            {userInitials(owner.name)}
+          </Avatar.Fallback>
+        </Avatar.Root>
+        <div>
+          <strong>{owner.name}</strong>
+        </div>
+      </div>
+    </footer>
+  </article>
+{/snippet}
+
+<div class="planner">
   <div
-    class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"
+    class="planner-header flex flex-wrap items-center justify-between gap-3"
+    data-layout-label="Planner header"
+    data-label-placement="center"
   >
-    <div class="flex flex-wrap items-center gap-2">
-      <div class="flex items-center gap-2">
+    <div class="flex w-full min-w-0 items-center justify-between gap-3 sm:w-auto sm:justify-start">
+      <div class="inline-flex shrink-0 items-stretch gap-1.5">
+        <Button variant="outline" size="icon-sm"
+          type="button"
+          aria-label={view === "day" ? "Previous week" : "Previous month"}
+          onclick={() => stepPeriod(-1)}
+        >
+          {@render chevronLeftIcon("size-4")}
+        </Button>
+        <Button variant="outline" size="sm"
+          type="button"
+          onclick={goToToday}
+        >
+          Today
+        </Button>
+        <Button variant="outline" size="icon-sm"
+          type="button"
+          aria-label={view === "day" ? "Next week" : "Next month"}
+          onclick={() => stepPeriod(1)}
+        >
+          {@render chevronRightIcon("size-4")}
+        </Button>
+      </div>
+
+      <h1 class="min-w-0 truncate text-right text-xl font-semibold tracking-tight sm:text-left">
+        {periodHeading}
+      </h1>
+    </div>
+
+    <div class="flex w-full min-w-0 flex-nowrap items-center gap-2 overflow-x-auto sm:w-auto sm:flex-wrap sm:overflow-visible">
+      <div class="hidden sm:block">
         <Select.Root
           type="single"
           value={view}
-          onValueChange={(v) => (view = v as typeof view)}
+          onValueChange={(v) => (view = v as PlannerView)}
           items={[
             { value: "month", label: "Month" },
             { value: "day", label: "Week Board" },
@@ -580,6 +662,16 @@
         onclear={clearTeamFilters}
         maxInlineSize="16rem"
       />
+
+      {#if canManage}
+        <Button size="sm"
+          type="button"
+          onclick={openActivityComposer}
+        >
+          {@render calendarDaysIcon("size-4")}
+          Add Activity
+        </Button>
+      {/if}
     </div>
   </div>
 
@@ -589,52 +681,14 @@
     </Alert.Root>
   {/if}
 
-  <div
-    class={insightPanelsOpen
-      ? "grid grid-cols-1 items-start gap-5 2xl:grid-cols-[minmax(0,1fr)_310px]"
-      : "grid grid-cols-1 items-start gap-5"}
-  >
-    <Card.Root role="region" class="min-w-0 py-0">
-      <div
-        class="flex items-center gap-3 border-b border-border/70 p-4 sm:px-5"
-      >
-        <!-- Month navigation -->
-        <div class="inline-flex items-stretch shrink-0">
-          <Button variant="outline" size="icon-sm"
-            type="button"
-            aria-label={view === "day" ? "Previous week" : "Previous month"}
-            onclick={() => stepPeriod(-1)}
-          >
-            {@render chevronLeftIcon("size-4")}
-          </Button>
-          <Button variant="outline" size="sm"
-            type="button"
-            onclick={goToToday}
-          >
-            Today
-          </Button>
-          <Button variant="outline" size="icon-sm"
-            type="button"
-            aria-label={view === "day" ? "Next week" : "Next month"}
-            onclick={() => stepPeriod(1)}
-          >
-            {@render chevronRightIcon("size-4")}
-          </Button>
-        </div>
-
-        <h2 class="min-w-0 truncate text-xl font-semibold tracking-tight">
-          {periodHeading}
-        </h2>
-        <Button variant="outline" size="sm"
-          type="button"
-          class="ml-auto"
-          aria-expanded={insightPanelsOpen}
-          onclick={() => (insightPanelsOpen = !insightPanelsOpen)}
-        >
-          {insightPanelsOpen ? "Hide panels" : "Show panels"}
-        </Button>
-      </div>
-
+  <div class="planner-body">
+    <section
+      class="planner-calendar"
+      data-layout-label="Calendar section"
+      data-label-placement="center"
+      aria-label="Calendar"
+    >
+    <Card.Root role="region" class="min-w-0 flex-1 py-0 min-h-0">
       {#if view === "month"}
         <MonthCalendar
           activities={filteredActivities}
@@ -643,6 +697,7 @@
           bind:selectedDate
           {activityTimeLabel}
           onOpenActivity={openActivity}
+          onSelectDay={selectDay}
         />
       {:else if view === "day"}
         <ResourceWeekView
@@ -666,36 +721,40 @@
         />
       {/if}
     </Card.Root>
+    </section>
 
-    {#if insightPanelsOpen}
-      <div class="flex min-w-0 flex-col gap-5">
-        <Card.Root role="region" class="min-w-0 py-0">
-          <Card.Header class="flex flex-row items-center justify-between gap-3 p-5 pb-3 pt-5">
-            <div class="min-w-0">
-              <Card.Title>Selected Day</Card.Title>
-              <Card.Description>
-                {new Date(`${selectedDate}T00:00:00`).toLocaleDateString(
-                  "en-US",
-                  {
-                    weekday: "long",
-                    month: "long",
-                    day: "numeric",
-                  },
-                )}
-              </Card.Description>
-            </div>
-            <div class="flex shrink-0 items-center gap-2">
-              {#if !loading && selectedActivities.length > 0}
-                <Badge variant="secondary">{selectedActivities.length}</Badge>
-              {/if}
-              {@render calendarDaysIcon("size-5 text-primary")}
-            </div>
-          </Card.Header>
-          <Card.Content class="px-5 pb-5">
+    <aside
+      class="planner-details flex min-w-0 flex-col"
+      data-layout-label="Details section"
+      data-label-placement="center"
+      aria-label="Details"
+    >
+      <div class="details-scroll scroll-fade flex min-w-0 flex-col gap-5">
+        {@render detailsPanels()}
+      </div>
+    </aside>
+  </div>
+</div>
+
+{#snippet detailsPanels()}
+        <section class="planner-panel min-w-0 shrink-0" aria-label="Selected day">
+          <div class="planner-panel-heading">
+            <h2>Selected Day</h2>
+            <p>
+              {new Date(`${selectedDate}T00:00:00`).toLocaleDateString(
+                "en-US",
+                {
+                  weekday: "long",
+                  month: "long",
+                  day: "numeric",
+                },
+              )}
+            </p>
+          </div>
             {#if loading}
-              <div class="space-y-3">
-                <Skeleton class="h-12 w-full" aria-hidden="true"></Skeleton>
-                <Skeleton class="h-12 w-full" aria-hidden="true"></Skeleton>
+              <div class="planner-card-list">
+                <Skeleton class="h-44 w-full rounded-3xl" aria-hidden="true"></Skeleton>
+                <Skeleton class="h-44 w-full rounded-3xl" aria-hidden="true"></Skeleton>
               </div>
             {:else if selectedActivities.length === 0}
               <Empty.Root class="p-5">
@@ -705,64 +764,23 @@
                 </Empty.Header>
               </Empty.Root>
             {:else}
-              <Item.Group class="w-full gap-2">
+              <div class="planner-card-list">
                 {#each selectedActivities as activity (activity.id)}
-                  <Item.Root
-                    role="listitem"
-                    class="planner-activity-row border-border"
-                    style="--activity-color: {activity.workspace.color}"
-                  >
-                    {#snippet child({ props })}
-                      <button
-                        type="button"
-                        {...props}
-                        onclick={() => openActivity(activity)}
-                      >
-                        <Item.Content class="min-w-0 items-start gap-1.5">
-                          <Item.Title class="w-full truncate" title={activity.title}>
-                            {activity.title}
-                          </Item.Title>
-                          <div class="flex w-full min-w-0 flex-wrap gap-1.5">
-                            {#each activityDetailLabels(activity) as label, index (index)}
-                              <Badge
-                                variant={index === 0 ? "soft" : "secondary"}
-                                class="max-w-full truncate"
-                                title={label}
-                              >
-                                {label}
-                              </Badge>
-                            {/each}
-                          </div>
-                        </Item.Content>
-                      </button>
-                    {/snippet}
-                  </Item.Root>
+                  {@render activityCard(activity)}
                 {/each}
-              </Item.Group>
+              </div>
             {/if}
-          </Card.Content>
-        </Card.Root>
+        </section>
 
-        <Card.Root role="region" class="min-w-0 py-0">
-          <Card.Header class="flex flex-row items-center justify-between gap-3 p-5 pb-3 pt-5">
-            <div class="min-w-0">
-              <Card.Title>Coming Up</Card.Title>
-              <Card.Description>
-                Next Two Weeks
-              </Card.Description>
-            </div>
-            <div class="flex shrink-0 items-center gap-2">
-              {#if !loading && nextUp.length > 0}
-                <Badge variant="secondary">{nextUp.length}</Badge>
-              {/if}
-              {@render calendarDaysIcon("size-5 text-primary")}
-            </div>
-          </Card.Header>
-          <Card.Content class="px-5 pb-5">
+        <section class="planner-panel min-w-0 shrink-0" aria-label="Coming up">
+          <div class="planner-panel-heading">
+            <h2>Coming Up</h2>
+            <p>Next two weeks</p>
+          </div>
             {#if loading}
               <div class="space-y-3">
                 {#each Array.from({ length: 3 }) as _, i (i)}
-                  <Skeleton class="h-10 w-full" aria-hidden="true"></Skeleton>
+                  <Skeleton class="h-44 w-full rounded-3xl" aria-hidden="true"></Skeleton>
                 {/each}
               </div>
             {:else if nextUp.length === 0}
@@ -774,46 +792,27 @@
                 </Empty.Header>
               </Empty.Root>
             {:else}
-              <Item.Group class="gap-3">
+              <div class="planner-card-list">
                 {#each nextUp as activity (activity.id)}
-                  <Item.Root size="sm" role="listitem" class="text-left">
-                    {#snippet child({ props })}
-                      <button
-                        type="button"
-                        {...props}
-                        onclick={() => openActivity(activity)}
-                      >
-                        <Item.Media class="mt-0.5 self-start">
-                          <span
-                            class="size-2 rounded-full"
-                            style="background: {activity.workspace.color}"
-                          ></span>
-                        </Item.Media>
-                        <Item.Content class="min-w-0">
-                          <Item.Title class="w-full truncate">
-                            {activity.title}
-                          </Item.Title>
-                          <Item.Description class="truncate">
-                            {activitySubtitle(activity)}
-                          </Item.Description>
-                        </Item.Content>
-                        <Item.Actions class="ml-auto shrink-0">
-                          <span class="text-xs font-medium text-foreground/60">
-                            {dueDateLabel(activity.starts_at)}
-                          </span>
-                        </Item.Actions>
-                      </button>
-                    {/snippet}
-                  </Item.Root>
+                  {@render activityCard(activity)}
                 {/each}
-              </Item.Group>
+              </div>
             {/if}
-          </Card.Content>
-        </Card.Root>
-      </div>
-    {/if}
-  </div>
-</div>
+        </section>
+{/snippet}
+
+<Sheet.Root bind:open={drawerOpen}>
+  <Sheet.Content side="bottom" class="max-h-[80dvh] gap-0 p-0">
+    <Sheet.Header class="sr-only">
+      <Sheet.Title>Selected day and coming up</Sheet.Title>
+    </Sheet.Header>
+    <div class="flex min-h-0 flex-col gap-5 overflow-y-auto p-4 pb-8">
+      {@render detailsPanels()}
+    </div>
+  </Sheet.Content>
+</Sheet.Root>
+
+<FloatingTabBar items={plannerViews} bind:value={view} label="Planner views" />
 
 <TaskDetailModal
   bind:open={detailOpen}
@@ -824,21 +823,136 @@
 
 <ActivityComposerModal
   bind:open={activityOpen}
-  onCreated={load}
+  onCreated={() => queryClient.invalidateQueries({ queryKey: ["planner", "activities"] })}
 />
 
 <style>
-  .planner-activity-row {
-    border: 1px solid var(--color-border);
-    background-color: color-mix(
-      in oklab,
-      var(--activity-color) 10%,
-      var(--color-card)
-    );
+  .planner-panel {
+    display: grid;
+    gap: 0.85rem;
+    align-content: start;
   }
 
-  .planner-activity-row:hover {
-    border-color: var(--activity-color);
+  .planner-panel-heading h2 {
+    margin: 0;
+    font-size: 1.125rem;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+  }
+
+  .planner-panel-heading p {
+    margin: 0.15rem 0 0;
+    color: color-mix(in oklab, var(--foreground) 62%, transparent);
+    font-size: 0.9rem;
+    line-height: 1.35;
+  }
+
+  .planner-card-list {
+    display: grid;
+    gap: 0.4rem;
+  }
+
+  .feed-card {
+    container-type: inline-size;
+    display: grid;
+    align-content: start;
+    gap: 0.55rem;
+    padding: 0.65rem 0.8rem;
+    border: 1px solid color-mix(in oklab, var(--foreground) 9%, transparent);
+    border-radius: 1.5rem;
+    background: color-mix(in oklab, var(--card) 55%, transparent);
+    backdrop-filter: blur(14px) saturate(1.3);
+    -webkit-backdrop-filter: blur(14px) saturate(1.3);
+    box-shadow:
+      0 1.25rem 2.75rem -2.4rem color-mix(in oklab, var(--foreground) 38%, transparent),
+      0 1px 0 color-mix(in oklab, var(--foreground) 4%, transparent);
+    transition:
+      border-color 160ms ease,
+      box-shadow 160ms ease;
+  }
+
+  .feed-card:focus-within {
+    border-color: color-mix(in oklab, var(--primary) 34%, transparent);
+    box-shadow: 0 1.5rem 3rem -2.25rem color-mix(in oklab, var(--foreground) 40%, transparent);
+  }
+
+  .feed-card-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.8rem;
+  }
+
+  .feed-card-icon {
+    display: grid;
+    inline-size: 1.35rem;
+    block-size: 1.35rem;
+    flex: none;
+    place-items: center;
+    border-radius: 0;
+    background: transparent;
+    color: color-mix(in oklab, var(--foreground) 82%, transparent);
+  }
+
+  .feed-card-icon svg {
+    inline-size: 1.2rem;
+    block-size: 1.2rem;
+  }
+
+  .feed-card-header h3 {
+    flex: 1;
+    min-inline-size: 0;
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+  }
+
+  .feed-title-button {
+    appearance: none;
+    display: inline;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+    letter-spacing: inherit;
+    overflow-wrap: anywhere;
+    text-align: start;
+  }
+
+  .feed-title-button:hover {
+    color: var(--primary);
+  }
+
+  .feed-title-button:focus-visible {
+    border-radius: 0.3rem;
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
+  }
+
+  .feed-card-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.9rem;
+  }
+
+  .feed-assignee {
+    display: flex;
+    min-inline-size: 0;
+    align-items: center;
+    gap: 0.65rem;
+  }
+
+  .feed-assignee strong {
+    display: block;
+    overflow-wrap: anywhere;
+    font-size: 0.8125rem;
+    line-height: 1.3;
   }
 
   @supports (position-area: block-end) {
@@ -862,7 +976,126 @@
   }
 
   .planner {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: clamp(1rem, 2vw, 1.5rem);
+    min-block-size: 0;
     animation: arrive 420ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+  }
+
+  .planner-body {
+    display: grid;
+    flex: 1;
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(1rem, 2vw, 1.5rem);
+    min-block-size: 0;
+  }
+
+  @media (max-width: 49.999rem) {
+    .planner {
+      flex: 1;
+      min-block-size: 0;
+      padding-block-end: 5.5rem;
+    }
+
+    .planner-body {
+      flex: 1;
+      grid-template-rows: minmax(0, 1fr);
+    }
+
+    .planner-calendar {
+      display: flex;
+      flex-direction: column;
+      min-block-size: 0;
+    }
+
+    .planner-details {
+      display: none;
+    }
+  }
+
+  @media (min-width: 70rem) {
+    .planner {
+      block-size: var(--page-canvas-height);
+      overflow: clip;
+    }
+
+    .planner-body {
+      grid-template-columns: minmax(0, 4fr) minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr);
+    }
+
+    .planner-calendar {
+      display: flex;
+      flex-direction: column;
+      min-block-size: 0;
+    }
+
+    .planner-details {
+      min-block-size: 0;
+      overflow: clip;
+    }
+
+    .details-scroll {
+      flex: 1;
+      min-block-size: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: none;
+    }
+
+    .details-scroll::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
+  [data-layout-label] {
+    position: relative;
+    outline: 1.5px dashed color-mix(in oklab, var(--destructive) 68%, transparent);
+    outline-offset: -1.5px;
+  }
+
+  [data-label-placement="center"]::before {
+    inset-inline: 0;
+    width: max-content;
+    margin-inline: auto;
+  }
+
+  [data-layout-label]::before {
+    content: attr(data-layout-label);
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0.35rem;
+    z-index: 3;
+    max-inline-size: calc(100% - 0.7rem);
+    overflow: hidden;
+    padding: 0.24rem 0.5rem;
+    border-radius: 0.45rem;
+    background: var(--foreground);
+    color: var(--background);
+    font-size: 0.8125rem;
+    font-weight: 750;
+    line-height: 1.1;
+    pointer-events: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .planner::after {
+    content: "Planner canvas";
+    position: absolute;
+    inset-block-end: 0.45rem;
+    inset-inline-end: 0.55rem;
+    z-index: 3;
+    padding: 0.24rem 0.5rem;
+    border-radius: 0.45rem;
+    background: var(--foreground);
+    color: var(--background);
+    font-size: 0.8125rem;
+    font-weight: 750;
+    line-height: 1.1;
+    pointer-events: none;
   }
 
 

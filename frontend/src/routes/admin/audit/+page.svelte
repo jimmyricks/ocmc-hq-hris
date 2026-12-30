@@ -8,7 +8,8 @@
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import * as Tabs from "$lib/components/ui/tabs/index.js";
-  import * as Dialog from "$lib/components/ui/dialog/index.js";
+  import ResponsiveDialog from "$lib/components/responsive-dialog.svelte";
+  import { dialogParts } from "$lib/components/responsive-dialog-parts.svelte.js";
   import DateRangePicker from "$lib/components/ui/date-range-picker.svelte";
   import { getToken } from "$lib/auth";
   import { auditApi, type AuditLogFilters, type ErrorLogFilters, type WorkflowLedgerFilters } from "$lib/audit/api.js";
@@ -277,8 +278,11 @@
   onMount(() => {
     if (!getToken()) void goto("/login");
   });
+  const Ui = $derived(dialogParts());
 </script>
 
+<div class="page-canvas" data-layout-label="Audit canvas">
+  <div class="page-canvas-scroll scroll-fade no-scrollbar">
 <div class="flex flex-col gap-6">
   <PageHeader title="Audit & Ledger" />
 
@@ -467,15 +471,17 @@
     </Tabs.Content>
   </Tabs.Root>
 </div>
+  </div>
+</div>
 
-<Dialog.Root bind:open={auditDetailOpen}>
-  <Dialog.Content class="max-h-[85dvh] overflow-y-auto sm:max-w-2xl">
-    <Dialog.Header>
-      <Dialog.Title>Audit Log Detail</Dialog.Title>
-      <Dialog.Description>
+<ResponsiveDialog bind:open={auditDetailOpen} class="max-h-[85dvh] overflow-y-auto sm:max-w-2xl">
+  {#snippet body()}
+    <Ui.Header>
+      <Ui.Title>Audit Log Detail</Ui.Title>
+      <Ui.Description class="max-[49.999rem]:hidden">
         {auditDetail ? `${auditDetail.action ?? "Event"} on ${auditDetail.reference_entity ?? "record"} ${auditDetail.reference_id ?? ""}` : "Loading..."}
-      </Dialog.Description>
-    </Dialog.Header>
+      </Ui.Description>
+    </Ui.Header>
     {#if auditDetail}
       {#if auditDetailLoading}
         <p class="py-2 text-sm text-foreground/60">Loading details...</p>
@@ -501,20 +507,23 @@
         </div>
       </div>
     {/if}
-    <Dialog.Footer>
-      <Button variant="ghost" size="sm" type="button" onclick={() => (auditDetailOpen = false)}>Close</Button>
-    </Dialog.Footer>
-  </Dialog.Content>
-</Dialog.Root>
+    {/snippet}
 
-<Dialog.Root bind:open={ledgerDetailOpen}>
-  <Dialog.Content class="max-h-[85dvh] overflow-y-auto sm:max-w-2xl">
-    <Dialog.Header>
-      <Dialog.Title>Workflow Transition</Dialog.Title>
-      <Dialog.Description>
+    {#snippet footer()}
+    <Ui.Footer>
+      <Button variant="ghost" size="sm" type="button" onclick={() => (auditDetailOpen = false)}>Close</Button>
+    </Ui.Footer>
+    {/snippet}
+</ResponsiveDialog>
+
+<ResponsiveDialog bind:open={ledgerDetailOpen} class="max-h-[85dvh] overflow-y-auto sm:max-w-2xl">
+  {#snippet body()}
+    <Ui.Header>
+      <Ui.Title>Workflow Transition</Ui.Title>
+      <Ui.Description class="max-[49.999rem]:hidden">
         {ledgerDetail ? `${ledgerDetail.entity_type ?? "Record"} ${ledgerDetail.record_id ?? ""}` : ""}
-      </Dialog.Description>
-    </Dialog.Header>
+      </Ui.Description>
+    </Ui.Header>
     {#if ledgerDetail}
       <div class="flex flex-col gap-4 py-2 text-sm">
         <dl class="grid grid-cols-[7rem_1fr] gap-x-4 gap-y-1">
@@ -536,20 +545,23 @@
         {/if}
       </div>
     {/if}
-    <Dialog.Footer>
-      <Button variant="ghost" size="sm" type="button" onclick={() => (ledgerDetailOpen = false)}>Close</Button>
-    </Dialog.Footer>
-  </Dialog.Content>
-</Dialog.Root>
+    {/snippet}
 
-<Dialog.Root bind:open={errorDetailOpen}>
-  <Dialog.Content class="max-h-[85dvh] overflow-y-auto sm:max-w-2xl">
-    <Dialog.Header>
-      <Dialog.Title>Error Detail</Dialog.Title>
-      <Dialog.Description>
+    {#snippet footer()}
+    <Ui.Footer>
+      <Button variant="ghost" size="sm" type="button" onclick={() => (ledgerDetailOpen = false)}>Close</Button>
+    </Ui.Footer>
+    {/snippet}
+</ResponsiveDialog>
+
+<ResponsiveDialog bind:open={errorDetailOpen} class="max-h-[85dvh] overflow-y-auto sm:max-w-2xl">
+  {#snippet body()}
+    <Ui.Header>
+      <Ui.Title>Error Detail</Ui.Title>
+      <Ui.Description class="max-[49.999rem]:hidden">
         {errorDetail ? `${errorDetail.status ?? ""} ${errorDetail.title ?? ""}`.trim() : "Loading..."}
-      </Dialog.Description>
-    </Dialog.Header>
+      </Ui.Description>
+    </Ui.Header>
     {#if errorDetail}
       {#if errorDetailLoading}
         <p class="py-2 text-sm text-foreground/60">Loading details...</p>
@@ -567,8 +579,11 @@
         </div>
       </div>
     {/if}
-    <Dialog.Footer>
+    {/snippet}
+
+    {#snippet footer()}
+    <Ui.Footer>
       <Button variant="ghost" size="sm" type="button" onclick={() => (errorDetailOpen = false)}>Close</Button>
-    </Dialog.Footer>
-  </Dialog.Content>
-</Dialog.Root>
+    </Ui.Footer>
+    {/snippet}
+</ResponsiveDialog>

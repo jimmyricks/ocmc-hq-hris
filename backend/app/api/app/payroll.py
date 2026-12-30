@@ -24,6 +24,7 @@ from app.api.app.attendance import (
 )
 from app.api.dependencies import get_db, get_rbac_service
 from app.application.services.access_control.rbac_service import RBACAppService
+from app.application.services.avatar_service import avatar_url_for
 from app.core.exceptions import BadRequestError, ConflictError, ForbiddenError, NotFoundError
 from app.core.framework.models.auth import User
 from app.api.dependencies import require_permission
@@ -41,6 +42,7 @@ from app.modules.payroll.schemas import (
     PayrollSettingsRead,
     PayrollSettingsSaved,
     PayrollSettingsUpdate,
+    PayrollSetupStatus,
     PayrollTaskTypeCatalogPage,
 )
 from app.api.schemas.envelope import DataEnvelope, ListPage, PagedEnvelope
@@ -58,6 +60,7 @@ from app.modules.payroll.models import (
     UserTaskRate,
 )
 from app.modules.payroll.services import PayrollService
+from app.modules.payroll.attention import PayrollAttentionService
 from app.modules.payroll.core_service import PayrollCoreService
 from app.modules.payroll.models import (
     PayrollRun,
@@ -74,7 +77,6 @@ from app.modules.project_tasks.models import (
     TaskSubmission,
     TaskType,
 )
-from app.modules.project_tasks.queries import parent_task_ids_with_subtasks_select
 from app.modules.workspaces.models import Workspace
 from app.modules.workspaces.services import WorkspaceService
 from app.schemas.base import ActionResponse
@@ -242,13 +244,7 @@ async def list_payroll_task_types(
     rows = (
         await db.execute(
             base.order_by(
-                case(
-                    (TaskType.project_type == "album_ep", 0),
-                    (TaskType.project_type == "event", 1),
-                    (TaskType.project_type == "general", 2),
-                    (TaskType.project_type.is_(None), 3),
-                    else_=4,
-                ),
+                TaskType.updated_at.desc(),
                 TaskType.name,
             )
             .offset((page - 1) * page_size)
@@ -331,6 +327,19 @@ async def list_employee_rates(
         "total": total or 0,
         "page": page,
         "page_size": page_size,
+    }
+
+
+@router.get("/setup-status", response_model=DataEnvelope[PayrollSetupStatus])
+async def payroll_setup_status(
+    current_user: CurrentUser = Depends(require_authenticated_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Count employee-pay setup gaps for the dashboard onboarding checklist."""
+    _require_pay_profile_manager(current_user)
+    return {
+        "status": "success",
+        "data": await PayrollService.get_setup_status(db),
     }
 
 
@@ -533,18 +542,7 @@ async def get_hr_payroll_summary(
     payslip_total = await db.scalar(
         select(func.coalesce(func.sum(Payslip.net_pay), 0))
     )
-    approved_count = await db.scalar(
-        select(func.count())
-        .select_from(Task)
-        .where(
-            Task.status == "approved",
-            Task.approved_at.is_not(None),
-            Task.pay_amount.is_not(None),
-            Task.payroll_period_id.is_(None),
-            Task.payslip_id.is_(None),
-            Task.id.not_in(parent_task_ids_with_subtasks_select()),
-        )
-    )
+    approved_count = await PayrollAttentionService.approved_submission_count(db)
     return {
         "status": "success",
         "data": {
@@ -659,6 +657,23 @@ async def get_hr_payroll_periods_overview(
 
     metrics_by_period: dict[str, dict[str, Any]] = {}
     period_ids = [period.id for period in periods]
+    employees_by_period: dict[str, list[dict[str, Any]]] = {}
+    if period_ids:
+        employee_rows = (await db.execute(
+            select(
+                PayrollRun.payroll_period_id, User.id, User.full_name, User.avatar_path
+            )
+            .join(User, User.id == PayrollRun.employee_id)
+            .where(PayrollRun.payroll_period_id.in_(period_ids))
+            .distinct()
+            .order_by(User.full_name)
+        )).all()
+        for period_id, user_id, full_name, avatar_path in employee_rows:
+            employees_by_period.setdefault(period_id, []).append({
+                "user_id": user_id,
+                "name": full_name,
+                "avatar_url": avatar_url_for(avatar_path),
+            })
     if period_ids:
         for period_id in period_ids:
             run_rows = (await db.scalars(
@@ -703,6 +718,7 @@ async def get_hr_payroll_periods_overview(
         "data": [
             {
                 **record_to_dict(period),
+                "employees": employees_by_period.get(period.id, []),
                 **metrics_by_period.get(
                     period.id,
                     {

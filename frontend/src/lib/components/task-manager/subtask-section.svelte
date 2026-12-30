@@ -1,7 +1,8 @@
 <script lang="ts">
   import { browser } from "$app/environment";
   import { toast } from "svelte-sonner";
-  import * as Dialog from "$lib/components/ui/dialog/index.js";
+    import ResponsiveDialog from "$lib/components/responsive-dialog.svelte";
+  import { dialogParts, isMobileDialog } from "$lib/components/responsive-dialog-parts.svelte.js";
   import * as Field from "$lib/components/ui/field/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
   import * as Select from "$lib/components/ui/select/index.js";
@@ -344,6 +345,7 @@
       sortable: false,
     },
   ]);
+  const Ui = $derived(dialogParts());
 </script>
 
 <section class="mt-4 flex min-w-0 flex-col gap-3" aria-labelledby="subtasks-heading">
@@ -427,21 +429,22 @@
   {/if}
 </section>
 
-<Dialog.Root bind:open={formOpen}>
-  <Dialog.Content class="max-w-lg">
+<ResponsiveDialog bind:open={formOpen} class="max-w-lg">
+  {#snippet body()}
     <form
+      id="subtask-form"
       onsubmit={(event) => {
         event.preventDefault();
         void handleSave();
       }}
       novalidate
     >
-      <Dialog.Header>
-        <Dialog.Title>{editingId ? "Edit subtask" : "Add subtask"}</Dialog.Title>
-        <Dialog.Description>
+      <Ui.Header>
+        <Ui.Title>{editingId ? "Edit subtask" : "Add subtask"}</Ui.Title>
+        <Ui.Description class="max-[49.999rem]:hidden">
           Choose the work type and the project members responsible for this subtask.
-        </Dialog.Description>
-      </Dialog.Header>
+        </Ui.Description>
+      </Ui.Header>
 
       <Field.Group>
         <Field.Field data-invalid={!!formErrors.errors.title || undefined}>
@@ -449,6 +452,7 @@
           <Input
             type="text"
             id="subtask-title"
+            class="text-sm"
             name="title"
             placeholder="e.g. Writing"
             bind:value={formTitle}
@@ -528,13 +532,15 @@
           </Field.Description>
         </Field.Field>
       </Field.Group>
-
-      <Dialog.Footer>
-        <Button variant="ghost" type="button" onclick={closeForm}>Cancel</Button>
-        <Button type="submit" disabled={saving}>
-          {saving ? "Saving..." : editingId ? "Save subtask" : "Add subtask"}
-        </Button>
-      </Dialog.Footer>
     </form>
-  </Dialog.Content>
-</Dialog.Root>
+  {/snippet}
+
+  {#snippet footer()}
+    <Ui.Footer>
+      <Button variant={isMobileDialog() ? "outline" : "ghost"} type="button" class="max-[49.999rem]:w-full" onclick={closeForm}>Cancel</Button>
+      <Button type="submit" form="subtask-form" disabled={saving} class="max-[49.999rem]:order-first max-[49.999rem]:w-full">
+        {saving ? "Saving..." : editingId ? "Save subtask" : "Add subtask"}
+      </Button>
+    </Ui.Footer>
+  {/snippet}
+</ResponsiveDialog>

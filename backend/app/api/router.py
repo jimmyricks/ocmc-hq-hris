@@ -64,6 +64,7 @@ APP_ROUTE_MODULES = [
     "app.api.system.branding_settings",
     "app.api.features.reports",
     "app.api.app.audit_ledger",
+    "app.api.app.dashboard",
     "app.api.app.project_tasks",
     "app.api.app.workspaces",
     "app.api.app.departments",

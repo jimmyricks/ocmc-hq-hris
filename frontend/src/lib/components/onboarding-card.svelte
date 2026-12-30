@@ -1,59 +1,61 @@
 <script lang="ts">
   import * as Card from "$lib/components/ui/card/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
-  import { useAppState } from "$lib/app-state.svelte.js";
   import CheckCircle2Icon from "@lucide/svelte/icons/check-circle-2";
   import CircleIcon from "@lucide/svelte/icons/circle";
   import ArrowRightIcon from "@lucide/svelte/icons/arrow-right";
 
-  const appState = useAppState();
+  type Step = {
+    key: string;
+    label: string;
+    done: boolean;
+    detail?: string;
+  };
 
-  type Step = { key: string; label: string; done: boolean };
+  type Setup = {
+    key: string;
+    title: string;
+    description: string;
+    steps: Step[];
+    href: string;
+    actionLabel: string;
+  };
 
-  const steps = $derived.by((): Step[] => {
-    const user = appState.user;
-    if (!user) return [];
-    return [
-      { key: "photo", label: "Add a profile photo", done: Boolean(user.avatar_url) },
-      { key: "nickname", label: "Add a nickname", done: Boolean(user.nickname?.trim()) },
-      {
-        key: "contact",
-        label: "Add your contact number",
-        done: Boolean(user.contact_number?.trim()),
-      },
-    ];
-  });
+  let { setup }: { setup: Setup } = $props();
 
-  const incomplete = $derived(steps.filter((step) => !step.done));
+  const nextStep = $derived(setup.steps.find((step) => !step.done));
 </script>
 
-{#if incomplete.length > 0}
-  <Card.Root>
+{#if nextStep}
+  <Card.Root size="sm">
     <Card.Header>
-      <Card.Title>Complete your profile</Card.Title>
-      <Card.Description>
-        A few details help your teammates recognize you and reach you.
-      </Card.Description>
+      <Card.Title>{setup.title}</Card.Title>
+      <Card.Description>{setup.description}</Card.Description>
     </Card.Header>
     <Card.Content>
-      <ul class="flex flex-col gap-2.5">
-        {#each steps as step (step.key)}
-          <li class="flex items-center gap-2.5 text-sm">
+      <ul class="flex flex-col gap-3" role="list">
+        {#each setup.steps as step (step.key)}
+          <li class="flex items-start gap-2.5 text-sm">
             {#if step.done}
-              <CheckCircle2Icon class="size-4.5 shrink-0 text-primary" />
+              <CheckCircle2Icon class="mt-0.5 size-4.5 shrink-0 text-primary" aria-hidden="true" />
               <span class="text-muted-foreground line-through">{step.label}</span>
             {:else}
-              <CircleIcon class="size-4.5 shrink-0 text-muted-foreground" />
-              <span>{step.label}</span>
+              <CircleIcon class="mt-0.5 size-4.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <div class="min-w-0">
+                <span class="font-medium">{step.label}</span>
+                {#if step.detail}
+                  <p class="mt-0.5 text-sm text-muted-foreground">{step.detail}</p>
+                {/if}
+              </div>
             {/if}
           </li>
         {/each}
       </ul>
     </Card.Content>
     <Card.Footer>
-      <Button href="/profile" variant="outline" size="sm" class="w-full">
-        Go to your profile
-        <ArrowRightIcon data-icon="inline-end" />
+      <Button href={setup.href} variant="outline" size="sm" class="w-full">
+        {setup.actionLabel}
+        <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
       </Button>
     </Card.Footer>
   </Card.Root>
