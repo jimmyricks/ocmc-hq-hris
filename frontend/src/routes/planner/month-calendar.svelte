@@ -1,5 +1,7 @@
 <script lang="ts">
   import { Skeleton } from "$lib/components/ui/skeleton/index.js";
+  import ChevronLeftIcon from "@lucide/svelte/icons/chevron-left";
+  import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
   import CalendarCell from "./calendar-cell.svelte";
   import type { PlannerActivity } from "$lib/workspaces/types";
   import {
@@ -32,6 +34,8 @@
     selectedDate?: string;
     activityTimeLabel: (activity: PlannerActivity) => string;
     onOpenActivity: (activity: PlannerActivity) => void;
+    onPreviousMonth: () => void;
+    onNextMonth: () => void;
     onSelectDay?: (key: string) => void;
   }
 
@@ -42,6 +46,8 @@
     selectedDate = $bindable(""),
     activityTimeLabel,
     onOpenActivity,
+    onPreviousMonth,
+    onNextMonth,
     onSelectDay,
   }: Props = $props();
 
@@ -105,9 +111,31 @@
 </script>
 
 <div class="calendar-wrap">
+  <div class="calendar-banner">
+    <button
+      type="button"
+      class="calendar-banner-nav"
+      aria-label="Previous month"
+      onclick={onPreviousMonth}
+    >
+      <ChevronLeftIcon class="calendar-banner-icon" aria-hidden="true" />
+    </button>
+    <span class="calendar-banner-month" aria-hidden="true">
+      {month.toLocaleDateString("en-US", { month: "long" })}
+      {month.getFullYear()}
+    </span>
+    <button
+      type="button"
+      class="calendar-banner-nav"
+      aria-label="Next month"
+      onclick={onNextMonth}
+    >
+      <ChevronRightIcon class="calendar-banner-icon" aria-hidden="true" />
+    </button>
+  </div>
   <div class="calendar-grid weekday-row">
-    {#each weekdayNames as day (day)}
-      <div class="weekday-label">{day}</div>
+    {#each weekdayNames as day, index (day)}
+      <div class="weekday-label" class:sunday={index === 6}>{day}</div>
     {/each}
   </div>
   {#if loading}
@@ -322,7 +350,66 @@
   }
 
   .calendar-wrap {
+    --calendar-display-font: Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif;
+    --calendar-grid-line: color-mix(
+      in oklab,
+      var(--color-foreground) 24%,
+      var(--color-border)
+    );
     overflow-x: auto;
+  }
+
+  .calendar-banner {
+    display: grid;
+    min-width: 660px;
+    grid-template-columns: minmax(4.5rem, 1fr) minmax(0, 2.2fr) minmax(4.5rem, 1fr);
+    border-bottom: 1px solid var(--calendar-grid-line);
+    color: oklch(0.985 0 0);
+    text-align: center;
+  }
+
+  .calendar-banner-nav,
+  .calendar-banner-month {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.68rem 0.75rem;
+    font-family: var(--calendar-display-font);
+    font-weight: 850;
+    line-height: 1;
+  }
+
+  .calendar-banner-nav {
+    border: 0;
+    background: #1f4f8f;
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+    font-size: clamp(1rem, 1.7vw, 1.45rem);
+    font-weight: 850;
+    transition: background-color 160ms ease;
+  }
+
+  .calendar-banner-nav:hover {
+    background: #173f75;
+  }
+
+  .calendar-banner-nav:focus-visible {
+    outline: 3px solid oklch(0.985 0 0);
+    outline-offset: -3px;
+  }
+
+  .calendar-banner-icon {
+    inline-size: 1.35rem;
+    block-size: 1.35rem;
+    stroke-width: 3;
+  }
+
+  .calendar-banner-month {
+    background: #df202e;
+    font-size: clamp(1.15rem, 2vw, 1.7rem);
+    letter-spacing: 0.075em;
+    text-transform: uppercase;
   }
 
   .calendar-grid {
@@ -332,17 +419,27 @@
   }
 
   .weekday-row {
-    border-bottom: 1px solid var(--color-border);
-    background: var(--color-muted);
+    border-bottom: 1px solid var(--calendar-grid-line);
+    background: var(--color-card);
   }
 
   .weekday-label {
-    padding: 0.7rem 0.75rem;
-    color: color-mix(in oklab, var(--color-foreground) 62%, transparent);
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: normal;
+    padding: 0.62rem 0.5rem;
+    color: color-mix(in oklab, var(--color-info) 78%, var(--color-foreground));
+    font-family: var(--calendar-display-font);
+    font-size: 0.82rem;
+    font-weight: 800;
+    letter-spacing: 0.035em;
+    text-align: center;
     text-transform: uppercase;
+  }
+
+  .weekday-label.sunday {
+    color: color-mix(
+      in oklab,
+      var(--color-destructive) 84%,
+      var(--color-foreground)
+    );
   }
 
   .calendar-skeleton-cell {
@@ -351,8 +448,8 @@
     align-items: flex-start;
     justify-content: flex-end;
     padding: 0.8rem;
-    border-right: 1px solid var(--color-border);
-    border-bottom: 1px solid var(--color-border);
+    border-right: 1px solid var(--calendar-grid-line);
+    border-bottom: 1px solid var(--calendar-grid-line);
     background: var(--color-card);
   }
 
@@ -361,8 +458,18 @@
   }
 
   @media (max-width: 639px) {
+    .calendar-banner,
     .calendar-grid {
       min-width: 0;
+    }
+
+    .calendar-banner {
+      grid-template-columns: minmax(3rem, 0.8fr) minmax(0, 2fr) minmax(3rem, 0.8fr);
+    }
+
+    .calendar-banner-nav,
+    .calendar-banner-month {
+      padding-block: 0.58rem;
     }
 
     .calendar-weeks {

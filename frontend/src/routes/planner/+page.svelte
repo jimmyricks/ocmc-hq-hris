@@ -584,8 +584,8 @@
     data-layout-label="Planner header"
     data-label-placement="center"
   >
-    <div class="flex w-full min-w-0 items-center justify-between gap-3 sm:w-auto sm:justify-start">
-      <div class="inline-flex shrink-0 items-stretch gap-1.5">
+    <div class="flex min-w-0 flex-1 flex-nowrap items-center gap-2 overflow-x-auto sm:flex-wrap sm:overflow-visible">
+      {#if view !== "month"}
         <Button variant="outline" size="icon-sm"
           type="button"
           aria-label={view === "day" ? "Previous week" : "Previous month"}
@@ -593,12 +593,16 @@
         >
           {@render chevronLeftIcon("size-4")}
         </Button>
-        <Button variant="outline" size="sm"
-          type="button"
-          onclick={goToToday}
-        >
-          Today
-        </Button>
+      {/if}
+
+      <Button variant="outline" size="sm"
+        type="button"
+        onclick={goToToday}
+      >
+        Today
+      </Button>
+
+      {#if view !== "month"}
         <Button variant="outline" size="icon-sm"
           type="button"
           aria-label={view === "day" ? "Next week" : "Next month"}
@@ -606,15 +610,16 @@
         >
           {@render chevronRightIcon("size-4")}
         </Button>
-      </div>
+      {/if}
 
-      <h1 class="min-w-0 truncate text-right text-xl font-semibold tracking-tight sm:text-left">
+      <h1
+        class="min-w-0 truncate text-xl font-semibold tracking-tight"
+        class:sr-only={view === "month"}
+      >
         {periodHeading}
       </h1>
-    </div>
 
-    <div class="flex w-full min-w-0 flex-nowrap items-center gap-2 overflow-x-auto sm:w-auto sm:flex-wrap sm:overflow-visible">
-      <div class="hidden sm:block">
+      <div class="hidden shrink-0 sm:block">
         <Select.Root
           type="single"
           value={view}
@@ -662,8 +667,10 @@
         onclear={clearTeamFilters}
         maxInlineSize="16rem"
       />
+    </div>
 
-      {#if canManage}
+    {#if canManage}
+      <div class="shrink-0">
         <Button size="sm"
           type="button"
           onclick={openActivityComposer}
@@ -671,8 +678,8 @@
           {@render calendarDaysIcon("size-4")}
           Add Activity
         </Button>
-      {/if}
-    </div>
+      </div>
+    {/if}
   </div>
 
   {#if errorMessage}
@@ -697,6 +704,8 @@
           bind:selectedDate
           {activityTimeLabel}
           onOpenActivity={openActivity}
+          onPreviousMonth={() => changeMonth(-1)}
+          onNextMonth={() => changeMonth(1)}
           onSelectDay={selectDay}
         />
       {:else if view === "day"}

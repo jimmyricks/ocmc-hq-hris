@@ -30,6 +30,10 @@
   class:outside={!cell.inMonth}
   class:selected
   class:today
+  class:sunday={cell.date.getDay() === 0}
+  class:holiday={cell.activities.some((activity) =>
+    ["holiday", "non_working"].includes(activity.kind),
+  )}
   aria-label="{cell.date.toLocaleDateString('en-US', {
     month: 'long',
     day: 'numeric',
@@ -42,12 +46,22 @@
 
 <style>
   .calendar-cell {
+    --planner-blue: color-mix(
+      in oklab,
+      var(--color-info) 78%,
+      var(--color-foreground)
+    );
+    --planner-red: color-mix(
+      in oklab,
+      var(--color-destructive) 84%,
+      var(--color-foreground)
+    );
     position: relative;
     min-width: 0;
     min-height: var(--calendar-cell-min-height, 7.2rem);
     padding: 0.35rem;
-    border-right: 1px solid var(--color-border);
-    border-bottom: 1px solid var(--color-border);
+    border-right: 1px solid var(--calendar-grid-line, var(--color-border));
+    border-bottom: 1px solid var(--calendar-grid-line, var(--color-border));
     background: var(--color-card);
   }
 
@@ -64,12 +78,17 @@
   }
 
   .calendar-cell.outside .day-number {
-    color: color-mix(in oklab, var(--color-foreground) 62%, transparent);
+    color: color-mix(in oklab, var(--planner-blue) 42%, var(--color-muted-foreground));
+  }
+
+  .calendar-cell.outside.sunday .day-number,
+  .calendar-cell.outside.holiday .day-number {
+    color: color-mix(in oklab, var(--planner-red) 42%, var(--color-muted-foreground));
   }
 
   .calendar-cell.selected {
     z-index: 1;
-    box-shadow: inset 0 0 0 2px var(--color-primary);
+    box-shadow: inset 0 0 0 2px var(--planner-red);
   }
 
   .day-number {
@@ -81,26 +100,33 @@
     height: 1.7rem;
     align-items: center;
     justify-content: center;
-    border-radius: 999px;
-    color: var(--color-foreground);
-    font-size: 0.75rem;
-    font-weight: 600;
+    border-radius: 0.35rem;
+    color: var(--planner-blue);
+    font-family: var(--calendar-display-font);
+    font-size: 0.86rem;
+    font-weight: 750;
     font-variant-numeric: tabular-nums;
   }
 
+  .calendar-cell.sunday .day-number,
+  .calendar-cell.holiday .day-number {
+    color: var(--planner-red);
+  }
+
   .calendar-cell.today .day-number {
-    background: var(--color-primary);
-    color: var(--color-primary-foreground);
+    background: var(--planner-blue);
+    color: var(--color-info-foreground);
   }
 
   .calendar-cell.selected .day-number {
-    color: var(--color-foreground);
-    font-weight: 800;
+    background: var(--planner-red);
+    color: var(--color-destructive-foreground);
+    font-weight: 850;
   }
 
   .calendar-cell.today.selected .day-number {
-    background: var(--color-primary);
-    color: var(--color-primary-foreground);
+    background: var(--planner-red);
+    color: var(--color-destructive-foreground);
   }
 
   @media (max-width: 639px) {
